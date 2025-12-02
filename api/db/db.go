@@ -1,6 +1,8 @@
 package db
 
 import (
+	"api/models"
+
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
@@ -11,5 +13,6 @@ func GetDB() *gorm.DB {
 		panic("failed to connect database")
 	}
 
+	db.AutoMigrate(&models.User{}, &models.Event{})
 	return db
 }

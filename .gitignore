@@ -35,3 +35,25 @@ test
 *.log
 .venv
 *.rdb
+
+.expo/
+
+# Node modules
+node_modules/
+
+# Native project directories (automatically added by Expo, but good to ensure)
+android/
+ios/
+
+# Build artifacts
+build/
+dist/
+
+.vscode/
+.idea/
+.DS_Store
+expo-env.d.ts
+
+
+package-lock.json
+pnpm-lock.yaml

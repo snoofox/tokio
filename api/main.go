@@ -5,6 +5,7 @@ import (
 	"api/middleware"
 	"api/routes"
 
+	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 )
 
@@ -18,7 +19,8 @@ func main() {
 	// if err != nil {
 	// 	panic(err)
 	// }
-
+	//
+	r.Use(cors.Default())
 	r.Use(func(c *gin.Context) {
 		c.Set("db", database)
 		c.Next()

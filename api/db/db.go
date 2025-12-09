@@ -18,7 +18,6 @@ func GetDB() *gorm.DB {
 	if err != nil {
 		log.Fatalln("sql.Open:", err)
 	}
-	defer sqlDB.Close()
 
 	db, err := gorm.Open(sqlite.New(sqlite.Config{Conn: sqlDB}), &gorm.Config{})
 	if err != nil {

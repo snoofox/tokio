@@ -2,13 +2,29 @@ package db
 
 import (
 	"api/models"
+	"database/sql"
+	"log"
+	"os"
 
+	_ "github.com/tursodatabase/libsql-client-go/libsql"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
 
 func GetDB() *gorm.DB {
-	db, err := gorm.Open(sqlite.Open("tokio.db"), &gorm.Config{})
+	dsn := os.Getenv("TURSO_DB") + "?authToken=" + os.Getenv("TURSO_TOKEN")
+
+	sqlDB, err := sql.Open("libsql", dsn)
+	if err != nil {
+		log.Fatalln("sql.Open:", err)
+	}
+	defer sqlDB.Close()
+
+	db, err := gorm.Open(sqlite.New(sqlite.Config{Conn: sqlDB}), &gorm.Config{})
+	if err != nil {
+		log.Fatalln("gorm.Open:", err)
+	}
+
 	if err != nil {
 		panic("failed to connect database")
 	}

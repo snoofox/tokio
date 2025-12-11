@@ -28,7 +28,13 @@ func main() {
 		panic(err)
 	}
 
-	r.Use(cors.Default())
+	r.Use(cors.New(cors.Config{
+		AllowOrigins:     []string{"*"},
+		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
+		AllowCredentials: true,
+	}))
+
 	r.Use(func(c *gin.Context) {
 		c.Set("db", database)
 		c.Next()

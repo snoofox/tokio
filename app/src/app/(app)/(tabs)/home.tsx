@@ -1,38 +1,20 @@
-import React from "react";
-import { useWindowDimensions } from "react-native";
+import React, { useCallback } from "react";
+import { useWindowDimensions, Image, ActivityIndicator } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
+import useSWRInfinite from "swr/infinite";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
 import { Theme } from "@/theme";
-
-interface Img {
-  id: number;
-  h: number;
-  title: string;
-  user: string;
-}
-
-const imgs: Img[] = [
-  { id: 1, h: 200, title: "Mountain Vista", user: "Alex Chen" },
-  { id: 2, h: 280, title: "City Lights", user: "Sarah Kim" },
-  { id: 3, h: 320, title: "Ocean Waves", user: "Mike Torres" },
-  { id: 4, h: 240, title: "Forest Path", user: "Emma Wilson" },
-  { id: 5, h: 360, title: "Desert Sunset", user: "Jake Miller" },
-  { id: 6, h: 220, title: "Urban Art", user: "Lily Zhang" },
-  { id: 7, h: 300, title: "Coastal View", user: "Tom Brady" },
-  { id: 8, h: 260, title: "Night Sky", user: "Maya Patel" },
-  { id: 9, h: 340, title: "River Valley", user: "Chris Lee" },
-  { id: 10, h: 200, title: "Abstract Forms", user: "Nina Cruz" },
-  { id: 11, h: 280, title: "Garden Bloom", user: "Sam Johnson" },
-  { id: 12, h: 240, title: "Architecture", user: "Dana White" },
-];
+import { BASE_URL, IMAGE_CDN } from "@/utils/cfg";
+import { FeedResponse } from "@/types/api";
 
 function getCols(w: number): number {
-  if (w >= 1280) return 4;
-  if (w >= 1024) return 3;
-  if (w >= 768) return 2;
+  if (w >= 1600) return 6;
+  if (w >= 1280) return 5;
+  if (w >= 1024) return 4;
+  if (w >= 768) return 3;
   return 2;
 }
 
@@ -41,10 +23,28 @@ export default function Home() {
   const { width } = useWindowDimensions();
   const cols = getCols(width);
 
+  const getKey = (pageIndex: number, previousPageData: FeedResponse) => {
+    if (previousPageData && !previousPageData.next) return null;
+    return `${BASE_URL}/feed?page=${pageIndex + 1}`;
+  };
+
+  const { data, size, setSize, isLoading, isValidating } =
+    useSWRInfinite<FeedResponse>(getKey);
+
+  const products = data ? data.flatMap((page) => page.products) : [];
+  const isEmpty = data?.[0]?.products?.length === 0;
+  const isEndReached = data && data[data.length - 1]?.next === false;
+
+  const loadMore = useCallback(() => {
+    if (!isLoading && !isValidating && !isEndReached) {
+      setSize(size + 1);
+    }
+  }, [isLoading, isValidating, isEndReached, size, setSize]);
+
   return (
     <Box flex={1} backgroundColor="background">
       <FlashList
-        data={imgs}
+        data={products}
         numColumns={cols}
         key={cols}
         masonry={true}
@@ -53,6 +53,7 @@ export default function Home() {
           paddingHorizontal: theme.spacing.s,
           paddingBottom: theme.spacing.xl,
         }}
+        keyExtractor={(item) => item.ID.toString()}
         ListHeaderComponent={() => (
           <Box
             paddingTop="xl"
@@ -63,39 +64,69 @@ export default function Home() {
             marginHorizontal="s"
           >
             <Text variant="header">Discover</Text>
-            <Text variant="body" color="mutedForeground" marginTop="xs">
-              Your style, discovered.
-            </Text>
           </Box>
         )}
+        ListFooterComponent={() =>
+          isValidating && !isEmpty ? (
+            <Box padding="m" alignItems="center">
+              <ActivityIndicator size="small" />
+            </Box>
+          ) : null
+        }
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         renderItem={({ item }) => (
           <Box padding="s">
             <Card variant="flat" padding="none" overflow="hidden">
-              {/* Image Placeholder */}
               <Box
-                height={item.h}
-                backgroundColor="muted"
                 width="100%"
+                backgroundColor="muted"
                 position="relative"
+                style={{ aspectRatio: 0.75 }}
               >
+                {item.Images?.length > 0 && (
+                  <Image
+                    source={{
+                      uri: `${IMAGE_CDN}${item.Images[0]}`,
+                    }}
+                    style={{ width: "100%", height: "100%" }}
+                    resizeMode="cover"
+                  />
+                )}
+
                 <Box
                   position="absolute"
-                  bottom={0}
-                  left={0}
-                  right={0}
-                  height="20%"
-                  opacity={0.1}
-                  backgroundColor="foreground"
-                />
+                  bottom={8}
+                  right={8}
+                  backgroundColor="background"
+                  paddingHorizontal="s"
+                  paddingVertical="xs"
+                  borderRadius="m"
+                  opacity={0.9}
+                >
+                  <Text variant="caption" fontWeight="bold">
+                    {item.Price}
+                  </Text>
+                </Box>
               </Box>
 
-              {/* Text Content */}
+              {/* Basic Info */}
               <Box padding="m">
-                <Text variant="body" fontWeight="600" marginBottom="xs">
-                  {item.title}
+                <Text
+                  variant="body"
+                  fontWeight="600"
+                  marginBottom="xs"
+                  numberOfLines={2}
+                >
+                  {item.Title}
                 </Text>
-                <Text variant="caption" color="mutedForeground">
-                  by {item.user}
+
+                <Text
+                  variant="caption"
+                  color="mutedForeground"
+                  textTransform="capitalize"
+                >
+                  {item.Category} {item.Fabric ? `• ${item.Fabric}` : ""}
                 </Text>
               </Box>
             </Card>

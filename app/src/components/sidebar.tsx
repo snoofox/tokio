@@ -9,7 +9,7 @@ const Logo = () => {
   return (
     <View style={s.logo}>
       <Text style={[s.logoText, { color: theme.colors.foreground }]}>
-        MyApp<Text style={[s.dot, { color: theme.colors.primary }]}>.</Text>
+        Tokio<Text style={[s.dot, { color: theme.colors.primary }]}>.</Text>
       </Text>
     </View>
   );

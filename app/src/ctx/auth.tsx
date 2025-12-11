@@ -18,6 +18,8 @@ export interface User {
   age: number;
   gender: string;
   pref: Record<string, unknown>;
+  access: string;
+  refresh: string;
 }
 
 interface AuthContextType {
@@ -50,21 +52,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
     const fetchUser = async () => {
       const tok = await AsyncStorage.getItem("token");
       if (!tok) return setUser(null);
-
       try {
-        const decode = jwtDecode<User>(JSON.parse(tok).access);
-        setUser(decode);
+        const parsed = JSON.parse(tok);
+        const decoded = jwtDecode<User>(parsed.access);
+        setUser({ ...decoded, access: parsed.access, refresh: parsed.refresh });
       } catch {
         setUser(null);
       }
     };
-
     fetchUser();
   }, []);
 
   const save = async (tok: { access: string; refresh: string }) => {
     await AsyncStorage.setItem("token", JSON.stringify(tok));
-    setUser(jwtDecode<User>(tok.access));
+    const decoded = jwtDecode<User>(tok.access);
+    setUser({ ...decoded, access: tok.access, refresh: tok.refresh });
   };
 
   const login = async ({

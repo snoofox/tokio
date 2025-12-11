@@ -17,6 +17,8 @@ import {
 import { ThemeProvider } from "@shopify/restyle";
 import { useColorScheme } from "react-native";
 import theme, { darkTheme } from "@/theme";
+import { SWRConfig } from "swr";
+import { ReactNode } from "react";
 
 export default function Layout() {
   const colorScheme = useColorScheme();
@@ -39,10 +41,36 @@ export default function Layout() {
       <AuthProvider>
         <ThemeProvider theme={colorScheme === "dark" ? darkTheme : theme}>
           <SplashScreenController fontsLoaded={fontsLoaded} />
-          <RootNavigator />
+          <RootSWR>
+            <RootNavigator />
+          </RootSWR>
         </ThemeProvider>
       </AuthProvider>
     </SafeAreaProvider>
+  );
+}
+
+function RootSWR({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  return (
+    <SWRConfig
+      value={{
+        fetcher: (resource: string) =>
+          fetch(resource, {
+            headers: { Authorization: `Bearer ${user?.access}` },
+          }).then(async (res) => {
+            if (!res.ok) {
+              const errBody = await res.json();
+              throw new Error(
+                errBody.message ?? errBody.error ?? JSON.stringify(errBody),
+              );
+            }
+            return res.json();
+          }),
+      }}
+    >
+      {children}
+    </SWRConfig>
   );
 }
 

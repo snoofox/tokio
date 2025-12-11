@@ -1,12 +1,10 @@
 import React from "react";
-import {
-  ScrollView,
-  SafeAreaView,
-  Switch,
-  TouchableOpacity,
-} from "react-native";
+import { ScrollView, Switch, TouchableOpacity } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router } from "expo-router";
 import { Theme } from "@/theme";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -30,7 +28,9 @@ const MenuItem = ({
   hideArrow,
 }: MenuItemProps) => {
   const theme = useTheme<Theme>();
-  const iconColor = isDestructive ? theme.colors.destructive : theme.colors.primary;
+  const iconColor = isDestructive
+    ? theme.colors.destructive
+    : theme.colors.primary;
   const textColor = isDestructive ? "destructive" : "foreground";
 
   return (
@@ -86,10 +86,17 @@ const StatItem = ({ label, value }: { label: string; value: string }) => (
   </Box>
 );
 
-// --- Main Screen ---
-
 export default function ProfileScreen() {
   const theme = useTheme<Theme>();
+
+  const handleLogout = async () => {
+    try {
+      await AsyncStorage.removeItem("token");
+      router.replace("/login");
+    } catch (error) {
+      console.log("LOGOUT ERROR:", error);
+    }
+  };
 
   return (
     <Box flex={1} backgroundColor="background">
@@ -98,14 +105,12 @@ export default function ProfileScreen() {
           contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
           showsVerticalScrollIndicator={false}
         >
-          {/* Header Section */}
           <Box
             alignItems="center"
             paddingTop="xl"
             paddingBottom="l"
             paddingHorizontal="m"
           >
-            {/* Avatar Circle */}
             <Box
               width={100}
               height={100}
@@ -127,7 +132,6 @@ export default function ProfileScreen() {
               </Text>
             </Box>
 
-            {/* User Info */}
             <Text variant="header" fontSize={28}>
               Jane Doe
             </Text>
@@ -140,9 +144,7 @@ export default function ProfileScreen() {
               jane.doe@tokio.design
             </Text>
 
-            {/* Action Buttons Row */}
             <Box flexDirection="row" alignItems="center">
-              {/* Edit Profile Button */}
               <TouchableOpacity activeOpacity={0.8}>
                 <Box
                   backgroundColor="primary"
@@ -158,7 +160,6 @@ export default function ProfileScreen() {
 
               <Box width={theme.spacing.m} />
 
-              {/* Share Icon Button */}
               <TouchableOpacity activeOpacity={0.8}>
                 <Box
                   borderColor="primary"
@@ -180,13 +181,8 @@ export default function ProfileScreen() {
             </Box>
           </Box>
 
-          {/* Stats Card */}
           <Box paddingHorizontal="m" marginBottom="l">
-            <Card
-              variant="elevated"
-              padding="m"
-              backgroundColor="card"
-            >
+            <Card variant="elevated" padding="m" backgroundColor="card">
               <Box
                 flexDirection="row"
                 justifyContent="space-between"
@@ -211,7 +207,6 @@ export default function ProfileScreen() {
             </Card>
           </Box>
 
-          {/* Settings Section */}
           <Box paddingHorizontal="m">
             <Text variant="subheader" marginBottom="s" fontSize={18}>
               Account
@@ -236,7 +231,6 @@ export default function ProfileScreen() {
 
           <Box height={24} />
 
-          {/* Preferences Section */}
           <Box paddingHorizontal="m">
             <Text variant="subheader" marginBottom="s" fontSize={18}>
               App Settings
@@ -255,8 +249,7 @@ export default function ProfileScreen() {
 
           <Box height={32} />
 
-          {/* Subtle Logout */}
-          <TouchableOpacity activeOpacity={0.7}>
+          <TouchableOpacity activeOpacity={0.7} onPress={handleLogout}>
             <Box
               flexDirection="row"
               alignItems="center"

@@ -1,9 +1,9 @@
-import { View, Text } from "react-native";
+import { Box, Text } from "@/components/ui/primitives";
 
 export default function Spotlight() {
   return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-      <Text>Spotlight</Text>
-    </View>
+    <Box flex={1} backgroundColor="background" alignItems="center" justifyContent="center">
+      <Text variant="header">Spotlight</Text>
+    </Box>
   );
 }

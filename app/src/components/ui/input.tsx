@@ -37,8 +37,8 @@ export const Input = ({
   const props = useRestyle(restyleFunctions, rest);
 
   const getBorderColor = () => {
-    if (error) return "primary";
-    if (isFocused) return "primary";
+    if (error) return "destructive";
+    if (isFocused) return "ring";
     return "border";
   };
 
@@ -56,15 +56,15 @@ export const Input = ({
         borderWidth={1}
         borderColor={getBorderColor()}
         borderRadius="s"
-        backgroundColor="mainBackground"
+        backgroundColor="background"
         paddingHorizontal="m"
         height={48}
         justifyContent="center"
       >
         <TextInput
           {...rest}
-          placeholderTextColor={theme.colors.secondaryText}
-          style={[styles.input, { color: theme.colors.mainText }]}
+          placeholderTextColor={theme.colors.mutedForeground}
+          style={[styles.input, { color: theme.colors.foreground }]}
           onFocus={(e) => {
             setIsFocused(true);
             onFocus?.(e);
@@ -77,7 +77,7 @@ export const Input = ({
       </Box>
 
       {error && (
-        <Text variant="caption" color="primary" marginTop="s">
+        <Text variant="caption" color="destructive" marginTop="s">
           {error}
         </Text>
       )}

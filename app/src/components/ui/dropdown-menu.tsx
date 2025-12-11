@@ -74,7 +74,7 @@ export const DropdownMenu = ({ trigger, items }: DropdownMenuProps) => {
             ]}
           >
             <Box
-              backgroundColor="cardPrimaryBackground"
+              backgroundColor="popover"
               borderRadius="m"
               padding="xs"
               minWidth={160}
@@ -99,13 +99,13 @@ export const DropdownMenu = ({ trigger, items }: DropdownMenuProps) => {
                     {item.icon && (
                       <Text
                         variant="body"
-                        color={item.color || "mainText"}
+                        color={item.color || "popoverForeground"}
                         style={{ fontSize: 18 }}
                       >
                         {item.icon}
                       </Text>
                     )}
-                    <Text variant="body" color={item.color || "mainText"}>
+                    <Text variant="body" color={item.color || "popoverForeground"}>
                       {item.label}
                     </Text>
                   </Box>

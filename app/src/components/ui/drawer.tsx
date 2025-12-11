@@ -63,7 +63,7 @@ export const Drawer = ({
             ]}
           >
             <Box
-              backgroundColor="cardPrimaryBackground"
+              backgroundColor="card"
               flex={1}
               paddingTop="xl"
               paddingHorizontal="l"
@@ -77,7 +77,7 @@ export const Drawer = ({
                 >
                   <Text variant="header">{title}</Text>
                   <Pressable onPress={onClose} hitSlop={10}>
-                    <Ionicons name="close" size={24} color="black" />
+                    <Ionicons name="close" size={24} color="#6B7280" />
                   </Pressable>
                 </Box>
               )}

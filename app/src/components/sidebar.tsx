@@ -8,8 +8,8 @@ const Logo = () => {
   const theme = useTheme<Theme>();
   return (
     <View style={s.logo}>
-      <Text style={[s.logoText, { color: theme.colors.mainText }]}>
-        MyApp<Text style={s.dot}>.</Text>
+      <Text style={[s.logoText, { color: theme.colors.foreground }]}>
+        MyApp<Text style={[s.dot, { color: theme.colors.primary }]}>.</Text>
       </Text>
     </View>
   );
@@ -38,7 +38,7 @@ export const Sidebar = () => {
 
   const renderItem = (r: Route) => {
     const active = path === r.path;
-    const color = active ? theme.colors.primary : theme.colors.secondaryText;
+    const color = active ? theme.colors.primary : theme.colors.mutedForeground;
 
     return (
       <Pressable
@@ -47,7 +47,7 @@ export const Sidebar = () => {
         style={({ pressed }) => [
           s.item,
           active && {
-            backgroundColor: theme.colors.cardSecondaryBackground,
+            backgroundColor: theme.colors.accent,
           },
           pressed && s.pressed,
         ]}
@@ -65,7 +65,7 @@ export const Sidebar = () => {
       style={[
         s.wrap,
         {
-          backgroundColor: theme.colors.cardPrimaryBackground,
+          backgroundColor: theme.colors.card,
           borderRightColor: theme.colors.border,
         },
       ]}
@@ -97,9 +97,7 @@ const s = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: -0.5,
   },
-  dot: {
-    color: "#FF6B6B",
-  },
+  dot: {},
   flex: {
     flex: 1,
   },

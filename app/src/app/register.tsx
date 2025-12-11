@@ -51,7 +51,7 @@ export default function Register() {
   };
 
   return (
-    <Box flex={1} backgroundColor="mainBackground">
+    <Box flex={1} backgroundColor="background">
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
@@ -71,7 +71,7 @@ export default function Register() {
               <Text variant="header" marginBottom="s">
                 Create an account
               </Text>
-              <Text variant="body" color="secondaryText">
+              <Text variant="body" color="mutedForeground">
                 Please enter your details to sign up.
               </Text>
             </Box>
@@ -136,7 +136,7 @@ export default function Register() {
 
               {error && (
                 <Box marginBottom="m">
-                  <Text variant="caption" color="primary" textAlign="center">
+                  <Text variant="caption" color="destructive" textAlign="center">
                     {error}
                   </Text>
                 </Box>
@@ -158,7 +158,7 @@ export default function Register() {
               justifyContent="center"
               alignItems="center"
             >
-              <Text variant="body" color="secondaryText">
+              <Text variant="body" color="mutedForeground">
                 Already have an account?{" "}
               </Text>
               <Button

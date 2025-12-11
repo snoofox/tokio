@@ -33,7 +33,7 @@ export const Dialog = ({
       >
         <Pressable onPress={(e) => e.stopPropagation()}>
           <Box
-            backgroundColor="cardPrimaryBackground"
+            backgroundColor="popover"
             borderRadius="l"
             padding="l"
             margin="m"
@@ -50,7 +50,7 @@ export const Dialog = ({
                 <Text variant="subheader">{title}</Text>
                 {dismissable && (
                   <Pressable onPress={onClose} hitSlop={10}>
-                    <Ionicons name="close" size={20} color="black" />
+                    <Ionicons name="close" size={20} color="#6B7280" />
                   </Pressable>
                 )}
               </Box>

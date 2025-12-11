@@ -30,8 +30,8 @@ const MenuItem = ({
   hideArrow,
 }: MenuItemProps) => {
   const theme = useTheme<Theme>();
-  const iconColor = isDestructive ? theme.colors.error : theme.colors.primary;
-  const textColor = isDestructive ? "error" : "mainText";
+  const iconColor = isDestructive ? theme.colors.destructive : theme.colors.primary;
+  const textColor = isDestructive ? "destructive" : "foreground";
 
   return (
     <TouchableOpacity activeOpacity={0.7}>
@@ -43,7 +43,7 @@ const MenuItem = ({
       >
         <Box flexDirection="row" alignItems="center">
           <Box
-            backgroundColor="cardSecondaryBackground"
+            backgroundColor="accent"
             padding="s"
             borderRadius="m"
             marginRight="m"
@@ -67,7 +67,7 @@ const MenuItem = ({
           <Ionicons
             name="chevron-forward"
             size={18}
-            color={theme.colors.muted}
+            color={theme.colors.mutedForeground}
           />
         ) : null}
       </Box>
@@ -92,7 +92,7 @@ export default function ProfileScreen() {
   const theme = useTheme<Theme>();
 
   return (
-    <Box flex={1} backgroundColor="mainBackground">
+    <Box flex={1} backgroundColor="background">
       <SafeAreaView style={{ flex: 1 }}>
         <ScrollView
           contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
@@ -117,11 +117,10 @@ export default function ProfileScreen() {
               justifyContent="center"
               marginBottom="m"
             >
-              {/* FIXED: Changed color="textBlack" to color="mainText" */}
               <Text
                 variant="header"
                 fontSize={32}
-                color="mainText"
+                color="foreground"
                 opacity={0.8}
               >
                 JD
@@ -134,7 +133,7 @@ export default function ProfileScreen() {
             </Text>
             <Text
               variant="body"
-              color="secondaryText"
+              color="mutedForeground"
               marginTop="xs"
               marginBottom="l"
             >
@@ -151,7 +150,7 @@ export default function ProfileScreen() {
                   paddingHorizontal="xl"
                   borderRadius="m"
                 >
-                  <Text variant="buttonLabel" color="contrastText">
+                  <Text variant="buttonLabel" color="primaryForeground">
                     Edit Profile
                   </Text>
                 </Box>
@@ -186,7 +185,7 @@ export default function ProfileScreen() {
             <Card
               variant="elevated"
               padding="m"
-              backgroundColor="cardPrimaryBackground"
+              backgroundColor="card"
             >
               <Box
                 flexDirection="row"
@@ -221,7 +220,7 @@ export default function ProfileScreen() {
             <Card
               paddingHorizontal="m"
               paddingVertical="xs"
-              backgroundColor="cardPrimaryBackground"
+              backgroundColor="card"
             >
               <MenuItem icon="person-outline" label="Personal Information" />
               <Separator />
@@ -246,7 +245,7 @@ export default function ProfileScreen() {
             <Card
               paddingHorizontal="m"
               paddingVertical="xs"
-              backgroundColor="cardPrimaryBackground"
+              backgroundColor="card"
             >
               <MenuItem icon="globe-outline" label="Language" />
               <Separator />
@@ -267,11 +266,11 @@ export default function ProfileScreen() {
               <Ionicons
                 name="log-out-outline"
                 size={20}
-                color={theme.colors.secondaryText}
+                color={theme.colors.mutedForeground}
               />
               <Text
                 variant="body"
-                color="secondaryText"
+                color="mutedForeground"
                 marginLeft="s"
                 fontWeight="600"
               >

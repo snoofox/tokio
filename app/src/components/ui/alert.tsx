@@ -23,14 +23,14 @@ export const Alert = ({
   } => {
     switch (variant) {
       case "success":
-        return { bg: "cardSecondaryBackground", border: "primary" };
+        return { bg: "muted", border: "success" };
       case "warning":
-        return { bg: "muted", border: "secondary" };
+        return { bg: "muted", border: "warning" };
       case "error":
-        return { bg: "cardSecondaryBackground", border: "mainText" };
+        return { bg: "muted", border: "destructive" };
       case "info":
       default:
-        return { bg: "cardSecondaryBackground", border: "border" };
+        return { bg: "muted", border: "info" };
     }
   };
 

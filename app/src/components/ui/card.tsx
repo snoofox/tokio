@@ -13,7 +13,7 @@ export const Card = ({ children, variant = "flat", ...props }: CardProps) => {
     switch (variant) {
       case "elevated":
         return {
-          backgroundColor: "cardPrimaryBackground",
+          backgroundColor: "card",
           borderWidth: 0,
           shadowColor: "black",
           shadowOpacity: 0.08,
@@ -30,7 +30,7 @@ export const Card = ({ children, variant = "flat", ...props }: CardProps) => {
       case "flat":
       default:
         return {
-          backgroundColor: "cardPrimaryBackground",
+          backgroundColor: "card",
           borderWidth: 0.5,
           borderColor: "border",
         } as const;

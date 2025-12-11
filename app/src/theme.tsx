@@ -1,38 +1,62 @@
 import { createTheme } from "@shopify/restyle";
 
 const palette = {
-  clay: "#AD8B73",
-  sand: "#CEAB93",
-  beige: "#E3CAA5",
-  cream: "#FFFBE9",
-  deepEspresso: "#2C221C",
-  mud: "#46362C",
-  textBlack: "#29201B",
+  pink: "#EC4899",
+  pinkLight: "#F472B6",
+  pinkDark: "#DB2777",
+
   white: "#FFFFFF",
-  offWhite: "#FAFAFA",
-  charcoal: "#1A1A1A",
+  black: "#000000",
+  gray50: "#F9FAFB",
+  gray100: "#F3F4F6",
+  gray200: "#E5E7EB",
+  gray300: "#D1D5DB",
+  gray400: "#9CA3AF",
+  gray500: "#6B7280",
+  gray600: "#4B5563",
+  gray700: "#374151",
+  gray800: "#1F2937",
+  gray900: "#111827",
+  gray950: "#030712",
+
+  error: "#EF4444",
+  warning: "#F59E0B",
+  success: "#10B981",
+  info: "#3B82F6",
+
   transparent: "transparent",
-  error: "#EF4444", // Red color for errors
-  warning: "#F59E0B", // Amber color for warnings
 };
 
 const theme = createTheme({
   colors: {
-    mainBackground: palette.offWhite,
-    cardPrimaryBackground: palette.white,
-    cardSecondaryBackground: palette.cream,
-    mainText: palette.textBlack,
-    secondaryText: palette.clay,
-    contrastText: palette.white,
-    primary: palette.clay,
-    secondary: palette.sand,
-    muted: palette.beige,
-    border: "rgba(206, 171, 147, 0.1)",
+    background: palette.white,
+    foreground: palette.gray900,
+    card: palette.white,
+    cardForeground: palette.gray900,
+    popover: palette.white,
+    popoverForeground: palette.gray900,
+
+    primary: palette.pink,
+    primaryForeground: palette.white,
+
+    secondary: palette.gray100,
+    secondaryForeground: palette.gray900,
+
+    muted: palette.gray100,
+    mutedForeground: palette.gray500,
+
+    accent: palette.gray100,
+    accentForeground: palette.gray900,
+
+    destructive: palette.error,
+    destructiveForeground: palette.white,
+
+    border: palette.gray200,
+    input: palette.gray200,
+    ring: palette.pink,
+
     white: palette.white,
-    black: palette.textBlack,
     transparent: palette.transparent,
-    error: palette.error,
-    warning: palette.warning,
   },
   spacing: {
     xs: 4,
@@ -51,7 +75,7 @@ const theme = createTheme({
   },
   textVariants: {
     defaults: {
-      color: "mainText",
+      color: "foreground",
       fontSize: 16,
       lineHeight: 24,
     },
@@ -59,29 +83,29 @@ const theme = createTheme({
       fontWeight: "bold",
       fontSize: 32,
       lineHeight: 40,
-      color: "mainText",
+      color: "foreground",
       letterSpacing: -0.5,
     },
     subheader: {
       fontWeight: "600",
       fontSize: 24,
       lineHeight: 32,
-      color: "mainText",
+      color: "foreground",
     },
     body: {
       fontSize: 16,
       lineHeight: 26,
-      color: "mainText",
+      color: "foreground",
     },
     caption: {
       fontSize: 12,
       lineHeight: 18,
-      color: "secondaryText",
+      color: "mutedForeground",
     },
     buttonLabel: {
       fontSize: 16,
       fontWeight: "600",
-      color: "contrastText",
+      color: "primaryForeground",
       letterSpacing: 0.5,
     },
   },
@@ -101,18 +125,34 @@ export const darkTheme: Theme = {
   ...theme,
   colors: {
     ...theme.colors,
-    mainBackground: palette.charcoal,
-    cardPrimaryBackground: palette.deepEspresso,
-    cardSecondaryBackground: palette.mud,
-    mainText: palette.offWhite,
-    secondaryText: palette.sand,
-    contrastText: palette.charcoal,
-    primary: palette.sand,
-    secondary: palette.clay,
-    muted: palette.mud,
-    border: "rgba(173, 139, 115, 0.1)",
+    background: palette.gray950,
+    foreground: palette.gray50,
+    card: palette.gray900,
+    cardForeground: palette.gray50,
+    popover: palette.gray900,
+    popoverForeground: palette.gray50,
+
+    primary: palette.pink,
+    primaryForeground: palette.white,
+
+    secondary: palette.gray800,
+    secondaryForeground: palette.gray50,
+
+    muted: palette.gray800,
+    mutedForeground: palette.gray400,
+
+    accent: palette.gray800,
+    accentForeground: palette.gray50,
+
+    destructive: palette.error,
+    destructiveForeground: palette.white,
+
+    border: palette.gray800,
+    input: palette.gray800,
+    ring: palette.pink,
+
     white: palette.white,
-    black: palette.textBlack,
+    transparent: palette.transparent,
   },
 };
 

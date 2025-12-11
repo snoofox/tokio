@@ -1,9 +1,9 @@
-import { View, Text } from "react-native";
+import { Box, Text } from "@/components/ui/primitives";
 
 export default function Search() {
   return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-      <Text>Search</Text>
-    </View>
+    <Box flex={1} backgroundColor="background" alignItems="center" justifyContent="center">
+      <Text variant="header">Search</Text>
+    </Box>
   );
 }

@@ -15,9 +15,9 @@ export default function TabLayout() {
       tabBar={isDesktop ? () => <Sidebar /> : undefined}
       screenOptions={{
         tabBarActiveTintColor: theme.colors.primary,
-        tabBarInactiveTintColor: theme.colors.secondaryText,
+        tabBarInactiveTintColor: theme.colors.mutedForeground,
         tabBarStyle: {
-          backgroundColor: theme.colors.cardPrimaryBackground,
+          backgroundColor: theme.colors.card,
           borderTopColor: theme.colors.border,
           paddingBottom:
             Platform.OS === "ios" ? theme.spacing.m : theme.spacing.xs,
@@ -38,12 +38,12 @@ export default function TabLayout() {
         tabBarPosition: isDesktop ? "left" : "bottom",
         tabBarItemStyle: isDesktop
           ? {
-              borderRadius: theme.borderRadii.m,
-              marginHorizontal: 0,
-              marginVertical: theme.spacing.xs,
-              paddingHorizontal: theme.spacing.m,
-              height: 44,
-            }
+            borderRadius: theme.borderRadii.m,
+            marginHorizontal: 0,
+            marginVertical: theme.spacing.xs,
+            paddingHorizontal: theme.spacing.m,
+            height: 44,
+          }
           : {},
         tabBarLabelPosition: isDesktop ? "beside-icon" : "below-icon",
         tabBarLabelStyle: {
@@ -52,7 +52,7 @@ export default function TabLayout() {
         },
         tabBarShowLabel: isDesktop,
         tabBarActiveBackgroundColor:
-          Platform.OS === "web" ? theme.colors.muted : undefined,
+          Platform.OS === "web" ? theme.colors.accent : undefined,
         tabBarIconStyle: {
           marginTop: isDesktop ? 0 : theme.spacing.xs,
         },

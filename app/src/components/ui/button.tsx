@@ -61,22 +61,22 @@ export const Button = ({
         return {
           backgroundColor: "transparent",
           borderWidth: 1,
-          borderColor: "primary",
-          textColor: "primary",
+          borderColor: "border",
+          textColor: "foreground",
         };
       case "secondary":
         return {
-          backgroundColor: "muted",
+          backgroundColor: "secondary",
           borderWidth: 0,
           borderColor: "transparent",
-          textColor: "mainText",
+          textColor: "secondaryForeground",
         };
       case "ghost":
         return {
           backgroundColor: "transparent",
           borderWidth: 0,
           borderColor: "transparent",
-          textColor: "primary",
+          textColor: "foreground",
         };
       case "primary":
       default:
@@ -84,7 +84,7 @@ export const Button = ({
           backgroundColor: "primary",
           borderWidth: 0,
           borderColor: "transparent",
-          textColor: "contrastText",
+          textColor: "primaryForeground",
         };
     }
   };

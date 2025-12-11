@@ -49,7 +49,7 @@ export default function Login() {
   };
 
   return (
-    <Box flex={1} backgroundColor="mainBackground">
+    <Box flex={1} backgroundColor="background">
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
@@ -69,7 +69,7 @@ export default function Login() {
               <Text variant="header" marginBottom="s">
                 Welcome back
               </Text>
-              <Text variant="body" color="secondaryText">
+              <Text variant="body" color="mutedForeground">
                 Please enter your details to sign in.
               </Text>
             </Box>
@@ -121,7 +121,7 @@ export default function Login() {
 
               {error && (
                 <Box marginBottom="m">
-                  <Text variant="caption" color="primary" textAlign="center">
+                  <Text variant="caption" color="destructive" textAlign="center">
                     {error}
                   </Text>
                 </Box>
@@ -150,7 +150,7 @@ export default function Login() {
               justifyContent="center"
               alignItems="center"
             >
-              <Text variant="body" color="secondaryText">
+              <Text variant="body" color="mutedForeground">
                 Don't have an account?{" "}
               </Text>
               <Button

@@ -42,7 +42,7 @@ export default function Home() {
   const cols = getCols(width);
 
   return (
-    <Box flex={1} backgroundColor="mainBackground">
+    <Box flex={1} backgroundColor="background">
       <FlashList
         data={imgs}
         numColumns={cols}
@@ -63,7 +63,7 @@ export default function Home() {
             marginHorizontal="s"
           >
             <Text variant="header">Discover</Text>
-            <Text variant="body" color="secondaryText" marginTop="xs">
+            <Text variant="body" color="mutedForeground" marginTop="xs">
               Your style, discovered.
             </Text>
           </Box>
@@ -85,7 +85,7 @@ export default function Home() {
                   right={0}
                   height="20%"
                   opacity={0.1}
-                  backgroundColor="black"
+                  backgroundColor="foreground"
                 />
               </Box>
 
@@ -94,7 +94,7 @@ export default function Home() {
                 <Text variant="body" fontWeight="600" marginBottom="xs">
                   {item.title}
                 </Text>
-                <Text variant="caption" color="secondaryText">
+                <Text variant="caption" color="mutedForeground">
                   by {item.user}
                 </Text>
               </Box>

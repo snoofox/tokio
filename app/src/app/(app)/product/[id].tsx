@@ -7,12 +7,11 @@ import {
     TextInput,
     Alert,
 } from "react-native";
-import { useLocalSearchParams, router } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Ionicons } from "@expo/vector-icons";
 
 import { Box, Text } from "@/components/ui/primitives";
-import { Card } from "@/components/ui/card";
 import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 
@@ -246,117 +245,181 @@ export default function ProductDetails() {
                     </TouchableOpacity>
                 </Box>
 
-                <Box paddingHorizontal="m" paddingBottom="m">
-                    <Card variant="flat" padding="l">
-                        <Text variant="subheader" marginBottom="s">
-                            {product.Title}
+                <Box paddingHorizontal="l" paddingVertical="l">
+                    <Text variant="subheader" marginBottom="s">
+                        {product.Title}
+                    </Text>
+
+                    <Box flexDirection="row" alignItems="center" marginBottom="m">
+                        <Text variant="header" color="primary" marginRight="m">
+                            {product.Price}
                         </Text>
-
-                        <Box flexDirection="row" alignItems="center" marginBottom="m">
-                            <Text variant="header" color="primary" marginRight="m">
-                                {product.Price}
+                        <Box
+                            backgroundColor="secondary"
+                            paddingHorizontal="s"
+                            paddingVertical="xs"
+                            borderRadius="m"
+                        >
+                            <Text variant="caption" textTransform="capitalize">
+                                {product.Category}
                             </Text>
-                            <Box
-                                backgroundColor="secondary"
-                                paddingHorizontal="s"
-                                paddingVertical="xs"
-                                borderRadius="m"
-                            >
-                                <Text variant="caption" textTransform="capitalize">
-                                    {product.Category}
-                                </Text>
-                            </Box>
                         </Box>
+                    </Box>
 
-                        {product.Fabric && (
-                            <Box marginBottom="m">
-                                <Text variant="body" color="mutedForeground">
-                                    Material: {product.Fabric}
-                                </Text>
-                            </Box>
-                        )}
+                    {product.Fabric && (
+                        <Box marginBottom="m">
+                            <Text variant="body" color="mutedForeground">
+                                Material: {product.Fabric}
+                            </Text>
+                        </Box>
+                    )}
 
-                        {product.Details && Object.keys(product.Details).length > 0 && (
-                            <Box marginTop="m">
-                                <Text variant="body" fontWeight="600" marginBottom="s">
-                                    Details
-                                </Text>
-                                {Object.entries(product.Details).map(([key, value]) => (
-                                    <Box key={key} flexDirection="row" marginBottom="xs">
-                                        <Text variant="body" color="mutedForeground" flex={1}>
-                                            {key}:
-                                        </Text>
-                                        <Text variant="body" flex={2}>
-                                            {String(value)}
-                                        </Text>
-                                    </Box>
-                                ))}
-                            </Box>
-                        )}
-                    </Card>
+                    {product.Details && Object.keys(product.Details).length > 0 && (
+                        <Box marginTop="m">
+                            <Text variant="body" fontWeight="600" marginBottom="s">
+                                Details
+                            </Text>
+                            {Object.entries(product.Details).map(([key, value]) => (
+                                <Box key={key} flexDirection="row" marginBottom="xs">
+                                    <Text variant="body" color="mutedForeground" flex={1}>
+                                        {key}:
+                                    </Text>
+                                    <Text variant="body" flex={2}>
+                                        {String(value)}
+                                    </Text>
+                                </Box>
+                            ))}
+                        </Box>
+                    )}
                 </Box>
 
-                <Box paddingHorizontal="m" paddingBottom="xl">
-                    <Card variant="flat" padding="l">
-                        <Text variant="body" fontWeight="600" marginBottom="m">
-                            Comments ({comments.length})
-                        </Text>
+                <Box
+                    height={1}
+                    backgroundColor="border"
+                    marginHorizontal="l"
+                    marginVertical="m"
+                />
 
-                        <Box
-                            flexDirection="row"
-                            alignItems="center"
-                            marginBottom="l"
-                            gap="s"
-                        >
-                            <Box
-                                flex={1}
-                                backgroundColor="muted"
-                                borderRadius="m"
-                                paddingHorizontal="m"
-                                paddingVertical="s"
-                            >
-                                <TextInput
-                                    value={commentText}
-                                    onChangeText={setCommentText}
-                                    placeholder="Add a comment..."
-                                    placeholderTextColor={theme.colors.mutedForeground}
-                                    style={{
-                                        color: theme.colors.foreground,
-                                        fontSize: 16,
-                                    }}
-                                    multiline
-                                />
-                            </Box>
-                            <TouchableOpacity onPress={addComment}>
-                                <Box
-                                    backgroundColor="primary"
-                                    width={40}
-                                    height={40}
-                                    borderRadius="full"
-                                    justifyContent="center"
-                                    alignItems="center"
-                                >
-                                    <Ionicons name="send" size={20} color={theme.colors.white} />
+                <Box paddingHorizontal="l" paddingBottom="l">
+                    <Text variant="body" fontWeight="600" marginBottom="m">
+                        More like this
+                    </Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                        {[1, 2, 3, 4, 5].map((item) => (
+                            <TouchableOpacity key={item} style={{ marginRight: 12 }}>
+                                <Box width={140}>
+                                    <Box
+                                        backgroundColor="muted"
+                                        borderRadius="m"
+                                        overflow="hidden"
+                                        style={{ aspectRatio: 0.75 }}
+                                        marginBottom="s"
+                                    >
+                                        <Image
+                                            source={{ uri: `${IMAGE_CDN}${product.Images?.[0] || ''}` }}
+                                            style={{ width: "100%", height: "100%" }}
+                                            resizeMode="cover"
+                                        />
+                                    </Box>
+                                    <Text variant="caption" numberOfLines={2} marginBottom="xs">
+                                        Similar Product {item}
+                                    </Text>
+                                    <Text variant="caption" color="primary" fontWeight="600">
+                                        $29.99
+                                    </Text>
                                 </Box>
                             </TouchableOpacity>
-                        </Box>
+                        ))}
+                    </ScrollView>
+                </Box>
 
-                        {comments.map((comment) => (
-                            <Box key={comment.id} marginBottom="m">
-                                <Box flexDirection="row" alignItems="center" marginBottom="xs">
-                                    <Text variant="body" fontWeight="600" marginRight="s">
-                                        {comment.user}
-                                    </Text>
-                                    <Text variant="caption" color="mutedForeground">
-                                        {comment.timestamp}
-                                    </Text>
-                                </Box>
-                                <Text variant="body" color="foreground">
-                                    {comment.text}
+                <Box
+                    height={1}
+                    backgroundColor="border"
+                    marginHorizontal="l"
+                    marginVertical="m"
+                />
+
+                <Box paddingHorizontal="l" paddingBottom="xl">
+                    <Text variant="body" fontWeight="600" marginBottom="m">
+                        Comments {comments.length}
+                    </Text>
+
+                    <Box
+                        flexDirection="row"
+                        alignItems="center"
+                        marginBottom="l"
+                        gap="s"
+                    >
+                        <Box
+                            flex={1}
+                            backgroundColor="muted"
+                            borderRadius="m"
+                            paddingHorizontal="m"
+                            paddingVertical="s"
+                        >
+                            <TextInput
+                                value={commentText}
+                                onChangeText={setCommentText}
+                                placeholder="Add a comment..."
+                                placeholderTextColor={theme.colors.mutedForeground}
+                                style={{
+                                    color: theme.colors.foreground,
+                                    fontSize: 16,
+                                }}
+                                multiline
+                            />
+                        </Box>
+                        <TouchableOpacity onPress={addComment}>
+                            <Box
+                                backgroundColor="primary"
+                                width={40}
+                                height={40}
+                                borderRadius="full"
+                                justifyContent="center"
+                                alignItems="center"
+                            >
+                                <Ionicons name="send" size={20} color={theme.colors.white} />
+                            </Box>
+                        </TouchableOpacity>
+                    </Box>
+
+                    {comments.slice(0, 2).map((comment) => (
+                        <Box key={comment.id} marginBottom="m">
+                            <Box flexDirection="row" alignItems="center" marginBottom="xs">
+                                <Text variant="body" fontWeight="600" marginRight="s">
+                                    {comment.user}
+                                </Text>
+                                <Text variant="caption" color="mutedForeground">
+                                    {comment.timestamp}
                                 </Text>
                             </Box>
-                        ))}
-                    </Card>
+                            <Text variant="body" color="foreground">
+                                {comment.text}
+                            </Text>
+                        </Box>
+                    ))}
+
+                    {comments.length > 2 && (
+                        <TouchableOpacity>
+                            <Box
+                                flexDirection="row"
+                                alignItems="center"
+                                paddingVertical="s"
+                                marginTop="s"
+                            >
+                                <Ionicons
+                                    name="chevron-down"
+                                    size={16}
+                                    color={theme.colors.primary}
+                                    style={{ marginRight: 8 }}
+                                />
+                                <Text variant="body" color="primary">
+                                    Show {comments.length - 2} more comments
+                                </Text>
+                            </Box>
+                        </TouchableOpacity>
+                    )}
                 </Box>
             </ScrollView>
         </Box>

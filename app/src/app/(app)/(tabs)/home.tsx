@@ -1,7 +1,8 @@
 import React, { useCallback } from "react";
-import { useWindowDimensions, Image, ActivityIndicator } from "react-native";
+import { useWindowDimensions, Image, ActivityIndicator, TouchableOpacity } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
+import { router } from "expo-router";
 import useSWRInfinite from "swr/infinite";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -77,59 +78,70 @@ export default function Home() {
         onEndReachedThreshold={0.5}
         renderItem={({ item }) => (
           <Box padding="s">
-            <Card variant="flat" padding="none" overflow="hidden">
-              <Box
-                width="100%"
-                backgroundColor="muted"
-                position="relative"
-                style={{ aspectRatio: 0.75 }}
-              >
-                {item.Images?.length > 0 && (
-                  <Image
-                    source={{
-                      uri: `${IMAGE_CDN}${item.Images[0]}`,
-                    }}
-                    style={{ width: "100%", height: "100%" }}
-                    resizeMode="cover"
-                  />
-                )}
-
+            <TouchableOpacity
+              onPress={() => router.push({
+                pathname: `/product/[id]`,
+                params: {
+                  id: item.ID.toString(),
+                  product: JSON.stringify(item)
+                }
+              })}
+              activeOpacity={0.8}
+            >
+              <Card variant="flat" padding="none" overflow="hidden">
                 <Box
-                  position="absolute"
-                  bottom={8}
-                  right={8}
-                  backgroundColor="background"
-                  paddingHorizontal="s"
-                  paddingVertical="xs"
-                  borderRadius="m"
-                  opacity={0.9}
+                  width="100%"
+                  backgroundColor="muted"
+                  position="relative"
+                  style={{ aspectRatio: 0.75 }}
                 >
-                  <Text variant="caption" fontWeight="bold">
-                    {item.Price}
+                  {item.Images?.length > 0 && (
+                    <Image
+                      source={{
+                        uri: `${IMAGE_CDN}${item.Images[0]}`,
+                      }}
+                      style={{ width: "100%", height: "100%" }}
+                      resizeMode="cover"
+                    />
+                  )}
+
+                  <Box
+                    position="absolute"
+                    bottom={8}
+                    right={8}
+                    backgroundColor="background"
+                    paddingHorizontal="s"
+                    paddingVertical="xs"
+                    borderRadius="m"
+                    opacity={0.9}
+                  >
+                    <Text variant="caption" fontWeight="bold">
+                      {item.Price}
+                    </Text>
+                  </Box>
+                </Box>
+
+                {/* Basic Info */}
+                <Box padding="m">
+                  <Text
+                    variant="body"
+                    fontWeight="600"
+                    marginBottom="xs"
+                    numberOfLines={2}
+                  >
+                    {item.Title}
+                  </Text>
+
+                  <Text
+                    variant="caption"
+                    color="mutedForeground"
+                    textTransform="capitalize"
+                  >
+                    {item.Category} {item.Fabric ? `• ${item.Fabric}` : ""}
                   </Text>
                 </Box>
-              </Box>
-
-              {/* Basic Info */}
-              <Box padding="m">
-                <Text
-                  variant="body"
-                  fontWeight="600"
-                  marginBottom="xs"
-                  numberOfLines={2}
-                >
-                  {item.Title}
-                </Text>
-
-                <Text
-                  variant="caption"
-                  color="mutedForeground"
-                  textTransform="capitalize"
-                >
-                  {item.Category} {item.Fabric ? `• ${item.Fabric}` : ""}
-                </Text>
-              </Box>
-            </Card>
+              </Card>
+            </TouchableOpacity>
           </Box>
         )}
       />

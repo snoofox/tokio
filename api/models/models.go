@@ -1,6 +1,10 @@
 package models
 
-import "gorm.io/gorm"
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
 
 type User struct {
 	gorm.Model
@@ -19,4 +23,22 @@ type Event struct {
 	User      User   `gorm:"foreignKey:UserID"`
 	ProductID uint   `gorm:"not null;index"`
 	Action    string `gorm:"not null;index:idx_user_action"`
+}
+
+type Product struct {
+	gorm.Model
+	URL   string `gorm:"uniqueIndex;not null"`
+	Title string `gorm:"not null"`
+	Price string `gorm:"not null"`
+
+	Color    string `gorm:"index"`
+	Fabric   string `gorm:"index"`
+	Fit      string `gorm:"index"`
+	Category string `gorm:"index"`
+
+	Details JSONB `gorm:"type:text"`
+	Offers  JSONB `gorm:"type:text"`
+	Images  JSONB `gorm:"type:text"`
+
+	FetchAt time.Time `gorm:"not null"`
 }

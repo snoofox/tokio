@@ -9,6 +9,7 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
+	"github.com/qdrant/go-client/qdrant"
 )
 
 func main() {
@@ -19,14 +20,14 @@ func main() {
 
 	r := gin.Default()
 	database := db.GetDB()
-	// client, err := qdrant.NewClient(&qdrant.Config{
-	// 	Host: "localhost",
-	// 	Port: 6334,
-	// })
-	// if err != nil {
-	// 	panic(err)
-	// }
-	//
+	client, err := qdrant.NewClient(&qdrant.Config{
+		Host: "localhost",
+		Port: 6334,
+	})
+	if err != nil {
+		panic(err)
+	}
+
 	r.Use(cors.Default())
 	r.Use(func(c *gin.Context) {
 		c.Set("db", database)
@@ -45,7 +46,7 @@ func main() {
 		protected.GET("/", routes.Ping)
 
 		protected.GET("/feed", func(c *gin.Context) {
-			// c.Set("vector", client)
+			c.Set("vector", client)
 			routes.Feed(c)
 		})
 	}

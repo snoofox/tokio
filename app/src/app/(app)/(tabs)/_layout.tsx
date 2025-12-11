@@ -2,6 +2,7 @@ import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useWindowDimensions, Platform } from "react-native";
 import { useTheme } from "@shopify/restyle";
+import { Sidebar } from "@/components/sidebar";
 import { Theme } from "@/theme";
 
 export default function TabLayout() {
@@ -11,6 +12,7 @@ export default function TabLayout() {
 
   return (
     <Tabs
+      tabBar={isDesktop ? () => <Sidebar /> : undefined}
       screenOptions={{
         tabBarActiveTintColor: theme.colors.primary,
         tabBarInactiveTintColor: theme.colors.secondaryText,

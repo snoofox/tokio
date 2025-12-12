@@ -9,7 +9,7 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/ctx/auth";
-import { useTheme as useCustomTheme } from "@/hooks/useTheme";
+import { useTheme as useCustomTheme } from "@/ctx/theme";
 
 type MenuItemProps = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -95,7 +95,7 @@ const StatItem = ({ label, value }: { label: string; value: string }) => (
 export default function ProfileScreen() {
   const { handleLogout } = useAuth();
   const theme = useTheme<Theme>();
-  const [currentTheme, toggleTheme] = useCustomTheme();
+  const { theme: currentTheme, toggle: toggleTheme } = useCustomTheme();
 
   return (
     <Box flex={1} backgroundColor="background">

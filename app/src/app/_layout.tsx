@@ -15,14 +15,13 @@ import {
   Poppins_800ExtraBold,
   Poppins_900Black,
 } from "@expo-google-fonts/poppins";
-import { ThemeProvider } from "@shopify/restyle";
+import { ThemeProvider as RestyleThemeProvider } from "@shopify/restyle";
 import lightTheme, { darkTheme } from "@/theme";
-import { useTheme } from "@/hooks/useTheme";
+import { ThemeProvider, useTheme } from "@/ctx/theme";
 import { SWRConfig } from "swr";
 import { ReactNode } from "react";
 
 export default function Layout() {
-  const [theme] = useTheme()
   const [fontsLoaded] = useFonts({
     Poppins_100Thin,
     Poppins_200ExtraLight,
@@ -40,14 +39,24 @@ export default function Layout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <ThemeProvider theme={theme === "dark" ? darkTheme : lightTheme}>
-          <SplashScreenController fontsLoaded={fontsLoaded} />
-          <RootSWR>
-            <RootNavigator />
-          </RootSWR>
+        <ThemeProvider>
+          <ThemedApp fontsLoaded={fontsLoaded} />
         </ThemeProvider>
       </AuthProvider>
     </SafeAreaProvider>
+  );
+}
+
+function ThemedApp({ fontsLoaded }: { fontsLoaded: boolean }) {
+  const { theme } = useTheme();
+
+  return (
+    <RestyleThemeProvider theme={theme === "dark" ? darkTheme : lightTheme}>
+      <SplashScreenController fontsLoaded={fontsLoaded} />
+      <RootSWR>
+        <RootNavigator />
+      </RootSWR>
+    </RestyleThemeProvider>
   );
 }
 

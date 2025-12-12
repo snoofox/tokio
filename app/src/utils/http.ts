@@ -1,7 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { jwtDecode } from 'jwt-decode';
-import { router } from 'expo-router';
 import { BASE_URL } from './cfg';
 import { TokenPair, JwtPayload } from '@/types/auth';
 
@@ -38,9 +37,7 @@ const saveTokens = async (tokens: TokenPair): Promise<void> => {
     await AsyncStorage.setItem('token', JSON.stringify(tokens));
 };
 
-const clearTokens = async (): Promise<void> => {
-    await AsyncStorage.removeItem('token');
-};
+
 
 const isTokenExpired = (token: string, bufferSeconds = 10): boolean => {
     try {
@@ -52,6 +49,16 @@ const isTokenExpired = (token: string, bufferSeconds = 10): boolean => {
     }
 };
 
+interface LogoutEmitter {
+    emit(): void;
+}
+
+let logoutEmitter: LogoutEmitter | null = null;
+
+export const setLogoutEmitter = (emitter: LogoutEmitter) => {
+    logoutEmitter = emitter;
+};
+
 const refreshTokens = async (): Promise<string | null> => {
     const tokens = await getStoredTokens();
     if (!tokens) {
@@ -59,8 +66,7 @@ const refreshTokens = async (): Promise<string | null> => {
     }
 
     if (isTokenExpired(tokens.refresh, 0)) {
-        await clearTokens();
-        router.replace('/login');
+        logoutEmitter?.emit();
         return null;
     }
 
@@ -72,8 +78,7 @@ const refreshTokens = async (): Promise<string | null> => {
         await saveTokens(newTokens);
         return newTokens.access;
     } catch {
-        await clearTokens();
-        router.replace('/login');
+        logoutEmitter?.emit();
         return null;
     }
 };

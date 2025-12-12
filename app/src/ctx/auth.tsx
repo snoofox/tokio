@@ -10,7 +10,26 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { User, AuthResult, TokenPair } from "@/types/auth";
 import { jwtDecode } from "jwt-decode";
 import { router } from "expo-router";
-import http from "@/utils/http";
+import http, { setLogoutEmitter } from "@/utils/http";
+
+export class LogoutEventEmitter {
+  private listeners: (() => void)[] = [];
+
+  subscribe(listener: () => void) {
+    this.listeners.push(listener);
+    return () => {
+      this.listeners = this.listeners.filter(l => l !== listener);
+    };
+  }
+
+  emit() {
+    this.listeners.forEach(listener => listener());
+  }
+}
+
+export const logoutEmitter = new LogoutEventEmitter();
+
+setLogoutEmitter(logoutEmitter);
 
 export interface LoginParams {
   email: string;
@@ -65,7 +84,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
       }
     };
     getUser();
-  }, []);
+
+    const unsubscribe = logoutEmitter.subscribe(() => {
+      handleLogout();
+    });
+
+    return unsubscribe;
+  }, [handleLogout]);
 
   const login = async ({
     email,

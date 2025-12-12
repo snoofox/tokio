@@ -17,7 +17,13 @@ export default function AppLayout() {
           headerShown: true,
           headerTitle: "",
           headerLeft: () => (
-            <TouchableOpacity onPress={() => router.back()}>
+            <TouchableOpacity onPress={() => {
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace("/home");
+              }
+            }}>
               <Ionicons
                 name="arrow-back"
                 size={24}

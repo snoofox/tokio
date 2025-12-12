@@ -24,13 +24,20 @@ export default function Home() {
   const { width } = useWindowDimensions();
   const cols = getCols(width);
 
-  const getKey = (pageIndex: number, previousPageData: FeedResponse) => {
+  const getKey = (pageIndex: number, previousPageData: FeedResponse | null) => {
     if (previousPageData && !previousPageData.next) return null;
-    return `${BASE_URL}/feed?page=${pageIndex + 1}`;
+    return `/feed?page=${pageIndex + 1}`;
   };
 
-  const { data, size, setSize, isLoading, isValidating } =
-    useSWRInfinite<FeedResponse>(getKey);
+  const { data, size, setSize, isLoading, isValidating } = useSWRInfinite<FeedResponse>(
+    getKey,
+    {
+      revalidateFirstPage: false,
+      revalidateAll: false,
+      persistSize: true,
+      parallel: false,
+    }
+  );
 
   const products = data ? data.flatMap((page) => page.products) : [];
   const isEmpty = data?.[0]?.products?.length === 0;

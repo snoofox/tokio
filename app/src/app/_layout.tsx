@@ -3,6 +3,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { AuthProvider, useAuth } from "@/ctx/auth";
 import SplashScreenController from "./splash";
+import http from "@/utils/http";
 import {
   Poppins_100Thin,
   Poppins_200ExtraLight,
@@ -51,23 +52,12 @@ export default function Layout() {
 }
 
 function RootSWR({ children }: { children: ReactNode }) {
-  const { getAccess } = useAuth();
   return (
     <SWRConfig
       value={{
-        fetcher: async (resource: string) => {
-          const access = await getAccess();
-          return fetch(resource, {
-            headers: { Authorization: `Bearer ${access}` },
-          }).then(async (res) => {
-            if (!res.ok) {
-              const errBody = await res.json();
-              throw new Error(
-                errBody.message ?? errBody.error ?? JSON.stringify(errBody),
-              );
-            }
-            return res.json();
-          });
+        fetcher: async (url: string) => {
+          const response = await http.get(url);
+          return response.data;
         },
       }}
     >

@@ -8,8 +8,10 @@ import (
 )
 
 var (
-	secret = []byte(os.Getenv("JWT_SECRET"))
-	issuer = "tokio"
+	secret      = []byte(os.Getenv("JWT_SECRET"))
+	issuer      = "tokio"
+	access_exp  = 60 * time.Minute
+	refresh_exp = 90 * 24 * time.Hour
 )
 
 type Claims struct {
@@ -22,7 +24,7 @@ func GetJwt(uid string) (access, refresh string, err error) {
 	acc := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
 		UserID: uid,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(now.Add(1 * time.Hour)),
+			ExpiresAt: jwt.NewNumericDate(now.Add(access_exp)),
 			IssuedAt:  jwt.NewNumericDate(now),
 			Issuer:    issuer,
 		},
@@ -30,7 +32,7 @@ func GetJwt(uid string) (access, refresh string, err error) {
 	ref := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
 		UserID: uid,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(now.Add(90 * 24 * time.Hour)), // 90 days
+			ExpiresAt: jwt.NewNumericDate(now.Add(refresh_exp)), // 90 days
 			IssuedAt:  jwt.NewNumericDate(now),
 			Issuer:    issuer,
 		},
@@ -55,4 +57,17 @@ func ParseJwt(tok string) (*Claims, error) {
 		return nil, err
 	}
 	return claims, nil
+}
+
+func GetAccessToken(uid string) (string, error) {
+	now := time.Now()
+	acc := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
+		UserID: uid,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(now.Add(access_exp)),
+			IssuedAt:  jwt.NewNumericDate(now),
+			Issuer:    issuer,
+		},
+	})
+	return acc.SignedString(secret)
 }

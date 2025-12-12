@@ -82,3 +82,24 @@ func Register(c *gin.Context) {
 	}
 	c.JSON(201, gin.H{"access": access, "refresh": refresh})
 }
+
+func Refresh(c *gin.Context) {
+	var in struct {
+		Refresh string `json:"refresh" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
+		return
+	}
+	claims, err := util.ParseJwt(in.Refresh)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
+		return
+	}
+	access, err := util.GetAccessToken(claims.UserID)
+	if err != nil {
+		c.JSON(500, gin.H{"error": "token failed"})
+		return
+	}
+	c.JSON(200, gin.H{"access": access})
+}

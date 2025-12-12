@@ -51,13 +51,14 @@ export default function Layout() {
 }
 
 function RootSWR({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { getAccess } = useAuth();
   return (
     <SWRConfig
       value={{
-        fetcher: (resource: string) =>
-          fetch(resource, {
-            headers: { Authorization: `Bearer ${user?.access}` },
+        fetcher: async (resource: string) => {
+          const access = await getAccess();
+          return fetch(resource, {
+            headers: { Authorization: `Bearer ${access}` },
           }).then(async (res) => {
             if (!res.ok) {
               const errBody = await res.json();
@@ -66,7 +67,8 @@ function RootSWR({ children }: { children: ReactNode }) {
               );
             }
             return res.json();
-          }),
+          });
+        },
       }}
     >
       {children}

@@ -44,6 +44,7 @@ func main() {
 	{
 		auth.POST("/login", routes.Login)
 		auth.POST("/register", routes.Register)
+		auth.POST("/refresh", routes.Refresh)
 	}
 
 	protected := r.Group("/")

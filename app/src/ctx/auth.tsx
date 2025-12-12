@@ -8,6 +8,7 @@ import React, {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { jwtDecode } from "jwt-decode";
 import { BASE_URL } from "@/utils/cfg";
+import { router } from "expo-router";
 
 export interface User {
   id: number;
@@ -39,6 +40,7 @@ interface AuthContextType {
     | { ok: true; data: { access: string; refresh: string } }
     | { ok: false; error: string }
   >;
+  handleLogout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -122,8 +124,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
+  const handleLogout = async () => {
+    try {
+      setUser(null);
+      await AsyncStorage.removeItem("token");
+      router.replace("/login");
+    } catch (error) {
+      console.log("LOGOUT ERROR:", error);
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, login, register }}>
+    <AuthContext.Provider value={{ user, login, register, handleLogout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -3,13 +3,12 @@ import { ScrollView, Switch, TouchableOpacity } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { Ionicons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { router } from "expo-router";
 import { Theme } from "@/theme";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { useAuth } from "@/ctx/auth";
 
 type MenuItemProps = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -87,16 +86,8 @@ const StatItem = ({ label, value }: { label: string; value: string }) => (
 );
 
 export default function ProfileScreen() {
+  const { handleLogout } = useAuth();
   const theme = useTheme<Theme>();
-
-  const handleLogout = async () => {
-    try {
-      await AsyncStorage.removeItem("token");
-      router.replace("/login");
-    } catch (error) {
-      console.log("LOGOUT ERROR:", error);
-    }
-  };
 
   return (
     <Box flex={1} backgroundColor="background">

@@ -59,6 +59,9 @@ function RootSWR({ children }: { children: ReactNode }) {
           const response = await http.get(url);
           return response.data;
         },
+        revalidateOnFocus: false,
+        revalidateOnReconnect: false,
+        refreshInterval: 0,
       }}
     >
       {children}

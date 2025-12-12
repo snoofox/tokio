@@ -19,10 +19,10 @@ type User struct {
 
 type Event struct {
 	gorm.Model
-	UserID    uint   `gorm:"not null;index:idx_user_action"`
+	UserID    uint   `gorm:"not null;index:idx_user_product"`
 	User      User   `gorm:"foreignKey:UserID"`
-	ProductID uint   `gorm:"not null;index"`
-	Action    string `gorm:"not null;index:idx_user_action"`
+	ProductID uint   `gorm:"not null;index:idx_user_product"`
+	Action    string `gorm:"not null"`
 }
 
 type Product struct {

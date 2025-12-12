@@ -95,10 +95,10 @@ export default function Home() {
                   position="relative"
                   style={{ aspectRatio: 0.75 }}
                 >
-                  {item.Images?.length > 0 && (
+                  {item.Image && (
                     <Image
                       source={{
-                        uri: `${IMAGE_CDN}${item.Images[0]}`,
+                        uri: `${IMAGE_CDN}${item.Image}`,
                       }}
                       style={{ width: "100%", height: "100%" }}
                       resizeMode="cover"

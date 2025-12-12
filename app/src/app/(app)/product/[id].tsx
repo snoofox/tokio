@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
     ScrollView,
     Image,
@@ -10,34 +10,23 @@ import {
 import { useLocalSearchParams } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Ionicons } from "@expo/vector-icons";
+import useSWR from "swr";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
-
-interface Product {
-    ID: number;
-    Title: string;
-    Price: string;
-    Category: string;
-    Fabric?: string;
-    Images: string[];
-    Details?: Record<string, any>;
-}
-
-interface Comment {
-    id: number;
-    user: string;
-    text: string;
-    timestamp: string;
-}
+import http from "@/utils/http";
+import { ProductDetailsResponse, ProductComment } from "@/types/api";
 
 const { width: screenWidth } = Dimensions.get("window");
 
 export default function ProductDetails() {
-    const params = useLocalSearchParams<{ id: string; product: string }>();
+    const params = useLocalSearchParams<{ id: string }>();
     const theme = useTheme<Theme>();
-    const product: Product = JSON.parse(params.product || "{}");
+
+    const { data, mutate: mutateProduct } = useSWR<ProductDetailsResponse>(
+        params.id ? `/product/${params.id}` : null
+    );
 
     const [actions, setActions] = useState({
         liked: false,
@@ -46,7 +35,7 @@ export default function ProductDetails() {
     });
     const [imgIndex, setImgIndex] = useState(0);
     const [commentText, setCommentText] = useState("");
-    const [comments, setComments] = useState<Comment[]>([
+    const [comments, setComments] = useState<ProductComment[]>([
         {
             id: 1,
             user: "Sarah M.",
@@ -61,19 +50,49 @@ export default function ProductDetails() {
         },
     ]);
 
+    useEffect(() => {
+        if (data?.user_action) {
+            setActions({
+                liked: data.user_action === 'like',
+                disliked: data.user_action === 'dislike',
+                saved: false,
+            });
+        }
+    }, [data?.user_action]);
+
+    if (!data) return null;
+    const product = data.product;
+
     const handleImageScroll = (event: any) => {
         const contentOffset = event.nativeEvent.contentOffset.x;
         const index = Math.round(contentOffset / screenWidth);
         setImgIndex(index);
     };
 
-    const handleAction = (type: 'liked' | 'disliked' | 'saved') => {
-        setActions(prev => ({
-            ...prev,
-            [type]: !prev[type],
-            ...(type === 'liked' && prev.disliked ? { disliked: false } : {}),
-            ...(type === 'disliked' && prev.liked ? { liked: false } : {}),
-        }));
+    const handleAction = async (type: 'liked' | 'disliked' | 'saved') => {
+        const newState = {
+            ...actions,
+            [type]: !actions[type],
+            ...(type === 'liked' && actions.disliked ? { disliked: false } : {}),
+            ...(type === 'disliked' && actions.liked ? { liked: false } : {}),
+        };
+
+        setActions(newState);
+
+        if (type === 'liked' || type === 'disliked') {
+            try {
+                const action = type === 'liked' ? 'like' : 'dislike';
+                await http.post('/event', {
+                    product_id: product.ID,
+                    action: action
+                });
+
+                mutateProduct();
+            } catch (error) {
+                console.error('Failed to record event:', error);
+                setActions(actions);
+            }
+        }
     };
 
     const handleShare = () => {
@@ -82,7 +101,7 @@ export default function ProductDetails() {
 
     const addComment = () => {
         if (commentText.trim()) {
-            const newComment: Comment = {
+            const newComment: ProductComment = {
                 id: comments.length + 1,
                 user: "You",
                 text: commentText.trim(),

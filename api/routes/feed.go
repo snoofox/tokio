@@ -10,6 +10,106 @@ import (
 	"gorm.io/gorm"
 )
 
+type EventRequest struct {
+	ProductID uint   `json:"product_id" binding:"required"`
+	Action    string `json:"action" binding:"required"`
+}
+
+func Event(c *gin.Context) {
+	var req EventRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid request"})
+		return
+	}
+
+	d, ok := c.Get("db")
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
+		return
+	}
+	db := d.(*gorm.DB)
+
+	uidStr, ok := c.Get("uid")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
+		return
+	}
+
+	uid, err := strconv.ParseUint(uidStr.(string), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid user id"})
+		return
+	}
+
+	var p models.Product
+	if err := db.First(&p, req.ProductID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
+		return
+	}
+
+	var e models.Event
+	result := db.Where("user_id = ? AND product_id = ?", uid, req.ProductID).First(&e)
+
+	switch result.Error {
+	case gorm.ErrRecordNotFound:
+		e = models.Event{
+			UserID:    uint(uid),
+			ProductID: req.ProductID,
+			Action:    req.Action,
+		}
+		if err := db.Create(&e).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to create"})
+			return
+		}
+	case nil:
+		if err := db.Model(&e).Update("action", req.Action).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to update"})
+			return
+		}
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "database error"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "recorded"})
+}
+
+func ProductDetails(c *gin.Context) {
+	d, ok := c.Get("db")
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
+		return
+	}
+	db := d.(*gorm.DB)
+
+	productID := c.Param("id")
+	pid, err := strconv.ParseUint(productID, 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid product id"})
+		return
+	}
+
+	var p models.Product
+	if err := db.First(&p, pid).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
+		return
+	}
+
+	uidStr, _ := c.Get("uid")
+	uid, _ := strconv.ParseUint(uidStr.(string), 10, 32)
+
+	var e models.Event
+	userAction := ""
+	if err := db.Where("user_id = ? AND product_id = ?", uid, pid).First(&e).Error; err == nil {
+		userAction = e.Action
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"product":     p,
+		"user_action": userAction,
+	})
+}
+
 func Feed(c *gin.Context) {
 	v, ok := c.Get("vector")
 	if !ok {
@@ -53,8 +153,22 @@ func Feed(c *gin.Context) {
 			ids = append(ids, uint(n))
 		}
 	}
-	var products []models.Product
-	if err := db.Where("id IN ?", ids).Find(&products).Error; err != nil {
+	type FeedProduct struct {
+		ID       uint   `json:"ID"`
+		Title    string `json:"Title"`
+		Price    string `json:"Price"`
+		Category string `json:"Category"`
+		Fabric   string `json:"Fabric"`
+		Image    string `json:"Image"`
+	}
+
+	var products []FeedProduct
+	if err := db.Raw(`
+		SELECT id, title, price, category, fabric, 
+		       json_extract(images, '$[0]') as image
+		FROM products 
+		WHERE id IN ?
+	`, ids).Find(&products).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "db query failed", "error": err.Error()})
 		return
 	}

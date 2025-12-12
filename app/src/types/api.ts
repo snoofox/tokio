@@ -1,10 +1,11 @@
-interface Product {
+export interface Product {
   ID: number;
   Title: string;
   Price: string;
   Category: string;
   Fabric?: string;
-  Images: string[];
+  Image?: string;
+  Images?: string[];
 
   Details?: Record<string, any>;
   Offers?: any[];
@@ -17,4 +18,16 @@ export interface FeedResponse {
   next: boolean;
   page: number;
   products: Product[];
+}
+
+export interface ProductComment {
+  id: number;
+  user: string;
+  text: string;
+  timestamp: string;
+}
+
+export interface ProductDetailsResponse {
+  product: Product;
+  user_action: string;
 }

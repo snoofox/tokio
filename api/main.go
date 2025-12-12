@@ -56,6 +56,9 @@ func main() {
 			c.Set("vector", client)
 			routes.Feed(c)
 		})
+
+		protected.POST("/event", routes.Event)
+		protected.GET("/product/:id", routes.ProductDetails)
 	}
 
 	r.Run(":8787")

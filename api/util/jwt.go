@@ -22,7 +22,7 @@ func GetJwt(uid string) (access, refresh string, err error) {
 	acc := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
 		UserID: uid,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(now.Add(15 * time.Minute)),
+			ExpiresAt: jwt.NewNumericDate(now.Add(1 * time.Hour)),
 			IssuedAt:  jwt.NewNumericDate(now),
 			Issuer:    issuer,
 		},
@@ -30,7 +30,7 @@ func GetJwt(uid string) (access, refresh string, err error) {
 	ref := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
 		UserID: uid,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(now.Add(120 * time.Minute)),
+			ExpiresAt: jwt.NewNumericDate(now.Add(90 * 24 * time.Hour)), // 90 days
 			IssuedAt:  jwt.NewNumericDate(now),
 			Issuer:    issuer,
 		},

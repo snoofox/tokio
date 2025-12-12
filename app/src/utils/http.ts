@@ -52,25 +52,30 @@ const isTokenExpired = (token: string, bufferSeconds = 10): boolean => {
     }
 };
 
-const refreshTokens = async (): Promise<string> => {
+const refreshTokens = async (): Promise<string | null> => {
     const tokens = await getStoredTokens();
     if (!tokens) {
-        throw new Error('No refresh token available');
+        return null;
     }
 
     if (isTokenExpired(tokens.refresh, 0)) {
         await clearTokens();
         router.replace('/login');
-        throw new Error('Refresh token expired');
+        return null;
     }
 
-    const response = await axios.post(`${BASE_URL}/auth/refresh`, {
-        refresh: tokens.refresh,
-    });
-
-    const newTokens: TokenPair = response.data;
-    await saveTokens(newTokens);
-    return newTokens.access;
+    try {
+        const response = await axios.post(`${BASE_URL}/auth/refresh`, {
+            refresh: tokens.refresh,
+        });
+        const newTokens: TokenPair = response.data;
+        await saveTokens(newTokens);
+        return newTokens.access;
+    } catch {
+        await clearTokens();
+        router.replace('/login');
+        return null;
+    }
 };
 
 http.interceptors.request.use(
@@ -104,18 +109,16 @@ http.interceptors.response.use(
             originalRequest._retry = true;
             isRefreshing = true;
 
-            try {
-                const newAccessToken = await refreshTokens();
+            const newAccessToken = await refreshTokens();
+            isRefreshing = false;
+
+            if (newAccessToken) {
                 processQueue(null, newAccessToken);
                 originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
                 return http(originalRequest);
-            } catch (refreshError) {
-                processQueue(refreshError, null);
-                await clearTokens();
-                router.replace('/login');
-                return Promise.reject(refreshError);
-            } finally {
-                isRefreshing = false;
+            } else {
+                processQueue(error, null);
+                return Promise.reject(error);
             }
         }
 

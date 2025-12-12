@@ -17,6 +17,7 @@ import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 import http from "@/utils/http";
 import { ProductDetailsResponse, ProductComment } from "@/types/api";
+import ProductSkeleton from "@/components/skeletons/product_skeleton";
 
 const { width: screenWidth } = Dimensions.get("window");
 
@@ -60,7 +61,7 @@ export default function ProductDetails() {
         }
     }, [data?.user_action]);
 
-    if (!data) return null;
+    if (!data) return <ProductSkeleton />;
     const product = data.product;
 
     const handleImageScroll = (event: any) => {

@@ -8,8 +8,9 @@ import useSWRInfinite from "swr/infinite";
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
 import { Theme } from "@/theme";
-import { BASE_URL, IMAGE_CDN } from "@/utils/cfg";
+import { IMAGE_CDN } from "@/utils/cfg";
 import { FeedResponse } from "@/types/api";
+import HomeSkeleton from "@/components/skeletons/home_skeleton";
 
 function getCols(w: number): number {
   if (w >= 1600) return 6;
@@ -48,6 +49,10 @@ export default function Home() {
       setSize(size + 1);
     }
   }, [isLoading, isValidating, isEndReached, size, setSize]);
+
+  if (isLoading && !data) {
+    return <HomeSkeleton />;
+  }
 
   return (
     <Box flex={1} backgroundColor="background">

@@ -9,12 +9,15 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/ctx/auth";
+import { useTheme as useCustomTheme } from "@/hooks/useTheme";
 
 type MenuItemProps = {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   isDestructive?: boolean;
   hasSwitch?: boolean;
+  switchValue?: boolean;
+  onSwitchChange?: (value: boolean) => void;
   onPress?: () => void;
   hideArrow?: boolean;
 };
@@ -24,6 +27,9 @@ const MenuItem = ({
   label,
   isDestructive,
   hasSwitch,
+  switchValue,
+  onSwitchChange,
+  onPress,
   hideArrow,
 }: MenuItemProps) => {
   const theme = useTheme<Theme>();
@@ -33,7 +39,7 @@ const MenuItem = ({
   const textColor = isDestructive ? "destructive" : "foreground";
 
   return (
-    <TouchableOpacity activeOpacity={0.7}>
+    <TouchableOpacity activeOpacity={0.7} onPress={onPress}>
       <Box
         flexDirection="row"
         alignItems="center"
@@ -60,7 +66,8 @@ const MenuItem = ({
               true: theme.colors.primary,
             }}
             thumbColor={theme.colors.white}
-            value={true}
+            value={switchValue || false}
+            onValueChange={onSwitchChange}
           />
         ) : !hideArrow ? (
           <Ionicons
@@ -88,6 +95,7 @@ const StatItem = ({ label, value }: { label: string; value: string }) => (
 export default function ProfileScreen() {
   const { handleLogout } = useAuth();
   const theme = useTheme<Theme>();
+  const [currentTheme, toggleTheme] = useCustomTheme();
 
   return (
     <Box flex={1} backgroundColor="background">
@@ -234,7 +242,13 @@ export default function ProfileScreen() {
             >
               <MenuItem icon="globe-outline" label="Language" />
               <Separator />
-              <MenuItem icon="moon-outline" label="Dark Mode" hasSwitch />
+              <MenuItem
+                icon="moon-outline"
+                label="Dark Mode"
+                hasSwitch
+                switchValue={currentTheme === "dark"}
+                onSwitchChange={(value) => toggleTheme(value ? "dark" : "light")}
+              />
             </Card>
           </Box>
 

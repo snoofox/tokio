@@ -16,13 +16,13 @@ import {
   Poppins_900Black,
 } from "@expo-google-fonts/poppins";
 import { ThemeProvider } from "@shopify/restyle";
-import { useColorScheme } from "react-native";
-import theme, { darkTheme } from "@/theme";
+import lightTheme, { darkTheme } from "@/theme";
+import { useTheme } from "@/hooks/useTheme";
 import { SWRConfig } from "swr";
 import { ReactNode } from "react";
 
 export default function Layout() {
-  const colorScheme = useColorScheme();
+  const [theme] = useTheme()
   const [fontsLoaded] = useFonts({
     Poppins_100Thin,
     Poppins_200ExtraLight,
@@ -40,7 +40,7 @@ export default function Layout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <ThemeProvider theme={colorScheme === "dark" ? darkTheme : theme}>
+        <ThemeProvider theme={theme === "dark" ? darkTheme : lightTheme}>
           <SplashScreenController fontsLoaded={fontsLoaded} />
           <RootSWR>
             <RootNavigator />

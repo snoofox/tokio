@@ -94,8 +94,7 @@ export default function Home() {
               onPress={() => router.push({
                 pathname: `/product/[id]`,
                 params: {
-                  id: item.ID.toString(),
-                  product: JSON.stringify(item)
+                  id: item.ID.toString()
                 }
               })}
               activeOpacity={0.8}

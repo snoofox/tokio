@@ -110,10 +110,14 @@ func ProductDetails(c *gin.Context) {
 		isBookmarked = true
 	}
 
+	var comments []models.Comment
+	db.Where("product_id = ?", pid).Preload("User").Order("created_at desc").Limit(10).Find(&comments)
+
 	c.JSON(http.StatusOK, gin.H{
 		"product":       p,
 		"user_action":   userAction,
 		"is_bookmarked": isBookmarked,
+		"comments":      comments,
 	})
 }
 
@@ -246,4 +250,109 @@ func ToggleBookmark(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "database error"})
 		return
 	}
+}
+
+type CommentRequest struct {
+	ProductID uint   `json:"product_id" binding:"required"`
+	Text      string `json:"text" binding:"required"`
+}
+
+func AddComment(c *gin.Context) {
+	var req CommentRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid request"})
+		return
+	}
+
+	d, ok := c.Get("db")
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
+		return
+	}
+	db := d.(*gorm.DB)
+
+	uidStr, ok := c.Get("uid")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
+		return
+	}
+
+	uid, err := strconv.ParseUint(uidStr.(string), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid user id"})
+		return
+	}
+
+	var p models.Product
+	if err := db.First(&p, req.ProductID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
+		return
+	}
+
+	comment := models.Comment{
+		UserID:    uint(uid),
+		ProductID: req.ProductID,
+		Text:      req.Text,
+	}
+
+	if err := db.Create(&comment).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to create comment"})
+		return
+	}
+
+	if err := db.Preload("User").First(&comment, comment.ID).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to load comment"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "comment added", "comment": comment})
+}
+
+func GetComments(c *gin.Context) {
+	d, ok := c.Get("db")
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
+		return
+	}
+	db := d.(*gorm.DB)
+
+	productID := c.Param("id")
+	pid, err := strconv.ParseUint(productID, 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid product id"})
+		return
+	}
+
+	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if err != nil || page < 1 {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "page must be a positive integer"})
+		return
+	}
+
+	limit := 10
+	offset := (page - 1) * limit
+
+	var comments []models.Comment
+	var total int64
+
+	db.Model(&models.Comment{}).Where("product_id = ?", pid).Count(&total)
+
+	if err := db.Where("product_id = ?", pid).
+		Preload("User").
+		Order("created_at desc").
+		Limit(limit).
+		Offset(offset).
+		Find(&comments).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to fetch comments"})
+		return
+	}
+
+	hasNext := int64(page*limit) < total
+
+	c.JSON(http.StatusOK, gin.H{
+		"comments": comments,
+		"page":     page,
+		"next":     hasNext,
+		"total":    total,
+	})
 }

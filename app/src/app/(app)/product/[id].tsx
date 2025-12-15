@@ -16,7 +16,7 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 import http from "@/utils/http";
-import { ProductDetailsResponse, ProductComment } from "@/types/api";
+import { ProductDetailsResponse, ProductComment, Comment, CommentsResponse } from "@/types/api";
 import ProductSkeleton from "@/components/skeletons/product_skeleton";
 
 const { width: screenWidth } = Dimensions.get("window");
@@ -36,20 +36,11 @@ export default function ProductDetails() {
     });
     const [imgIndex, setImgIndex] = useState(0);
     const [commentText, setCommentText] = useState("");
-    const [comments, setComments] = useState<ProductComment[]>([
-        {
-            id: 1,
-            user: "Sarah M.",
-            text: "Love this! The quality looks amazing 😍",
-            timestamp: "2h ago",
-        },
-        {
-            id: 2,
-            user: "Mike R.",
-            text: "Perfect for summer! How's the fit?",
-            timestamp: "5h ago",
-        },
-    ]);
+    const [comments, setComments] = useState<Comment[]>([]);
+    const [showAllComments, setShowAllComments] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [commentsPage, setCommentsPage] = useState(1);
+    const [hasMoreComments, setHasMoreComments] = useState(false);
 
     useEffect(() => {
         if (data) {
@@ -58,6 +49,9 @@ export default function ProductDetails() {
                 disliked: data.user_action === 'dislike',
                 saved: data.is_bookmarked,
             });
+            const initialComments = data.comments || [];
+            setComments(initialComments);
+            setHasMoreComments(initialComments.length === 10);
         }
     }, [data]);
 
@@ -104,16 +98,40 @@ export default function ProductDetails() {
         Alert.alert("Share", "Share functionality would be implemented here");
     };
 
-    const addComment = () => {
-        if (commentText.trim()) {
-            const newComment: ProductComment = {
-                id: comments.length + 1,
-                user: "You",
-                text: commentText.trim(),
-                timestamp: "now",
-            };
-            setComments([newComment, ...comments]);
-            setCommentText("");
+    const addComment = async () => {
+        if (!commentText.trim()) return;
+
+        try {
+            const response = await http.post('/comment', {
+                product_id: product.ID,
+                text: commentText.trim()
+            });
+
+            if (response.data.comment) {
+                setComments([response.data.comment, ...comments]);
+                setCommentText("");
+            }
+        } catch (error) {
+            console.error('Failed to add comment:', error);
+        }
+    };
+
+    const loadMoreComments = async () => {
+        if (loadingMore || !hasMoreComments) return;
+
+        setLoadingMore(true);
+        try {
+            const response = await http.get<CommentsResponse>(`/product/${product.ID}/comments?page=${commentsPage + 1}`);
+
+            if (response.data.comments) {
+                setComments([...comments, ...response.data.comments]);
+                setCommentsPage(commentsPage + 1);
+                setHasMoreComments(response.data.next);
+            }
+        } catch (error) {
+            console.error('Failed to load more comments:', error);
+        } finally {
+            setLoadingMore(false);
         }
     };
 
@@ -408,24 +426,24 @@ export default function ProductDetails() {
                         </TouchableOpacity>
                     </Box>
 
-                    {comments.slice(0, 2).map((comment) => (
-                        <Box key={comment.id} marginBottom="m">
+                    {(showAllComments ? comments : comments.slice(0, 2)).map((comment) => (
+                        <Box key={comment.ID} marginBottom="m">
                             <Box flexDirection="row" alignItems="center" marginBottom="xs">
                                 <Text variant="body" fontWeight="600" marginRight="s">
-                                    {comment.user}
+                                    {comment.User.Name}
                                 </Text>
                                 <Text variant="caption" color="mutedForeground">
-                                    {comment.timestamp}
+                                    {new Date(comment.CreatedAt).toLocaleDateString()}
                                 </Text>
                             </Box>
                             <Text variant="body" color="foreground">
-                                {comment.text}
+                                {comment.Text}
                             </Text>
                         </Box>
                     ))}
 
-                    {comments.length > 2 && (
-                        <TouchableOpacity>
+                    {!showAllComments && comments.length > 2 && (
+                        <TouchableOpacity onPress={() => setShowAllComments(true)}>
                             <Box
                                 flexDirection="row"
                                 alignItems="center"
@@ -440,6 +458,27 @@ export default function ProductDetails() {
                                 />
                                 <Text variant="body" color="primary">
                                     Show {comments.length - 2} more comments
+                                </Text>
+                            </Box>
+                        </TouchableOpacity>
+                    )}
+
+                    {showAllComments && hasMoreComments && (
+                        <TouchableOpacity onPress={loadMoreComments} disabled={loadingMore}>
+                            <Box
+                                flexDirection="row"
+                                alignItems="center"
+                                paddingVertical="s"
+                                marginTop="s"
+                            >
+                                <Ionicons
+                                    name="add-circle-outline"
+                                    size={16}
+                                    color={theme.colors.primary}
+                                    style={{ marginRight: 8 }}
+                                />
+                                <Text variant="body" color="primary">
+                                    {loadingMore ? "Loading..." : "Load more comments"}
                                 </Text>
                             </Box>
                         </TouchableOpacity>

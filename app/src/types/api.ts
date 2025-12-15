@@ -20,6 +20,16 @@ export interface FeedResponse {
   products: Product[];
 }
 
+export interface Comment {
+  ID: number;
+  Text: string;
+  CreatedAt: string;
+  User: {
+    ID: number;
+    Name: string;
+  };
+}
+
 export interface ProductComment {
   id: number;
   user: string;
@@ -27,8 +37,16 @@ export interface ProductComment {
   timestamp: string;
 }
 
+export interface CommentsResponse {
+  comments: Comment[];
+  page: number;
+  next: boolean;
+  total: number;
+}
+
 export interface ProductDetailsResponse {
   product: Product;
   user_action: string;
   is_bookmarked: boolean;
+  comments: Comment[];
 }

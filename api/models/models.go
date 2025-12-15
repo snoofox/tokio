@@ -25,6 +25,14 @@ type Event struct {
 	Action    string `gorm:"not null"`
 }
 
+type Bookmark struct {
+	gorm.Model
+	UserID    uint    `gorm:"not null;index:idx_user_bookmark"`
+	User      User    `gorm:"foreignKey:UserID"`
+	ProductID uint    `gorm:"not null;index:idx_user_bookmark"`
+	Product   Product `gorm:"foreignKey:ProductID"`
+}
+
 type Product struct {
 	gorm.Model
 	URL   string `gorm:"uniqueIndex;not null"`

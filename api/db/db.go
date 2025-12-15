@@ -28,6 +28,6 @@ func GetDB() *gorm.DB {
 		panic("failed to connect database")
 	}
 
-	db.AutoMigrate(&models.User{}, &models.Event{})
+	db.AutoMigrate(&models.User{}, &models.Product{}, &models.Event{}, &models.Bookmark{})
 	return db
 }

@@ -59,6 +59,7 @@ func main() {
 
 		protected.POST("/event", routes.Event)
 		protected.GET("/product/:id", routes.ProductDetails)
+		protected.POST("/bookmark", routes.ToggleBookmark)
 	}
 
 	r.Run(":8787")

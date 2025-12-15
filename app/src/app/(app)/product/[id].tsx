@@ -52,14 +52,14 @@ export default function ProductDetails() {
     ]);
 
     useEffect(() => {
-        if (data?.user_action) {
+        if (data) {
             setActions({
                 liked: data.user_action === 'like',
                 disliked: data.user_action === 'dislike',
-                saved: false,
+                saved: data.is_bookmarked,
             });
         }
-    }, [data?.user_action]);
+    }, [data]);
 
     if (!data) return <ProductSkeleton />;
     const product = data.product;
@@ -80,19 +80,23 @@ export default function ProductDetails() {
 
         setActions(newState);
 
-        if (type === 'liked' || type === 'disliked') {
-            try {
+        try {
+            if (type === 'liked' || type === 'disliked') {
                 const action = type === 'liked' ? 'like' : 'dislike';
                 await http.post('/event', {
                     product_id: product.ID,
                     action: action
                 });
-
-                mutateProduct();
-            } catch (error) {
-                console.error('Failed to record event:', error);
-                setActions(actions);
+            } else if (type === 'saved') {
+                await http.post('/bookmark', {
+                    product_id: product.ID
+                });
             }
+
+            mutateProduct();
+        } catch (error) {
+            console.error(`Failed to ${type === 'saved' ? 'bookmark' : 'record event'}:`, error);
+            setActions(actions);
         }
     };
 

@@ -104,9 +104,16 @@ func ProductDetails(c *gin.Context) {
 		userAction = e.Action
 	}
 
+	var b models.Bookmark
+	isBookmarked := false
+	if err := db.Where("user_id = ? AND product_id = ?", uid, pid).First(&b).Error; err == nil {
+		isBookmarked = true
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"product":     p,
-		"user_action": userAction,
+		"product":       p,
+		"user_action":   userAction,
+		"is_bookmarked": isBookmarked,
 	})
 }
 
@@ -177,4 +184,66 @@ func Feed(c *gin.Context) {
 		"products": products,
 		"next":     nextOffset != nil,
 	})
+}
+
+type BookmarkRequest struct {
+	ProductID uint `json:"product_id" binding:"required"`
+}
+
+func ToggleBookmark(c *gin.Context) {
+	var req BookmarkRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid request"})
+		return
+	}
+
+	d, ok := c.Get("db")
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
+		return
+	}
+	db := d.(*gorm.DB)
+
+	uidStr, ok := c.Get("uid")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
+		return
+	}
+
+	uid, err := strconv.ParseUint(uidStr.(string), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid user id"})
+		return
+	}
+
+	var p models.Product
+	if err := db.First(&p, req.ProductID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
+		return
+	}
+
+	var b models.Bookmark
+	result := db.Where("user_id = ? AND product_id = ?", uid, req.ProductID).First(&b)
+
+	switch result.Error {
+	case gorm.ErrRecordNotFound:
+		b = models.Bookmark{
+			UserID:    uint(uid),
+			ProductID: req.ProductID,
+		}
+		if err := db.Create(&b).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to bookmark"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "bookmarked", "is_bookmarked": true})
+	case nil:
+		if err := db.Delete(&b).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to remove bookmark"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "bookmark removed", "is_bookmarked": false})
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "database error"})
+		return
+	}
 }

@@ -30,4 +30,5 @@ export interface ProductComment {
 export interface ProductDetailsResponse {
   product: Product;
   user_action: string;
+  is_bookmarked: boolean;
 }

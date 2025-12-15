@@ -1,22 +1,26 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
-    ScrollView,
     Image,
     Dimensions,
     TouchableOpacity,
     TextInput,
     Alert,
+    ActivityIndicator,
+    FlatList,
+    View,
+    ScrollView,
 } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Ionicons } from "@expo/vector-icons";
 import useSWR from "swr";
+import useSWRInfinite from "swr/infinite";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 import http from "@/utils/http";
-import { ProductDetailsResponse, ProductComment, Comment, CommentsResponse } from "@/types/api";
+import { ProductDetailsResponse, Comment, CommentsResponse } from "@/types/api";
 import ProductSkeleton from "@/components/skeletons/product_skeleton";
 
 const { width: screenWidth } = Dimensions.get("window");
@@ -36,11 +40,25 @@ export default function ProductDetails() {
     });
     const [imgIndex, setImgIndex] = useState(0);
     const [commentText, setCommentText] = useState("");
-    const [comments, setComments] = useState<Comment[]>([]);
-    const [showAllComments, setShowAllComments] = useState(false);
-    const [loadingMore, setLoadingMore] = useState(false);
-    const [commentsPage, setCommentsPage] = useState(1);
-    const [hasMoreComments, setHasMoreComments] = useState(false);
+    const [replyingTo, setReplyingTo] = useState<number | null>(null);
+
+    const getKey = (pageIndex: number, previousPageData: CommentsResponse | null) => {
+        if (previousPageData && !previousPageData.next) return null;
+        return `/product/${params.id}/comments?page=${pageIndex + 1}`;
+    };
+
+    const {
+        data: commentsData,
+        mutate: mutateComments,
+        size,
+        setSize,
+        isValidating,
+    } = useSWRInfinite<CommentsResponse>(getKey, {
+        revalidateFirstPage: false,
+        revalidateAll: false,
+        persistSize: true,
+        parallel: false,
+    });
 
     useEffect(() => {
         if (data) {
@@ -49,12 +67,81 @@ export default function ProductDetails() {
                 disliked: data.user_action === 'dislike',
                 saved: data.is_bookmarked,
             });
-            const initialComments = data.comments || [];
-            setComments(initialComments);
-            setHasMoreComments(initialComments.length === 10);
         }
     }, [data]);
 
+    const comments = commentsData ? commentsData.flatMap(page => page.comments) : [];
+    const isLoadingMore = isValidating && commentsData && commentsData.length > 0;
+    const isEmpty = commentsData?.[0]?.comments.length === 0;
+    const isReachingEnd = isEmpty || (commentsData && commentsData[commentsData.length - 1]?.next === false);
+
+    const renderComment = useCallback((comment: Comment, depth = 0) => (
+        <Box key={comment.ID} marginBottom="m">
+            {depth > 0 && (
+                <Box
+                    position="absolute"
+                    style={{ left: depth * 16 - 8 }}
+                    top={0}
+                    bottom={0}
+                    width={2}
+                    backgroundColor="border"
+                />
+            )}
+            <Box
+                backgroundColor={depth > 0 ? "card" : "background"}
+                padding="m"
+                borderRadius={depth > 0 ? "m" : undefined}
+                style={{
+                    marginLeft: depth * 16,
+                    borderLeftWidth: depth > 0 ? 3 : 0,
+                    borderLeftColor: depth > 0 ? theme.colors.primary : undefined
+                }}
+            >
+                <Box flexDirection="row" alignItems="center" marginBottom="xs">
+                    <Box
+                        width={24}
+                        height={24}
+                        borderRadius="full"
+                        backgroundColor="primary"
+                        justifyContent="center"
+                        alignItems="center"
+                        marginRight="s"
+                    >
+                        <Text variant="caption" color="white" fontWeight="600">
+                            {comment.User.Name.charAt(0).toUpperCase()}
+                        </Text>
+                    </Box>
+                    <Text variant="body" fontWeight="600" marginRight="s">
+                        {comment.User.Name}
+                    </Text>
+                    <Text variant="caption" color="mutedForeground">
+                        {new Date(comment.CreatedAt).toLocaleDateString()}
+                    </Text>
+                </Box>
+                <Text variant="body" color="foreground" marginBottom="s" lineHeight={20}>
+                    {comment.Text}
+                </Text>
+                <Box flexDirection="row" alignItems="center" gap="l">
+                    <TouchableOpacity onPress={() => setReplyingTo(comment.ID)}>
+                        <Box flexDirection="row" alignItems="center">
+                            <Ionicons name="chatbubble-outline" size={14} color={theme.colors.mutedForeground} />
+                            <Text variant="caption" color="mutedForeground" marginLeft="xs">
+                                Reply
+                            </Text>
+                        </Box>
+                    </TouchableOpacity>
+                    {comment.Replies && comment.Replies.length > 0 && (
+                        <Text variant="caption" color="mutedForeground">
+                            {comment.Replies.length} {comment.Replies.length === 1 ? 'reply' : 'replies'}
+                        </Text>
+                    )}
+                </Box>
+            </Box>
+            {comment.Replies && comment.Replies.map(reply => renderComment(reply, depth + 1))}
+        </Box>
+    ), [theme.colors, setReplyingTo]);
+
+    // Early return after all hooks are declared
     if (!data) return <ProductSkeleton />;
     const product = data.product;
 
@@ -102,389 +189,306 @@ export default function ProductDetails() {
         if (!commentText.trim()) return;
 
         try {
-            const response = await http.post('/comment', {
+            await http.post('/comment', {
                 product_id: product.ID,
-                text: commentText.trim()
+                text: commentText.trim(),
+                parent_id: replyingTo
             });
 
-            if (response.data.comment) {
-                setComments([response.data.comment, ...comments]);
-                setCommentText("");
-            }
+            setCommentText("");
+            setReplyingTo(null);
+            mutateComments();
         } catch (error) {
             console.error('Failed to add comment:', error);
         }
     };
 
-    const loadMoreComments = async () => {
-        if (loadingMore || !hasMoreComments) return;
+    const renderProductHeader = () => (
+        <View>
+            <ScrollView
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onScroll={handleImageScroll}
+                scrollEventThrottle={16}
+            >
+                {product.Images?.map((image, index) => (
+                    <Box key={index} width={screenWidth} style={{ aspectRatio: 0.8 }}>
+                        <Image
+                            source={{ uri: `${IMAGE_CDN}${image}` }}
+                            style={{ width: "100%", height: "100%" }}
+                            resizeMode="cover"
+                        />
+                    </Box>
+                ))}
+            </ScrollView>
 
-        setLoadingMore(true);
-        try {
-            const response = await http.get<CommentsResponse>(`/product/${product.ID}/comments?page=${commentsPage + 1}`);
+            {product.Images && product.Images.length > 1 && (
+                <Box
+                    position="absolute"
+                    bottom={16}
+                    alignSelf="center"
+                    flexDirection="row"
+                    backgroundColor="background"
+                    paddingHorizontal="s"
+                    paddingVertical="xs"
+                    borderRadius="full"
+                    opacity={0.9}
+                >
+                    {product.Images.map((_, index) => (
+                        <Box
+                            key={index}
+                            width={8}
+                            height={8}
+                            borderRadius="full"
+                            backgroundColor={index === imgIndex ? "primary" : "muted"}
+                            marginHorizontal="xs"
+                        />
+                    ))}
+                </Box>
+            )}
 
-            if (response.data.comments) {
-                setComments([...comments, ...response.data.comments]);
-                setCommentsPage(commentsPage + 1);
-                setHasMoreComments(response.data.next);
-            }
-        } catch (error) {
-            console.error('Failed to load more comments:', error);
-        } finally {
-            setLoadingMore(false);
+            <Box
+                flexDirection="row"
+                justifyContent="center"
+                alignItems="center"
+                paddingVertical="l"
+                gap="l"
+            >
+                <TouchableOpacity onPress={() => handleAction('liked')}>
+                    <Box
+                        width={60}
+                        height={60}
+                        borderRadius="full"
+                        backgroundColor={actions.liked ? "primary" : "muted"}
+                        justifyContent="center"
+                        alignItems="center"
+                        style={{
+                            shadowColor: "#000",
+                            shadowOpacity: 0.1,
+                            shadowOffset: { width: 0, height: 2 },
+                            shadowRadius: 4,
+                            elevation: 3,
+                        }}
+                    >
+                        <Ionicons
+                            name={actions.liked ? "heart" : "heart-outline"}
+                            size={28}
+                            color={actions.liked ? theme.colors.white : theme.colors.foreground}
+                        />
+                    </Box>
+                </TouchableOpacity>
+
+                <TouchableOpacity onPress={() => handleAction('disliked')}>
+                    <Box
+                        width={60}
+                        height={60}
+                        borderRadius="full"
+                        backgroundColor={actions.disliked ? "destructive" : "muted"}
+                        justifyContent="center"
+                        alignItems="center"
+                        style={{
+                            shadowColor: "#000",
+                            shadowOpacity: 0.1,
+                            shadowOffset: { width: 0, height: 2 },
+                            shadowRadius: 4,
+                            elevation: 3,
+                        }}
+                    >
+                        <Ionicons
+                            name={actions.disliked ? "thumbs-down" : "thumbs-down-outline"}
+                            size={28}
+                            color={actions.disliked ? theme.colors.white : theme.colors.foreground}
+                        />
+                    </Box>
+                </TouchableOpacity>
+
+                <TouchableOpacity onPress={() => handleAction('saved')}>
+                    <Box
+                        width={60}
+                        height={60}
+                        borderRadius="full"
+                        backgroundColor={actions.saved ? "primary" : "muted"}
+                        justifyContent="center"
+                        alignItems="center"
+                        style={{
+                            shadowColor: "#000",
+                            shadowOpacity: 0.1,
+                            shadowOffset: { width: 0, height: 2 },
+                            shadowRadius: 4,
+                            elevation: 3,
+                        }}
+                    >
+                        <Ionicons
+                            name={actions.saved ? "bookmark" : "bookmark-outline"}
+                            size={28}
+                            color={actions.saved ? theme.colors.white : theme.colors.foreground}
+                        />
+                    </Box>
+                </TouchableOpacity>
+
+                <TouchableOpacity onPress={handleShare}>
+                    <Box
+                        width={60}
+                        height={60}
+                        borderRadius="full"
+                        backgroundColor="muted"
+                        justifyContent="center"
+                        alignItems="center"
+                        style={{
+                            shadowColor: "#000",
+                            shadowOpacity: 0.1,
+                            shadowOffset: { width: 0, height: 2 },
+                            shadowRadius: 4,
+                            elevation: 3,
+                        }}
+                    >
+                        <Ionicons
+                            name="share-outline"
+                            size={28}
+                            color={theme.colors.foreground}
+                        />
+                    </Box>
+                </TouchableOpacity>
+            </Box>
+
+            <Box paddingHorizontal="l" paddingVertical="l">
+                <Text variant="subheader" marginBottom="s">
+                    {product.Title}
+                </Text>
+
+                <Box flexDirection="row" alignItems="center" marginBottom="m">
+                    <Text variant="header" color="primary" marginRight="m">
+                        {product.Price}
+                    </Text>
+                    <Box
+                        backgroundColor="secondary"
+                        paddingHorizontal="s"
+                        paddingVertical="xs"
+                        borderRadius="m"
+                    >
+                        <Text variant="caption" textTransform="capitalize">
+                            {product.Category}
+                        </Text>
+                    </Box>
+                </Box>
+
+                {product.Fabric && (
+                    <Box marginBottom="m">
+                        <Text variant="body" color="mutedForeground">
+                            Material: {product.Fabric}
+                        </Text>
+                    </Box>
+                )}
+
+                {product.Details && Object.keys(product.Details).length > 0 && (
+                    <Box marginTop="m">
+                        <Text variant="body" fontWeight="600" marginBottom="s">
+                            Details
+                        </Text>
+                        {Object.entries(product.Details).map(([key, value]) => (
+                            <Box key={key} flexDirection="row" marginBottom="xs">
+                                <Text variant="body" color="mutedForeground" flex={1}>
+                                    {key}:
+                                </Text>
+                                <Text variant="body" flex={2}>
+                                    {String(value)}
+                                </Text>
+                            </Box>
+                        ))}
+                    </Box>
+                )}
+            </Box>
+
+            <Box paddingHorizontal="l" paddingBottom="l">
+                <Text variant="body" fontWeight="600" marginBottom="m">
+                    Comments {commentsData?.[0]?.total || 0}
+                </Text>
+
+                {replyingTo && (
+                    <Box backgroundColor="muted" padding="s" borderRadius="m" marginBottom="m">
+                        <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                            <Text variant="caption" color="mutedForeground">
+                                Replying to comment
+                            </Text>
+                            <TouchableOpacity onPress={() => setReplyingTo(null)}>
+                                <Text variant="caption" color="primary">
+                                    Cancel
+                                </Text>
+                            </TouchableOpacity>
+                        </Box>
+                    </Box>
+                )}
+
+                <Box
+                    flexDirection="row"
+                    alignItems="center"
+                    marginBottom="l"
+                    gap="s"
+                >
+                    <Box
+                        flex={1}
+                        backgroundColor="muted"
+                        borderRadius="m"
+                        paddingHorizontal="m"
+                        paddingVertical="s"
+                    >
+                        <TextInput
+                            value={commentText}
+                            onChangeText={setCommentText}
+                            placeholder={replyingTo ? "Write a reply..." : "Add a comment..."}
+                            placeholderTextColor={theme.colors.mutedForeground}
+                            style={{
+                                color: theme.colors.foreground,
+                                fontSize: 16,
+                            }}
+                            multiline
+                        />
+                    </Box>
+                    <TouchableOpacity onPress={addComment}>
+                        <Box
+                            backgroundColor="primary"
+                            width={40}
+                            height={40}
+                            borderRadius="full"
+                            justifyContent="center"
+                            alignItems="center"
+                        >
+                            <Ionicons name="send" size={20} color={theme.colors.white} />
+                        </Box>
+                    </TouchableOpacity>
+                </Box>
+            </Box>
+        </View>
+    );
+
+    const renderFooter = () => {
+        if (!isLoadingMore) return null;
+        return (
+            <Box paddingVertical="l" alignItems="center">
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+            </Box>
+        );
+    };
+
+    const onEndReached = () => {
+        if (!isLoadingMore && !isReachingEnd) {
+            setSize(size + 1);
         }
     };
 
     return (
         <Box flex={1} backgroundColor="background">
-            <ScrollView showsVerticalScrollIndicator={false}>
-                <Box>
-                    <ScrollView
-                        horizontal
-                        pagingEnabled
-                        showsHorizontalScrollIndicator={false}
-                        onScroll={handleImageScroll}
-                        scrollEventThrottle={16}
-                    >
-                        {product.Images?.map((image, index) => (
-                            <Box key={index} width={screenWidth} style={{ aspectRatio: 0.8 }}>
-                                <Image
-                                    source={{ uri: `${IMAGE_CDN}${image}` }}
-                                    style={{ width: "100%", height: "100%" }}
-                                    resizeMode="cover"
-                                />
-                            </Box>
-                        ))}
-                    </ScrollView>
-
-                    {product.Images && product.Images.length > 1 && (
-                        <Box
-                            position="absolute"
-                            bottom={16}
-                            alignSelf="center"
-                            flexDirection="row"
-                            backgroundColor="background"
-                            paddingHorizontal="s"
-                            paddingVertical="xs"
-                            borderRadius="full"
-                            opacity={0.9}
-                        >
-                            {product.Images.map((_, index) => (
-                                <Box
-                                    key={index}
-                                    width={8}
-                                    height={8}
-                                    borderRadius="full"
-                                    backgroundColor={index === imgIndex ? "primary" : "muted"}
-                                    marginHorizontal="xs"
-                                />
-                            ))}
-                        </Box>
-                    )}
-                </Box>
-
-                <Box
-                    flexDirection="row"
-                    justifyContent="center"
-                    alignItems="center"
-                    paddingVertical="l"
-                    gap="l"
-                >
-                    <TouchableOpacity onPress={() => handleAction('liked')}>
-                        <Box
-                            width={60}
-                            height={60}
-                            borderRadius="full"
-                            backgroundColor={actions.liked ? "primary" : "muted"}
-                            justifyContent="center"
-                            alignItems="center"
-                            style={{
-                                shadowColor: "#000",
-                                shadowOpacity: 0.1,
-                                shadowOffset: { width: 0, height: 2 },
-                                shadowRadius: 4,
-                                elevation: 3,
-                            }}
-                        >
-                            <Ionicons
-                                name={actions.liked ? "heart" : "heart-outline"}
-                                size={28}
-                                color={actions.liked ? theme.colors.white : theme.colors.foreground}
-                            />
-                        </Box>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity onPress={() => handleAction('disliked')}>
-                        <Box
-                            width={60}
-                            height={60}
-                            borderRadius="full"
-                            backgroundColor={actions.disliked ? "destructive" : "muted"}
-                            justifyContent="center"
-                            alignItems="center"
-                            style={{
-                                shadowColor: "#000",
-                                shadowOpacity: 0.1,
-                                shadowOffset: { width: 0, height: 2 },
-                                shadowRadius: 4,
-                                elevation: 3,
-                            }}
-                        >
-                            <Ionicons
-                                name={actions.disliked ? "thumbs-down" : "thumbs-down-outline"}
-                                size={28}
-                                color={actions.disliked ? theme.colors.white : theme.colors.foreground}
-                            />
-                        </Box>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity onPress={() => handleAction('saved')}>
-                        <Box
-                            width={60}
-                            height={60}
-                            borderRadius="full"
-                            backgroundColor={actions.saved ? "primary" : "muted"}
-                            justifyContent="center"
-                            alignItems="center"
-                            style={{
-                                shadowColor: "#000",
-                                shadowOpacity: 0.1,
-                                shadowOffset: { width: 0, height: 2 },
-                                shadowRadius: 4,
-                                elevation: 3,
-                            }}
-                        >
-                            <Ionicons
-                                name={actions.saved ? "bookmark" : "bookmark-outline"}
-                                size={28}
-                                color={actions.saved ? theme.colors.white : theme.colors.foreground}
-                            />
-                        </Box>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity onPress={handleShare}>
-                        <Box
-                            width={60}
-                            height={60}
-                            borderRadius="full"
-                            backgroundColor="muted"
-                            justifyContent="center"
-                            alignItems="center"
-                            style={{
-                                shadowColor: "#000",
-                                shadowOpacity: 0.1,
-                                shadowOffset: { width: 0, height: 2 },
-                                shadowRadius: 4,
-                                elevation: 3,
-                            }}
-                        >
-                            <Ionicons
-                                name="share-outline"
-                                size={28}
-                                color={theme.colors.foreground}
-                            />
-                        </Box>
-                    </TouchableOpacity>
-                </Box>
-
-                <Box paddingHorizontal="l" paddingVertical="l">
-                    <Text variant="subheader" marginBottom="s">
-                        {product.Title}
-                    </Text>
-
-                    <Box flexDirection="row" alignItems="center" marginBottom="m">
-                        <Text variant="header" color="primary" marginRight="m">
-                            {product.Price}
-                        </Text>
-                        <Box
-                            backgroundColor="secondary"
-                            paddingHorizontal="s"
-                            paddingVertical="xs"
-                            borderRadius="m"
-                        >
-                            <Text variant="caption" textTransform="capitalize">
-                                {product.Category}
-                            </Text>
-                        </Box>
-                    </Box>
-
-                    {product.Fabric && (
-                        <Box marginBottom="m">
-                            <Text variant="body" color="mutedForeground">
-                                Material: {product.Fabric}
-                            </Text>
-                        </Box>
-                    )}
-
-                    {product.Details && Object.keys(product.Details).length > 0 && (
-                        <Box marginTop="m">
-                            <Text variant="body" fontWeight="600" marginBottom="s">
-                                Details
-                            </Text>
-                            {Object.entries(product.Details).map(([key, value]) => (
-                                <Box key={key} flexDirection="row" marginBottom="xs">
-                                    <Text variant="body" color="mutedForeground" flex={1}>
-                                        {key}:
-                                    </Text>
-                                    <Text variant="body" flex={2}>
-                                        {String(value)}
-                                    </Text>
-                                </Box>
-                            ))}
-                        </Box>
-                    )}
-                </Box>
-
-                <Box
-                    height={1}
-                    backgroundColor="border"
-                    marginHorizontal="l"
-                    marginVertical="m"
-                />
-
-                <Box paddingHorizontal="l" paddingBottom="l">
-                    <Text variant="body" fontWeight="600" marginBottom="m">
-                        More like this
-                    </Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                        {[1, 2, 3, 4, 5].map((item) => (
-                            <TouchableOpacity key={item} style={{ marginRight: 12 }}>
-                                <Box width={140}>
-                                    <Box
-                                        backgroundColor="muted"
-                                        borderRadius="m"
-                                        overflow="hidden"
-                                        style={{ aspectRatio: 0.75 }}
-                                        marginBottom="s"
-                                    >
-                                        <Image
-                                            source={{ uri: `${IMAGE_CDN}${product.Images?.[0] || ''}` }}
-                                            style={{ width: "100%", height: "100%" }}
-                                            resizeMode="cover"
-                                        />
-                                    </Box>
-                                    <Text variant="caption" numberOfLines={2} marginBottom="xs">
-                                        Similar Product {item}
-                                    </Text>
-                                    <Text variant="caption" color="primary" fontWeight="600">
-                                        $29.99
-                                    </Text>
-                                </Box>
-                            </TouchableOpacity>
-                        ))}
-                    </ScrollView>
-                </Box>
-
-                <Box
-                    height={1}
-                    backgroundColor="border"
-                    marginHorizontal="l"
-                    marginVertical="m"
-                />
-
-                <Box paddingHorizontal="l" paddingBottom="xl">
-                    <Text variant="body" fontWeight="600" marginBottom="m">
-                        Comments {comments.length}
-                    </Text>
-
-                    <Box
-                        flexDirection="row"
-                        alignItems="center"
-                        marginBottom="l"
-                        gap="s"
-                    >
-                        <Box
-                            flex={1}
-                            backgroundColor="muted"
-                            borderRadius="m"
-                            paddingHorizontal="m"
-                            paddingVertical="s"
-                        >
-                            <TextInput
-                                value={commentText}
-                                onChangeText={setCommentText}
-                                placeholder="Add a comment..."
-                                placeholderTextColor={theme.colors.mutedForeground}
-                                style={{
-                                    color: theme.colors.foreground,
-                                    fontSize: 16,
-                                }}
-                                multiline
-                            />
-                        </Box>
-                        <TouchableOpacity onPress={addComment}>
-                            <Box
-                                backgroundColor="primary"
-                                width={40}
-                                height={40}
-                                borderRadius="full"
-                                justifyContent="center"
-                                alignItems="center"
-                            >
-                                <Ionicons name="send" size={20} color={theme.colors.white} />
-                            </Box>
-                        </TouchableOpacity>
-                    </Box>
-
-                    {(showAllComments ? comments : comments.slice(0, 2)).map((comment) => (
-                        <Box key={comment.ID} marginBottom="m">
-                            <Box flexDirection="row" alignItems="center" marginBottom="xs">
-                                <Text variant="body" fontWeight="600" marginRight="s">
-                                    {comment.User.Name}
-                                </Text>
-                                <Text variant="caption" color="mutedForeground">
-                                    {new Date(comment.CreatedAt).toLocaleDateString()}
-                                </Text>
-                            </Box>
-                            <Text variant="body" color="foreground">
-                                {comment.Text}
-                            </Text>
-                        </Box>
-                    ))}
-
-                    {!showAllComments && comments.length > 2 && (
-                        <TouchableOpacity onPress={() => setShowAllComments(true)}>
-                            <Box
-                                flexDirection="row"
-                                alignItems="center"
-                                paddingVertical="s"
-                                marginTop="s"
-                            >
-                                <Ionicons
-                                    name="chevron-down"
-                                    size={16}
-                                    color={theme.colors.primary}
-                                    style={{ marginRight: 8 }}
-                                />
-                                <Text variant="body" color="primary">
-                                    Show {comments.length - 2} more comments
-                                </Text>
-                            </Box>
-                        </TouchableOpacity>
-                    )}
-
-                    {showAllComments && hasMoreComments && (
-                        <TouchableOpacity onPress={loadMoreComments} disabled={loadingMore}>
-                            <Box
-                                flexDirection="row"
-                                alignItems="center"
-                                paddingVertical="s"
-                                marginTop="s"
-                            >
-                                <Ionicons
-                                    name="add-circle-outline"
-                                    size={16}
-                                    color={theme.colors.primary}
-                                    style={{ marginRight: 8 }}
-                                />
-                                <Text variant="body" color="primary">
-                                    {loadingMore ? "Loading..." : "Load more comments"}
-                                </Text>
-                            </Box>
-                        </TouchableOpacity>
-                    )}
-                </Box>
-            </ScrollView>
+            <FlatList
+                data={comments}
+                renderItem={({ item }) => renderComment(item)}
+                keyExtractor={(item) => item.ID.toString()}
+                ListHeaderComponent={renderProductHeader}
+                ListFooterComponent={renderFooter}
+                onEndReached={onEndReached}
+                onEndReachedThreshold={0.1}
+                showsVerticalScrollIndicator={false}
+            />
         </Box>
     );
 }

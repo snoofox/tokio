@@ -24,10 +24,12 @@ export interface Comment {
   ID: number;
   Text: string;
   CreatedAt: string;
+  ParentID?: number;
   User: {
     ID: number;
     Name: string;
   };
+  Replies?: Comment[];
 }
 
 export interface ProductComment {
@@ -48,5 +50,4 @@ export interface ProductDetailsResponse {
   product: Product;
   user_action: string;
   is_bookmarked: boolean;
-  comments: Comment[];
 }

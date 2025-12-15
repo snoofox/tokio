@@ -35,11 +35,14 @@ type Bookmark struct {
 
 type Comment struct {
 	gorm.Model
-	UserID    uint    `gorm:"not null;index:idx_product_comments"`
-	User      User    `gorm:"foreignKey:UserID"`
-	ProductID uint    `gorm:"not null;index:idx_product_comments"`
-	Product   Product `gorm:"foreignKey:ProductID"`
-	Text      string  `gorm:"not null;type:text"`
+	UserID    uint      `gorm:"not null;index:idx_product_comments"`
+	User      User      `gorm:"foreignKey:UserID"`
+	ProductID uint      `gorm:"not null;index:idx_product_comments"`
+	Product   Product   `gorm:"foreignKey:ProductID"`
+	Text      string    `gorm:"not null;type:text"`
+	ParentID  *uint     `gorm:"index:idx_parent_comments"`
+	Parent    *Comment  `gorm:"foreignKey:ParentID"`
+	Replies   []Comment `gorm:"foreignKey:ParentID"`
 }
 
 type Product struct {

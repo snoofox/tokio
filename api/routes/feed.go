@@ -110,14 +110,10 @@ func ProductDetails(c *gin.Context) {
 		isBookmarked = true
 	}
 
-	var comments []models.Comment
-	db.Where("product_id = ?", pid).Preload("User").Order("created_at desc").Limit(10).Find(&comments)
-
 	c.JSON(http.StatusOK, gin.H{
 		"product":       p,
 		"user_action":   userAction,
 		"is_bookmarked": isBookmarked,
-		"comments":      comments,
 	})
 }
 
@@ -255,6 +251,7 @@ func ToggleBookmark(c *gin.Context) {
 type CommentRequest struct {
 	ProductID uint   `json:"product_id" binding:"required"`
 	Text      string `json:"text" binding:"required"`
+	ParentID  *uint  `json:"parent_id"`
 }
 
 func AddComment(c *gin.Context) {
@@ -293,6 +290,7 @@ func AddComment(c *gin.Context) {
 		UserID:    uint(uid),
 		ProductID: req.ProductID,
 		Text:      req.Text,
+		ParentID:  req.ParentID,
 	}
 
 	if err := db.Create(&comment).Error; err != nil {
@@ -335,10 +333,13 @@ func GetComments(c *gin.Context) {
 	var comments []models.Comment
 	var total int64
 
-	db.Model(&models.Comment{}).Where("product_id = ?", pid).Count(&total)
+	db.Model(&models.Comment{}).Where("product_id = ? AND parent_id IS NULL", pid).Count(&total)
 
-	if err := db.Where("product_id = ?", pid).
+	if err := db.Where("product_id = ? AND parent_id IS NULL", pid).
 		Preload("User").
+		Preload("Replies", func(db *gorm.DB) *gorm.DB {
+			return db.Preload("User").Order("created_at asc")
+		}).
 		Order("created_at desc").
 		Limit(limit).
 		Offset(offset).

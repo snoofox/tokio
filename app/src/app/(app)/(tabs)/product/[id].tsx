@@ -26,7 +26,7 @@ import http from "@/utils/http";
 import { ProductDetailsResponse, Comment, CommentsResponse } from "@/types/api";
 import ProductSkeleton from "@/components/skeletons/product_skeleton";
 
-const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
+const { width: screenWidth, } = Dimensions.get("window");
 
 const CAROUSEL_HEIGHT = screenWidth * 1.35;
 
@@ -359,7 +359,14 @@ export default function ProductDetails() {
                             onChangeText={setTxt}
                             placeholder={replyTo ? "Write a reply..." : "Add a comment..."}
                             placeholderTextColor={theme.colors.mutedForeground}
-                            style={{ color: theme.colors.foreground, fontSize: 16, lineHeight: 20, maxHeight: 100 }}
+                            style={{
+                                color: theme.colors.foreground,
+                                fontSize: 16,
+                                lineHeight: 20,
+                                maxHeight: 100,
+                                paddingVertical: 0,
+                                outlineWidth: 0
+                            }}
                             multiline
                         />
                     </Box>

@@ -77,20 +77,10 @@ export default function ProductDetails() {
 
     const renderComment = useCallback((comment: Comment, depth = 0) => (
         <Box key={comment.ID} marginBottom="m">
-            {depth > 0 && (
-                <Box
-                    position="absolute"
-                    style={{ left: depth * 16 - 8 }}
-                    top={0}
-                    bottom={0}
-                    width={2}
-                    backgroundColor="border"
-                />
-            )}
             <Box
-                backgroundColor={depth > 0 ? "card" : "background"}
+                backgroundColor={"background"}
                 padding="m"
-                borderRadius={depth > 0 ? "m" : undefined}
+                borderRadius={"s"}
                 style={{
                     marginLeft: depth * 16,
                     borderLeftWidth: depth > 0 ? 3 : 0,

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
     Image,
-    Dimensions,
     TouchableOpacity,
     TextInput,
     Alert,
@@ -10,6 +9,7 @@ import {
     View,
     ScrollView,
     Platform,
+    useWindowDimensions,
     NativeSyntheticEvent,
     NativeScrollEvent,
 } from "react-native";
@@ -26,13 +26,15 @@ import http from "@/utils/http";
 import { ProductDetailsResponse, Comment, CommentsResponse } from "@/types/api";
 import ProductSkeleton from "@/components/skeletons/product_skeleton";
 
-const { width: screenWidth, } = Dimensions.get("window");
-
-const CAROUSEL_HEIGHT = screenWidth * 1.35;
-
 export default function ProductDetails() {
     const params = useLocalSearchParams<{ id: string }>();
     const theme = useTheme<Theme>();
+
+    const { width: windowWidth } = useWindowDimensions();
+
+    const isDesktop = windowWidth > 768;
+    const carouselWidth = isDesktop ? 500 : windowWidth;
+    const carouselHeight = isDesktop ? 650 : carouselWidth * 1.35;
 
     const { data, mutate: mutateProduct } = useSWR<ProductDetailsResponse>(
         params.id ? `/product/${params.id}` : null
@@ -43,7 +45,6 @@ export default function ProductDetails() {
         disliked: false,
         saved: false,
     });
-    const [imgIndex, setImgIndex] = useState(0);
 
     const [txt, setTxt] = useState("");
     const [replyTo, setReplyTo] = useState<number | null>(null);
@@ -127,13 +128,6 @@ export default function ProductDetails() {
     if (!data) return <ProductSkeleton />;
     const product = data.product;
 
-
-    const handleScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-        const contentOffset = event.nativeEvent.contentOffset.x;
-        const index = Math.round(contentOffset / screenWidth);
-        setImgIndex(index);
-    };
-
     const handleAction = async (type: 'liked' | 'disliked' | 'saved') => {
         const newState = {
             ...actions,
@@ -186,195 +180,181 @@ export default function ProductDetails() {
     };
 
     const renderProductHeader = () => (
-        <View>
-            <Box style={{ height: CAROUSEL_HEIGHT }}>
+        <View style={{ alignItems: 'center', width: '100%' }}>
+            <Box
+                style={{
+                    height: carouselHeight,
+                    width: carouselWidth,
+                    overflow: 'hidden',
+                    marginTop: isDesktop ? 20 : 0,
+                    borderRadius: isDesktop ? theme.borderRadii.l : 0,
+                }}
+            >
                 <ScrollView
                     horizontal
                     pagingEnabled
-                    showsHorizontalScrollIndicator={false}
-                    onMomentumScrollEnd={handleScrollEnd}
+                    showsHorizontalScrollIndicator={true}
+                    style={{ width: carouselWidth, height: '100%' }}
+                    contentContainerStyle={{ height: '100%' }}
+                    scrollEventThrottle={16}
                 >
                     {product.Images?.map((image, index) => (
-                        <Box key={index} width={screenWidth} height="100%">
+                        <Box
+                            key={index}
+                            width={carouselWidth}
+                            height="100%"
+                            backgroundColor="card"
+                        >
                             <Image
                                 source={{ uri: `${IMAGE_CDN}${image}` }}
                                 style={{ width: "100%", height: "100%" }}
-                                resizeMode="cover"
+                                resizeMode="contain"
                             />
                         </Box>
                     ))}
                 </ScrollView>
-
-                {product.Images && product.Images.length > 1 && (
-                    <Box
-                        position="absolute"
-                        bottom={20}
-                        alignSelf="center"
-                        flexDirection="row"
-                        backgroundColor="background"
-                        paddingHorizontal="m"
-                        paddingVertical="s"
-                        borderRadius="full"
-                        style={{
-                            shadowColor: "#000",
-                            shadowOpacity: 0.2,
-                            shadowOffset: { width: 0, height: 2 },
-                            shadowRadius: 4,
-                            elevation: 3,
-                        }}
-                    >
-                        {product.Images.map((_, index) => (
-                            <Box
-                                key={index}
-                                width={6}
-                                height={6}
-                                borderRadius="full"
-                                backgroundColor={index === imgIndex ? "primary" : "muted"}
-                                marginHorizontal="xs"
-                            />
-                        ))}
-                    </Box>
-                )}
             </Box>
 
-            <Box
-                flexDirection="row"
-                justifyContent="space-around"
-                alignItems="center"
-                paddingVertical="xl"
-                paddingHorizontal="l"
-                backgroundColor="background"
-            >
-                <TouchableOpacity onPress={() => handleAction('liked')} style={{ minWidth: 44, minHeight: 44 }}>
-                    <Box
-                        width={56}
-                        height={56}
-                        borderRadius="full"
-                        backgroundColor={actions.liked ? "primary" : "card"}
-                        justifyContent="center"
-                        alignItems="center"
-                        style={{ shadowColor: "#000", shadowOpacity: 0.1, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4, elevation: 3 }}
-                    >
-                        <Ionicons name={actions.liked ? "heart" : "heart-outline"} size={24} color={actions.liked ? theme.colors.white : theme.colors.foreground} />
-                    </Box>
-                </TouchableOpacity>
-
-                <TouchableOpacity onPress={() => handleAction('disliked')} style={{ minWidth: 44, minHeight: 44 }}>
-                    <Box
-                        width={56}
-                        height={56}
-                        borderRadius="full"
-                        backgroundColor={actions.disliked ? "destructive" : "card"}
-                        justifyContent="center"
-                        alignItems="center"
-                        style={{ shadowColor: "#000", shadowOpacity: 0.1, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4, elevation: 3 }}
-                    >
-                        <Ionicons name={actions.disliked ? "thumbs-down" : "thumbs-down-outline"} size={24} color={actions.disliked ? theme.colors.white : theme.colors.foreground} />
-                    </Box>
-                </TouchableOpacity>
-
-                <TouchableOpacity onPress={() => handleAction('saved')} style={{ minWidth: 44, minHeight: 44 }}>
-                    <Box
-                        width={56}
-                        height={56}
-                        borderRadius="full"
-                        backgroundColor={actions.saved ? "primary" : "card"}
-                        justifyContent="center"
-                        alignItems="center"
-                        style={{ shadowColor: "#000", shadowOpacity: 0.1, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4, elevation: 3 }}
-                    >
-                        <Ionicons name={actions.saved ? "bookmark" : "bookmark-outline"} size={24} color={actions.saved ? theme.colors.white : theme.colors.foreground} />
-                    </Box>
-                </TouchableOpacity>
-
-                <TouchableOpacity onPress={handleShare} style={{ minWidth: 44, minHeight: 44 }}>
-                    <Box
-                        width={56}
-                        height={56}
-                        borderRadius="full"
-                        backgroundColor="card"
-                        justifyContent="center"
-                        alignItems="center"
-                        style={{ shadowColor: "#000", shadowOpacity: 0.1, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4, elevation: 3 }}
-                    >
-                        <Ionicons name="share-outline" size={24} color={theme.colors.foreground} />
-                    </Box>
-                </TouchableOpacity>
-            </Box>
-
-            <Box paddingHorizontal="l" paddingBottom="l">
-                <Text variant="subheader" marginBottom="m" lineHeight={32}>
-                    {product.Title}
-                </Text>
-
-                <Box flexDirection="row" alignItems="center" marginBottom="l" flexWrap="wrap">
-                    <Text variant="header" color="primary" marginRight="m" marginBottom="s">
-                        {product.Price}
-                    </Text>
-                    <Box backgroundColor="secondary" paddingHorizontal="m" paddingVertical="s" borderRadius="m">
-                        <Text variant="body" textTransform="capitalize" fontWeight="500">
-                            {product.Category}
-                        </Text>
-                    </Box>
-                </Box>
-
-                {product.Fabric && (
-                    <Box backgroundColor="card" padding="m" borderRadius="m" marginBottom="l" style={{ shadowColor: "#000", shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 2, elevation: 1 }}>
-                        <Text variant="body" color="mutedForeground" marginBottom="xs">Material</Text>
-                        <Text variant="body" fontWeight="500">{product.Fabric}</Text>
-                    </Box>
-                )}
-
-                {product.Details && Object.keys(product.Details).length > 0 && (
-                    <Box backgroundColor="card" padding="m" borderRadius="m" marginBottom="l" style={{ shadowColor: "#000", shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 2, elevation: 1 }}>
-                        <Text variant="body" fontWeight="600" marginBottom="m">Details</Text>
-                        {Object.entries(product.Details).map(([key, value]) => (
-                            <Box key={key} flexDirection="row" marginBottom="s" alignItems="flex-start">
-                                <Text variant="body" color="mutedForeground" style={{ minWidth: 80 }}>{key}:</Text>
-                                <Text variant="body" flex={1} marginLeft="s">{String(value)}</Text>
-                            </Box>
-                        ))}
-                    </Box>
-                )}
-            </Box>
-
-            <Box paddingHorizontal="l" paddingBottom="l">
-                <Text variant="subheader" marginBottom="m">
-                    Comments ({commentPages?.[0]?.total || 0})
-                </Text>
-
-                {replyTo && (
-                    <Box flexDirection="row" justifyContent="space-between" alignItems="center" backgroundColor="accent" padding="s" borderRadius="s" marginBottom="s">
-                        <Text variant="caption" color="primary">Replying to comment...</Text>
-                        <TouchableOpacity onPress={() => setReplyTo(null)}>
-                            <Ionicons name="close" size={16} color={theme.colors.primary} />
-                        </TouchableOpacity>
-                    </Box>
-                )}
-
-                <Box flexDirection="row" alignItems="flex-end" gap="s">
-                    <Box flex={1} backgroundColor="card" borderRadius="l" paddingHorizontal="m" paddingVertical="s" style={{ minHeight: 44, borderWidth: 1, borderColor: theme.colors.border }}>
-                        <TextInput
-                            value={txt}
-                            onChangeText={setTxt}
-                            placeholder={replyTo ? "Write a reply..." : "Add a comment..."}
-                            placeholderTextColor={theme.colors.mutedForeground}
-                            style={{
-                                color: theme.colors.foreground,
-                                fontSize: 16,
-                                lineHeight: 20,
-                                maxHeight: 100,
-                                paddingVertical: 0,
-                                outlineWidth: 0
-                            }}
-                            multiline
-                        />
-                    </Box>
-                    <TouchableOpacity onPress={addComment} disabled={!txt.trim()} style={{ minWidth: 44, minHeight: 44 }}>
-                        <Box backgroundColor={txt.trim() ? "primary" : "muted"} width={44} height={44} borderRadius="full" justifyContent="center" alignItems="center">
-                            <Ionicons name="arrow-up" size={20} color={theme.colors.white} />
+            <Box width="100%" style={{ maxWidth: isDesktop ? 800 : '100%' }}>
+                <Box
+                    flexDirection="row"
+                    justifyContent="space-around"
+                    alignItems="center"
+                    paddingVertical="xl"
+                    paddingHorizontal="l"
+                    backgroundColor="background"
+                >
+                    <TouchableOpacity onPress={() => handleAction('liked')} style={{ minWidth: 44, minHeight: 44 }}>
+                        <Box
+                            width={56}
+                            height={56}
+                            borderRadius="full"
+                            backgroundColor={actions.liked ? "primary" : "card"}
+                            justifyContent="center"
+                            alignItems="center"
+                            style={{ shadowColor: "#000", shadowOpacity: 0.1, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4, elevation: 3 }}
+                        >
+                            <Ionicons name={actions.liked ? "heart" : "heart-outline"} size={24} color={actions.liked ? theme.colors.white : theme.colors.foreground} />
                         </Box>
                     </TouchableOpacity>
+
+                    <TouchableOpacity onPress={() => handleAction('disliked')} style={{ minWidth: 44, minHeight: 44 }}>
+                        <Box
+                            width={56}
+                            height={56}
+                            borderRadius="full"
+                            backgroundColor={actions.disliked ? "destructive" : "card"}
+                            justifyContent="center"
+                            alignItems="center"
+                            style={{ shadowColor: "#000", shadowOpacity: 0.1, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4, elevation: 3 }}
+                        >
+                            <Ionicons name={actions.disliked ? "thumbs-down" : "thumbs-down-outline"} size={24} color={actions.disliked ? theme.colors.white : theme.colors.foreground} />
+                        </Box>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity onPress={() => handleAction('saved')} style={{ minWidth: 44, minHeight: 44 }}>
+                        <Box
+                            width={56}
+                            height={56}
+                            borderRadius="full"
+                            backgroundColor={actions.saved ? "primary" : "card"}
+                            justifyContent="center"
+                            alignItems="center"
+                            style={{ shadowColor: "#000", shadowOpacity: 0.1, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4, elevation: 3 }}
+                        >
+                            <Ionicons name={actions.saved ? "bookmark" : "bookmark-outline"} size={24} color={actions.saved ? theme.colors.white : theme.colors.foreground} />
+                        </Box>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity onPress={handleShare} style={{ minWidth: 44, minHeight: 44 }}>
+                        <Box
+                            width={56}
+                            height={56}
+                            borderRadius="full"
+                            backgroundColor="card"
+                            justifyContent="center"
+                            alignItems="center"
+                            style={{ shadowColor: "#000", shadowOpacity: 0.1, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4, elevation: 3 }}
+                        >
+                            <Ionicons name="share-outline" size={24} color={theme.colors.foreground} />
+                        </Box>
+                    </TouchableOpacity>
+                </Box>
+
+                <Box paddingHorizontal="l" paddingBottom="l">
+                    <Text variant="subheader" marginBottom="m" lineHeight={32}>
+                        {product.Title}
+                    </Text>
+
+                    <Box flexDirection="row" alignItems="center" marginBottom="l" flexWrap="wrap">
+                        <Text variant="header" color="primary" marginRight="m" marginBottom="s">
+                            {product.Price}
+                        </Text>
+                        <Box backgroundColor="secondary" paddingHorizontal="m" paddingVertical="s" borderRadius="m">
+                            <Text variant="body" textTransform="capitalize" fontWeight="500">
+                                {product.Category}
+                            </Text>
+                        </Box>
+                    </Box>
+
+                    {product.Fabric && (
+                        <Box backgroundColor="card" padding="m" borderRadius="m" marginBottom="l" style={{ shadowColor: "#000", shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 2, elevation: 1 }}>
+                            <Text variant="body" color="mutedForeground" marginBottom="xs">Material</Text>
+                            <Text variant="body" fontWeight="500">{product.Fabric}</Text>
+                        </Box>
+                    )}
+
+                    {product.Details && Object.keys(product.Details).length > 0 && (
+                        <Box backgroundColor="card" padding="m" borderRadius="m" marginBottom="l" style={{ shadowColor: "#000", shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 2, elevation: 1 }}>
+                            <Text variant="body" fontWeight="600" marginBottom="m">Details</Text>
+                            {Object.entries(product.Details).map(([key, value]) => (
+                                <Box key={key} flexDirection="row" marginBottom="s" alignItems="flex-start">
+                                    <Text variant="body" color="mutedForeground" style={{ minWidth: 80 }}>{key}:</Text>
+                                    <Text variant="body" flex={1} marginLeft="s">{String(value)}</Text>
+                                </Box>
+                            ))}
+                        </Box>
+                    )}
+                </Box>
+
+                <Box paddingHorizontal="l" paddingBottom="l">
+                    <Text variant="subheader" marginBottom="m">
+                        Comments ({commentPages?.[0]?.total || 0})
+                    </Text>
+
+                    {replyTo && (
+                        <Box flexDirection="row" justifyContent="space-between" alignItems="center" backgroundColor="accent" padding="s" borderRadius="s" marginBottom="s">
+                            <Text variant="caption" color="primary">Replying to comment...</Text>
+                            <TouchableOpacity onPress={() => setReplyTo(null)}>
+                                <Ionicons name="close" size={16} color={theme.colors.primary} />
+                            </TouchableOpacity>
+                        </Box>
+                    )}
+
+                    <Box flexDirection="row" alignItems="flex-end" gap="s">
+                        <Box flex={1} backgroundColor="card" borderRadius="l" paddingHorizontal="m" paddingVertical="s" style={{ minHeight: 44, borderWidth: 1, borderColor: theme.colors.border }}>
+                            <TextInput
+                                value={txt}
+                                onChangeText={setTxt}
+                                placeholder={replyTo ? "Write a reply..." : "Add a comment..."}
+                                placeholderTextColor={theme.colors.mutedForeground}
+                                style={{
+                                    color: theme.colors.foreground,
+                                    fontSize: 16,
+                                    lineHeight: 20,
+                                    maxHeight: 100,
+                                    paddingVertical: 0,
+                                    outlineWidth: 0
+                                }}
+                                multiline
+                            />
+                        </Box>
+                        <TouchableOpacity onPress={addComment} disabled={!txt.trim()} style={{ minWidth: 44, minHeight: 44 }}>
+                            <Box backgroundColor={txt.trim() ? "primary" : "muted"} width={44} height={44} borderRadius="full" justifyContent="center" alignItems="center">
+                                <Ionicons name="arrow-up" size={20} color={theme.colors.white} />
+                            </Box>
+                        </TouchableOpacity>
+                    </Box>
                 </Box>
             </Box>
         </View>
@@ -390,18 +370,36 @@ export default function ProductDetails() {
     };
 
     return (
-        <Box flex={1} backgroundColor="background">
+        <Box flex={1} backgroundColor="background" alignItems="center">
             <FlatList
                 data={comments}
-                renderItem={({ item }) => renderComment(item)}
+                renderItem={({ item }) => (
+                    <Box width="100%" alignItems="center">
+                        <Box width="100%" style={{ maxWidth: isDesktop ? 800 : '100%' }}>
+                            {renderComment(item)}
+                        </Box>
+                    </Box>
+                )}
                 keyExtractor={(item) => item.ID.toString()}
                 ListHeaderComponent={renderProductHeader}
                 ListFooterComponent={renderFooter}
                 onEndReached={() => !isLoadingMore && !isReachingEnd && setSize(size + 1)}
                 onEndReachedThreshold={0.1}
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingBottom: Platform.OS === "ios" ? 90 : 70 }}
-                ItemSeparatorComponent={() => <Box height={1} backgroundColor="border" opacity={0.5} marginVertical="s" marginHorizontal="l" />}
+                contentContainerStyle={{
+                    paddingBottom: Platform.OS === "ios" ? 90 : 70,
+                    width: '100%'
+                }}
+                ItemSeparatorComponent={() => (
+                    <Box alignItems="center" width="100%">
+                        <Box
+                            width="100%"
+                            style={{ maxWidth: isDesktop ? 800 : '100%' }}
+                        >
+                            <Box height={1} backgroundColor="border" opacity={0.5} marginVertical="s" marginHorizontal="l" />
+                        </Box>
+                    </Box>
+                )}
             />
         </Box>
     );

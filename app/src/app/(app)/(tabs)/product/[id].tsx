@@ -383,7 +383,8 @@ export default function ProductDetails() {
                                     height: textInputHeight,
                                     borderWidth: 1,
                                     borderColor: theme.colors.border,
-                                    justifyContent: 'center'
+                                    justifyContent: 'center',
+                                    overflow: 'hidden'
                                 }}
                             >
                                 <TextInput
@@ -401,10 +402,14 @@ export default function ProductDetails() {
                                         textAlignVertical: 'top',
                                         minHeight: 20,
                                         maxHeight: 96, // About 5 lines
-                                        outlineWidth: 0
+                                        outlineWidth: 0,
+                                        ...(Platform.OS === 'web' && {
+                                            scrollbarWidth: 'none',
+                                            msOverflowStyle: 'none'
+                                        })
                                     }}
                                     multiline
-                                    scrollEnabled={textInputHeight >= 120}
+                                    scrollEnabled={false}
                                 />
                             </Box>
                             <TouchableOpacity onPress={addComment} disabled={!txt.trim()} style={{ minWidth: 44, minHeight: 44 }}>

@@ -5,12 +5,12 @@ import {
     TextInput,
     Alert,
     ActivityIndicator,
-    FlatList,
     View,
     ScrollView,
     Platform,
     useWindowDimensions,
 } from "react-native";
+import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams, router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Ionicons } from "@expo/vector-icons";
@@ -500,7 +500,7 @@ export default function ProductDetails() {
 
     return (
         <Box flex={1} backgroundColor="background" alignItems="center">
-            <FlatList
+            <FlashList
                 data={comments}
                 renderItem={renderItem}
                 keyExtractor={keyExtractor}

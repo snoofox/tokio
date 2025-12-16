@@ -1,5 +1,6 @@
-import React, { useState, useRef, useCallback, useEffect } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, TextInput, Pressable, StyleSheet, Animated, Easing, Alert, Image, TouchableOpacity, ViewStyle } from "react-native";
+import React, { useState, useRef, useCallback, useEffect, ComponentRef } from "react";
+import { KeyboardAvoidingView, Platform, TextInput, Pressable, StyleSheet, Animated, Easing, Alert, Image, TouchableOpacity, ViewStyle } from "react-native";
+import { FlashList, type FlashListProps } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from 'expo-image-picker';
@@ -42,7 +43,7 @@ export default function Spotlight() {
   const [isTyping, setIsTyping] = useState(false);
   const [inputText, setInputText] = useState("");
   const [inputHeight, setInputHeight] = useState(24);
-  const flatListRef = useRef<FlatList>(null);
+  const flashListRef = useRef<ComponentRef<typeof FlashList<Message>>>(null);
   const productAnimation = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -74,7 +75,7 @@ export default function Spotlight() {
 
   const scrollToBottom = useCallback(() => {
     setTimeout(() => {
-      flatListRef.current?.scrollToEnd({ animated: true });
+      flashListRef.current?.scrollToEnd({ animated: true });
     }, 100);
   }, []);
 
@@ -142,7 +143,7 @@ export default function Spotlight() {
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsEditing: true,
       quality: 0.8,
     });
@@ -261,8 +262,8 @@ export default function Spotlight() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
       >
-        <FlatList
-          ref={flatListRef}
+        <FlashList
+          ref={flashListRef}
           data={messages}
           renderItem={renderMessage}
           keyExtractor={(item) => item.id}

@@ -11,9 +11,10 @@ import {
     Platform,
     useWindowDimensions,
 } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from 'expo-haptics';
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 
@@ -175,8 +176,27 @@ export default function ProductDetails() {
     }, [data, actions, mutateProduct]);
 
     const handleShare = useCallback(() => {
-        Alert.alert("Share", "Share functionality would be implemented here");
-    }, []);
+        if (!data) return;
+
+        // Provide haptic feedback
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+        // Navigate to spotlight with product data
+        router.push({
+            pathname: "/spotlight",
+            params: {
+                sharedProduct: JSON.stringify({
+                    id: data.product.ID,
+                    title: data.product.Title,
+                    price: data.product.Price,
+                    category: data.product.Category,
+                    image: data.product.Images?.[0] || data.product.Image,
+                    fabric: data.product.Fabric,
+                    details: data.product.Details
+                })
+            }
+        });
+    }, [data]);
 
     const addComment = useCallback(async () => {
         if (!txt.trim() || !data) return;

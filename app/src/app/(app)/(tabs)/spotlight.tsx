@@ -1,10 +1,13 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, TextInput, Pressable, StyleSheet, Animated, Easing, Alert } from "react-native";
+import { FlatList, KeyboardAvoidingView, Platform, TextInput, Pressable, StyleSheet, Animated, Easing, Alert, Image, TouchableOpacity, ViewStyle } from "react-native";
 import { useTheme } from "@shopify/restyle";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from 'expo-image-picker';
+import { useLocalSearchParams, router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
+import { IMAGE_CDN } from "@/utils/cfg";
 
 interface Message {
   id: string;
@@ -13,20 +16,61 @@ interface Message {
   timestamp: Date;
 }
 
+interface SharedProduct {
+  id: number;
+  title: string;
+  price: string;
+  category: string;
+  image?: string;
+  fabric?: string;
+  details?: Record<string, any>;
+}
+
 export default function Spotlight() {
   const theme = useTheme<Theme>();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams();
+  const [sharedProduct, setSharedProduct] = useState<SharedProduct | null>(null);
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "1",
-      text: "Hi! I'm Tokio, your AI stylist. I'm here to help you discover amazing fashion finds and create the perfect looks. What style are you going for today?",
+      text: "Hi! I'm Tokio, your AI stylist. I'm here to help you discover amazing fashion finds. What style are you going for today?",
       isUser: false,
       timestamp: new Date(),
     },
   ]);
   const [isTyping, setIsTyping] = useState(false);
   const [inputText, setInputText] = useState("");
-  const [inputHeight, setInputHeight] = useState(40);
+  const [inputHeight, setInputHeight] = useState(24);
   const flatListRef = useRef<FlatList>(null);
+  const productAnimation = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (params.sharedProduct) {
+      try {
+        const product = JSON.parse(params.sharedProduct as string) as SharedProduct;
+        setSharedProduct(product);
+
+        Animated.sequence([
+          Animated.spring(productAnimation, {
+            toValue: 1,
+            useNativeDriver: true,
+            tension: 100,
+            friction: 8,
+          })
+        ]).start();
+
+        setMessages([{
+          id: "1",
+          text: `Hi! I see you've shared "${product.title}". How can I help you style this?`,
+          isUser: false,
+          timestamp: new Date(),
+        }]);
+      } catch (error) {
+        console.error('Failed to parse shared product:', error);
+      }
+    }
+  }, [params.sharedProduct]);
 
   const scrollToBottom = useCallback(() => {
     setTimeout(() => {
@@ -39,12 +83,11 @@ export default function Spotlight() {
 
     setTimeout(() => {
       const responses = [
-        "Great choice! Let me find some pieces that would work perfectly for that style. What's your budget range?",
-        "I love that aesthetic! Here are some trending pieces that would complement your look beautifully.",
-        "Perfect! That style is so versatile. Are you looking for everyday wear or something more special?",
-        "Excellent taste! I can suggest some amazing combinations that would nail that vibe. What colors do you gravitate toward?",
-        "That's such a timeless style! Let me curate some options that would be perfect for you.",
-        "Amazing! I have some fantastic recommendations that would elevate that look. What's the occasion?",
+        "That's a great choice! Here are some matching items.",
+        "I can definitely help you with that style.",
+        "Based on your preference, I'd suggest going for earth tones.",
+        "That look is trending right now!",
+        "Let me check my database for the best matches.",
       ];
 
       const response = responses[Math.floor(Math.random() * responses.length)];
@@ -59,7 +102,7 @@ export default function Spotlight() {
       setMessages(prev => [...prev, newMessage]);
       setIsTyping(false);
       scrollToBottom();
-    }, 1200 + Math.random() * 800);
+    }, 1500);
   }, [scrollToBottom]);
 
   const handleSend = useCallback(() => {
@@ -78,45 +121,36 @@ export default function Spotlight() {
     simulateResponse();
   }, [inputText, isTyping, simulateResponse, scrollToBottom]);
 
+  const handleRemoveProduct = useCallback(() => {
+    Animated.timing(productAnimation, {
+      toValue: 0,
+      duration: 200,
+      useNativeDriver: true,
+    }).start(() => {
+      setSharedProduct(null);
+      router.replace("/spotlight");
+    });
+  }, [productAnimation]);
+
   const handleImageUpload = useCallback(async () => {
     if (isTyping) return;
 
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission needed', 'Please allow access to your photo library to upload images.');
+      Alert.alert('Permission needed', 'Please allow access to your photo library.');
       return;
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
-      aspect: [1, 1],
       quality: 0.8,
     });
 
-    if (!result.canceled && result.assets[0]) {
-      const imageMessage: Message = {
-        id: Date.now().toString(),
-        text: "I've uploaded an image for you to analyze! What do you think of this outfit?",
-        isUser: true,
-        timestamp: new Date(),
-      };
-
-      setMessages(prev => [...prev, imageMessage]);
-      scrollToBottom();
-
-      setTimeout(() => {
-        const responseMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          text: "Great photo! I can see you have excellent taste. That outfit has some really nice elements - I love the color coordination! Would you like me to suggest similar pieces or help you style this differently for various occasions?",
-          isUser: false,
-          timestamp: new Date(),
-        };
-        setMessages(prev => [...prev, responseMessage]);
-        scrollToBottom();
-      }, 1500);
+    if (!result.canceled) {
+      // Handle upload logic here
     }
-  }, [isTyping, scrollToBottom]);
+  }, [isTyping]);
 
   const TypingDots = () => {
     const dot1 = useRef(new Animated.Value(0)).current;
@@ -160,193 +194,234 @@ export default function Spotlight() {
     }, []);
 
     return (
-      <Box marginVertical="s" alignItems="flex-start" paddingHorizontal="m">
+      <Box marginVertical="s" paddingHorizontal="m">
         <Box
           backgroundColor="card"
-          borderRadius="l"
-          padding="m"
+          borderRadius="xl"
+          borderBottomLeftRadius={"s"}
+          paddingHorizontal="m"
+          paddingVertical="s"
+          alignSelf="flex-start"
           flexDirection="row"
           alignItems="center"
-          minWidth={50}
+          gap="xs"
         >
-          <Box width={20} height={20} marginRight="s" borderRadius="full" backgroundColor="primary" />
-          <Box>
-            <Text variant="caption" fontWeight="600" color="primary" marginBottom="xs">
-              Tokio
-            </Text>
-            <Box flexDirection="row" alignItems="center">
-              {[dot1, dot2, dot3].map((dot, index) => (
-                <Animated.View
-                  key={index}
-                  style={{
-                    width: 4,
-                    height: 4,
-                    borderRadius: 2,
-                    backgroundColor: theme.colors.mutedForeground,
-                    marginHorizontal: 1,
-                    opacity: dot,
-                  }}
-                />
-              ))}
-            </Box>
-          </Box>
+          {[dot1, dot2, dot3].map((dot, index) => (
+            <Animated.View
+              key={index}
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: theme.colors.mutedForeground,
+                opacity: dot,
+              }}
+            />
+          ))}
         </Box>
       </Box>
     );
   };
 
-  const renderMessage = ({ item }: { item: Message }) => (
-    <Box marginVertical="s" alignItems={item.isUser ? "flex-end" : "flex-start"} paddingHorizontal="m">
-      {!item.isUser && (
-        <Box flexDirection="row" alignItems="flex-start" maxWidth="85%">
-          <Box width={20} height={20} marginRight="s" borderRadius="full" backgroundColor="primary" marginTop="xs" />
-          <Box flex={1}>
-            <Text variant="caption" fontWeight="600" color="primary" marginBottom="xs">
-              Tokio
-            </Text>
-            <Box backgroundColor="card" borderRadius="l" padding="m">
-              <Text variant="body" color="foreground" lineHeight={22}>
-                {item.text}
-              </Text>
-            </Box>
-          </Box>
-        </Box>
-      )}
+  const renderMessage = ({ item }: { item: Message }) => {
+    const bubbleStyle: ViewStyle = {
+      borderBottomRightRadius: item.isUser ? 4 : 20,
+      borderBottomLeftRadius: item.isUser ? 20 : 4,
+    };
 
-      {item.isUser && (
-        <Box maxWidth="85%" backgroundColor="primary" borderRadius="l" padding="m">
-          <Text variant="body" color="primaryForeground" lineHeight={22}>
+    return (
+      <Box
+        marginVertical="s"
+        alignItems={item.isUser ? "flex-end" : "flex-start"}
+        paddingHorizontal="m"
+      >
+        <Box
+          maxWidth="80%"
+          backgroundColor={item.isUser ? "primary" : "card"}
+          borderRadius="xl"
+          padding="m"
+          style={bubbleStyle}
+        >
+          <Text
+            variant="body"
+            color={item.isUser ? "primaryForeground" : "foreground"}
+            lineHeight={22}
+          >
             {item.text}
           </Text>
         </Box>
-      )}
-    </Box>
-  );
-
-  const renderHeader = () => (
-    <Box paddingHorizontal="m" paddingVertical="xl" alignItems="center">
-      <Box width={60} height={60} borderRadius="full" backgroundColor="primary" marginBottom="m" alignItems="center" justifyContent="center">
-        <Ionicons name="sparkles" size={28} color={theme.colors.primaryForeground} />
       </Box>
-      <Text variant="header" marginBottom="s" color="primary">
-        Tokio
-      </Text>
-      <Text variant="body" textAlign="center" color="mutedForeground" paddingHorizontal="l">
-        Your personal AI stylist
-      </Text>
-      <Text variant="caption" textAlign="center" color="mutedForeground" paddingHorizontal="l" marginTop="s">
-        Discover trending fashion, get style advice, and find your perfect look
-      </Text>
-    </Box>
-  );
+    );
+  };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-    >
-      <Box flex={1} backgroundColor="background">
+    <Box flex={1} backgroundColor="background">
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+      >
         <FlatList
           ref={flatListRef}
           data={messages}
           renderItem={renderMessage}
           keyExtractor={(item) => item.id}
-          ListHeaderComponent={renderHeader}
-          contentContainerStyle={{ paddingBottom: 16 }}
+          contentContainerStyle={{
+            paddingBottom: 20,
+            paddingTop: 60
+          }}
           showsVerticalScrollIndicator={false}
           onContentSizeChange={scrollToBottom}
         />
 
         {isTyping && <TypingDots />}
 
-        <Box backgroundColor="card" borderTopWidth={0.5} borderTopColor="border" paddingHorizontal="m" paddingVertical="m">
-          <Box
-            flexDirection="row"
-            alignItems="flex-end"
-            backgroundColor="background"
-            borderRadius="xl"
-            borderWidth={1}
-            borderColor="border"
-            paddingHorizontal="m"
-            paddingVertical="s"
-          >
+        <Box
+          backgroundColor="background"
+          borderTopWidth={1}
+          borderTopColor="border"
+          paddingHorizontal="m"
+          paddingTop="m"
+          style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+        >
+          {sharedProduct && (
+            <Animated.View
+              style={{
+                marginBottom: 12,
+                opacity: productAnimation,
+                transform: [
+                  {
+                    translateY: productAnimation.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [20, 0],
+                    }),
+                  },
+                ],
+              }}
+            >
+              <Box flexDirection="row" alignItems="center" justifyContent="space-between">
+                <Box flexDirection="row" alignItems="center" flex={1}>
+                  <Box width={4} height={38} backgroundColor="primary" borderRadius="full" marginRight="s" />
+
+                  <Box
+                    flexDirection="row"
+                    backgroundColor="card"
+                    borderRadius="l"
+                    padding="s"
+                    flex={1}
+                    alignItems="center"
+                  >
+                    {sharedProduct.image && (
+                      <Image
+                        source={{ uri: `${IMAGE_CDN}${sharedProduct.image}` }}
+                        style={{ width: 36, height: 36, borderRadius: 8, marginRight: 10 }}
+                        resizeMode="cover"
+                      />
+                    )}
+                    <Box flex={1} justifyContent="center">
+                      <Text variant="caption" color="primary" fontWeight="700">
+                        Styling this item
+                      </Text>
+                      <Text variant="caption" numberOfLines={1} color="mutedForeground">
+                        {sharedProduct.title}
+                      </Text>
+                    </Box>
+                  </Box>
+                </Box>
+
+                <TouchableOpacity onPress={handleRemoveProduct} style={{ marginLeft: 8 }}>
+                  <Box width={24} height={24} alignItems="center" justifyContent="center" borderRadius="full" backgroundColor="muted">
+                    <Ionicons name="close" size={14} color={theme.colors.mutedForeground} />
+                  </Box>
+                </TouchableOpacity>
+              </Box>
+            </Animated.View>
+          )}
+
+          <Box flexDirection="row" alignItems="flex-end" gap="s">
             <Pressable
               onPress={handleImageUpload}
               disabled={isTyping}
               style={({ pressed }) => ({
-                opacity: pressed || isTyping ? 0.6 : 1,
-                marginRight: 8,
+                opacity: pressed ? 0.6 : 1,
+                paddingBottom: 6
               })}
             >
               <Box
-                backgroundColor="transparent"
+                width={38}
+                height={38}
                 borderRadius="full"
-                width={32}
-                height={32}
+                backgroundColor="card"
                 justifyContent="center"
                 alignItems="center"
+                borderWidth={1}
+                borderColor="border"
               >
-                <Ionicons
-                  name="image-outline"
-                  size={20}
-                  color={theme.colors.mutedForeground}
-                />
+                <Ionicons name="add" size={24} color={theme.colors.foreground} />
               </Box>
             </Pressable>
 
-            <TextInput
-              style={[
-                styles.input,
-                {
-                  color: theme.colors.foreground,
-                  height: Math.max(40, Math.min(inputHeight, 120))
-                }
-              ]}
-              value={inputText}
-              onChangeText={setInputText}
-              onContentSizeChange={(e) => {
-                setInputHeight(e.nativeEvent.contentSize.height);
-              }}
-              placeholder="Ask Tokio about fashion, trends, or styling..."
-              placeholderTextColor={theme.colors.mutedForeground}
-              multiline
-              maxLength={500}
-              editable={!isTyping}
-              onSubmitEditing={handleSend}
-              submitBehavior="blurAndSubmit"
-            />
-
-            <Pressable
-              onPress={handleSend}
-              disabled={!inputText.trim() || isTyping}
-              style={({ pressed }) => ({
-                opacity: pressed || !inputText.trim() || isTyping ? 0.6 : 1,
-                marginLeft: 8,
-              })}
+            <Box
+              flex={1}
+              flexDirection="row"
+              alignItems="flex-end"
+              backgroundColor="card"
+              borderRadius="xl"
+              borderWidth={1}
+              borderColor="border"
+              paddingLeft="m"
+              paddingRight="s"
+              paddingVertical="s"
+              minHeight={50}
             >
-              <Box
-                backgroundColor={inputText.trim() && !isTyping ? "primary" : "muted"}
-                borderRadius="full"
-                width={32}
-                height={32}
-                justifyContent="center"
-                alignItems="center"
-              >
-                <Ionicons
-                  name="arrow-up"
-                  size={18}
-                  color={
-                    inputText.trim() && !isTyping
-                      ? theme.colors.primaryForeground
-                      : theme.colors.mutedForeground
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    color: theme.colors.foreground,
+                    height: Math.max(24, Math.min(inputHeight, 100)),
                   }
-                />
-              </Box>
-            </Pressable>
+                ]}
+                value={inputText}
+                onChangeText={setInputText}
+                onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
+                placeholder={sharedProduct ? "Ask about styling..." : "Message Tokio..."}
+                placeholderTextColor={theme.colors.mutedForeground}
+                multiline
+                maxLength={1000}
+                editable={!isTyping}
+              />
+
+              <Pressable
+                onPress={handleSend}
+                disabled={!inputText.trim() || isTyping}
+                style={{ marginBottom: 3 }}
+              >
+                <Animated.View style={{
+                  opacity: !inputText.trim() ? 0.5 : 1,
+                  transform: [{ scale: !inputText.trim() ? 0.9 : 1 }]
+                }}>
+                  <Box
+                    backgroundColor={inputText.trim() ? "primary" : "muted"}
+                    borderRadius="full"
+                    width={32}
+                    height={32}
+                    justifyContent="center"
+                    alignItems="center"
+                  >
+                    <Ionicons
+                      name="arrow-up"
+                      size={18}
+                      color={inputText.trim() ? theme.colors.primaryForeground : theme.colors.mutedForeground}
+                    />
+                  </Box>
+                </Animated.View>
+              </Pressable>
+            </Box>
           </Box>
         </Box>
-      </Box>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </Box>
   );
 }
 
@@ -355,8 +430,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     lineHeight: 22,
-    paddingVertical: 8,
+    paddingTop: 4,
+    paddingBottom: 4,
+    marginRight: 8,
+    textAlignVertical: 'center',
+    maxHeight: 100,
     outlineWidth: 0,
-    textAlignVertical: 'top',
   },
 });

@@ -47,9 +47,10 @@ type Comment struct {
 
 type Product struct {
 	gorm.Model
-	URL   string `gorm:"uniqueIndex;not null"`
-	Title string `gorm:"not null"`
-	Price string `gorm:"not null"`
+	URL      string `gorm:"uniqueIndex;not null"`
+	Title    string `gorm:"not null"`
+	Price    string `gorm:"not null"`
+	Currency string `gorm:"not null"`
 
 	Color    string `gorm:"index"`
 	Fabric   string `gorm:"index"`

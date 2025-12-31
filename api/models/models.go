@@ -47,19 +47,20 @@ type Comment struct {
 
 type Product struct {
 	gorm.Model
-	URL      string `gorm:"uniqueIndex;not null"`
-	Title    string `gorm:"not null"`
-	Price    string `gorm:"not null"`
-	Currency string `gorm:"not null"`
-
-	Color    string `gorm:"index"`
-	Fabric   string `gorm:"index"`
-	Fit      string `gorm:"index"`
-	Category string `gorm:"index"`
-
-	Details JSONB `gorm:"type:text"`
-	Offers  JSONB `gorm:"type:text"`
-	Images  JSONB `gorm:"type:text"`
-
-	FetchAt time.Time `gorm:"not null"`
+	URL       string    `gorm:"uniqueIndex;not null"`
+	Title     string    `gorm:"not null"`
+	Brand     string    `gorm:"index"`
+	Price     float64   `gorm:"not null;type:decimal(10,2)"`
+	Currency  string    `gorm:"not null"`
+	Color     string    `gorm:"index"`
+	Fabric    string    `gorm:"index"`
+	Fit       string    `gorm:"index"`
+	Gender    string    `gorm:"index"`
+	Category  string    `gorm:"index"`
+	Desc      string    `gorm:"type:text"`
+	Tags      JSONB     `gorm:"type:jsonb"`
+	Images    JSONB     `gorm:"type:jsonb"`
+	Available bool      `gorm:"not null"`
+	PHash     string    `gorm:"index;size:32"`
+	FetchAt   time.Time `gorm:"not null"`
 }

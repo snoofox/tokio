@@ -5,77 +5,98 @@
   <div class="container mx-auto px-4 md:px-6">
     <div class="grid gap-12 lg:grid-cols-2 lg:gap-16 items-center">
       <div class="space-y-6">
-        <div class="inline-block rounded-lg bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
-          AI Fashion Assistant
-        </div>
         <h1 class="text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl text-foreground">
-          Meet Tokio,
-          <span class="text-primary">your AI stylist</span>
+          Dress smarter,
+          <span class="text-primary">play harder.</span>
         </h1>
         <p class="text-lg text-muted-foreground md:text-xl max-w-xl">
-          Discover outfits that match your unique style. Get personalized recommendations, explore endless fashion inspiration, and let Tokio understand your taste.
+          Tokio is your personal AI stylist. It learns your taste from a simple feed and recommends outfits, pairings, and shopping picks that actually fit your vibe.
         </p>
         <div class="flex flex-col sm:flex-row gap-4">
           <a
             href="#download"
-            class="inline-flex items-center justify-center rounded-lg bg-primary px-8 py-3 text-base font-semibold text-primary-foreground hover:bg-primary/90 transition-colors shadow-sm"
+            class="inline-flex items-center justify-center rounded-lg bg-[#EC4899] px-8 py-3 text-base font-semibold text-white hover:bg-[#DB2777] transition-colors"
           >
-            Get Started
+            Start Styling
           </a>
           <a
             href="#features"
             class="inline-flex items-center justify-center rounded-lg border-2 border-border px-8 py-3 text-base font-semibold text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
           >
-            Learn More
+            How it works
           </a>
         </div>
       </div>
       
       <div class="relative">
         <div class="relative aspect-square max-w-md mx-auto">
+          <!-- Modern abstract illustration -->
           <svg viewBox="0 0 400 400" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="200" cy="200" r="180" fill="hsl(var(--primary) / 0.1)" />
+            <!-- Background circle -->
+            <circle cx="200" cy="200" r="160" fill="hsl(var(--primary) / 0.08)" />
             
-            <ellipse cx="200" cy="220" rx="120" ry="140" fill="hsl(var(--primary))" />
+            <!-- Main shapes - abstract fashion elements -->
+            <!-- Hanger shape -->
+            <path d="M 150 120 Q 200 100 250 120 L 240 130 L 160 130 Z" fill="hsl(var(--primary))" opacity="0.9"/>
+            <rect x="195" y="110" width="10" height="20" rx="5" fill="hsl(var(--primary))"/>
             
-            <circle cx="200" cy="160" r="70" fill="#FEE2E2" />
+            <!-- Clothing item 1 -->
+            <rect x="140" y="140" width="120" height="100" rx="8" fill="hsl(var(--primary))" opacity="0.8"/>
+            <circle cx="170" cy="170" r="8" fill="white" opacity="0.3"/>
+            <circle cx="200" cy="170" r="8" fill="white" opacity="0.3"/>
+            <circle cx="230" cy="170" r="8" fill="white" opacity="0.3"/>
             
-            <circle cx="180" cy="150" r="8" fill="#111827" />
-            <circle cx="220" cy="150" r="8" fill="#111827" />
+            <!-- Sparkle elements -->
+            <g transform="translate(280, 140)">
+              <path d="M 0,-15 L 3,0 L 15,0 L 5,8 L 8,20 L 0,12 L -8,20 L -5,8 L -15,0 L -3,0 Z" fill="#FCD34D" opacity="0.9"/>
+            </g>
             
-            <path d="M 180 175 Q 200 185 220 175" stroke="#111827" stroke-width="3" fill="none" stroke-linecap="round" />
+            <g transform="translate(100, 200)">
+              <path d="M 0,-10 L 2,0 L 10,0 L 3,5 L 5,13 L 0,8 L -5,13 L -3,5 L -10,0 L -2,0 Z" fill="#FCD34D" opacity="0.7"/>
+            </g>
             
-            <path d="M 150 130 Q 165 120 175 125" stroke="#111827" stroke-width="3" fill="none" stroke-linecap="round" />
-            <path d="M 250 130 Q 235 120 225 125" stroke="#111827" stroke-width="3" fill="none" stroke-linecap="round" />
+            <!-- Shopping bag -->
+            <rect x="160" y="260" width="80" height="90" rx="6" fill="hsl(var(--primary))" opacity="0.6"/>
+            <path d="M 180 260 Q 180 240 200 240 Q 220 240 220 260" stroke="hsl(var(--primary))" stroke-width="3" fill="none" opacity="0.6"/>
             
-            <ellipse cx="140" cy="280" rx="25" ry="35" fill="#F472B6" />
-            <ellipse cx="260" cy="280" rx="25" ry="35" fill="#F472B6" />
+            <!-- Heart accent -->
+            <path d="M 320 260 Q 320 250 328 250 Q 336 250 336 260 Q 336 270 320 280 Q 304 270 304 260 Q 304 250 312 250 Q 320 250 320 260" fill="#EC4899" opacity="0.8"/>
             
-            <circle cx="320" cy="100" r="20" fill="#FDE68A" />
-            <path d="M 310 100 L 320 90 L 330 100 L 320 110 Z" fill="#FCD34D" />
-            
-            <circle cx="80" cy="280" r="15" fill="#BFDBFE" />
-            <circle cx="90" cy="270" r="12" fill="#93C5FD" />
-            <circle cx="70" cy="270" r="10" fill="#DBEAFE" />
+            <!-- Dots pattern -->
+            <circle cx="90" cy="300" r="6" fill="hsl(var(--primary))" opacity="0.4"/>
+            <circle cx="310" cy="180" r="8" fill="hsl(var(--primary))" opacity="0.3"/>
+            <circle cx="120" cy="120" r="5" fill="#FCD34D" opacity="0.6"/>
           </svg>
         </div>
         
-        <div class="absolute -top-4 -right-4 bg-card border border-border rounded-lg shadow-lg p-4 max-w-[140px] animate-float">
+        <div class="absolute -top-4 -right-4 bg-card border border-border rounded-lg shadow-sm p-4 max-w-[160px] animate-float">
           <div class="flex items-center gap-2 mb-2">
-            <div class="w-8 h-8 rounded-full bg-primary/20"></div>
+            <div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+              <svg class="w-4 h-4 text-primary" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+              </svg>
+            </div>
             <div class="flex-1">
-              <div class="h-2 bg-muted rounded mb-1"></div>
-              <div class="h-2 bg-muted rounded w-2/3"></div>
+              <div class="text-xs font-semibold text-foreground">98% Match</div>
+              <div class="text-xs text-muted-foreground">Your style</div>
             </div>
           </div>
-          <div class="text-xs text-muted-foreground">Perfect match!</div>
         </div>
         
-        <div class="absolute -bottom-4 -left-4 bg-card border border-border rounded-lg shadow-lg p-3 animate-float-delayed">
+        <div class="absolute -bottom-4 -left-4 bg-card border border-border rounded-lg shadow-sm p-3 animate-float-delayed">
+          <div class="text-xs text-muted-foreground mb-2 font-medium">Saved looks</div>
           <div class="flex gap-2">
-            <div class="w-12 h-12 rounded bg-primary/20"></div>
-            <div class="w-12 h-12 rounded bg-primary/30"></div>
-            <div class="w-12 h-12 rounded bg-primary/40"></div>
+            <div class="w-12 h-12 rounded bg-gradient-to-br from-primary/30 to-primary/10 flex items-center justify-center text-xs font-semibold text-primary">
+              24
+            </div>
+            <div class="w-12 h-12 rounded bg-gradient-to-br from-primary/40 to-primary/20 flex items-center justify-center">
+              <svg class="w-5 h-5 text-primary" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clip-rule="evenodd"/>
+              </svg>
+            </div>
+            <div class="w-12 h-12 rounded bg-gradient-to-br from-primary/50 to-primary/30 flex items-center justify-center text-xs font-semibold text-primary">
+              +12
+            </div>
           </div>
         </div>
       </div>

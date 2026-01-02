@@ -1,33 +1,33 @@
 ---
 const features = [
   {
-    title: 'Smart Recommendations',
-    description: 'Get outfit suggestions tailored to your style, occasion, and wardrobe',
-    icon: 'sparkles',
+    title: 'Teach us your vibe',
+    description: 'Engage with our curated feed. Save what you love, pass on what you don\'t. Tokio pays attention.',
+    icon: 'heart',
   },
   {
-    title: 'Pinterest-like Feed',
-    description: 'Explore endless fashion inspiration and save your favorites',
-    icon: 'grid',
+    title: 'What should I wear today?',
+    description: 'Based on the weather and your calendar, Tokio builds full outfits from your existing wardrobe.',
+    icon: 'calendar',
   },
   {
-    title: 'Style Learning',
-    description: 'Tokio learns your taste as you interact and gets smarter over time',
-    icon: 'brain',
+    title: 'Buy less, buy better',
+    description: 'Stop buying things you only wear once. Tokio recommends pieces that match 80% of what you already own.',
+    icon: 'shopping',
   },
   {
-    title: 'Mix & Match',
-    description: 'Discover what to pair with your existing pieces',
+    title: 'Mix & match magic',
+    description: 'Discover new combinations from your closet. That shirt you forgot about? It pairs perfectly with your new jeans.',
     icon: 'shuffle',
   },
   {
-    title: 'Shopping Assistant',
-    description: 'Find exactly what you need to complete your look',
-    icon: 'bag',
+    title: 'Smart shopping picks',
+    description: 'When you do need something new, Tokio finds pieces that actually fit your vibe and wardrobe.',
+    icon: 'sparkles',
   },
   {
-    title: 'Wardrobe Manager',
-    description: 'Organize your closet and maximize your outfit possibilities',
+    title: 'Your digital closet',
+    description: 'Keep track of what you own, what you wear, and what you actually need. No more impulse buys.',
     icon: 'closet',
   },
 ];
@@ -37,11 +37,10 @@ const features = [
   <div class="container mx-auto px-4 md:px-6">
     <div class="text-center mb-16">
       <h2 class="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl mb-4 text-foreground">
-        Everything you need for
-        <span class="text-primary">perfect style</span>
+        How it works
       </h2>
       <p class="text-lg text-muted-foreground max-w-2xl mx-auto">
-        Tokio combines AI intelligence with fashion expertise to help you look your best every day
+        Tokio learns your style and helps you make smarter fashion decisions
       </p>
     </div>
     
@@ -49,34 +48,34 @@ const features = [
       {features.map((feature) => (
         <div class="group relative rounded-lg border border-border p-6 hover:border-primary/50 hover:shadow-lg transition-all bg-card">
           <div class="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            {feature.icon === 'sparkles' && (
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+            {feature.icon === 'heart' && (
+              <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clip-rule="evenodd"/>
               </svg>
             )}
-            {feature.icon === 'grid' && (
+            {feature.icon === 'calendar' && (
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
               </svg>
             )}
-            {feature.icon === 'brain' && (
+            {feature.icon === 'shopping' && (
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
               </svg>
             )}
             {feature.icon === 'shuffle' && (
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
               </svg>
             )}
-            {feature.icon === 'bag' && (
+            {feature.icon === 'sparkles' && (
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
               </svg>
             )}
             {feature.icon === 'closet' && (
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
               </svg>
             )}
           </div>

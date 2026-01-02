@@ -75,4 +75,44 @@ body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     font-feature-settings: "rlig" 1, "calt" 1;
+    position: relative;
+    overflow-x: hidden;
+}
+
+/* Animated gradient background */
+body::before {
+    content: '';
+    position: fixed;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle at 20% 50%, hsl(330 81% 60% / 0.08) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, hsl(330 81% 60% / 0.06) 0%, transparent 50%),
+        radial-gradient(circle at 40% 20%, hsl(280 81% 60% / 0.05) 0%, transparent 50%);
+    animation: gradient-shift 20s ease infinite;
+    pointer-events: none;
+    z-index: -1;
+}
+
+.dark body::before {
+    background: radial-gradient(circle at 20% 50%, hsl(330 81% 60% / 0.12) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, hsl(330 81% 60% / 0.08) 0%, transparent 50%),
+        radial-gradient(circle at 40% 20%, hsl(280 81% 60% / 0.06) 0%, transparent 50%);
+}
+
+@keyframes gradient-shift {
+
+    0%,
+    100% {
+        transform: translate(0, 0) rotate(0deg);
+    }
+
+    33% {
+        transform: translate(5%, -5%) rotate(120deg);
+    }
+
+    66% {
+        transform: translate(-5%, 5%) rotate(240deg);
+    }
 }

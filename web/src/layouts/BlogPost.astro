@@ -14,70 +14,65 @@ const { title, description, pubDate, updatedDate, heroImage } = Astro.props;
 <html lang="en">
 	<head>
 		<BaseHead title={title} description={description} />
-		<style>
-			main {
-				width: calc(100% - 2em);
-				max-width: 100%;
-				margin: 0;
-			}
-			.hero-image {
-				width: 100%;
-			}
-			.hero-image img {
-				display: block;
-				margin: 0 auto;
-				border-radius: 12px;
-				box-shadow: var(--box-shadow);
-			}
-			.prose {
-				width: 720px;
-				max-width: calc(100% - 2em);
-				margin: auto;
-				padding: 1em;
-				color: rgb(var(--gray-dark));
-			}
-			.title {
-				margin-bottom: 1em;
-				padding: 1em 0;
-				text-align: center;
-				line-height: 1;
-			}
-			.title h1 {
-				margin: 0 0 0.5em 0;
-			}
-			.date {
-				margin-bottom: 0.5em;
-				color: rgb(var(--gray));
-			}
-			.last-updated-on {
-				font-style: italic;
-			}
-		</style>
 	</head>
 
 	<body>
 		<Header />
-		<main>
+		<main class="min-h-screen bg-background">
 			<article>
-				<div class="hero-image">
-					{heroImage && <Image width={1020} height={510} src={heroImage} alt="" />}
-				</div>
-				<div class="prose">
-					<div class="title">
-						<div class="date">
-							<FormattedDate date={pubDate} />
-							{
-								updatedDate && (
-									<div class="last-updated-on">
-										Last updated on <FormattedDate date={updatedDate} />
-									</div>
-								)
-							}
+				{heroImage && (
+					<div class="w-full bg-muted">
+						<div class="container mx-auto px-4 md:px-6 py-8">
+							<Image 
+								width={1200} 
+								height={600} 
+								src={heroImage} 
+								alt={title}
+								class="w-full max-w-4xl mx-auto rounded-lg"
+							/>
 						</div>
-						<h1>{title}</h1>
-						<hr />
 					</div>
-					<slot />
+				)}
+				
+				<div class="container mx-auto px-4 md:px-6 py-12">
+					<div class="max-w-3xl mx-auto">
+						<div class="mb-8">
+							<div class="flex items-center gap-4 text-sm text-muted-foreground mb-4">
+								<FormattedDate date={pubDate} />
+								{updatedDate && (
+									<>
+										<span>•</span>
+										<span class="italic">
+											Updated <FormattedDate date={updatedDate} />
+										</span>
+									</>
+								)}
+							</div>
+							<h1 class="text-4xl font-bold tracking-tight sm:text-5xl mb-4 text-foreground">
+								{title}
+							</h1>
+							{description && (
+								<p class="text-xl text-muted-foreground">
+									{description}
+								</p>
+							)}
+							<hr class="border-border mt-8" />
+						</div>
+						
+						<div class="prose prose-lg max-w-none
+							prose-headings:font-bold prose-headings:text-foreground
+							prose-h2:text-3xl prose-h2:mt-12 prose-h2:mb-4
+							prose-h3:text-2xl prose-h3:mt-8 prose-h3:mb-3
+							prose-p:text-muted-foreground prose-p:leading-relaxed prose-p:mb-6
+							prose-a:text-primary prose-a:no-underline hover:prose-a:underline
+							prose-strong:text-foreground prose-strong:font-semibold
+							prose-ul:my-6 prose-li:text-muted-foreground
+							prose-img:rounded-lg prose-img:my-8
+							prose-code:text-primary prose-code:bg-primary/10 prose-code:px-1 prose-code:py-0.5 prose-code:rounded
+							prose-pre:bg-muted prose-pre:text-foreground">
+							<slot />
+						</div>
+					</div>
 				</div>
 			</article>
 		</main>

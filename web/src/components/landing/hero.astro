@@ -1,0 +1,112 @@
+---
+---
+
+<section class="relative overflow-hidden bg-gradient-to-b from-primary/5 to-background py-20 md:py-32">
+  <div class="container mx-auto px-4 md:px-6">
+    <div class="grid gap-12 lg:grid-cols-2 lg:gap-16 items-center">
+      <div class="space-y-6">
+        <div class="inline-block rounded-lg bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
+          AI Fashion Assistant
+        </div>
+        <h1 class="text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl text-foreground">
+          Meet Tokio,
+          <span class="text-primary">your AI stylist</span>
+        </h1>
+        <p class="text-lg text-muted-foreground md:text-xl max-w-xl">
+          Discover outfits that match your unique style. Get personalized recommendations, explore endless fashion inspiration, and let Tokio understand your taste.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-4">
+          <a
+            href="#download"
+            class="inline-flex items-center justify-center rounded-lg bg-primary px-8 py-3 text-base font-semibold text-primary-foreground hover:bg-primary/90 transition-colors shadow-sm"
+          >
+            Get Started
+          </a>
+          <a
+            href="#features"
+            class="inline-flex items-center justify-center rounded-lg border-2 border-border px-8 py-3 text-base font-semibold text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+          >
+            Learn More
+          </a>
+        </div>
+      </div>
+      
+      <div class="relative">
+        <div class="relative aspect-square max-w-md mx-auto">
+          <svg viewBox="0 0 400 400" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="200" cy="200" r="180" fill="hsl(var(--primary) / 0.1)" />
+            
+            <ellipse cx="200" cy="220" rx="120" ry="140" fill="hsl(var(--primary))" />
+            
+            <circle cx="200" cy="160" r="70" fill="#FEE2E2" />
+            
+            <circle cx="180" cy="150" r="8" fill="#111827" />
+            <circle cx="220" cy="150" r="8" fill="#111827" />
+            
+            <path d="M 180 175 Q 200 185 220 175" stroke="#111827" stroke-width="3" fill="none" stroke-linecap="round" />
+            
+            <path d="M 150 130 Q 165 120 175 125" stroke="#111827" stroke-width="3" fill="none" stroke-linecap="round" />
+            <path d="M 250 130 Q 235 120 225 125" stroke="#111827" stroke-width="3" fill="none" stroke-linecap="round" />
+            
+            <ellipse cx="140" cy="280" rx="25" ry="35" fill="#F472B6" />
+            <ellipse cx="260" cy="280" rx="25" ry="35" fill="#F472B6" />
+            
+            <circle cx="320" cy="100" r="20" fill="#FDE68A" />
+            <path d="M 310 100 L 320 90 L 330 100 L 320 110 Z" fill="#FCD34D" />
+            
+            <circle cx="80" cy="280" r="15" fill="#BFDBFE" />
+            <circle cx="90" cy="270" r="12" fill="#93C5FD" />
+            <circle cx="70" cy="270" r="10" fill="#DBEAFE" />
+          </svg>
+        </div>
+        
+        <div class="absolute -top-4 -right-4 bg-card border border-border rounded-lg shadow-lg p-4 max-w-[140px] animate-float">
+          <div class="flex items-center gap-2 mb-2">
+            <div class="w-8 h-8 rounded-full bg-primary/20"></div>
+            <div class="flex-1">
+              <div class="h-2 bg-muted rounded mb-1"></div>
+              <div class="h-2 bg-muted rounded w-2/3"></div>
+            </div>
+          </div>
+          <div class="text-xs text-muted-foreground">Perfect match!</div>
+        </div>
+        
+        <div class="absolute -bottom-4 -left-4 bg-card border border-border rounded-lg shadow-lg p-3 animate-float-delayed">
+          <div class="flex gap-2">
+            <div class="w-12 h-12 rounded bg-primary/20"></div>
+            <div class="w-12 h-12 rounded bg-primary/30"></div>
+            <div class="w-12 h-12 rounded bg-primary/40"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  @keyframes float {
+    0%, 100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+  
+  @keyframes float-delayed {
+    0%, 100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+  
+  .animate-float {
+    animation: float 3s ease-in-out infinite;
+  }
+  
+  .animate-float-delayed {
+    animation: float-delayed 3s ease-in-out infinite 0.5s;
+  }
+</style>

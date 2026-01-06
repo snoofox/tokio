@@ -7,13 +7,13 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { FlashList } from "@shopify/flash-list";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 
-import { WebView } from "react-native-webview";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
@@ -65,29 +65,50 @@ const ProductCarousel = memo(
   },
 );
 
+type ActionType = "liked" | "disliked" | "saved";
+
+interface ProductActions {
+  liked: boolean;
+  disliked: boolean;
+  saved: boolean;
+}
+
 const ActionButtons = memo(
-  ({ actions, onAction }: { actions: any; onAction: (type: any) => void }) => {
+  ({
+    actions,
+    onAction,
+    onShare,
+  }: {
+    actions: ProductActions;
+    onAction: (type: ActionType) => void;
+    onShare: () => void;
+  }) => {
     const theme = useTheme<Theme>();
-    const buttons = [
-      {
-        type: "liked",
-        icon: actions.liked ? "heart" : "heart-outline",
-        color: "primary",
-        active: actions.liked,
-      },
-      {
-        type: "disliked",
-        icon: actions.disliked ? "thumbs-down" : "thumbs-down-outline",
-        color: "destructive",
-        active: actions.disliked,
-      },
-      {
-        type: "saved",
-        icon: actions.saved ? "bookmark" : "bookmark-outline",
-        color: "primary",
-        active: actions.saved,
-      },
-    ];
+    const buttons: Array<{
+      type: ActionType;
+      icon: keyof typeof Ionicons.glyphMap;
+      color: keyof Theme["colors"];
+      active: boolean;
+    }> = [
+        {
+          type: "liked",
+          icon: actions.liked ? "heart" : "heart-outline",
+          color: "primary",
+          active: actions.liked,
+        },
+        {
+          type: "disliked",
+          icon: actions.disliked ? "thumbs-down" : "thumbs-down-outline",
+          color: "destructive",
+          active: actions.disliked,
+        },
+        {
+          type: "saved",
+          icon: actions.saved ? "bookmark" : "bookmark-outline",
+          color: "primary",
+          active: actions.saved,
+        },
+      ];
 
     return (
       <Box
@@ -101,18 +122,34 @@ const ActionButtons = memo(
               width={56}
               height={56}
               borderRadius="full"
-              backgroundColor={btn.active ? (btn.color as any) : "card"}
+              backgroundColor={btn.active ? btn.color : "card"}
               justifyContent="center"
               alignItems="center"
             >
               <Ionicons
-                name={btn.icon as any}
+                name={btn.icon}
                 size={24}
                 color={btn.active ? "white" : theme.colors.foreground}
               />
             </Box>
           </TouchableOpacity>
         ))}
+        <TouchableOpacity onPress={onShare}>
+          <Box
+            width={56}
+            height={56}
+            borderRadius="full"
+            backgroundColor="card"
+            justifyContent="center"
+            alignItems="center"
+          >
+            <Ionicons
+              name="share-outline"
+              size={24}
+              color={theme.colors.foreground}
+            />
+          </Box>
+        </TouchableOpacity>
       </Box>
     );
   },
@@ -267,7 +304,7 @@ const CommentInputArea = memo(
 export default function ProductDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width: windowWidth } = useWindowDimensions();
-  const [actions, setActions] = useState({
+  const [actions, setActions] = useState<ProductActions>({
     liked: false,
     disliked: false,
     saved: false,
@@ -311,9 +348,9 @@ export default function ProductDetails() {
           type === "saved"
             ? { product_id: data.product.ID }
             : {
-                product_id: data.product.ID,
-                action: type === "liked" ? "like" : "dislike",
-              };
+              product_id: data.product.ID,
+              action: type === "liked" ? "like" : "dislike",
+            };
         await http.post(path, body);
         mutateProduct();
       } catch {
@@ -336,6 +373,25 @@ export default function ProductDetails() {
     },
     [data, replyTo, mutateComments],
   );
+
+  const handleShare = useCallback(() => {
+    if (!data) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push({
+      pathname: "/spotlight",
+      params: {
+        sharedProduct: JSON.stringify({
+          id: data.product.ID,
+          title: data.product.Title,
+          price: data.product.Price,
+          category: data.product.Category,
+          image: data.product.Images?.[0],
+          fabric: data.product.Fabric,
+          desc: data.product.Desc,
+        }),
+      },
+    });
+  }, [data]);
 
   const renderComment = useCallback(
     (c: Comment, level = 0) => (
@@ -379,7 +435,11 @@ export default function ProductDetails() {
               isDesktop={isDesktop}
             />
             <Box width="100%" style={{ maxWidth: 800 }}>
-              <ActionButtons actions={actions} onAction={handleAction} />
+              <ActionButtons
+                actions={actions}
+                onAction={handleAction}
+                onShare={handleShare}
+              />
               <ProductInfo p={data.product} />
               <Text variant="subheader" px="l" mb="m">
                 Comments ({commentPages?.[0]?.total || 0})

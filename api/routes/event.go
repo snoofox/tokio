@@ -1,0 +1,74 @@
+package routes
+
+import (
+	"api/models"
+	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
+
+type EventRequest struct {
+	ProductID uint   `json:"product_id" binding:"required"`
+	Action    string `json:"action" binding:"required"`
+}
+
+func Event(c *gin.Context) {
+	var req EventRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid request"})
+		return
+	}
+
+	d, ok := c.Get("db")
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
+		return
+	}
+	db := d.(*gorm.DB)
+
+	uidStr, ok := c.Get("uid")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
+		return
+	}
+
+	uid, err := strconv.ParseUint(uidStr.(string), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid user id"})
+		return
+	}
+
+	var p models.Product
+	if err := db.First(&p, req.ProductID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
+		return
+	}
+
+	var e models.Event
+	result := db.Where("user_id = ? AND product_id = ?", uid, req.ProductID).First(&e)
+
+	switch result.Error {
+	case gorm.ErrRecordNotFound:
+		e = models.Event{
+			UserID:    uint(uid),
+			ProductID: req.ProductID,
+			Action:    req.Action,
+		}
+		if err := db.Create(&e).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to create"})
+			return
+		}
+	case nil:
+		if err := db.Model(&e).Update("action", req.Action).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to update"})
+			return
+		}
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "database error"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "recorded"})
+}

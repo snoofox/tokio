@@ -1,4 +1,3 @@
-import { Platform } from "react-native";
 import React, { useState, useEffect, useCallback, memo } from "react";
 import {
   Image,
@@ -13,7 +12,6 @@ import { useTheme } from "@shopify/restyle";
 import { Ionicons } from "@expo/vector-icons";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
-import DOMPurify from "dompurify";
 
 import { WebView } from "react-native-webview";
 import { Box, Text } from "@/components/ui/primitives";
@@ -28,6 +26,7 @@ import {
 } from "@/types/api";
 import ProductSkeleton from "@/components/skeletons/product_skeleton";
 import CommentItem from "@/components/comment-item";
+import RenderHtml from "@/components/render-html";
 
 const ProductCarousel = memo(
   ({
@@ -120,9 +119,6 @@ const ActionButtons = memo(
 );
 
 const ProductInfo = memo(({ p }: { p: Product }) => {
-  const clean = DOMPurify.sanitize(p.Desc || "");
-  const theme = useTheme<Theme>();
-
   return (
     <Box paddingHorizontal="l">
       {p.Brand && (
@@ -178,19 +174,7 @@ const ProductInfo = memo(({ p }: { p: Product }) => {
           <Text variant="body" fontWeight="600" marginBottom="xs">
             Description
           </Text>
-          {Platform.OS === "web" ? (
-            <div
-              style={{
-                color: theme.colors.foreground,
-                fontSize: theme.textVariants.body.fontSize || 16,
-                lineHeight: 1.6,
-                fontFamily: 'system-ui, -apple-system, sans-serif',
-              }}
-              dangerouslySetInnerHTML={{ __html: clean }}
-            />
-          ) : (
-            <WebView source={{ html: clean }} />
-          )}
+          <RenderHtml html={p.Desc} />
         </Box>
       )}
     </Box>

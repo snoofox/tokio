@@ -2,6 +2,7 @@ package routes
 
 import (
 	"api/models"
+	"api/util"
 	"net/http"
 	"strconv"
 
@@ -68,6 +69,10 @@ func Event(c *gin.Context) {
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "database error"})
 		return
+	}
+
+	if req.Action == "like" {
+		go util.QueueEmbedding(c.Request.Context(), uint(uid))
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "recorded"})

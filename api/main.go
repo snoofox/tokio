@@ -20,6 +20,7 @@ func main() {
 
 	r := gin.Default()
 	database := db.GetDB()
+
 	client, err := qdrant.NewClient(&qdrant.Config{
 		Host: "localhost",
 		Port: 6334,
@@ -57,7 +58,10 @@ func main() {
 			routes.Feed(c)
 		})
 
-		protected.POST("/event", routes.Event)
+		protected.POST("/event", func(c *gin.Context) {
+			c.Set("vector", client)
+			routes.Event(c)
+		})
 		protected.GET("/product/:id", routes.ProductDetails)
 		protected.POST("/bookmark", routes.ToggleBookmark)
 		protected.POST("/comment", routes.AddComment)

@@ -74,28 +74,63 @@ func Feed(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid db type"})
 		return
 	}
+
+	uidStr, _ := c.Get("uid")
+	uid, _ := strconv.ParseUint(uidStr.(string), 10, 32)
+
 	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
 	if err != nil || page < 1 {
 		c.JSON(http.StatusBadRequest, gin.H{"message": "page must be a positive integer"})
 		return
 	}
-	limit := uint32(10)
+
+	limit := uint64(10)
 	offset := uint64((page - 1) * 10)
-	pts, nextOffset, err := q.ScrollAndOffset(c.Request.Context(), &qdrant.ScrollPoints{
-		CollectionName: "products",
-		Limit:          &limit,
-		Offset:         qdrant.NewIDNum(offset),
+
+	userPt, err := q.Get(c.Request.Context(), &qdrant.GetPoints{
+		CollectionName: "users",
+		Ids:            []*qdrant.PointId{qdrant.NewIDNum(uid)},
+		WithVectors:    qdrant.NewWithVectors(true),
 	})
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "scroll failed", "error": err.Error()})
-		return
+
+	var pts []*qdrant.ScoredPoint
+	if err == nil && len(userPt) > 0 && userPt[0].Vectors != nil {
+		vec := userPt[0].Vectors.GetVector().GetDense().Data
+		pts, err = q.Query(c.Request.Context(), &qdrant.QueryPoints{
+			CollectionName: "products",
+			Query:          qdrant.NewQueryNearest(qdrant.NewVectorInputDense(vec)),
+			Limit:          &limit,
+			Offset:         &offset,
+		})
+		if err != nil {
+			pts = nil
+		}
 	}
+
+	if len(pts) == 0 {
+		limit32 := uint32(10)
+		scrollPts, _, err := q.ScrollAndOffset(c.Request.Context(), &qdrant.ScrollPoints{
+			CollectionName: "products",
+			Limit:          &limit32,
+			Offset:         qdrant.NewIDNum(offset),
+		})
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "scroll failed", "error": err.Error()})
+			return
+		}
+		pts = make([]*qdrant.ScoredPoint, len(scrollPts))
+		for i, pt := range scrollPts {
+			pts[i] = &qdrant.ScoredPoint{Id: pt.Id}
+		}
+	}
+
 	ids := make([]uint, 0, len(pts))
 	for _, pt := range pts {
 		if n := pt.Id.GetNum(); n > 0 {
 			ids = append(ids, uint(n))
 		}
 	}
+
 	type FeedProduct struct {
 		ID       uint   `json:"ID"`
 		Title    string `json:"Title"`
@@ -116,9 +151,10 @@ func Feed(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "db query failed", "error": err.Error()})
 		return
 	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"page":     page,
 		"products": products,
-		"next":     nextOffset != nil,
+		"next":     len(pts) == int(limit),
 	})
 }

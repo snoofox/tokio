@@ -1,23 +1,39 @@
 export interface Product {
   ID: number;
   Title: string;
+  Brand?: string;
+  Price: number;
+  Currency: string;
+  Color?: string;
+  Fabric?: string;
+  Fit?: string;
+  Gender?: string;
+  Category: string;
+  Desc?: string;
+  Tags?: string[];
+  Images?: string[];
+  Available: boolean;
+  PHash?: string;
+  URL: string;
+  FetchAt: string;
+  CreatedAt?: string;
+  UpdatedAt?: string;
+  DeletedAt?: string | null;
+}
+
+export interface FeedProduct {
+  ID: number;
+  Title: string;
   Price: string;
   Category: string;
   Fabric?: string;
   Image?: string;
-  Images?: string[];
-
-  Details?: Record<string, any>;
-  Offers?: any[];
-
-  URL?: string;
-  CreatedAt?: string;
 }
 
 export interface FeedResponse {
   next: boolean;
   page: number;
-  products: Product[];
+  products: FeedProduct[];
 }
 
 export interface Comment {

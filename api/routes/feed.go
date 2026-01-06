@@ -171,11 +171,12 @@ func Feed(c *gin.Context) {
 
 	var products []FeedProduct
 	if err := db.Raw(`
-		SELECT id, title, price, category, fabric, 
-		       json_extract(images, '$[0]') as image
-		FROM products 
+		SELECT id, title, price, category, fabric,
+		       COALESCE(json_extract(images, '$[0]'), '') as image
+		FROM products
 		WHERE id IN ?
-	`, ids).Find(&products).Error; err != nil {
+		ORDER BY id
+	`, ids).Scan(&products).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "db query failed", "error": err.Error()})
 		return
 	}

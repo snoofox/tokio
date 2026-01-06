@@ -19,12 +19,17 @@ func (j *JSONB) Scan(v any) error {
 		*j = nil
 		return nil
 	}
-	b, ok := v.([]byte)
-	if !ok {
-		return fmt.Errorf("bad jsonb scan")
+
+	switch val := v.(type) {
+	case []byte:
+		*j = append((*j)[0:0], val...)
+		return nil
+	case string:
+		*j = JSONB(val)
+		return nil
+	default:
+		return fmt.Errorf("bad jsonb scan: cannot scan %T into JSONB", v)
 	}
-	*j = append((*j)[0:0], b...)
-	return nil
 }
 
 func (j JSONB) MarshalJSON() ([]byte, error) {

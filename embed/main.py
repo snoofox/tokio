@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import time
 from pathlib import Path
 from typing import Any, List, Optional, Tuple, cast
 
@@ -112,6 +113,9 @@ def process_product(pid: int, conn: Any):
         )
         log.info(f"embedded pid={pid}")
     except Exception as e:
+        msg = str(e).lower()
+        if "connection" in msg or "http error" in msg or "closed" in msg:
+            raise e
         log_fail(pid, str(e))
 
 
@@ -160,6 +164,9 @@ def process_user_pref(uid: int, conn: Any):
         )
         log.info(f"embedded uid={uid}")
     except Exception as e:
+        msg = str(e).lower()
+        if "connection" in msg or "http error" in msg or "closed" in msg:
+            raise e
         log_fail(uid, str(e), "user")
 
 
@@ -180,10 +187,20 @@ def main():
             continue
 
         queue, val = result
-        if queue == USER_PREF_QUEUE:
-            process_user_pref(int(val), conn)
-        else:
-            process_product(int(val), conn)
+        while True:
+            try:
+                if queue == USER_PREF_QUEUE:
+                    process_user_pref(int(val), conn)
+                else:
+                    process_product(int(val), conn)
+                break
+            except Exception as e:
+                log.error(f"DB Error: {e}, reconnecting...")
+                time.sleep(1)
+                try:
+                    conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN) # type: ignore[attr-defined]
+                except Exception as conn_err:
+                    log.error(f"Reconnection failed: {conn_err}")
 
 
 if __name__ == "__main__":

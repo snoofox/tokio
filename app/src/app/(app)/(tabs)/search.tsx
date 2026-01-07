@@ -67,16 +67,23 @@ const FilterChip = ({
     <Pressable onPress={onPress}>
       <Box
         backgroundColor={selected ? "foreground" : "card"}
-        borderWidth={1}
+        borderWidth={2}
         borderColor={selected ? "foreground" : "border"}
-        borderRadius="m"
+        borderRadius="s"
         paddingHorizontal="m"
         paddingVertical="s"
         marginRight="s"
+        style={selected ? {
+          shadowColor: "#000",
+          shadowOffset: { width: 2, height: 2 },
+          shadowOpacity: 1,
+          shadowRadius: 0,
+          elevation: 2,
+        } : undefined}
       >
         <Text
           variant="caption"
-          fontWeight="600"
+          fontWeight="700"
           color={selected ? "background" : "foreground"}
         >
           {label}
@@ -186,10 +193,16 @@ export default function Search() {
           borderTopRightRadius="l"
           height="70%"
           padding="l"
-          shadowColor="background"
-          shadowOpacity={0.1}
-          shadowRadius={10}
-          elevation={10}
+          borderWidth={3}
+          borderColor="border"
+          borderBottomWidth={0}
+          style={{
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: -4 },
+            shadowOpacity: 1,
+            shadowRadius: 0,
+            elevation: 10,
+          }}
         >
           <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="l">
             <Text variant="subheader">Refine Results</Text>
@@ -199,7 +212,7 @@ export default function Search() {
           </Box>
 
           <ScrollView showsVerticalScrollIndicator={false}>
-            <Text variant="body" fontWeight="600" marginBottom="m">Sort By</Text>
+            <Text variant="body" fontWeight="700" marginBottom="m">Sort By</Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {SORT_OPTIONS.map((option) => (
                 <FilterChip
@@ -211,7 +224,7 @@ export default function Search() {
               ))}
             </Box>
 
-            <Text variant="body" fontWeight="600" marginBottom="m">Price Range</Text>
+            <Text variant="body" fontWeight="700" marginBottom="m">Price Range</Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {PRICE_RANGES.map((range) => (
                 <FilterChip
@@ -226,8 +239,15 @@ export default function Search() {
 
           <Box flexDirection="row" gap="m" paddingVertical="m">
             <TouchableOpacity onPress={handleClearFilters} style={{ flex: 1 }}>
-              <Box alignItems="center" padding="m" borderRadius="m" borderWidth={1} borderColor="border">
-                <Text fontWeight="600">Reset</Text>
+              <Box
+                alignItems="center"
+                padding="m"
+                borderRadius="s"
+                borderWidth={2}
+                borderColor="border"
+                backgroundColor="card"
+              >
+                <Text fontWeight="700">Reset</Text>
               </Box>
             </TouchableOpacity>
             <TouchableOpacity
@@ -236,8 +256,22 @@ export default function Search() {
               }}
               style={{ flex: 1 }}
             >
-              <Box alignItems="center" backgroundColor="foreground" padding="m" borderRadius="m">
-                <Text color="background" fontWeight="600">Apply</Text>
+              <Box
+                alignItems="center"
+                backgroundColor="foreground"
+                padding="m"
+                borderRadius="s"
+                borderWidth={2}
+                borderColor="border"
+                style={{
+                  shadowColor: "#000",
+                  shadowOffset: { width: 3, height: 3 },
+                  shadowOpacity: 1,
+                  shadowRadius: 0,
+                  elevation: 3,
+                }}
+              >
+                <Text color="background" fontWeight="800">Apply</Text>
               </Box>
             </TouchableOpacity>
           </Box>
@@ -256,9 +290,9 @@ export default function Search() {
             flexDirection="row"
             alignItems="center"
             backgroundColor="card"
-            borderWidth={1}
+            borderWidth={2}
             borderColor="border"
-            borderRadius="l"
+            borderRadius="s"
             height={48}
             paddingHorizontal="m"
           >
@@ -291,9 +325,9 @@ export default function Search() {
             <Box
               width={48}
               height={48}
-              borderRadius="l"
+              borderRadius="s"
               backgroundColor="card"
-              borderWidth={1}
+              borderWidth={2}
               borderColor="border"
               alignItems="center"
               justifyContent="center"
@@ -306,7 +340,7 @@ export default function Search() {
                   right={8}
                   width={8}
                   height={8}
-                  borderRadius="s"
+                  borderRadius="full"
                   backgroundColor="primary"
                 />
               )}
@@ -324,13 +358,20 @@ export default function Search() {
                   marginRight="s"
                   paddingHorizontal="l"
                   paddingVertical="s"
-                  borderRadius="m"
+                  borderRadius="s"
                   backgroundColor={isSelected ? "foreground" : "transparent"}
-                  borderWidth={isSelected ? 0 : 1}
-                  borderColor="border"
+                  borderWidth={2}
+                  borderColor={isSelected ? "foreground" : "border"}
+                  style={isSelected ? {
+                    shadowColor: "#000",
+                    shadowOffset: { width: 2, height: 2 },
+                    shadowOpacity: 1,
+                    shadowRadius: 0,
+                    elevation: 2,
+                  } : undefined}
                 >
                   <Text
-                    fontWeight={isSelected ? "700" : "500"}
+                    fontWeight={isSelected ? "800" : "600"}
                     color={isSelected ? "background" : "mutedForeground"}
                   >
                     {category}

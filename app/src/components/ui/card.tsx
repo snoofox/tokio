@@ -14,26 +14,27 @@ export const Card = ({ children, variant = "flat", ...props }: CardProps) => {
       case "elevated":
         return {
           backgroundColor: "card" as const,
-          borderWidth: 0,
+          borderWidth: 3,
+          borderColor: "border" as const,
           style: {
             shadowColor: "#000000",
-            shadowOpacity: 0.08,
-            shadowOffset: { width: 0, height: 4 },
-            shadowRadius: 8,
-            elevation: 3,
+            shadowOpacity: 1,
+            shadowOffset: { width: 4, height: 4 },
+            shadowRadius: 0,
+            elevation: 4,
           },
         };
       case "outlined":
         return {
           backgroundColor: "transparent" as const,
-          borderWidth: 1,
+          borderWidth: 3,
           borderColor: "border" as const,
         };
       case "flat":
       default:
         return {
           backgroundColor: "card" as const,
-          borderWidth: 0.5,
+          borderWidth: 2,
           borderColor: "border" as const,
         };
     }
@@ -42,7 +43,7 @@ export const Card = ({ children, variant = "flat", ...props }: CardProps) => {
   const variantProps = getVariantProps();
 
   return (
-    <Box borderRadius="m" padding="m" {...variantProps} {...props}>
+    <Box borderRadius="s" padding="m" {...variantProps} {...props}>
       {children}
     </Box>
   );

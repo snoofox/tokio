@@ -67,7 +67,21 @@ export default function Register() {
             paddingHorizontal="l"
             paddingVertical="xl"
           >
-            <Box marginBottom="xl">
+            <Box
+              marginBottom="xl"
+              padding="l"
+              backgroundColor="card"
+              borderWidth={3}
+              borderColor="border"
+              borderRadius="m"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 4, height: 4 },
+                shadowOpacity: 1,
+                shadowRadius: 0,
+                elevation: 4,
+              }}
+            >
               <Text variant="header" marginBottom="s">
                 Create an account
               </Text>

@@ -60,15 +60,15 @@ export const Button = ({
       case "outline":
         return {
           backgroundColor: "transparent",
-          borderWidth: 1,
+          borderWidth: 3,
           borderColor: "border",
           textColor: "foreground",
         };
       case "secondary":
         return {
           backgroundColor: "secondary",
-          borderWidth: 0,
-          borderColor: "transparent",
+          borderWidth: 3,
+          borderColor: "border",
           textColor: "secondaryForeground",
         };
       case "ghost":
@@ -82,8 +82,8 @@ export const Button = ({
       default:
         return {
           backgroundColor: "primary",
-          borderWidth: 0,
-          borderColor: "transparent",
+          borderWidth: 3,
+          borderColor: "border",
           textColor: "primaryForeground",
         };
     }
@@ -103,6 +103,7 @@ export const Button = ({
       style={({ pressed }) => ({
         opacity: pressed || disabled ? 0.6 : 1,
         alignSelf: block ? "stretch" : "flex-start",
+        transform: pressed && !disabled ? [{ translateY: 2 }, { translateX: 2 }] : [],
       })}
     >
       <Box
@@ -110,12 +111,19 @@ export const Button = ({
         backgroundColor={bg}
         borderWidth={borderWidth}
         borderColor={borderColor}
-        borderRadius="m"
+        borderRadius="s"
         paddingVertical="m"
         paddingHorizontal="xl"
         justifyContent="center"
         alignItems="center"
         flexDirection="row"
+        style={{
+          shadowColor: theme.colors.shadow,
+          shadowOffset: { width: 4, height: 4 },
+          shadowOpacity: 1,
+          shadowRadius: 0,
+          elevation: 4,
+        }}
       >
         {isLoading ? (
           <ActivityIndicator color={theme.colors[textColor]} />

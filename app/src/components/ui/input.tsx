@@ -46,25 +46,32 @@ export const Input = ({
     <Box {...props}>
       {/* Label */}
       {label && (
-        <Text variant="body" marginBottom="s" fontWeight="600">
+        <Text variant="body" marginBottom="s" fontWeight="700">
           {label}
         </Text>
       )}
 
       {/* Input Container */}
       <Box
-        borderWidth={1}
+        borderWidth={3}
         borderColor={getBorderColor()}
         borderRadius="s"
-        backgroundColor="background"
+        backgroundColor="input"
         paddingHorizontal="m"
-        height={48}
+        height={52}
         justifyContent="center"
+        style={{
+          shadowColor: theme.colors.shadow,
+          shadowOffset: { width: 3, height: 3 },
+          shadowOpacity: isFocused ? 1 : 0.3,
+          shadowRadius: 0,
+          elevation: isFocused ? 3 : 1,
+        }}
       >
         <TextInput
           {...rest}
           placeholderTextColor={theme.colors.mutedForeground}
-          style={[styles.input, { color: theme.colors.foreground }]}
+          style={[styles.input, { color: theme.colors.foreground, fontWeight: "500" }]}
           onFocus={(e) => {
             setIsFocused(true);
             onFocus?.(e);
@@ -77,7 +84,7 @@ export const Input = ({
       </Box>
 
       {error && (
-        <Text variant="caption" color="destructive" marginTop="s">
+        <Text variant="caption" color="destructive" marginTop="s" fontWeight="600">
           {error}
         </Text>
       )}

@@ -48,14 +48,16 @@ const MenuItem = ({
       >
         <Box flexDirection="row" alignItems="center">
           <Box
-            backgroundColor="accent"
+            backgroundColor="primary"
             padding="s"
-            borderRadius="m"
+            borderRadius="s"
             marginRight="m"
+            borderWidth={2}
+            borderColor="border"
           >
-            <Ionicons name={icon} size={18} color={iconColor} />
+            <Ionicons name={icon} size={18} color={theme.colors.white} />
           </Box>
-          <Text variant="body" color={textColor} fontWeight="500">
+          <Text variant="body" color={textColor} fontWeight="600">
             {label}
           </Text>
         </Box>
@@ -83,10 +85,10 @@ const MenuItem = ({
 
 const StatItem = ({ label, value }: { label: string; value: string }) => (
   <Box alignItems="center" flex={1}>
-    <Text variant="subheader" color="primary" fontSize={20}>
+    <Text variant="subheader" color="primary" fontSize={24} fontWeight="900">
       {value}
     </Text>
-    <Text variant="caption" marginTop="xs">
+    <Text variant="caption" marginTop="xs" fontWeight="600">
       {label}
     </Text>
   </Box>
@@ -113,25 +115,32 @@ export default function ProfileScreen() {
             <Box
               width={100}
               height={100}
-              borderRadius="full"
+              borderRadius="l"
               backgroundColor="muted"
-              borderWidth={1}
+              borderWidth={3}
               borderColor="border"
               alignItems="center"
               justifyContent="center"
               marginBottom="m"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 3, height: 3 },
+                shadowOpacity: 1,
+                shadowRadius: 0,
+                elevation: 3,
+              }}
             >
               <Text
                 variant="header"
                 fontSize={32}
                 color="foreground"
-                opacity={0.8}
+                fontWeight="900"
               >
                 JD
               </Text>
             </Box>
 
-            <Text variant="header" fontSize={28}>
+            <Text variant="header" fontSize={28} fontWeight="900">
               Jane Doe
             </Text>
             <Text
@@ -139,6 +148,7 @@ export default function ProfileScreen() {
               color="mutedForeground"
               marginTop="xs"
               marginBottom="l"
+              fontWeight="500"
             >
               jane.doe@tokio.design
             </Text>
@@ -149,9 +159,18 @@ export default function ProfileScreen() {
                   backgroundColor="primary"
                   paddingVertical="s"
                   paddingHorizontal="xl"
-                  borderRadius="m"
+                  borderRadius="s"
+                  borderWidth={3}
+                  borderColor="border"
+                  style={{
+                    shadowColor: "#000",
+                    shadowOffset: { width: 3, height: 3 },
+                    shadowOpacity: 1,
+                    shadowRadius: 0,
+                    elevation: 3,
+                  }}
                 >
-                  <Text variant="buttonLabel" color="primaryForeground">
+                  <Text variant="buttonLabel" color="primaryForeground" fontWeight="800">
                     Edit Profile
                   </Text>
                 </Box>
@@ -161,14 +180,22 @@ export default function ProfileScreen() {
 
               <TouchableOpacity activeOpacity={0.8}>
                 <Box
-                  borderColor="primary"
-                  borderWidth={1}
+                  borderColor="border"
+                  borderWidth={3}
                   padding="s"
-                  borderRadius="m"
+                  borderRadius="s"
                   width={42}
                   height={42}
                   alignItems="center"
                   justifyContent="center"
+                  backgroundColor="card"
+                  style={{
+                    shadowColor: "#000",
+                    shadowOffset: { width: 3, height: 3 },
+                    shadowOpacity: 1,
+                    shadowRadius: 0,
+                    elevation: 3,
+                  }}
                 >
                   <Ionicons
                     name="share-outline"
@@ -181,7 +208,7 @@ export default function ProfileScreen() {
           </Box>
 
           <Box paddingHorizontal="m" marginBottom="l">
-            <Card variant="elevated" padding="m" backgroundColor="card">
+            <Card variant="flat" padding="m" backgroundColor="card">
               <Box
                 flexDirection="row"
                 justifyContent="space-between"
@@ -189,17 +216,15 @@ export default function ProfileScreen() {
               >
                 <StatItem label="Orders" value="12" />
                 <Box
-                  width={1}
+                  width={2}
                   height={30}
                   backgroundColor="border"
-                  opacity={0.5}
                 />
                 <StatItem label="Wishlist" value="5" />
                 <Box
-                  width={1}
+                  width={2}
                   height={30}
                   backgroundColor="border"
-                  opacity={0.5}
                 />
                 <StatItem label="Reviews" value="4.8" />
               </Box>
@@ -207,7 +232,7 @@ export default function ProfileScreen() {
           </Box>
 
           <Box paddingHorizontal="m">
-            <Text variant="subheader" marginBottom="s" fontSize={18}>
+            <Text variant="subheader" marginBottom="s" fontSize={18} fontWeight="800">
               Account
             </Text>
 
@@ -215,6 +240,7 @@ export default function ProfileScreen() {
               paddingHorizontal="m"
               paddingVertical="xs"
               backgroundColor="card"
+              variant="flat"
             >
               <MenuItem icon="person-outline" label="Personal Information" />
               <Separator />
@@ -231,7 +257,7 @@ export default function ProfileScreen() {
           <Box height={24} />
 
           <Box paddingHorizontal="m">
-            <Text variant="subheader" marginBottom="s" fontSize={18}>
+            <Text variant="subheader" marginBottom="s" fontSize={18} fontWeight="800">
               App Settings
             </Text>
 
@@ -239,6 +265,7 @@ export default function ProfileScreen() {
               paddingHorizontal="m"
               paddingVertical="xs"
               backgroundColor="card"
+              variant="flat"
             >
               <MenuItem icon="globe-outline" label="Language" />
               <Separator />

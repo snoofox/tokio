@@ -66,7 +66,6 @@ export const Sidebar = () => {
         s.wrap,
         {
           backgroundColor: theme.colors.card,
-          borderRightColor: theme.colors.border,
         },
       ]}
     >
@@ -83,7 +82,6 @@ const s = StyleSheet.create({
   wrap: {
     width: 260,
     height: "100%",
-    borderRightWidth: 1,
     paddingTop: 8,
     paddingBottom: 20,
     paddingHorizontal: 12,

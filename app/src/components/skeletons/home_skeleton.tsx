@@ -17,7 +17,7 @@ function getCols(w: number): number {
 
 const SkeletonItem = () => (
     <Box padding="s">
-        <Card variant="flat" padding="none" overflow="hidden">
+        <Card variant="flat" padding="none" overflow="hidden" borderWidth={0} backgroundColor="card">
             <Box
                 width="100%"
                 backgroundColor="muted"
@@ -68,11 +68,16 @@ export default function HomeSkeleton() {
                         paddingTop="xl"
                         paddingBottom="m"
                         marginBottom="s"
-                        borderBottomWidth={1}
-                        borderBottomColor="border"
                         marginHorizontal="s"
                     >
-                        <Text variant="header">Discover</Text>
+                        <Text variant="header" letterSpacing={-1}>Discover</Text>
+                        <Box
+                            width={60}
+                            height={4}
+                            backgroundColor="primary"
+                            marginTop="s"
+                            borderRadius="full"
+                        />
                     </Box>
                 )}
                 renderItem={() => <SkeletonItem />}

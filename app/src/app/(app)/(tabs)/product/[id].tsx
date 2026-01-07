@@ -230,7 +230,8 @@ const CommentInputArea = memo(
   }) => {
     const theme = useTheme<Theme>();
     const [txt, setTxt] = useState("");
-    const [h, setH] = useState(44);
+    const [h, setH] = useState(48);
+    const [isFocused, setIsFocused] = useState(false);
 
     return (
       <Box paddingHorizontal="l" paddingBottom="l">
@@ -242,8 +243,10 @@ const CommentInputArea = memo(
             backgroundColor="accent"
             borderRadius="s"
             mb="s"
+            borderWidth={2}
+            borderColor="border"
           >
-            <Text variant="caption" color="primary">
+            <Text variant="caption" color="primary" fontWeight="700">
               Replying...
             </Text>
             <TouchableOpacity onPress={onCancelReply}>
@@ -254,27 +257,39 @@ const CommentInputArea = memo(
         <Box flexDirection="row" alignItems="flex-end" gap="s">
           <Box
             flex={1}
-            backgroundColor="card"
-            borderRadius="l"
-            px="m"
-            borderWidth={1}
-            borderColor="border"
-            style={{ height: h, justifyContent: "center" }}
+            backgroundColor="input"
+            borderRadius="s"
+            borderWidth={2}
+            borderColor={isFocused ? "primary" : "border"}
+            style={{
+              minHeight: 48,
+              justifyContent: "center",
+            }}
           >
             <TextInput
               value={txt}
               onChangeText={setTxt}
               multiline
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setIsFocused(false)}
               onContentSizeChange={(e) =>
                 setH(
                   Math.max(
-                    44,
-                    Math.min(120, e.nativeEvent.contentSize.height + 16),
+                    48,
+                    Math.min(120, e.nativeEvent.contentSize.height + 20),
                   ),
                 )
               }
               placeholder="Add a comment..."
-              style={{ color: theme.colors.foreground, fontSize: 16 }}
+              placeholderTextColor={theme.colors.mutedForeground}
+              style={{
+                color: theme.colors.foreground,
+                fontSize: 16,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                height: h,
+                outlineStyle: "none",
+              } as any}
             />
           </Box>
           <TouchableOpacity
@@ -286,13 +301,19 @@ const CommentInputArea = memo(
           >
             <Box
               backgroundColor={txt.trim() ? "primary" : "muted"}
-              width={44}
-              height={44}
-              borderRadius="full"
+              width={48}
+              height={48}
+              borderRadius="s"
+              borderWidth={2}
+              borderColor="border"
               justifyContent="center"
               alignItems="center"
             >
-              <Ionicons name="arrow-up" size={20} color="white" />
+              <Ionicons
+                name="arrow-up"
+                size={24}
+                color={theme.colors.primaryForeground}
+              />
             </Box>
           </TouchableOpacity>
         </Box>

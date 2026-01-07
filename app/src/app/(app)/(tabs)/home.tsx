@@ -40,7 +40,7 @@ export default function Home() {
     }
   );
 
-  const products = data ? data.flatMap((page) => page.products) : [];
+  const products = data ? data.flatMap((page) => page?.products ?? []) : [];
   const isEmpty = data?.[0]?.products?.length === 0;
   const isEndReached = data && data[data.length - 1]?.next === false;
 

@@ -61,9 +61,13 @@ export const Input = ({
         height={52}
         justifyContent="center"
         style={{
-          shadowColor: theme.colors.shadow,
+          shadowColor: error
+            ? theme.colors.destructive
+            : isFocused
+            ? theme.colors.ring
+            : theme.colors.shadow,
           shadowOffset: { width: 3, height: 3 },
-          shadowOpacity: isFocused ? 1 : 0.3,
+          shadowOpacity: 1,
           shadowRadius: 0,
           elevation: isFocused ? 3 : 1,
         }}

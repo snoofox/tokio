@@ -2,6 +2,8 @@ package routes
 
 import (
 	"api/models"
+	"fmt"
+	"sort"
 	"net/http"
 	"strconv"
 
@@ -76,7 +78,8 @@ func Feed(c *gin.Context) {
 	}
 
 	uidStr, _ := c.Get("uid")
-	uid, _ := strconv.ParseUint(uidStr.(string), 10, 32)
+	uidVal, _ := strconv.ParseUint(uidStr.(string), 10, 64)
+	uid := uint64(uidVal)
 
 	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
 	if err != nil || page < 1 {
@@ -87,26 +90,33 @@ func Feed(c *gin.Context) {
 	limit := uint64(10)
 	offset := uint64((page - 1) * 10)
 
+	// Try personalized feed
+	var pts []*qdrant.ScoredPoint
 	userPt, err := q.Get(c.Request.Context(), &qdrant.GetPoints{
 		CollectionName: "users",
 		Ids:            []*qdrant.PointId{qdrant.NewIDNum(uid)},
 		WithVectors:    qdrant.NewWithVectors(true),
 	})
 
-	var pts []*qdrant.ScoredPoint
-	if err == nil && len(userPt) > 0 && userPt[0].Vectors != nil {
-		vec := userPt[0].Vectors.GetVector().GetDense().Data
-		pts, err = q.Query(c.Request.Context(), &qdrant.QueryPoints{
-			CollectionName: "products",
-			Query:          qdrant.NewQueryNearest(qdrant.NewVectorInputDense(vec)),
-			Limit:          &limit,
-			Offset:         &offset,
-		})
-		if err != nil {
-			pts = nil
+	if err == nil && len(userPt) > 0 {
+		vec := userPt[0].Vectors.GetVector()
+		if vec != nil {
+			denseVec := vec.GetDenseVector()
+			if denseVec != nil && len(denseVec.Data) > 0 {
+				pts, err = q.Query(c.Request.Context(), &qdrant.QueryPoints{
+					CollectionName: "products",
+					Query:          qdrant.NewQueryNearest(qdrant.NewVectorInputDense(denseVec.Data)),
+					Limit:          &limit,
+					Offset:         &offset,
+				})
+				if err != nil {
+					fmt.Printf("[ERROR] Query failed: %v\n", err)
+				}
+			}
 		}
 	}
 
+	// Fallback to scroll if personalization didn't work
 	if len(pts) == 0 {
 		limit32 := uint32(10)
 		scrollPts, _, err := q.ScrollAndOffset(c.Request.Context(), &qdrant.ScrollPoints{
@@ -115,7 +125,7 @@ func Feed(c *gin.Context) {
 			Offset:         qdrant.NewIDNum(offset),
 		})
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"message": "scroll failed", "error": err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "scroll failed"})
 			return
 		}
 		pts = make([]*qdrant.ScoredPoint, len(scrollPts))
@@ -124,6 +134,7 @@ func Feed(c *gin.Context) {
 		}
 	}
 
+	// Extract product IDs
 	ids := make([]uint, 0, len(pts))
 	for _, pt := range pts {
 		if n := pt.Id.GetNum(); n > 0 {
@@ -131,6 +142,7 @@ func Feed(c *gin.Context) {
 		}
 	}
 
+	// Fetch from DB
 	type FeedProduct struct {
 		ID       uint   `json:"ID"`
 		Title    string `json:"Title"`
@@ -141,15 +153,26 @@ func Feed(c *gin.Context) {
 	}
 
 	var products []FeedProduct
-	if err := db.Raw(`
-		SELECT id, title, price, category, fabric,
-		       COALESCE(json_extract(images, '$[0]'), '') as image
-		FROM products
-		WHERE id IN ?
-		ORDER BY id
-	`, ids).Scan(&products).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "db query failed", "error": err.Error()})
-		return
+	if len(ids) > 0 {
+		if err := db.Raw(`
+			SELECT id, title, price, category, fabric,
+			       COALESCE(json_extract(images, '$[0]'), '') as image
+			FROM products
+			WHERE id IN ?
+		`, ids).Scan(&products).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "db query failed"})
+			return
+		}
+		// Reorder to match similarity ranking
+		idxMap := make(map[uint]int, len(ids))
+		for i, id := range ids {
+			idxMap[id] = i
+		}
+		sort.Slice(products, func(i, j int) bool {
+			return idxMap[products[i].ID] < idxMap[products[j].ID]
+		})
+	} else {
+		products = []FeedProduct{}
 	}
 
 	c.JSON(http.StatusOK, gin.H{

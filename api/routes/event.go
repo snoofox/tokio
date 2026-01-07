@@ -3,6 +3,7 @@ package routes
 import (
 	"api/models"
 	"api/util"
+	"context"
 	"net/http"
 	"strconv"
 
@@ -72,7 +73,7 @@ func Event(c *gin.Context) {
 	}
 
 	if req.Action == "like" {
-		go util.QueueEmbedding(c.Request.Context(), uint(uid))
+		go util.QueueEmbedding(context.Background(), uint(uid))
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "recorded"})

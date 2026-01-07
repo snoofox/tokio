@@ -68,17 +68,6 @@ export default function Login() {
             <Box
               marginBottom="xl"
               padding="l"
-              backgroundColor="card"
-              borderWidth={3}
-              borderColor="border"
-              borderRadius="m"
-              style={{
-                shadowColor: "#000",
-                shadowOffset: { width: 4, height: 4 },
-                shadowOpacity: 1,
-                shadowRadius: 0,
-                elevation: 4,
-              }}
             >
               <Text variant="header" marginBottom="s">
                 Welcome back
@@ -153,9 +142,8 @@ export default function Login() {
               <Button
                 label="Forgot Password?"
                 onPress={() => router.push("/forgot-password")}
-                variant="ghost"
+                variant="unstyled"
                 block
-                marginTop="l"
               />
             </Box>
 

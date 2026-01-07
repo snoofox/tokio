@@ -26,7 +26,7 @@ const restyleFunctions = composeRestyleFunctions<Theme, RestyleProps>([
   backgroundColor,
 ]);
 
-type ButtonVariant = "primary" | "secondary" | "outline" | "ghost";
+type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "unstyled";
 
 interface ButtonProps extends RestyleProps {
   onPress: () => void;
@@ -78,6 +78,13 @@ export const Button = ({
           borderColor: "transparent",
           textColor: "foreground",
         };
+      case "unstyled":
+        return {
+          backgroundColor: "transparent",
+          borderWidth: 0,
+          borderColor: "transparent",
+          textColor: "foreground",
+        };
       case "primary":
       default:
         return {
@@ -103,7 +110,10 @@ export const Button = ({
       style={({ pressed }) => ({
         opacity: pressed || disabled ? 0.6 : 1,
         alignSelf: block ? "stretch" : "flex-start",
-        transform: pressed && !disabled ? [{ translateY: 2 }, { translateX: 2 }] : [],
+        transform:
+          pressed && !disabled && variant !== "unstyled"
+            ? [{ translateY: 2 }, { translateX: 2 }]
+            : [],
       })}
     >
       <Box
@@ -117,13 +127,17 @@ export const Button = ({
         justifyContent="center"
         alignItems="center"
         flexDirection="row"
-        style={{
-          shadowColor: theme.colors.shadow,
-          shadowOffset: { width: 4, height: 4 },
-          shadowOpacity: 1,
-          shadowRadius: 0,
-          elevation: 4,
-        }}
+        style={
+          variant === "unstyled"
+            ? {}
+            : {
+                shadowColor: theme.colors.shadow,
+                shadowOffset: { width: 4, height: 4 },
+                shadowOpacity: 1,
+                shadowRadius: 0,
+                elevation: 4,
+              }
+        }
       >
         {isLoading ? (
           <ActivityIndicator color={theme.colors[textColor]} />

@@ -1,5 +1,5 @@
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialIcons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { usePathname, useRouter } from "expo-router";
@@ -18,17 +18,17 @@ const Logo = () => {
 type Route = {
   name: string;
   path: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: keyof typeof MaterialIcons.glyphMap;
 };
 
 const routes: Route[] = [
-  { name: "Home", path: "/home", icon: "home-outline" },
-  { name: "Search", path: "/search", icon: "search-outline" },
-  { name: "Spotlight", path: "/spotlight", icon: "sparkles" },
+  { name: "Home", path: "/home", icon: "home" },
+  { name: "Search", path: "/search", icon: "search" },
+  { name: "Spotlight", path: "/spotlight", icon: "auto-awesome" },
 ];
 
 const btmRoutes: Route[] = [
-  { name: "Profile", path: "/profile", icon: "person-outline" },
+  { name: "Profile", path: "/profile", icon: "person" },
 ];
 
 export const Sidebar = () => {
@@ -53,7 +53,7 @@ export const Sidebar = () => {
         ]}
       >
         <View style={s.iconWrap}>
-          <Ionicons name={r.icon} size={22} color={color} />
+          <MaterialIcons name={r.icon} size={24} color={color} />
         </View>
         <Text style={[s.label, { color }]}>{r.name}</Text>
       </Pressable>

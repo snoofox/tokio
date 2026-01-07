@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { useEffect, useRef } from "react";
 import { Box, Text } from "./primitives";
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialIcons } from "@expo/vector-icons";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const DRAWER_WIDTH = SCREEN_WIDTH * 0.8;
@@ -77,7 +77,7 @@ export const Drawer = ({
                 >
                   <Text variant="header">{title}</Text>
                   <Pressable onPress={onClose} hitSlop={10}>
-                    <Ionicons name="close" size={24} color="#6B7280" />
+                    <MaterialIcons name="close" size={24} color="#6B7280" />
                   </Pressable>
                 </Box>
               )}

@@ -1,6 +1,6 @@
 import React, { memo } from "react";
 import { TouchableOpacity } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialIcons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
@@ -48,7 +48,7 @@ const CommentItem = memo<CommentItemProps>(({ comment: c, level, onReplyPress, r
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
                         <Box flexDirection="row" alignItems="center" gap="xs">
-                            <Ionicons name="chatbubble-outline" size={14} color={theme.colors.primary} />
+                            <MaterialIcons name="chat-bubble-outline" size={14} color={theme.colors.primary} />
                             <Text variant="caption" color="primary" fontWeight="600">Reply</Text>
                         </Box>
                     </TouchableOpacity>

@@ -2,7 +2,7 @@ import React from "react";
 import { ScrollView, Switch, TouchableOpacity } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialIcons } from "@expo/vector-icons";
 import { Theme } from "@/theme";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -12,7 +12,7 @@ import { useAuth } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
 
 type MenuItemProps = {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: keyof typeof MaterialIcons.glyphMap;
   label: string;
   isDestructive?: boolean;
   hasSwitch?: boolean;
@@ -55,7 +55,7 @@ const MenuItem = ({
             borderWidth={2}
             borderColor="border"
           >
-            <Ionicons name={icon} size={18} color={theme.colors.white} />
+            <MaterialIcons name={icon} size={18} color={theme.colors.white} />
           </Box>
           <Text variant="body" color={textColor} fontWeight="600">
             {label}
@@ -72,9 +72,9 @@ const MenuItem = ({
             onValueChange={onSwitchChange}
           />
         ) : !hideArrow ? (
-          <Ionicons
-            name="chevron-forward"
-            size={18}
+          <MaterialIcons
+            name="chevron-right"
+            size={24}
             color={theme.colors.mutedForeground}
           />
         ) : null}
@@ -197,8 +197,8 @@ export default function ProfileScreen() {
                     elevation: 3,
                   }}
                 >
-                  <Ionicons
-                    name="share-outline"
+                  <MaterialIcons
+                    name="share"
                     size={20}
                     color={theme.colors.primary}
                   />
@@ -242,12 +242,12 @@ export default function ProfileScreen() {
               backgroundColor="card"
               variant="flat"
             >
-              <MenuItem icon="person-outline" label="Personal Information" />
+              <MenuItem icon="person" label="Personal Information" />
               <Separator />
-              <MenuItem icon="card-outline" label="Payment Methods" />
+              <MenuItem icon="credit-card" label="Payment Methods" />
               <Separator />
               <MenuItem
-                icon="notifications-outline"
+                icon="notifications"
                 label="Notifications"
                 hasSwitch
               />
@@ -267,10 +267,10 @@ export default function ProfileScreen() {
               backgroundColor="card"
               variant="flat"
             >
-              <MenuItem icon="globe-outline" label="Language" />
+              <MenuItem icon="language" label="Language" />
               <Separator />
               <MenuItem
-                icon="moon-outline"
+                icon="dark-mode"
                 label="Dark Mode"
                 hasSwitch
                 switchValue={currentTheme === "dark"}
@@ -288,8 +288,8 @@ export default function ProfileScreen() {
               justifyContent="center"
               padding="m"
             >
-              <Ionicons
-                name="log-out-outline"
+              <MaterialIcons
+                name="logout"
                 size={20}
                 color={theme.colors.mutedForeground}
               />

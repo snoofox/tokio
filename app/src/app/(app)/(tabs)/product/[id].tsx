@@ -9,7 +9,7 @@ import {
 import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams, router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
@@ -86,25 +86,25 @@ const ActionButtons = memo(
     const theme = useTheme<Theme>();
     const buttons: Array<{
       type: ActionType;
-      icon: keyof typeof Ionicons.glyphMap;
+      icon: keyof typeof MaterialIcons.glyphMap;
       color: keyof Theme["colors"];
       active: boolean;
     }> = [
         {
           type: "liked",
-          icon: actions.liked ? "heart" : "heart-outline",
+          icon: actions.liked ? "favorite" : "favorite-border",
           color: "primary",
           active: actions.liked,
         },
         {
           type: "disliked",
-          icon: actions.disliked ? "thumbs-down" : "thumbs-down-outline",
+          icon: actions.disliked ? "thumb-down" : "thumb-down-off-alt",
           color: "destructive",
           active: actions.disliked,
         },
         {
           type: "saved",
-          icon: actions.saved ? "bookmark" : "bookmark-outline",
+          icon: actions.saved ? "bookmark" : "bookmark-border",
           color: "primary",
           active: actions.saved,
         },
@@ -126,7 +126,7 @@ const ActionButtons = memo(
               justifyContent="center"
               alignItems="center"
             >
-              <Ionicons
+              <MaterialIcons
                 name={btn.icon}
                 size={24}
                 color={btn.active ? "white" : theme.colors.foreground}
@@ -143,8 +143,8 @@ const ActionButtons = memo(
             justifyContent="center"
             alignItems="center"
           >
-            <Ionicons
-              name="share-outline"
+            <MaterialIcons
+              name="share"
               size={24}
               color={theme.colors.foreground}
             />
@@ -250,7 +250,7 @@ const CommentInputArea = memo(
               Replying...
             </Text>
             <TouchableOpacity onPress={onCancelReply}>
-              <Ionicons name="close" size={16} color={theme.colors.primary} />
+              <MaterialIcons name="close" size={16} color={theme.colors.primary} />
             </TouchableOpacity>
           </Box>
         )}
@@ -309,8 +309,8 @@ const CommentInputArea = memo(
               justifyContent="center"
               alignItems="center"
             >
-              <Ionicons
-                name="arrow-up"
+              <MaterialIcons
+                name="arrow-upward"
                 size={24}
                 color={theme.colors.primaryForeground}
               />

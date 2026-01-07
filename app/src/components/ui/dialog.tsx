@@ -1,7 +1,7 @@
 import React from "react";
 import { Modal, Pressable, StyleSheet } from "react-native";
 import { Box, Text } from "./primitives";
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialIcons } from "@expo/vector-icons";
 
 interface DialogProps {
   visible: boolean;
@@ -50,7 +50,7 @@ export const Dialog = ({
                 <Text variant="subheader">{title}</Text>
                 {dismissable && (
                   <Pressable onPress={onClose} hitSlop={10}>
-                    <Ionicons name="close" size={20} color="#6B7280" />
+                    <MaterialIcons name="close" size={20} color="#6B7280" />
                   </Pressable>
                 )}
               </Box>

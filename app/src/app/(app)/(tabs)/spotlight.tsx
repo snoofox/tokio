@@ -2,7 +2,7 @@ import React, { useState, useRef, useCallback, useEffect, ComponentRef } from "r
 import { KeyboardAvoidingView, Platform, TextInput, Pressable, StyleSheet, Animated, Easing, Alert, Image, TouchableOpacity, ViewStyle } from "react-native";
 import { FlashList, type FlashListProps } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -332,7 +332,7 @@ export default function Spotlight() {
 
                 <TouchableOpacity onPress={handleRemoveProduct} style={{ marginLeft: 8 }}>
                   <Box width={24} height={24} alignItems="center" justifyContent="center" borderRadius="full" backgroundColor="muted">
-                    <Ionicons name="close" size={14} color={theme.colors.mutedForeground} />
+                    <MaterialIcons name="close" size={14} color={theme.colors.mutedForeground} />
                   </Box>
                 </TouchableOpacity>
               </Box>
@@ -358,7 +358,7 @@ export default function Spotlight() {
                 borderWidth={1}
                 borderColor="border"
               >
-                <Ionicons name="add" size={24} color={theme.colors.foreground} />
+                <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
               </Box>
             </Pressable>
 
@@ -410,8 +410,8 @@ export default function Spotlight() {
                     justifyContent="center"
                     alignItems="center"
                   >
-                    <Ionicons
-                      name="arrow-up"
+                    <MaterialIcons
+                      name="arrow-upward"
                       size={18}
                       color={inputText.trim() ? theme.colors.primaryForeground : theme.colors.mutedForeground}
                     />

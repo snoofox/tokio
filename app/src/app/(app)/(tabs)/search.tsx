@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -207,7 +207,7 @@ export default function Search() {
           <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="l">
             <Text variant="subheader">Refine Results</Text>
             <TouchableOpacity onPress={() => setFilterModalVisible(false)}>
-              <Ionicons name="close" size={24} color={theme.colors.foreground} />
+              <MaterialIcons name="close" size={24} color={theme.colors.foreground} />
             </TouchableOpacity>
           </Box>
 
@@ -296,7 +296,7 @@ export default function Search() {
             height={48}
             paddingHorizontal="m"
           >
-            <Ionicons name="search-outline" size={20} color={theme.colors.mutedForeground} />
+            <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
             <TextInput
               ref={searchInputRef}
               style={{
@@ -315,7 +315,7 @@ export default function Search() {
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={() => setSearchQuery("")}>
-                <Ionicons name="close-circle" size={18} color={theme.colors.mutedForeground} />
+                <MaterialIcons name="cancel" size={18} color={theme.colors.mutedForeground} />
               </TouchableOpacity>
             )}
           </Box>
@@ -332,7 +332,7 @@ export default function Search() {
               alignItems="center"
               justifyContent="center"
             >
-              <Ionicons name="options-outline" size={22} color={theme.colors.foreground} />
+              <MaterialIcons name="tune" size={22} color={theme.colors.foreground} />
               {(selectedPriceRange.min > 0 || selectedSort.value !== 'relevance') && (
                 <Box
                   position="absolute"
@@ -409,7 +409,7 @@ export default function Search() {
             alignItems="center"
             justifyContent="center"
           >
-            <Ionicons name="image-outline" size={40} color={theme.colors.mutedForeground} />
+            <MaterialIcons name="image" size={40} color={theme.colors.mutedForeground} />
           </Box>
           {/* Subtle Price Tag */}
           <Box
@@ -454,8 +454,8 @@ export default function Search() {
         justifyContent="center"
         marginBottom="l"
       >
-        <Ionicons
-          name={hasSearched ? "search-outline" : "sparkles-outline"}
+        <MaterialIcons
+          name={hasSearched ? "search" : "auto-awesome"}
           size={40}
           color={theme.colors.primary}
         />

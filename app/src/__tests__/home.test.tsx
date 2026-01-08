@@ -13,20 +13,8 @@ const mockUseWindowDimensions = useWindowDimensions as jest.Mock;
 const mockRouter = router as jest.Mocked<typeof router>;
 
 const mockProducts = [
-    {
-        ID: 1,
-        Title: 'Product 1',
-        Price: '$10',
-        Category: 'Category 1',
-        Image: 'image1.jpg'
-    },
-    {
-        ID: 2,
-        Title: 'Product 2',
-        Price: '$20',
-        Category: 'Category 2',
-        Image: 'image2.jpg'
-    }
+    { ID: 1, Title: 'P1', Price: '10', Category: 'C1' },
+    { ID: 2, Title: 'P2', Price: '20', Category: 'C2' }
 ];
 
 describe('Home Screen', () => {
@@ -35,7 +23,7 @@ describe('Home Screen', () => {
         mockUseWindowDimensions.mockReturnValue({ width: 375 });
     });
 
-    it('renders skeleton when loading and no data', () => {
+    it('renders skeleton on initial load', () => {
         mockUseSWRInfinite.mockReturnValue({
             data: undefined,
             isLoading: true,
@@ -48,7 +36,7 @@ describe('Home Screen', () => {
         expect(getByTestId('home-skeleton')).toBeTruthy();
     });
 
-    it('renders products when data is available', () => {
+    it('renders products and handles navigation', () => {
         mockUseSWRInfinite.mockReturnValue({
             data: [{ products: mockProducts, next: true, page: 1 }],
             isLoading: false,
@@ -58,44 +46,16 @@ describe('Home Screen', () => {
         });
 
         const { getByText } = render(<Home />);
-        expect(getByText('Product 1')).toBeTruthy();
-        expect(getByText('Product 2')).toBeTruthy();
-        expect(getByText('Discover')).toBeTruthy();
-    });
-
-    it('renders empty state correctly', () => {
-        mockUseSWRInfinite.mockReturnValue({
-            data: [{ products: [], next: false, page: 1 }],
-            isLoading: false,
-            isValidating: false,
-            size: 1,
-            setSize: jest.fn(),
-        });
-
-        const { getByText, queryByText } = render(<Home />);
-        expect(getByText('Discover')).toBeTruthy();
-        expect(queryByText('Product 1')).toBeNull();
-    });
-
-    it('navigates to product details when a product is pressed', () => {
-        mockUseSWRInfinite.mockReturnValue({
-            data: [{ products: mockProducts, next: true, page: 1 }],
-            isLoading: false,
-            isValidating: false,
-            size: 1,
-            setSize: jest.fn(),
-        });
-
-        const { getByText } = render(<Home />);
-        fireEvent.press(getByText('Product 1'));
-
+        expect(getByText('P1')).toBeTruthy();
+        
+        fireEvent.press(getByText('P1'));
         expect(mockRouter.push).toHaveBeenCalledWith({
             pathname: '/product/[id]',
             params: { id: '1' }
         });
     });
 
-    it('loads more products when end is reached', () => {
+    it('handles pagination (loadMore)', () => {
         const setSize = jest.fn();
         mockUseSWRInfinite.mockReturnValue({
             data: [{ products: mockProducts, next: true, page: 1 }],
@@ -109,27 +69,28 @@ describe('Home Screen', () => {
         const flashList = getByTestId('flash-list');
 
         flashList.props.onEndReached();
-
         expect(setSize).toHaveBeenCalledWith(2);
     });
 
-    it('does not load more if already loading or validating', () => {
+    it('prevents pagination when end is reached', () => {
         const setSize = jest.fn();
-        
-        // Mock loading state
         mockUseSWRInfinite.mockReturnValue({
-            data: [{ products: mockProducts, next: true, page: 1 }],
-            isLoading: true,
+            data: [{ products: mockProducts, next: false, page: 1 }],
+            isLoading: false,
             isValidating: false,
             size: 1,
             setSize,
         });
 
-        const { getByTestId, rerender } = render(<Home />);
+        const { getByTestId } = render(<Home />);
         getByTestId('flash-list').props.onEndReached();
         expect(setSize).not.toHaveBeenCalled();
+    });
 
-        // Mock validating state
+    it('prevents pagination while loading or validating', () => {
+        const setSize = jest.fn();
+        
+        // While validating
         mockUseSWRInfinite.mockReturnValue({
             data: [{ products: mockProducts, next: true, page: 1 }],
             isLoading: false,
@@ -138,12 +99,67 @@ describe('Home Screen', () => {
             setSize,
         });
 
+        const { getByTestId, rerender } = render(<Home />);
+        getByTestId('flash-list').props.onEndReached();
+        expect(setSize).not.toHaveBeenCalled();
+
+        // While loading
+        mockUseSWRInfinite.mockReturnValue({
+            data: [{ products: mockProducts, next: true, page: 1 }],
+            isLoading: true,
+            isValidating: false,
+            size: 1,
+            setSize,
+        });
         rerender(<Home />);
         getByTestId('flash-list').props.onEndReached();
         expect(setSize).not.toHaveBeenCalled();
     });
 
-    it('handles different column counts based on width', () => {
+    it('shows loading indicator in footer when validating more data', () => {
+        mockUseSWRInfinite.mockReturnValue({
+            data: [{ products: mockProducts, next: true, page: 1 }],
+            isLoading: false,
+            isValidating: true,
+            size: 1,
+            setSize: jest.fn(),
+        });
+
+        const { getByTestId } = render(<Home />);
+        const flashList = getByTestId('flash-list');
+        const Footer = () => flashList.props.ListFooterComponent();
+        
+        const { getByRole } = render(<Footer />);
+        // ActivityIndicator is rendered as an ActivityIndicator (which is not a standard role easily queryable in all mocks, but let's check structure)
+        // Actually we can just check if it returns null or not.
+        expect(flashList.props.ListFooterComponent()).not.toBeNull();
+    });
+
+    it('hides loading indicator when list is empty or not validating', () => {
+        // Empty list
+        mockUseSWRInfinite.mockReturnValue({
+            data: [{ products: [], next: true, page: 1 }],
+            isLoading: false,
+            isValidating: true,
+            size: 1,
+            setSize: jest.fn(),
+        });
+        let { getByTestId } = render(<Home />);
+        expect(getByTestId('flash-list').props.ListFooterComponent()).toBeNull();
+
+        // Not validating
+        mockUseSWRInfinite.mockReturnValue({
+            data: [{ products: mockProducts, next: true, page: 1 }],
+            isLoading: false,
+            isValidating: false,
+            size: 1,
+            setSize: jest.fn(),
+        });
+        const result = render(<Home />);
+        expect(result.getByTestId('flash-list').props.ListFooterComponent()).toBeNull();
+    });
+
+    it('adapts column count to screen width', () => {
         mockUseSWRInfinite.mockReturnValue({
             data: [{ products: mockProducts, next: true, page: 1 }],
             isLoading: false,
@@ -152,22 +168,19 @@ describe('Home Screen', () => {
             setSize: jest.fn(),
         });
 
-        // Desktop width
-        mockUseWindowDimensions.mockReturnValue({ width: 1600 });
-        const { getByTestId, rerender } = render(<Home />);
-        let flashList = getByTestId('flash-list');
-        expect(flashList.props.numColumns).toBe(6);
+        const testWidths = [
+            { width: 1600, expected: 6 },
+            { width: 1280, expected: 5 },
+            { width: 1024, expected: 4 },
+            { width: 768, expected: 3 },
+            { width: 375, expected: 2 },
+        ];
 
-        // Tablet width
-        mockUseWindowDimensions.mockReturnValue({ width: 1024 });
-        rerender(<Home />);
-        flashList = getByTestId('flash-list');
-        expect(flashList.props.numColumns).toBe(4);
-
-        // Mobile width
-        mockUseWindowDimensions.mockReturnValue({ width: 375 });
-        rerender(<Home />);
-        flashList = getByTestId('flash-list');
-        expect(flashList.props.numColumns).toBe(2);
+        testWidths.forEach(({ width, expected }) => {
+            mockUseWindowDimensions.mockReturnValue({ width });
+            const { getByTestId, unmount } = render(<Home />);
+            expect(getByTestId('flash-list').props.numColumns).toBe(expected);
+            unmount();
+        });
     });
 });

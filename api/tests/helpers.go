@@ -123,12 +123,15 @@ func registerHandler(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&in); err != nil {
-		errs := err.(validator.ValidationErrors)
-		out := make(map[string]string, len(errs))
-		for _, e := range errs {
-			out[e.Field()] = e.Tag()
+		if errs, ok := err.(validator.ValidationErrors); ok {
+			out := make(map[string]string, len(errs))
+			for _, e := range errs {
+				out[e.Field()] = e.Tag()
+			}
+			c.JSON(http.StatusBadRequest, gin.H{"errors": out})
+			return
 		}
-		c.JSON(http.StatusBadRequest, gin.H{"errors": out})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
 	}
 

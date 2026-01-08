@@ -62,6 +62,7 @@ const theme = createTheme({
     shadow: palette.black,
 
     white: palette.white,
+    black: palette.black,
     transparent: palette.transparent,
   },
   spacing: {
@@ -163,6 +164,7 @@ export const darkTheme: Theme = {
     shadow: palette.white,
 
     white: palette.white,
+    black: palette.black,
     transparent: palette.transparent,
   },
 };

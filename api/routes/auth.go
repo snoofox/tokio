@@ -3,6 +3,8 @@ package routes
 import (
 	"api/models"
 	"api/util"
+	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -43,9 +45,13 @@ func Register(c *gin.Context) {
 	db := util.GetDB(c)
 
 	var in struct {
-		Name     string `json:"name" binding:"required,min=2,max=30"`
-		Email    string `json:"email" binding:"required,email"`
-		Password string `json:"password" binding:"required,min=8"`
+		Name     string   `json:"name" binding:"required,min=2,max=30"`
+		Email    string   `json:"email" binding:"required,email"`
+		Password string   `json:"password" binding:"required,min=8"`
+		Age      uint8    `json:"age" binding:"required,min=13,max=120"`
+		Gender   string   `json:"gender" binding:"required,oneof=male female other"`
+		Pics     []string `json:"pics" binding:"required,min=1,max=5"`
+		Pref     string   `json:"pref"`
 	}
 
 	if err := c.ShouldBindJSON(&in); err != nil {
@@ -64,7 +70,37 @@ func Register(c *gin.Context) {
 		return
 	}
 
-	user := &models.User{Name: in.Name, Email: in.Email, Password: string(hash)}
+	picsJSON, err := json.Marshal(in.Pics)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pics format"})
+		return
+	}
+
+	var prefJSON models.JSONB
+	if in.Pref != "" {
+		prefData, err := json.Marshal(map[string]string{"preferences": in.Pref})
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pref format"})
+			return
+		}
+		prefJSON = models.JSONB(prefData)
+	} else {
+		prefJSON = models.JSONB("{}")
+	}
+
+	log.Printf("Pics JSON: %s", string(picsJSON))
+	log.Printf("Pref JSON: %s", string(prefJSON))
+
+	user := &models.User{
+		Name:     in.Name,
+		Email:    in.Email,
+		Password: string(hash),
+		Age:      in.Age,
+		Gender:   in.Gender,
+		Pics:     models.JSONB(picsJSON),
+		Pref:     prefJSON,
+	}
+
 	result := db.Create(user)
 	if result.Error != nil {
 		if strings.Contains(result.Error.Error(), "UNIQUE constraint") {

@@ -89,6 +89,11 @@ http.interceptors.request.use(
         if (tokens && !isTokenExpired(tokens.access)) {
             config.headers.Authorization = `Bearer ${tokens.access}`;
         }
+
+        if (config.data instanceof FormData) {
+            delete config.headers['Content-Type'];
+        }
+
         return config;
     },
     (error) => Promise.reject(error)

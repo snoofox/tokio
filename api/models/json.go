@@ -11,7 +11,7 @@ func (j JSONB) Value() (driver.Value, error) {
 	if len(j) == 0 {
 		return nil, nil
 	}
-	return []byte(j), nil
+	return string(j), nil
 }
 
 func (j *JSONB) Scan(v any) error {

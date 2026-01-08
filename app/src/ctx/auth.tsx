@@ -40,6 +40,10 @@ export interface RegisterParams {
   name: string;
   email: string;
   password: string;
+  age?: number;
+  gender?: string;
+  pics?: string[];
+  pref?: string;
 }
 
 interface AuthContextType {
@@ -100,8 +104,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
       const response = await http.post('/auth/login', { email, password });
       await save(response.data as TokenPair);
       return { ok: true };
-    } catch (error: any) {
-      const message = error.response?.data?.error || error.message || "Login failed";
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } }; message?: string };
+      const message = err.response?.data?.error || err.message || "Login failed";
       return { ok: false, error: message };
     }
   };
@@ -110,13 +115,35 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
     name,
     email,
     password,
+    age,
+    gender,
+    pics,
+    pref,
   }: RegisterParams): Promise<AuthResult> => {
     try {
-      const response = await http.post('/auth/register', { name, email, password });
+      interface RegisterPayload {
+        name: string;
+        email: string;
+        password: string;
+        age?: number;
+        gender?: string;
+        pics?: string[];
+        pref?: string;
+      }
+
+      const payload: RegisterPayload = { name, email, password };
+
+      if (age !== undefined) payload.age = age;
+      if (gender) payload.gender = gender;
+      if (pics) payload.pics = pics;
+      if (pref) payload.pref = pref;
+
+      const response = await http.post('/auth/register', payload);
       await save(response.data as TokenPair);
       return { ok: true };
-    } catch (error: any) {
-      const message = error.response?.data?.error || error.message || "Register failed";
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } }; message?: string };
+      const message = err.response?.data?.error || err.message || "Register failed";
       return { ok: false, error: message };
     }
   };

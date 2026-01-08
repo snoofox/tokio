@@ -33,7 +33,7 @@ func QueueEmbedding(ctx context.Context, uid uint) error {
 	return err
 }
 
-func CheckActivityThreshold(ctx context.Context, uid uint, increment int64, threshold int64) (bool, error) {
+func CheckActivity(ctx context.Context, uid uint, increment int64, threshold int64) (bool, error) {
 	client := getRedis()
 	key := fmt.Sprintf("user:%d:activity", uid)
 	val, err := client.IncrBy(ctx, key, increment).Result()

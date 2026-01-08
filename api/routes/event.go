@@ -87,7 +87,7 @@ func Event(c *gin.Context) {
 	}
 
 	if score > 0 {
-		should, _ := util.CheckActivityThreshold(context.Background(), uint(uid), score, 50)
+		should, _ := util.CheckActivity(context.Background(), uint(uid), score, 50)
 		if should {
 			go util.QueueEmbedding(context.Background(), uint(uid))
 		}

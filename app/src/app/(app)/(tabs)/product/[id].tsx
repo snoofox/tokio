@@ -332,9 +332,10 @@ export default function ProductDetails() {
   });
   const [replyTo, setReplyTo] = useState<number | null>(null);
 
-  const { data, mutate: mutateProduct } = useSWR<ProductDetailsResponse>(
+  const { data, error, mutate: mutateProduct } = useSWR<ProductDetailsResponse>(
     id ? `/product/${id}` : null,
   );
+
   const {
     data: commentPages,
     mutate: mutateComments,
@@ -357,12 +358,15 @@ export default function ProductDetails() {
   const handleAction = useCallback(
     async (type: "liked" | "disliked" | "saved") => {
       if (!data) return;
+      
+      const prevActions = { ...actions };
       setActions((prev) => ({
         ...prev,
         [type]: !prev[type],
         ...(type === "liked" && prev.disliked ? { disliked: false } : {}),
         ...(type === "disliked" && prev.liked ? { liked: false } : {}),
       }));
+
       try {
         const path = type === "saved" ? "/bookmark" : "/event";
         const body =
@@ -375,22 +379,25 @@ export default function ProductDetails() {
         await http.post(path, body);
         mutateProduct();
       } catch {
-        /* Rollback logic here if needed */
+        setActions(prevActions);
       }
     },
-    [data, mutateProduct],
+    [data, actions, mutateProduct],
   );
 
   const handleCommentSubmit = useCallback(
     async (text: string) => {
       if (!data) return;
-      await http.post("/comment", {
-        product_id: data.product.ID,
-        text,
-        parent_id: replyTo,
-      });
-      setReplyTo(null);
-      mutateComments();
+      try {
+        await http.post("/comment", {
+          product_id: data.product.ID,
+          text,
+          parent_id: replyTo,
+        });
+        setReplyTo(null);
+        mutateComments();
+      } catch {
+      }
     },
     [data, replyTo, mutateComments],
   );
@@ -426,6 +433,14 @@ export default function ProductDetails() {
     ),
     [],
   );
+
+  if (error) {
+    return (
+      <Box flex={1} justifyContent="center" alignItems="center" backgroundColor="background">
+        <Text variant="body" color="destructive">Product not found or error occurred.</Text>
+      </Box>
+    );
+  }
 
   if (!data) return <ProductSkeleton />;
 

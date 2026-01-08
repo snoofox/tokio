@@ -35,6 +35,14 @@ jest.mock('expo-haptics', () => ({
     ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
 }));
 
+jest.mock('react-native-webview', () => ({
+    WebView: 'WebView',
+}));
+
+jest.mock('dompurify', () => ({
+    sanitize: (html: string) => html,
+}));
+
 jest.mock('@expo-google-fonts/poppins', () => ({
     useFonts: jest.fn(() => [true, null]),
     Poppins_100Thin: 'Poppins_100Thin',
@@ -59,12 +67,12 @@ jest.mock('@shopify/restyle', () => {
     return {
         ThemeProvider: ({ children }: any) => children,
         createTheme: (t: any) => t,
-        useTheme: () => ({
-            colors: { primary: '#000', background: '#fff', foreground: '#000', muted: '#ccc', mutedForeground: '#666', card: '#fff', border: '#eee' },
-            spacing: { xs: 4, s: 8, m: 16, l: 24, xl: 32 },
-        }),
-        createBox: () => (props: any) => React.createElement(View, props),
-        createText: () => (props: any) => React.createElement(Text, props),
+            useTheme: () => ({
+                colors: { primary: '#000', background: '#fff', foreground: '#000', muted: '#ccc', mutedForeground: '#666', card: '#fff', border: '#eee' },
+                spacing: { xs: 4, s: 8, m: 16, l: 24, xl: 32 },
+                textVariants: { body: { fontSize: 14 } },
+            }),
+            createBox: () => (props: any) => React.createElement(View, props),        createText: () => (props: any) => React.createElement(Text, props),
     };
 });
 
@@ -79,10 +87,14 @@ jest.mock('@shopify/flash-list', () => ({
     },
 }));
 
-jest.mock('@expo/vector-icons', () => ({
-    MaterialIcons: 'MaterialIcons',
-    Ionicons: 'Ionicons',
-}));
+jest.mock('@expo/vector-icons', () => {
+    const React = require('react');
+    const { Text } = require('react-native');
+    return {
+        MaterialIcons: ({ name, testID, onPress }: any) => React.createElement(Text, { testID: testID || name, onPress }, name),
+        Ionicons: ({ name, testID, onPress }: any) => React.createElement(Text, { testID: testID || name, onPress }, name),
+    };
+});
 
 jest.mock('swr', () => ({
     __esModule: true,

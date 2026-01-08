@@ -11,7 +11,7 @@ export default function ProductSkeleton() {
     const theme = useTheme<Theme>();
 
     return (
-        <Box flex={1} backgroundColor="background">
+        <Box flex={1} backgroundColor="background" testID="product-skeleton">
             <ScrollView showsVerticalScrollIndicator={false}>
                 {/* Image skeleton */}
                 <Box width={w} style={{ aspectRatio: 0.8 }} backgroundColor="muted" opacity={0.6} />

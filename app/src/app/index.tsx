@@ -7,7 +7,7 @@ import { StatusBar } from "expo-status-bar";
 
 export default function Index() {
   const { user } = useAuth();
-  
+
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
 
@@ -58,9 +58,9 @@ export default function Index() {
         <Text
           variant="header"
           color="white"
-          style={{ 
-            fontSize: 72, 
-            lineHeight: 80, 
+          style={{
+            fontSize: 72,
+            lineHeight: 80,
             textTransform: "lowercase",
             letterSpacing: -2,
           }}
@@ -75,16 +75,16 @@ export default function Index() {
           paddingHorizontal="m"
           paddingVertical="xs"
         >
-          <Text 
-            variant="buttonLabel" 
-            color="black" 
-            style={{ 
-              textTransform: 'lowercase', 
-              fontSize: 14, 
-              letterSpacing: 0.5 
+          <Text
+            variant="buttonLabel"
+            color="black"
+            style={{
+              textTransform: 'lowercase',
+              fontSize: 14,
+              letterSpacing: 0.5
             }}
           >
-            your style discovered
+            Your style, discovered.
           </Text>
         </Box>
       </Animated.View>

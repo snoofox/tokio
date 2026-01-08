@@ -15,7 +15,12 @@ import (
 	"gorm.io/gorm"
 )
 
-var jwtSecret = []byte("test-secret-key-for-testing")
+var (
+	jwtSecret       = []byte("test-secret-key-for-testing")
+	testDB          *gorm.DB
+	router          *gin.Engine
+	protectedRouter *gin.Engine
+)
 
 type Claims struct {
 	UserID string `json:"uid"`
@@ -206,4 +211,122 @@ func refreshHandler(c *gin.Context) {
 		return
 	}
 	c.JSON(200, gin.H{"access": access})
+}
+
+func setupProtectedRouter() *gin.Engine {
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Set("db", testDB)
+		c.Next()
+	})
+
+	r.Use(authMiddleware)
+
+	r.GET("/product/:id", productDetailsHandler)
+	r.GET("/feed", feedHandler)
+
+	return r
+}
+
+func authMiddleware(c *gin.Context) {
+	tok := c.GetHeader("Authorization")
+	if len(tok) > 7 && tok[:7] == "Bearer " {
+		tok = tok[7:]
+	}
+	claims, err := parseTestJwt(tok)
+	if err != nil {
+		c.AbortWithStatusJSON(401, gin.H{"error": "unauthorized"})
+		return
+	}
+	c.Set("uid", claims.UserID)
+	c.Next()
+}
+
+func productDetailsHandler(c *gin.Context) {
+	d, ok := c.Get("db")
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
+		return
+	}
+	db := d.(*gorm.DB)
+
+	productID := c.Param("id")
+	pid, err := strconv.ParseUint(productID, 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid product id"})
+		return
+	}
+
+	var p models.Product
+	if err := db.First(&p, pid).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
+		return
+	}
+
+	uidStr, _ := c.Get("uid")
+	uid, _ := strconv.ParseUint(uidStr.(string), 10, 32)
+
+	var e models.Event
+	userAction := ""
+	if err := db.Where("user_id = ? AND product_id = ?", uid, pid).First(&e).Error; err == nil {
+		userAction = e.Action
+	}
+
+	var b models.Bookmark
+	isBookmarked := false
+	if err := db.Where("user_id = ? AND product_id = ?", uid, pid).First(&b).Error; err == nil {
+		isBookmarked = true
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"product":       p,
+		"user_action":   userAction,
+		"is_bookmarked": isBookmarked,
+	})
+}
+
+func feedHandler(c *gin.Context) {
+	_, ok := c.Get("vector")
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "vector db not found"})
+		return
+	}
+
+	d, ok := c.Get("db")
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
+		return
+	}
+	_, ok = d.(*gorm.DB)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid db type"})
+		return
+	}
+
+	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if err != nil || page < 1 {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "page must be a positive integer"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"page":     page,
+		"products": []any{},
+		"next":     false,
+	})
+}
+
+func createExpiredToken(userID uint) string {
+	now := time.Now()
+	uid := strconv.FormatUint(uint64(userID), 10)
+	expiredToken := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
+		UserID: uid,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(now.Add(-1 * time.Hour)),
+			IssuedAt:  jwt.NewNumericDate(now.Add(-2 * time.Hour)),
+			Issuer:    "tokio",
+		},
+	})
+	tokenString, _ := expiredToken.SignedString(jwtSecret)
+	return tokenString
 }

@@ -20,9 +20,6 @@ import (
 	"gorm.io/gorm"
 )
 
-var testDB *gorm.DB
-var router *gin.Engine
-
 func TestMain(m *testing.M) {
 	gin.SetMode(gin.TestMode)
 	os.Setenv("JWT_SECRET", "test-secret-key-for-testing")
@@ -35,6 +32,7 @@ func TestMain(m *testing.M) {
 	testDB.AutoMigrate(&models.User{})
 
 	router = setupRouter()
+	protectedRouter = setupProtectedRouter()
 	code := m.Run()
 	os.Exit(code)
 }

@@ -53,29 +53,29 @@ jest.mock('react-native-safe-area-context', () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-jest.mock('@shopify/restyle', () => ({
-    ThemeProvider: ({ children }: any) => children,
-    createTheme: (t: any) => t,
-    useTheme: () => ({
-        colors: { primary: '#000', background: '#fff', foreground: '#000', muted: '#ccc', mutedForeground: '#666', card: '#fff', border: '#eee' },
-        spacing: { xs: 4, s: 8, m: 16, l: 24, xl: 32 },
-    }),
-    createBox: () => ({ default: 'Box' }),
-    createText: () => ({ default: 'Text' }),
-}));
+jest.mock('@shopify/restyle', () => {
+    const React = require('react');
+    const { View, Text } = require('react-native');
+    return {
+        ThemeProvider: ({ children }: any) => children,
+        createTheme: (t: any) => t,
+        useTheme: () => ({
+            colors: { primary: '#000', background: '#fff', foreground: '#000', muted: '#ccc', mutedForeground: '#666', card: '#fff', border: '#eee' },
+            spacing: { xs: 4, s: 8, m: 16, l: 24, xl: 32 },
+        }),
+        createBox: () => (props: any) => React.createElement(View, props),
+        createText: () => (props: any) => React.createElement(Text, props),
+    };
+});
 
 jest.mock('@shopify/flash-list', () => ({
-    FlashList: ({ data, renderItem, ListHeaderComponent, ListFooterComponent, onEndReached, testID }: any) => {
+    FlashList: (props: any) => {
         const React = require('react');
         const { View, FlatList } = require('react-native');
-        return React.createElement(FlatList, {
-            data,
-            renderItem,
-            ListHeaderComponent,
-            ListFooterComponent,
-            onEndReached,
-            testID: testID || 'flash-list',
-        });
+        return React.createElement(View, { 
+            testID: props.testID || 'flash-list',
+            ...props 
+        }, React.createElement(FlatList, props));
     },
 }));
 

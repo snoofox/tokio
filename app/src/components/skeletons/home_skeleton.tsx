@@ -52,7 +52,7 @@ export default function HomeSkeleton() {
     const data = Array.from({ length: 12 }, (_, i) => ({ id: i }));
 
     return (
-        <Box flex={1} backgroundColor="background">
+        <Box flex={1} backgroundColor="background" testID="home-skeleton">
             <FlashList
                 data={data}
                 numColumns={cols}

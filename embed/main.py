@@ -120,49 +120,72 @@ def process_product(pid: int, conn: Any):
 
 
 def process_user_pref(uid: int, conn: Any):
+    weights = {
+        "like": 1.0,
+        "comment": 1.5,
+        "view": 0.1,
+        "dislike": -0.5
+    }
     try:
+        # Fetch last 50 events with their actions
         rs = conn.execute(
             """
-            SELECT p.id, p.title, p.images
+            SELECT p.id, e.action
             FROM events e
             JOIN products p ON e.product_id = p.id
-            WHERE e.user_id = ? AND e.action = 'like'
+            WHERE e.user_id = ?
             ORDER BY e.created_at DESC
+            LIMIT 50
             """,
             [uid],
         )
         rows = rs.fetchall()
         if not rows:
-            log_fail(uid, "no liked products", "user")
+            log_fail(uid, "no interactions", "user")
             return
 
-        vecs: List[List[float]] = []
-        for pid, title, imgs_json in rows:
-            imgs = json.loads(imgs_json) if imgs_json else []
-            if isinstance(imgs, str):
-                imgs = [imgs]
-            if not imgs:
-                log.warning(f"uid={uid} pid={pid} no images, skipping")
-                continue
-            try:
-                img = get_image(imgs[0])
-                vec = vectorize(title, img)
-                vecs.append(vec)
-            except Exception as e:
-                log.warning(f"uid={uid} pid={pid} failed: {e}")
-                continue
+        pids = [int(row[0]) for row in rows]
+        actions = [row[1] for row in rows]
+        
+        # Retrieve existing vectors from Qdrant
+        points = qd.retrieve(
+            collection_name=PRODUCT_COLL,
+            ids=pids,
+            with_vectors=True
+        )
 
-        if not vecs:
-            log_fail(uid, "no valid product vectors", "user")
+        # Map points for quick lookup
+        vec_map = {p.id: p.vector for p in points if p.vector}
+
+        weighted_vecs = []
+        total_weight = 0.0
+
+        for pid, action in zip(pids, actions):
+            vec = vec_map.get(pid)
+            if vec is None:
+                continue
+            
+            w = weights.get(action, 0.0)
+            weighted_vecs.append(np.array(vec) * w)
+            total_weight += abs(w) # Use absolute weight for normalization base
+
+        if not weighted_vecs or total_weight == 0:
+            log_fail(uid, "no valid weighted vectors", "user")
             return
 
-        avg_vec = np.mean(vecs, axis=0).tolist()
-        log.info(f"uid={uid} computed pref from {len(vecs)} products")
+        # Sum and normalize
+        avg_vec = np.sum(weighted_vecs, axis=0) / total_weight
+        
+        # Unit normalization (best for Cosine distance)
+        norm = np.linalg.norm(avg_vec)
+        if norm > 0:
+            avg_vec = avg_vec / norm
+
         qd.upsert(
             collection_name=USER_COLL,
-            points=[PointStruct(id=uid, vector=avg_vec, payload={})],
+            points=[PointStruct(id=uid, vector=avg_vec.tolist(), payload={})],
         )
-        log.info(f"embedded uid={uid}")
+        log.info(f"embedded uid={uid} from {len(weighted_vecs)} interactions (limit 50)")
     except Exception as e:
         msg = str(e).lower()
         if "connection" in msg or "http error" in msg or "closed" in msg:

@@ -72,8 +72,25 @@ func Event(c *gin.Context) {
 		return
 	}
 
-	if req.Action == "like" {
-		go util.QueueEmbedding(context.Background(), uint(uid))
+	var score int64
+	switch req.Action {
+	case "like":
+		score = 10
+	case "view":
+		score = 1
+	case "comment":
+		score = 20
+	case "dislike":
+		score = 5
+	default:
+		score = 0
+	}
+
+	if score > 0 {
+		should, _ := util.CheckActivityThreshold(context.Background(), uint(uid), score, 10)
+		if should {
+			go util.QueueEmbedding(context.Background(), uint(uid))
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "recorded"})

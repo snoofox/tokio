@@ -90,7 +90,6 @@ func Feed(c *gin.Context) {
 	limit := uint64(10)
 	offset := uint64((page - 1) * 10)
 
-	// Try personalized feed
 	var pts []*qdrant.ScoredPoint
 	userPt, err := q.Get(c.Request.Context(), &qdrant.GetPoints{
 		CollectionName: "users",
@@ -116,7 +115,6 @@ func Feed(c *gin.Context) {
 		}
 	}
 
-	// Fallback to scroll if personalization didn't work
 	if len(pts) == 0 {
 		limit32 := uint32(10)
 		scrollPts, _, err := q.ScrollAndOffset(c.Request.Context(), &qdrant.ScrollPoints{
@@ -134,7 +132,6 @@ func Feed(c *gin.Context) {
 		}
 	}
 
-	// Extract product IDs
 	ids := make([]uint, 0, len(pts))
 	for _, pt := range pts {
 		if n := pt.Id.GetNum(); n > 0 {
@@ -142,7 +139,6 @@ func Feed(c *gin.Context) {
 		}
 	}
 
-	// Fetch from DB
 	type FeedProduct struct {
 		ID       uint   `json:"ID"`
 		Title    string `json:"Title"`
@@ -163,7 +159,6 @@ func Feed(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "db query failed"})
 			return
 		}
-		// Reorder to match similarity ranking
 		idxMap := make(map[uint]int, len(ids))
 		for i, id := range ids {
 			idxMap[id] = i

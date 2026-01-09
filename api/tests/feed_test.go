@@ -1,13 +1,17 @@
 package tests
 
 import (
+	"api/middleware"
 	"api/models"
+	"api/routes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -46,9 +50,10 @@ func TestProductDetails_Success(t *testing.T) {
 	user := createTestUser("test@example.com", "password123")
 	access, _, _ := getTestJwt(user.ID)
 
-	createTestProduct("Test Product", "Shirts", 29.99)
+	p := createTestProduct("Test Product", "Shirts", 29.99)
+	pid := strconv.FormatUint(uint64(p.ID), 10)
 
-	req := httptest.NewRequest(http.MethodGet, "/product/1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/product/"+pid, nil)
 	req.Header.Set("Authorization", "Bearer "+access)
 	w := httptest.NewRecorder()
 
@@ -105,13 +110,14 @@ func TestProductDetails_WithBookmark(t *testing.T) {
 	access, _, _ := getTestJwt(user.ID)
 
 	p := createTestProduct("Test Product", "Shirts", 29.99)
+	pid := strconv.FormatUint(uint64(p.ID), 10)
 
 	testDB.Create(&models.Bookmark{
 		UserID:    user.ID,
 		ProductID: p.ID,
 	})
 
-	req := httptest.NewRequest(http.MethodGet, "/product/1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/product/"+pid, nil)
 	req.Header.Set("Authorization", "Bearer "+access)
 	w := httptest.NewRecorder()
 
@@ -133,6 +139,7 @@ func TestProductDetails_WithUserAction(t *testing.T) {
 	access, _, _ := getTestJwt(user.ID)
 
 	p := createTestProduct("Test Product", "Shirts", 29.99)
+	pid := strconv.FormatUint(uint64(p.ID), 10)
 
 	testDB.Create(&models.Event{
 		UserID:    user.ID,
@@ -140,7 +147,7 @@ func TestProductDetails_WithUserAction(t *testing.T) {
 		Action:    "like",
 	})
 
-	req := httptest.NewRequest(http.MethodGet, "/product/1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/product/"+pid, nil)
 	req.Header.Set("Authorization", "Bearer "+access)
 	w := httptest.NewRecorder()
 
@@ -157,9 +164,10 @@ func TestProductDetails_Unauthorized(t *testing.T) {
 	setupFeedTests()
 	clearFeedData()
 
-	createTestProduct("Test Product", "Shirts", 29.99)
+	p := createTestProduct("Test Product", "Shirts", 29.99)
+	pid := strconv.FormatUint(uint64(p.ID), 10)
 
-	req := httptest.NewRequest(http.MethodGet, "/product/1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/product/"+pid, nil)
 	w := httptest.NewRecorder()
 
 	protectedRouter.ServeHTTP(w, req)
@@ -171,9 +179,10 @@ func TestProductDetails_InvalidToken(t *testing.T) {
 	setupFeedTests()
 	clearFeedData()
 
-	createTestProduct("Test Product", "Shirts", 29.99)
+	p := createTestProduct("Test Product", "Shirts", 29.99)
+	pid := strconv.FormatUint(uint64(p.ID), 10)
 
-	req := httptest.NewRequest(http.MethodGet, "/product/1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/product/"+pid, nil)
 	req.Header.Set("Authorization", "Bearer invalid-token")
 	w := httptest.NewRecorder()
 
@@ -189,11 +198,19 @@ func TestFeed_NoVectorDB(t *testing.T) {
 	user := createTestUser("test@example.com", "password123")
 	access, _, _ := getTestJwt(user.ID)
 
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Set("db", testDB)
+		c.Next()
+	})
+	r.Use(middleware.AuthMiddleware)
+	r.GET("/feed", routes.Feed)
+
 	req := httptest.NewRequest(http.MethodGet, "/feed", nil)
 	req.Header.Set("Authorization", "Bearer "+access)
 	w := httptest.NewRecorder()
 
-	protectedRouter.ServeHTTP(w, req)
+	r.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
 
@@ -306,7 +323,7 @@ func TestProductDetails_SQLInjection(t *testing.T) {
 	user := createTestUser("test@example.com", "password123")
 	access, _, _ := getTestJwt(user.ID)
 
-	req := httptest.NewRequest(http.MethodGet, "/product/1' OR '1'='1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/product/1%27%20OR%20%271%27%3D%271", nil)
 	req.Header.Set("Authorization", "Bearer "+access)
 	w := httptest.NewRecorder()
 

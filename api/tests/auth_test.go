@@ -37,22 +37,6 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-func setupRouter() *gin.Engine {
-	r := gin.New()
-	r.Use(func(c *gin.Context) {
-		c.Set("db", testDB)
-		c.Next()
-	})
-
-	auth := r.Group("/auth")
-	{
-		auth.POST("/login", loginHandler)
-		auth.POST("/register", registerHandler)
-		auth.POST("/refresh", refreshHandler)
-	}
-	return r
-}
-
 func clearUsers() {
 	testDB.Exec("DELETE FROM users")
 }

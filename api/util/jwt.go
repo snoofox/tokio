@@ -8,11 +8,18 @@ import (
 )
 
 var (
-	secret      = []byte(os.Getenv("JWT_SECRET"))
 	issuer      = "tokio"
 	access_exp  = 60 * time.Minute
 	refresh_exp = 90 * 24 * time.Hour
 )
+
+func getSecret() []byte {
+	s := os.Getenv("JWT_SECRET")
+	if s == "" {
+		return []byte("default-secret-do-not-use-in-prod")
+	}
+	return []byte(s)
+}
 
 type Claims struct {
 	UserID string `json:"uid"`
@@ -37,6 +44,7 @@ func GetJwt(uid string) (access, refresh string, err error) {
 			Issuer:    issuer,
 		},
 	})
+	secret := getSecret()
 	access, err = acc.SignedString(secret)
 	if err != nil {
 		return "", "", err
@@ -51,7 +59,7 @@ func GetJwt(uid string) (access, refresh string, err error) {
 func ParseJwt(tok string) (*Claims, error) {
 	claims := &Claims{}
 	t, err := jwt.ParseWithClaims(tok, claims, func(t *jwt.Token) (any, error) {
-		return secret, nil
+		return getSecret(), nil
 	})
 	if err != nil || !t.Valid {
 		return nil, err
@@ -69,5 +77,5 @@ func GetAccessToken(uid string) (string, error) {
 			Issuer:    issuer,
 		},
 	})
-	return acc.SignedString(secret)
+	return acc.SignedString(getSecret())
 }

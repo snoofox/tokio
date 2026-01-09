@@ -1,8 +1,8 @@
 import json
 import logging
 import os
+import sys
 import time
-from pathlib import Path
 from typing import Any, List, Optional, Tuple, cast
 
 import libsql
@@ -27,13 +27,23 @@ USER_COLL = "users"
 TEXT_MODEL = "all-MiniLM-L6-v2"
 IMAGE_MODEL = "clip-ViT-B-32"
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
-FAILED_LOG = Path("failed.json")
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    handlers=[logging.StreamHandler()],
-)
+class JsonFormatter(logging.Formatter):
+    def format(self, record):
+        log_record = {
+            "level": record.levelname,
+            "msg": record.getMessage(),
+            "ts": self.formatTime(record, self.datefmt),
+        }
+        if record.exc_info:
+            log_record["exc"] = self.formatException(record.exc_info)
+        if hasattr(record, "extra_data"):
+            log_record.update(record.extra_data)
+        return json.dumps(log_record)
+
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(JsonFormatter())
+logging.basicConfig(level=logging.INFO, handlers=[handler])
 log = logging.getLogger(__name__)
 
 r: redis.Redis = redis.Redis(decode_responses=True)
@@ -46,7 +56,6 @@ def ensure_collections():
     for coll, size in [(PRODUCT_COLL, 896), (USER_COLL, 896)]:
         try:
             qd.get_collection(coll)
-            log.info(f"collection {coll} exists")
         except Exception:
             qd.create_collection(
                 collection_name=coll,
@@ -56,12 +65,7 @@ def ensure_collections():
 
 
 def log_fail(id_val: int, reason: str, typ: str = "product"):
-    fails: List[dict] = []
-    if FAILED_LOG.exists():
-        fails = json.loads(FAILED_LOG.read_text())
-    fails.append({"type": typ, "id": id_val, "reason": reason})
-    FAILED_LOG.write_text(json.dumps(fails, indent=2))
-    log.error(f"{typ} id={id_val} failed: {reason}")
+    log.error(f"{typ} failed", extra={"extra_data": {"type": typ, "id": id_val, "reason": reason}})
 
 
 def get_image(url: str) -> Image.Image:
@@ -102,11 +106,8 @@ def process_product(pid: int, conn: Any):
             log_fail(pid, "no images")
             return
         url = imgs[0]
-        log.info(f"pid={pid} downloading {url[:60]}...")
         img = get_image(url)
-        log.info(f"pid={pid} encoding size={img.size}")
         vec = vectorize(title, img)
-        log.info(f"pid={pid} vector len={len(vec)}")
         qd.upsert(
             collection_name=PRODUCT_COLL,
             points=[PointStruct(id=pid, vector=vec, payload={"title": title})],
@@ -146,7 +147,7 @@ def process_user_pref(uid: int, conn: Any):
 
         pids = [int(row[0]) for row in rows]
         actions = [row[1] for row in rows]
-        
+
         # Retrieve existing vectors from Qdrant
         points = qd.retrieve(
             collection_name=PRODUCT_COLL,
@@ -164,7 +165,7 @@ def process_user_pref(uid: int, conn: Any):
             vec = vec_map.get(pid)
             if vec is None:
                 continue
-            
+
             w = weights.get(action, 0.0)
             weighted_vecs.append(np.array(vec) * w)
             total_weight += abs(w) # Use absolute weight for normalization base
@@ -175,7 +176,7 @@ def process_user_pref(uid: int, conn: Any):
 
         # Sum and normalize
         avg_vec = np.sum(weighted_vecs, axis=0) / total_weight
-        
+
         # Unit normalization (best for Cosine distance)
         norm = np.linalg.norm(avg_vec)
         if norm > 0:
@@ -185,7 +186,7 @@ def process_user_pref(uid: int, conn: Any):
             collection_name=USER_COLL,
             points=[PointStruct(id=uid, vector=avg_vec.tolist(), payload={})],
         )
-        log.info(f"embedded uid={uid} from {len(weighted_vecs)} interactions (limit 50)")
+        log.info(f"embedded uid={uid}", extra={"extra_data": {"interactions": len(weighted_vecs)}})
     except Exception as e:
         msg = str(e).lower()
         if "connection" in msg or "http error" in msg or "closed" in msg:
@@ -218,13 +219,12 @@ def main():
                     process_product(int(val), conn)
                 break
             except Exception as e:
-                log.error(f"DB Error: {e}, reconnecting...")
+                log.error("DB Error, reconnecting", extra={"extra_data": {"error": str(e)}})
                 time.sleep(1)
                 try:
                     conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN) # type: ignore[attr-defined]
                 except Exception as conn_err:
-                    log.error(f"Reconnection failed: {conn_err}")
-
+                    log.error("Reconnection failed", extra={"extra_data": {"error": str(conn_err)}})
 
 if __name__ == "__main__":
     main()

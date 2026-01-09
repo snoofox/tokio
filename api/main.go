@@ -72,6 +72,7 @@ func main() {
 			routes.Event(c)
 		})
 		protected.GET("/product/:id", routes.ProductDetails)
+		protected.GET("/search", routes.Search)
 		protected.POST("/bookmark", routes.ToggleBookmark)
 		protected.POST("/comment", routes.AddComment)
 		protected.GET("/product/:id/comments", routes.GetComments)

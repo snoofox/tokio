@@ -1,0 +1,106 @@
+package routes
+
+import (
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
+
+type SearchResult struct {
+	ID       uint    `json:"ID"`
+	Title    string  `json:"Title"`
+	Brand    string  `json:"Brand"`
+	Price    float64 `json:"PriceRaw"`
+	Category string  `json:"Category"`
+	Image    string  `json:"Image"`
+}
+
+type SearchResponse struct {
+	ID       uint   `json:"ID"`
+	Title    string `json:"Title"`
+	Brand    string `json:"Brand"`
+	Price    string `json:"Price"`
+	Category string `json:"Category"`
+	Image    string `json:"Image"`
+}
+
+func Search(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+
+	q := c.Query("q")
+	category := c.Query("category")
+	minPriceStr := c.Query("min_price")
+	maxPriceStr := c.Query("max_price")
+	sortOpt := c.Query("sort")
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if page < 1 {
+		page = 1
+	}
+	limit := 20
+	offset := (page - 1) * limit
+
+	// Build the query
+	query := db.Table("products").
+		Select("id, title, brand, price, category, COALESCE(json_extract(images, '$[0]'), '') as image")
+
+	if q != "" {
+		search := "%" + q + "%"
+		query = query.Where("title LIKE ? OR brand LIKE ?", search, search)
+	}
+
+	if category != "" && category != "All" {
+		query = query.Where("lower(category) = ?", strings.ToLower(category))
+	}
+
+	if minPriceStr != "" {
+		if p, err := strconv.ParseFloat(minPriceStr, 64); err == nil && p >= 0 {
+			query = query.Where("price >= ?", p)
+		}
+	}
+	if maxPriceStr != "" {
+		if p, err := strconv.ParseFloat(maxPriceStr, 64); err == nil && p > 0 {
+			query = query.Where("price <= ?", p)
+		}
+	}
+
+	switch sortOpt {
+	case "price_asc":
+		query = query.Order("price asc")
+	case "price_desc":
+		query = query.Order("price desc")
+	case "newest":
+		query = query.Order("created_at desc")
+	case "relevance":
+		query = query.Order("created_at desc")
+	default:
+		query = query.Order("created_at desc")
+	}
+
+	var results []SearchResult
+	if err := query.Limit(limit).Offset(offset).Scan(&results).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "search failed"})
+		return
+	}
+
+	response := make([]SearchResponse, len(results))
+	for i, r := range results {
+		response[i] = SearchResponse{
+			ID:       r.ID,
+			Title:    r.Title,
+			Brand:    r.Brand,
+			Price:    fmt.Sprintf("%.2f", r.Price),
+			Category: r.Category,
+			Image:    r.Image,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"products": response,
+		"page":     page,
+		"next":     len(results) == limit,
+	})
+}

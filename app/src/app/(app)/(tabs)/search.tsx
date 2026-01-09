@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useMemo } from "react";
+import React, { useState, useCallback, useRef, useEffect } from "react";
 import {
   TextInput,
   TouchableOpacity,
@@ -9,6 +9,7 @@ import {
   Pressable,
   Modal,
   StatusBar,
+  Image,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
@@ -18,6 +19,7 @@ import { router } from "expo-router";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
+import http from "@/utils/http";
 
 const CATEGORIES = ["All", "Dresses", "Tops", "Bottoms", "Outerwear", "Shoes", "Accessories", "Bags"];
 
@@ -36,16 +38,14 @@ const SORT_OPTIONS = [
   { label: "Newest Arrivals", value: "newest" },
 ];
 
-const MOCK_PRODUCTS = [
-  { ID: 1, Title: "Floral Summer Dress", Brand: "Zara", Price: "$89", Category: "dresses", Image: "/placeholder1.jpg" },
-  { ID: 2, Title: "Leather Jacket", Brand: "H&M", Price: "$159", Category: "outerwear", Image: "/placeholder2.jpg" },
-  { ID: 3, Title: "White Sneakers", Brand: "Nike", Price: "$120", Category: "shoes", Image: "/placeholder3.jpg" },
-  { ID: 4, Title: "Silk Blouse", Brand: "Mango", Price: "$75", Category: "tops", Image: "/placeholder4.jpg" },
-  { ID: 5, Title: "High-Waist Jeans", Brand: "Levi's", Price: "$95", Category: "bottoms", Image: "/placeholder5.jpg" },
-  { ID: 6, Title: "Crossbody Bag", Brand: "Coach", Price: "$280", Category: "bags", Image: "/placeholder6.jpg" },
-  { ID: 7, Title: "Gold Necklace", Brand: "Pandora", Price: "$145", Category: "accessories", Image: "/placeholder7.jpg" },
-  { ID: 8, Title: "Midi Skirt", Brand: "Uniqlo", Price: "$45", Category: "bottoms", Image: "/placeholder8.jpg" },
-];
+interface Product {
+  ID: number;
+  Title: string;
+  Brand: string;
+  Price: string;
+  Category: string;
+  Image: string;
+}
 
 function getCols(w: number): number {
   if (w >= 1024) return 4;
@@ -106,49 +106,38 @@ export default function Search() {
   const [selectedSort, setSelectedSort] = useState(SORT_OPTIONS[0]);
   const [isFilterModalVisible, setFilterModalVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [products, setProducts] = useState<Product[]>([]);
 
-  const filteredProducts = useMemo(() => {
-    let filtered = [...MOCK_PRODUCTS];
+  const fetchProducts = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const params: any = {
+        q: activeQuery,
+        sort: selectedSort.value,
+      };
 
-    if (activeQuery) {
-      filtered = filtered.filter(
-        (product) =>
-          product.Title.toLowerCase().includes(activeQuery.toLowerCase()) ||
-          product.Brand.toLowerCase().includes(activeQuery.toLowerCase())
-      );
+      if (selectedCategory !== "All") {
+        params.category = selectedCategory;
+      }
+      if (selectedPriceRange.min > 0) {
+        params.min_price = selectedPriceRange.min;
+      }
+      if (selectedPriceRange.max > 0) {
+        params.max_price = selectedPriceRange.max;
+      }
+
+      const { data } = await http.get("/search", { params });
+      setProducts(data.products || []);
+    } catch (error) {
+      console.error("Search failed", error);
+    } finally {
+      setIsLoading(false);
     }
-
-    if (selectedCategory !== "All") {
-      filtered = filtered.filter(
-        (product) => product.Category === selectedCategory.toLowerCase()
-      );
-    }
-
-    if (selectedPriceRange.min > 0 || selectedPriceRange.max > 0) {
-      filtered = filtered.filter((product) => {
-        const price = parseInt(product.Price.replace("$", ""));
-        if (selectedPriceRange.min > 0 && price < selectedPriceRange.min) return false;
-        if (selectedPriceRange.max > 0 && price > selectedPriceRange.max) return false;
-        return true;
-      });
-    }
-
-    if (selectedSort.value === "price_asc") {
-      filtered.sort((a, b) => {
-        const priceA = parseInt(a.Price.replace("$", ""));
-        const priceB = parseInt(b.Price.replace("$", ""));
-        return priceA - priceB;
-      });
-    } else if (selectedSort.value === "price_desc") {
-      filtered.sort((a, b) => {
-        const priceA = parseInt(a.Price.replace("$", ""));
-        const priceB = parseInt(b.Price.replace("$", ""));
-        return priceB - priceA;
-      });
-    }
-
-    return filtered;
   }, [activeQuery, selectedCategory, selectedPriceRange, selectedSort]);
+
+  useEffect(() => {
+    fetchProducts();
+  }, [fetchProducts]);
 
   const hasSearched =
     activeQuery ||
@@ -156,15 +145,10 @@ export default function Search() {
     selectedPriceRange.min > 0 ||
     selectedSort.value !== "relevance";
 
-  const isEmpty = filteredProducts.length === 0;
-
+  const isEmpty = products.length === 0;
 
   const handleSearch = useCallback(() => {
-    setIsLoading(true);
-    setTimeout(() => {
-      setActiveQuery(searchQuery.trim());
-      setIsLoading(false);
-    }, 500);
+    setActiveQuery(searchQuery.trim());
   }, [searchQuery]);
 
   const handleClearFilters = useCallback(() => {
@@ -385,7 +369,7 @@ export default function Search() {
     </Box>
   );
 
-  const renderProductItem = ({ item }: { item: typeof MOCK_PRODUCTS[0] }) => {
+  const renderProductItem = ({ item }: { item: Product }) => {
     return (
       <Pressable
         onPress={() =>
@@ -408,8 +392,17 @@ export default function Search() {
             borderRadius="m"
             alignItems="center"
             justifyContent="center"
+            overflow="hidden"
           >
-            <MaterialIcons name="image" size={40} color={theme.colors.mutedForeground} />
+             {item.Image ? (
+                <Image
+                  source={{ uri: item.Image }}
+                  style={{ width: "100%", height: "100%" }}
+                  resizeMode="cover"
+                />
+              ) : (
+                <MaterialIcons name="image" size={40} color={theme.colors.mutedForeground} />
+              )}
           </Box>
           {/* Subtle Price Tag */}
           <Box
@@ -502,7 +495,7 @@ export default function Search() {
               renderEmptyState()
             ) : (
               <FlashList
-                data={filteredProducts}
+                data={products}
                 numColumns={cols}
                 contentContainerStyle={{
                   paddingHorizontal: 8,

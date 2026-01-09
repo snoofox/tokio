@@ -2,6 +2,7 @@ package routes
 
 import (
 	"api/models"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -24,6 +25,7 @@ func AddComment(c *gin.Context) {
 
 	d, ok := c.Get("db")
 	if !ok {
+		slog.Error("DB not found in context")
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
 		return
 	}
@@ -37,6 +39,7 @@ func AddComment(c *gin.Context) {
 
 	uid, err := strconv.ParseUint(uidStr.(string), 10, 32)
 	if err != nil {
+		slog.Error("Invalid user ID", "error", err)
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid user id"})
 		return
 	}
@@ -55,11 +58,13 @@ func AddComment(c *gin.Context) {
 	}
 
 	if err := db.Create(&comment).Error; err != nil {
+		slog.Error("Failed to create comment", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to create comment"})
 		return
 	}
 
 	if err := db.Preload("User").First(&comment, comment.ID).Error; err != nil {
+		slog.Error("Failed to load created comment", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to load comment"})
 		return
 	}
@@ -70,6 +75,7 @@ func AddComment(c *gin.Context) {
 func GetComments(c *gin.Context) {
 	d, ok := c.Get("db")
 	if !ok {
+		slog.Error("DB not found in context")
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
 		return
 	}
@@ -105,6 +111,7 @@ func GetComments(c *gin.Context) {
 		Limit(limit).
 		Offset(offset).
 		Find(&comments).Error; err != nil {
+		slog.Error("Failed to fetch comments", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to fetch comments"})
 		return
 	}

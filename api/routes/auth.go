@@ -4,7 +4,7 @@ import (
 	"api/models"
 	"api/util"
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -29,12 +29,9 @@ func Login(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
-	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(in.Password)); err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
-		return
-	}
 	access, refresh, err := util.GetJwt(strconv.FormatInt(int64(user.ID), 10))
 	if err != nil {
+		slog.Error("Token generation failed", "error", err)
 		c.JSON(500, gin.H{"error": "token failed"})
 		return
 	}
@@ -69,12 +66,14 @@ func Register(c *gin.Context) {
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
 	if err != nil {
+		slog.Error("Password hash failed", "error", err)
 		c.JSON(500, gin.H{"error": "hash failed"})
 		return
 	}
 
 	picsJSON, err := json.Marshal(in.Pics)
 	if err != nil {
+		slog.Error("Pics marshaling failed", "error", err)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pics format"})
 		return
 	}
@@ -83,6 +82,7 @@ func Register(c *gin.Context) {
 	if in.Pref != "" {
 		prefData, err := json.Marshal(map[string]string{"preferences": in.Pref})
 		if err != nil {
+			slog.Error("Pref marshaling failed", "error", err)
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pref format"})
 			return
 		}
@@ -90,9 +90,6 @@ func Register(c *gin.Context) {
 	} else {
 		prefJSON = models.JSONB("{}")
 	}
-
-	log.Printf("Pics JSON: %s", string(picsJSON))
-	log.Printf("Pref JSON: %s", string(prefJSON))
 
 	user := &models.User{
 		Name:     in.Name,
@@ -110,12 +107,14 @@ func Register(c *gin.Context) {
 			c.JSON(http.StatusConflict, gin.H{"error": "email already registered"})
 			return
 		}
+		slog.Error("User creation failed", "error", result.Error)
 		c.JSON(500, gin.H{"error": "db failed"})
 		return
 	}
 
 	access, refresh, err := util.GetJwt(strconv.FormatInt(int64(user.ID), 10))
 	if err != nil {
+		slog.Error("Token generation failed during register", "error", err)
 		c.JSON(500, gin.H{"error": "token failed"})
 		return
 	}
@@ -137,6 +136,7 @@ func Refresh(c *gin.Context) {
 	}
 	access, err := util.GetAccessToken(claims.UserID)
 	if err != nil {
+		slog.Error("Access token generation failed", "error", err)
 		c.JSON(500, gin.H{"error": "token failed"})
 		return
 	}

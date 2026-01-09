@@ -4,6 +4,7 @@ import (
 	"api/models"
 	"api/util"
 	"context"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -25,6 +26,7 @@ func Event(c *gin.Context) {
 
 	d, ok := c.Get("db")
 	if !ok {
+		slog.Error("DB not found in context")
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
 		return
 	}
@@ -38,6 +40,7 @@ func Event(c *gin.Context) {
 
 	uid, err := strconv.ParseUint(uidStr.(string), 10, 32)
 	if err != nil {
+		slog.Error("Invalid user ID", "error", err)
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid user id"})
 		return
 	}
@@ -59,15 +62,18 @@ func Event(c *gin.Context) {
 			Action:    req.Action,
 		}
 		if err := db.Create(&e).Error; err != nil {
+			slog.Error("Failed to create event", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to create"})
 			return
 		}
 	case nil:
 		if err := db.Model(&e).Update("action", req.Action).Error; err != nil {
+			slog.Error("Failed to update event", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to update"})
 			return
 		}
 	default:
+		slog.Error("Database error during event", "error", result.Error)
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "database error"})
 		return
 	}

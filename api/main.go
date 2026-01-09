@@ -4,7 +4,8 @@ import (
 	"api/db"
 	"api/middleware"
 	"api/routes"
-	"log"
+	"log/slog"
+	"os"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -13,9 +14,13 @@ import (
 )
 
 func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(logger)
+
 	err := godotenv.Load()
 	if err != nil {
-		log.Fatal("Error loading .env file")
+		slog.Error("Error loading .env file", "error", err)
+		os.Exit(1)
 	}
 
 	r := gin.Default()
@@ -26,7 +31,8 @@ func main() {
 		Port: 6334,
 	})
 	if err != nil {
-		panic(err)
+		slog.Error("Failed to initialize Qdrant client", "error", err)
+		os.Exit(1)
 	}
 
 	r.Use(cors.New(cors.Config{

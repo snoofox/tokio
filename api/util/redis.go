@@ -3,6 +3,7 @@ package util
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 
 	"github.com/redis/go-redis/v9"
@@ -26,9 +27,9 @@ func getRedis() *redis.Client {
 func QueueEmbedding(ctx context.Context, uid uint) error {
 	err := getRedis().LPush(ctx, "user_queue", uid).Err()
 	if err != nil {
-		fmt.Printf("Redis queue error: %v\n", err)
+		slog.Error("Redis queue error", "error", err)
 	} else {
-		fmt.Printf("Queued user %d for embedding\n", uid)
+		slog.Info("Queued user for embedding", "uid", uid)
 	}
 	return err
 }

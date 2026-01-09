@@ -3,7 +3,7 @@ package db
 import (
 	"api/models"
 	"database/sql"
-	"log"
+	"log/slog"
 	"os"
 
 	_ "github.com/tursodatabase/libsql-client-go/libsql"
@@ -16,16 +16,19 @@ func GetDB() *gorm.DB {
 
 	sqlDB, err := sql.Open("libsql", dsn)
 	if err != nil {
-		log.Fatalln("sql.Open:", err)
+		slog.Error("sql.Open failed", "error", err)
+		os.Exit(1)
 	}
 
 	db, err := gorm.Open(sqlite.New(sqlite.Config{Conn: sqlDB}), &gorm.Config{})
 	if err != nil {
-		log.Fatalln("gorm.Open:", err)
+		slog.Error("gorm.Open failed", "error", err)
+		os.Exit(1)
 	}
 
 	if err != nil {
-		panic("failed to connect database")
+		slog.Error("Failed to connect database", "error", err)
+		os.Exit(1)
 	}
 
 	db.AutoMigrate(&models.User{}, &models.Product{}, &models.Event{}, &models.Bookmark{}, &models.Comment{})

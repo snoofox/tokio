@@ -2,9 +2,9 @@ package routes
 
 import (
 	"api/models"
-	"fmt"
-	"sort"
+	"log/slog"
 	"net/http"
+	"sort"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -15,6 +15,7 @@ import (
 func ProductDetails(c *gin.Context) {
 	d, ok := c.Get("db")
 	if !ok {
+		slog.Error("DB not found in context")
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
 		return
 	}
@@ -58,21 +59,25 @@ func ProductDetails(c *gin.Context) {
 func Feed(c *gin.Context) {
 	v, ok := c.Get("vector")
 	if !ok {
+		slog.Error("Vector DB not found in context")
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "vector db not found"})
 		return
 	}
 	q, ok := v.(*qdrant.Client)
 	if !ok {
+		slog.Error("Invalid vector db type")
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid vector db type"})
 		return
 	}
 	d, ok := c.Get("db")
 	if !ok {
+		slog.Error("DB not found in context")
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
 		return
 	}
 	db, ok := d.(*gorm.DB)
 	if !ok {
+		slog.Error("Invalid db type")
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid db type"})
 		return
 	}
@@ -109,7 +114,7 @@ func Feed(c *gin.Context) {
 					Offset:         &offset,
 				})
 				if err != nil {
-					fmt.Printf("[ERROR] Query failed: %v\n", err)
+					slog.Error("Qdrant query failed", "error", err)
 				}
 			}
 		}
@@ -123,6 +128,7 @@ func Feed(c *gin.Context) {
 			Offset:         qdrant.NewIDNum(offset),
 		})
 		if err != nil {
+			slog.Error("Qdrant scroll failed", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "scroll failed"})
 			return
 		}
@@ -156,6 +162,7 @@ func Feed(c *gin.Context) {
 			FROM products
 			WHERE id IN ?
 		`, ids).Scan(&products).Error; err != nil {
+			slog.Error("Product fetch failed", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "db query failed"})
 			return
 		}

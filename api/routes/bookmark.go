@@ -2,6 +2,7 @@ package routes
 
 import (
 	"api/models"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -22,6 +23,7 @@ func ToggleBookmark(c *gin.Context) {
 
 	d, ok := c.Get("db")
 	if !ok {
+		slog.Error("DB not found in context")
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
 		return
 	}
@@ -35,6 +37,7 @@ func ToggleBookmark(c *gin.Context) {
 
 	uid, err := strconv.ParseUint(uidStr.(string), 10, 32)
 	if err != nil {
+		slog.Error("Invalid user ID", "error", err)
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid user id"})
 		return
 	}
@@ -55,17 +58,20 @@ func ToggleBookmark(c *gin.Context) {
 			ProductID: req.ProductID,
 		}
 		if err := db.Create(&b).Error; err != nil {
+			slog.Error("Failed to create bookmark", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to bookmark"})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"message": "bookmarked", "is_bookmarked": true})
 	case nil:
 		if err := db.Delete(&b).Error; err != nil {
+			slog.Error("Failed to remove bookmark", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to remove bookmark"})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"message": "bookmark removed", "is_bookmarked": false})
 	default:
+		slog.Error("Database error during bookmark toggle", "error", result.Error)
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "database error"})
 		return
 	}

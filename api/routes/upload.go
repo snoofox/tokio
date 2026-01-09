@@ -1,10 +1,10 @@
 package routes
 
 import (
+	"api/util"
 	"fmt"
 	"log/slog"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -13,44 +13,51 @@ import (
 	"github.com/google/uuid"
 )
 
-func UploadImage(c *gin.Context) {
-	file, err := c.FormFile("image")
+func Upload(c *gin.Context) {
+	f, err := c.FormFile("image")
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("no image provided: %v", err)})
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("no img: %v", err)})
 		return
 	}
 
-	if file == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "file is nil"})
+	if f == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "nil file"})
 		return
 	}
 
-	ext := strings.ToLower(filepath.Ext(file.Filename))
+	ext := strings.ToLower(filepath.Ext(f.Filename))
 	if ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid image format"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "bad fmt"})
 		return
 	}
 
-	if file.Size > 10*1024*1024 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "image too large (max 10MB)"})
+	if f.Size > 10*1024*1024 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "too large (>10MB)"})
 		return
 	}
 
-	uploadDir := "./uploads"
-	if err := os.MkdirAll(uploadDir, 0755); err != nil {
-		slog.Error("Failed to create upload directory", "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create upload directory"})
+	src, err := f.Open()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "open fail"})
+		return
+	}
+	defer src.Close()
+
+	name := fmt.Sprintf("%d_%s%s", time.Now().Unix(), uuid.New().String(), ext)
+
+	typ := "image/jpeg"
+	if ext == ".png" {
+		typ = "image/png"
+	} else if ext == ".webp" {
+		typ = "image/webp"
+	}
+
+	url, err := util.Put(c.Request.Context(), name, src, f.Size, typ)
+	if err != nil {
+		slog.Error("S3 up fail", "err", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "up fail"})
 		return
 	}
 
-	filename := fmt.Sprintf("%d_%s%s", time.Now().Unix(), uuid.New().String(), ext)
-	savePath := filepath.Join(uploadDir, filename)
-
-	if err := c.SaveUploadedFile(file, savePath); err != nil {
-		slog.Error("Failed to save uploaded image", "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to save image: %v", err)})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"path": filename})
+	c.JSON(http.StatusOK, gin.H{"path": url})
 }

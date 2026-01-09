@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { z } from "zod";
 import { useAuth } from "@/ctx/auth";
 import { Box, Text } from "@/components/ui/primitives";
@@ -365,7 +364,7 @@ export default function Register() {
         {data.pics.map((pic, i) => (
           <Box key={i} width={100} height={130} position="relative">
             <Image
-              source={{ uri: `${BASE_URL}/uploads/${pic}` }}
+              source={{ uri: pic }}
               style={{ width: "100%", height: "100%", borderRadius: 8 }}
             />
             <Pressable

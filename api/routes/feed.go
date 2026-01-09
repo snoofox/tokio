@@ -3,9 +3,11 @@ package routes
 import (
 	"api/models"
 	"log/slog"
+	"math/rand"
 	"net/http"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/qdrant/go-client/qdrant"
@@ -121,20 +123,41 @@ func Feed(c *gin.Context) {
 	}
 
 	if len(pts) == 0 {
-		limit32 := uint32(10)
-		scrollPts, _, err := q.ScrollAndOffset(c.Request.Context(), &qdrant.ScrollPoints{
-			CollectionName: "products",
-			Limit:          &limit32,
-			Offset:         qdrant.NewIDNum(offset),
-		})
-		if err != nil {
-			slog.Error("Qdrant scroll failed", "error", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"message": "scroll failed"})
-			return
+		// Fallback: Random exploration if no user history
+		// Use uid + DayOfYear as seed for consistent pagination per day
+		seed := int64(uid) + int64(time.Now().YearDay())
+		r := rand.New(rand.NewSource(seed))
+
+		// Vector size is 896 (384 text + 512 image)
+		randVec := make([]float32, 896)
+		for i := range randVec {
+			randVec[i] = float32(r.NormFloat64())
 		}
-		pts = make([]*qdrant.ScoredPoint, len(scrollPts))
-		for i, pt := range scrollPts {
-			pts[i] = &qdrant.ScoredPoint{Id: pt.Id}
+
+		pts, err = q.Query(c.Request.Context(), &qdrant.QueryPoints{
+			CollectionName: "products",
+			Query:          qdrant.NewQueryNearest(qdrant.NewVectorInputDense(randVec)),
+			Limit:          &limit,
+			Offset:         &offset,
+		})
+
+		if err != nil {
+			slog.Error("Qdrant random fallback failed", "error", err)
+			limit32 := uint32(10)
+			scrollPts, _, err := q.ScrollAndOffset(c.Request.Context(), &qdrant.ScrollPoints{
+				CollectionName: "products",
+				Limit:          &limit32,
+				Offset:         qdrant.NewIDNum(offset),
+			})
+			if err != nil {
+				slog.Error("Qdrant scroll failed", "error", err)
+				c.JSON(http.StatusInternalServerError, gin.H{"message": "scroll failed"})
+				return
+			}
+			pts = make([]*qdrant.ScoredPoint, len(scrollPts))
+			for i, pt := range scrollPts {
+				pts[i] = &qdrant.ScoredPoint{Id: pt.Id}
+			}
 		}
 	}
 

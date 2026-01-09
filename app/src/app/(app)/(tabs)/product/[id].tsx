@@ -155,7 +155,8 @@ const ActionButtons = memo(
   },
 );
 
-const ProductInfo = memo(({ p }: { p: Product }) => {
+const ProductInfo = memo(({ p }: { p?: Product }) => {
+  if (!p) return null;
   return (
     <Box paddingHorizontal="l">
       {p.Brand && (
@@ -188,7 +189,12 @@ const ProductInfo = memo(({ p }: { p: Product }) => {
           { label: "Gender", val: p.Gender },
           { label: "Color", val: p.Color },
         ]
-          .filter((i) => i.val)
+          .filter((i) => {
+            if (!i.val) return false;
+            if (i.label === "Color" && i.val.toLowerCase() === "default") return false;
+            if (i.label === "Gender" && i.val.toLowerCase() === "unisex") return false;
+            return true;
+          })
           .map((item) => (
             <Box
               key={item.label}
@@ -357,7 +363,7 @@ export default function ProductDetails() {
 
   const handleAction = useCallback(
     async (type: "liked" | "disliked" | "saved") => {
-      if (!data) return;
+      if (!data?.product) return;
       
       const prevActions = { ...actions };
       setActions((prev) => ({
@@ -387,7 +393,7 @@ export default function ProductDetails() {
 
   const handleCommentSubmit = useCallback(
     async (text: string) => {
-      if (!data) return;
+      if (!data?.product) return;
       try {
         await http.post("/comment", {
           product_id: data.product.ID,
@@ -403,7 +409,7 @@ export default function ProductDetails() {
   );
 
   const handleShare = useCallback(() => {
-    if (!data) return;
+    if (!data?.product) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push({
       pathname: "/spotlight",
@@ -445,7 +451,7 @@ export default function ProductDetails() {
   if (!data) return <ProductSkeleton />;
 
   const isDesktop = windowWidth > 768;
-  const comments = commentPages?.flatMap((p) => p.comments) ?? [];
+  const comments = commentPages?.flatMap((p) => p?.comments ?? []) ?? [];
 
   return (
     <Box flex={1} backgroundColor="background">
@@ -465,7 +471,7 @@ export default function ProductDetails() {
         ListHeaderComponent={
           <Box alignItems="center" width="100%">
             <ProductCarousel
-              images={data.product.Images}
+              images={data?.product?.Images}
               width={isDesktop ? 500 : windowWidth}
               height={isDesktop ? 650 : (isDesktop ? 500 : windowWidth) * 1.35}
               isDesktop={isDesktop}
@@ -476,7 +482,7 @@ export default function ProductDetails() {
                 onAction={handleAction}
                 onShare={handleShare}
               />
-              <ProductInfo p={data.product} />
+              <ProductInfo p={data?.product} />
               <Text variant="subheader" px="l" mb="m">
                 Comments ({commentPages?.[0]?.total || 0})
               </Text>

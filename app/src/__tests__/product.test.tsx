@@ -309,4 +309,38 @@ describe('Product Details Screen', () => {
         const { getByText } = render(<ProductDetails />);
         expect(getByText('Comments (0)')).toBeTruthy();
     });
+
+    it('handles undefined comment pages or missing comments property safely', () => {
+        mockUseSWRInfinite.mockReturnValue({
+            data: [undefined, { comments: undefined }],
+            size: 1,
+            setSize,
+            isValidating: false,
+        });
+
+        const { getByText } = render(<ProductDetails />);
+        // Should default to 0 count and empty list, not crash
+        expect(getByText('Comments (0)')).toBeTruthy();
+    });
+
+    it('hides Color if value is default (case-insensitive) and Gender if value is unisex', () => {
+        const customProduct = {
+            ...mockProductResponse,
+            product: {
+                ...mockProduct,
+                Color: 'default',
+                Gender: 'UNISEX',
+            }
+        };
+        mockUseSWR.mockReturnValue({ data: customProduct });
+
+        const { queryByText } = render(<ProductDetails />);
+        
+        // Should not find these labels since their values trigger exclusion
+        expect(queryByText('Color')).toBeNull();
+        expect(queryByText('Gender')).toBeNull();
+        
+        // Fabric should still be there
+        expect(queryByText('Fabric')).toBeTruthy();
+    });
 });

@@ -4,28 +4,28 @@ import HeaderLink from './HeaderLink.astro';
 import ThemeSwitcher from './theme_switcher.astro';
 ---
 
-<header class="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border">
-	<nav class="container mx-auto px-4 md:px-6 flex items-center justify-between h-16">
-		<a href="/" class="flex items-center gap-2 text-xl font-bold text-foreground hover:text-primary transition-colors">
-			<div class="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-				<svg class="w-5 h-5 text-primary-foreground" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<header class="sticky top-0 z-50 bg-white border-b-4 border-foreground shadow-[0_4px_0_0_#000]">
+	<nav class="container mx-auto px-4 md:px-6 flex items-center justify-between h-20">
+		<a href="/" class="flex items-center gap-3 text-2xl font-black text-foreground hover:text-primary transition-colors group">
+			<div class="w-10 h-10 bg-primary flex items-center justify-center border-2 border-foreground shadow-brutal rotate-[-4deg] group-hover:rotate-0 transition-transform">
+				<svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
 					<path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" fill="currentColor"/>
 				</svg>
 			</div>
-			{SITE_TITLE}
+			<span class="tracking-tighter">TOKIO</span>
 		</a>
 		
-		<div class="flex items-center gap-4">
-			<div class="hidden md:flex items-center gap-6">
-				<HeaderLink href="/">Home</HeaderLink>
-				<HeaderLink href="/blog">Blog</HeaderLink>
+		<div class="flex items-center gap-6">
+			<div class="hidden md:flex items-center gap-8">
+				<HeaderLink href="/" class="text-lg font-bold uppercase tracking-widest">Home</HeaderLink>
+				<HeaderLink href="/blog" class="text-lg font-bold uppercase tracking-widest">Blog</HeaderLink>
 			</div>
 			
 			<ThemeSwitcher />
 			
 			<a
 				href="#download"
-				class="inline-flex items-center justify-center rounded-lg bg-gradient-to-r from-[#ec4899] to-[#f472b6] px-4 py-2 text-sm font-semibold text-white hover:from-[#db2777] hover:to-[#e11d48] transition-all duration-300 transform hover:scale-[1.02]"
+				class="inline-flex items-center justify-center bg-accent px-6 py-3 text-lg font-black text-foreground border-2 border-foreground shadow-brutal transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none uppercase"
 			>
 				Get Started
 			</a>

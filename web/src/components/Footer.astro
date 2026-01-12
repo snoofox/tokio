@@ -2,44 +2,44 @@
 const today = new Date();
 ---
 
-<footer class="bg-muted border-t border-border">
-	<div class="container mx-auto px-4 md:px-6 py-12">
-		<div class="grid gap-8 md:grid-cols-4">
-			<div class="md:col-span-2">
-				<div class="flex items-center gap-2 mb-4">
-					<div class="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-						<svg class="w-5 h-5 text-primary-foreground" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<footer class="bg-white border-t-8 border-foreground py-20">
+	<div class="container mx-auto px-4 md:px-6">
+		<div class="grid gap-12 md:grid-cols-4">
+			<div class="md:col-span-2 space-y-6">
+				<div class="flex items-center gap-3">
+					<div class="w-12 h-12 bg-primary flex items-center justify-center border-4 border-foreground shadow-brutal rotate-3">
+						<svg class="w-8 h-8 text-white" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
 							<path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" fill="currentColor"/>
 						</svg>
 					</div>
-					<span class="text-xl font-bold text-foreground">Tokio</span>
+					<span class="text-3xl font-black text-foreground tracking-tighter uppercase">Tokio</span>
 				</div>
-				<p class="text-muted-foreground mb-4 max-w-sm">
+				<p class="text-xl text-foreground font-bold max-w-sm italic">
 					Your AI stylist that understands your unique fashion taste and helps you look your best every day.
 				</p>
 			</div>
 			
 			<div>
-				<h3 class="font-semibold text-foreground mb-3">Product</h3>
-				<ul class="space-y-2 text-muted-foreground">
-					<li><a href="#features" class="hover:text-primary transition-colors">Features</a></li>
-					<li><a href="#download" class="hover:text-primary transition-colors">Download</a></li>
-					<li><a href="/blog" class="hover:text-primary transition-colors">Blog</a></li>
+				<h3 class="font-black text-foreground mb-6 uppercase text-xl tracking-tight">Product</h3>
+				<ul class="space-y-4 text-foreground font-bold">
+					<li><a href="#features" class="hover:text-primary transition-colors underline decoration-4 decoration-accent underline-offset-4">Features</a></li>
+					<li><a href="#download" class="hover:text-primary transition-colors underline decoration-4 decoration-accent underline-offset-4">Download</a></li>
+					<li><a href="/blog" class="hover:text-primary transition-colors underline decoration-4 decoration-accent underline-offset-4">Blog</a></li>
 				</ul>
 			</div>
 			
 			<div>
-				<h3 class="font-semibold text-foreground mb-3">Legal</h3>
-				<ul class="space-y-2 text-muted-foreground">
-					<li><a href="#" class="hover:text-primary transition-colors">Privacy</a></li>
-					<li><a href="#" class="hover:text-primary transition-colors">Terms</a></li>
+				<h3 class="font-black text-foreground mb-6 uppercase text-xl tracking-tight">Legal</h3>
+				<ul class="space-y-4 text-foreground font-bold">
+					<li><a href="#" class="hover:text-primary transition-colors underline decoration-4 decoration-secondary underline-offset-4">Privacy</a></li>
+					<li><a href="#" class="hover:text-primary transition-colors underline decoration-4 decoration-secondary underline-offset-4">Terms</a></li>
 				</ul>
 			</div>
 		</div>
 		
-		<div class="border-t border-border mt-8 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
-			<p class="text-sm text-muted-foreground">
-				&copy; {today.getFullYear()} Tokio. All rights reserved.
+		<div class="border-t-4 border-foreground mt-16 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
+			<p class="text-lg font-black uppercase tracking-widest">
+				&copy; {today.getFullYear()} Tokio. Style for all.
 			</p>
 		</div>
 	</div>

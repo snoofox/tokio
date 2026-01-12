@@ -4,83 +4,98 @@ const features = [
     title: 'Teach us your vibe',
     description: 'Engage with our curated feed. Save what you love, pass on what you don\'t. Tokio pays attention.',
     icon: 'heart',
+    color: 'bg-primary',
+    tilt: 'rotate-1'
   },
   {
     title: 'What should I wear today?',
     description: 'Based on the weather and your calendar, Tokio builds full outfits from your existing wardrobe.',
     icon: 'calendar',
+    color: 'bg-secondary',
+    tilt: '-rotate-1'
   },
   {
     title: 'Buy less, buy better',
     description: 'Stop buying things you only wear once. Tokio recommends pieces that match 80% of what you already own.',
     icon: 'shopping',
+    color: 'bg-accent',
+    tilt: 'rotate-0'
   },
   {
     title: 'Mix & match magic',
     description: 'Discover new combinations from your closet. That shirt you forgot about? It pairs perfectly with your new jeans.',
     icon: 'shuffle',
+    color: 'bg-accent',
+    tilt: '-rotate-1'
   },
   {
     title: 'Smart shopping picks',
     description: 'When you do need something new, Tokio finds pieces that actually fit your vibe and wardrobe.',
     icon: 'sparkles',
+    color: 'bg-primary',
+    tilt: 'rotate-1'
   },
   {
     title: 'Your digital closet',
     description: 'Keep track of what you own, what you wear, and what you actually need. No more impulse buys.',
     icon: 'closet',
+    color: 'bg-secondary',
+    tilt: 'rotate-0'
   },
 ];
 ---
 
-<section id="features" class="py-20 md:py-32 bg-background">
-  <div class="container mx-auto px-4 md:px-6">
+<section id="features" class="py-20 md:py-32 relative">
+  <div class="container mx-auto px-4 md:px-6 relative z-10">
     <div class="text-center mb-16">
-      <h2 class="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl mb-4 text-foreground">
-        How it works
+      <h2 class="text-5xl font-black tracking-tighter sm:text-6xl md:text-7xl mb-4 text-foreground uppercase">
+        The <span class="bg-primary text-white px-4 rotate-2 inline-block shadow-brutal">Magic</span> Inside
       </h2>
-      <p class="text-lg text-muted-foreground max-w-2xl mx-auto">
+      <p class="text-xl text-foreground max-w-2xl mx-auto font-bold mt-8">
         Tokio learns your style and helps you make smarter fashion decisions
       </p>
     </div>
     
     <div class="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
       {features.map((feature) => (
-        <div class="group relative rounded-lg border border-border p-6 hover:border-primary/50 hover:shadow-lg transition-all bg-card">
-          <div class="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <div class={`group relative border-2 border-foreground p-8 bg-white shadow-brutal transition-all hover:translate-x-[-4px] hover:translate-y-[-4px] hover:shadow-[8px_8px_0_0_#000] ${feature.tilt}`}>
+          <div class={`mb-6 inline-flex h-16 w-16 items-center justify-center border-2 border-foreground ${feature.color} text-white shadow-brutal rotate-[-4deg]`}>
             {feature.icon === 'heart' && (
-              <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+              <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clip-rule="evenodd"/>
               </svg>
             )}
             {feature.icon === 'calendar' && (
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
               </svg>
             )}
             {feature.icon === 'shopping' && (
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
               </svg>
             )}
             {feature.icon === 'shuffle' && (
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
               </svg>
             )}
             {feature.icon === 'sparkles' && (
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
               </svg>
             )}
             {feature.icon === 'closet' && (
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
               </svg>
             )}
           </div>
-          <h3 class="text-xl font-semibold mb-2 text-card-foreground">{feature.title}</h3>
-          <p class="text-muted-foreground">{feature.description}</p>
+          <h3 class="text-2xl font-black mb-3 text-foreground uppercase tracking-tight">{feature.title}</h3>
+          <p class="text-foreground font-bold text-lg leading-snug">{feature.description}</p>
+          
+          <!-- Decorative element in card -->
+          <div class={`absolute bottom-2 right-2 w-4 h-4 border border-foreground opacity-20 ${feature.color}`}></div>
         </div>
       ))}
     </div>

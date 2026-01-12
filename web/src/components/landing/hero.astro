@@ -1,27 +1,33 @@
 ---
 ---
 
-<section class="relative overflow-hidden bg-gradient-to-b from-primary/5 to-background py-20 md:py-32">
-  <div class="container mx-auto px-4 md:px-6">
+<section class="relative overflow-hidden py-20 md:py-32">
+  <div class="container mx-auto px-4 md:px-6 relative z-10">
     <div class="grid gap-12 lg:grid-cols-2 lg:gap-16 items-center">
-      <div class="space-y-6">
-        <h1 class="text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl text-foreground">
-          Dress smarter,
-          <span class="text-primary">play harder.</span>
+      <div class="space-y-8">
+        <div class="inline-block bg-accent px-4 py-1 border-2 border-foreground shadow-brutal mb-4 rotate-[-2deg] font-bold uppercase tracking-wider">
+          AI-Powered Styling
+        </div>
+        <h1 class="text-6xl font-black tracking-tighter sm:text-7xl md:text-8xl lg:text-9xl text-foreground uppercase leading-[0.85]">
+          Dress <br/>
+          <span class="text-primary relative inline-block">
+            Smarter.
+            <div class="absolute -bottom-2 left-0 w-full h-4 bg-secondary -z-10 rotate-1"></div>
+          </span>
         </h1>
-        <p class="text-lg text-muted-foreground md:text-xl max-w-xl">
-          Tokio is your personal AI stylist. It learns your taste from a simple feed and recommends outfits, pairings, and shopping picks that actually fit your vibe.
+        <p class="text-xl text-foreground md:text-2xl max-w-xl font-bold bg-white/50 p-4 border-2 border-foreground shadow-brutal-cyan">
+          Tokio is your personal AI stylist. It learns your taste and recommends outfits that actually fit your vibe.
         </p>
-        <div class="flex flex-col sm:flex-row gap-4">
+        <div class="flex flex-col sm:flex-row gap-6 pt-4">
           <a
             href="#download"
-            class="inline-flex items-center justify-center rounded-lg bg-gradient-to-r from-[#ec4899] to-[#f472b6] px-8 py-3 text-base font-semibold text-white hover:from-[#db2777] hover:to-[#e11d48] transition-all duration-300 transform hover:scale-[1.02] shadow-lg hover:shadow-xl"
+            class="group relative inline-flex items-center justify-center bg-primary px-8 py-4 text-xl font-black text-white border-2 border-foreground shadow-brutal transition-all hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none"
           >
             Start Styling
           </a>
           <a
             href="#features"
-            class="inline-flex items-center justify-center rounded-lg border-2 border-border px-8 py-3 text-base font-semibold text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+            class="inline-flex items-center justify-center bg-secondary px-8 py-4 text-xl font-black text-foreground border-2 border-foreground shadow-brutal transition-all hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none"
           >
             How it works
           </a>
@@ -29,105 +35,44 @@
       </div>
       
       <div class="relative">
-        <div class="relative aspect-square max-w-md mx-auto">
+        <!-- Decorative background shape -->
+        <div class="absolute inset-0 bg-accent/20 border-2 border-foreground translate-x-4 translate-y-4 -z-10"></div>
+        
+        <div class="relative aspect-square max-w-md mx-auto bg-white border-2 border-foreground shadow-brutal p-8 overflow-hidden">
+          <!-- Background grid for the box -->
+          <div class="absolute inset-0 opacity-10" style="background-image: linear-gradient(#000 1px, transparent 1px), linear-gradient(90deg, #000 1px, transparent 1px); background-size: 20px 20px;"></div>
+          
           <!-- Modern abstract illustration -->
-          <svg viewBox="0 0 400 400" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
-            <!-- Background circle -->
-            <circle cx="200" cy="200" r="160" fill="hsl(var(--primary) / 0.08)" />
+          <svg viewBox="0 0 400 400" class="w-full h-full relative z-10" xmlns="http://www.w3.org/2000/svg">
+            <rect x="50" y="50" width="300" height="300" fill="hsl(var(--secondary) / 0.1)" stroke="currentColor" stroke-width="4"/>
+            <circle cx="200" cy="200" r="120" fill="hsl(var(--primary))" opacity="0.1"/>
             
-            <!-- Main shapes - abstract fashion elements -->
-            <!-- Hanger shape -->
-            <path d="M 150 120 Q 200 100 250 120 L 240 130 L 160 130 Z" fill="hsl(var(--primary))" opacity="0.9"/>
-            <rect x="195" y="110" width="10" height="20" rx="5" fill="hsl(var(--primary))"/>
+            <!-- Abstract Hanger -->
+            <path d="M 150 120 Q 200 70 250 120 L 240 130 L 160 130 Z" fill="hsl(var(--foreground))" stroke="white" stroke-width="2"/>
+            <rect x="195" y="90" width="10" height="40" fill="hsl(var(--foreground))" stroke="white" stroke-width="2"/>
             
-            <!-- Clothing item 1 -->
-            <rect x="140" y="140" width="120" height="100" rx="8" fill="hsl(var(--primary))" opacity="0.8"/>
-            <circle cx="170" cy="170" r="8" fill="white" opacity="0.3"/>
-            <circle cx="200" cy="170" r="8" fill="white" opacity="0.3"/>
-            <circle cx="230" cy="170" r="8" fill="white" opacity="0.3"/>
+            <!-- T-Shirt Shape -->
+            <path d="M 140 140 L 260 140 L 280 180 L 250 180 L 250 280 L 150 280 L 150 180 L 120 180 Z" fill="hsl(var(--primary))" stroke="hsl(var(--foreground))" stroke-width="4"/>
             
-            <!-- Sparkle elements -->
-            <g transform="translate(280, 140)">
-              <path d="M 0,-15 L 3,0 L 15,0 L 5,8 L 8,20 L 0,12 L -8,20 L -5,8 L -15,0 L -3,0 Z" fill="#FCD34D" opacity="0.9"/>
-            </g>
-            
-            <g transform="translate(100, 200)">
-              <path d="M 0,-10 L 2,0 L 10,0 L 3,5 L 5,13 L 0,8 L -5,13 L -3,5 L -10,0 L -2,0 Z" fill="#FCD34D" opacity="0.7"/>
-            </g>
-            
-            <!-- Shopping bag -->
-            <rect x="160" y="260" width="80" height="90" rx="6" fill="hsl(var(--primary))" opacity="0.6"/>
-            <path d="M 180 260 Q 180 240 200 240 Q 220 240 220 260" stroke="hsl(var(--primary))" stroke-width="3" fill="none" opacity="0.6"/>
-            
-            <!-- Heart accent -->
-            <path d="M 320 260 Q 320 250 328 250 Q 336 250 336 260 Q 336 270 320 280 Q 304 270 304 260 Q 304 250 312 250 Q 320 250 320 260" fill="#EC4899" opacity="0.8"/>
-            
-            <!-- Dots pattern -->
-            <circle cx="90" cy="300" r="6" fill="hsl(var(--primary))" opacity="0.4"/>
-            <circle cx="310" cy="180" r="8" fill="hsl(var(--primary))" opacity="0.3"/>
-            <circle cx="120" cy="120" r="5" fill="#FCD34D" opacity="0.6"/>
+            <!-- Graphic Elements -->
+            <circle cx="80" cy="320" r="30" fill="hsl(var(--accent))" stroke="hsl(var(--foreground))" stroke-width="4"/>
+            <rect x="300" y="60" width="50" height="50" fill="hsl(var(--secondary))" stroke="hsl(var(--foreground))" stroke-width="4" transform="rotate(15 325 85)"/>
           </svg>
         </div>
         
-        <div class="absolute -top-4 -right-4 bg-card border border-border rounded-lg shadow-sm p-4 max-w-[160px] animate-float">
-          <div class="flex items-center gap-2 mb-2">
-            <div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
-              <svg class="w-4 h-4 text-primary" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
-              </svg>
-            </div>
-            <div class="flex-1">
-              <div class="text-xs font-semibold text-foreground">98% Match</div>
-              <div class="text-xs text-muted-foreground">Your style</div>
-            </div>
-          </div>
+        <!-- Floating Labels -->
+        <div class="absolute -top-8 -right-8 bg-secondary border-2 border-foreground shadow-brutal p-4 rotate-3">
+          <div class="text-sm font-black text-foreground uppercase">98% Match</div>
         </div>
         
-        <div class="absolute -bottom-4 -left-4 bg-card border border-border rounded-lg shadow-sm p-3 animate-float-delayed">
-          <div class="text-xs text-muted-foreground mb-2 font-medium">Saved looks</div>
-          <div class="flex gap-2">
-            <div class="w-12 h-12 rounded bg-gradient-to-br from-primary/30 to-primary/10 flex items-center justify-center text-xs font-semibold text-primary">
-              24
-            </div>
-            <div class="w-12 h-12 rounded bg-gradient-to-br from-primary/40 to-primary/20 flex items-center justify-center">
-              <svg class="w-5 h-5 text-primary" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clip-rule="evenodd"/>
-              </svg>
-            </div>
-            <div class="w-12 h-12 rounded bg-gradient-to-br from-primary/50 to-primary/30 flex items-center justify-center text-xs font-semibold text-primary">
-              +12
-            </div>
-          </div>
+        <div class="absolute -bottom-8 -left-8 bg-accent border-2 border-foreground shadow-brutal p-4 -rotate-3">
+          <div class="text-sm text-foreground font-black uppercase">Saved looks: 24</div>
         </div>
       </div>
     </div>
   </div>
+  
+  <!-- Large decorative shapes in background -->
+  <div class="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full -translate-y-1/2 translate-x-1/2 -z-10 border-2 border-primary/10"></div>
+  <div class="absolute bottom-0 left-0 w-96 h-96 bg-accent/5 -translate-x-1/2 translate-y-1/2 -z-10 border-2 border-accent/10 rotate-12"></div>
 </section>
-
-<style>
-  @keyframes float {
-    0%, 100% {
-      transform: translateY(0px);
-    }
-    50% {
-      transform: translateY(-10px);
-    }
-  }
-  
-  @keyframes float-delayed {
-    0%, 100% {
-      transform: translateY(0px);
-    }
-    50% {
-      transform: translateY(-8px);
-    }
-  }
-  
-  .animate-float {
-    animation: float 3s ease-in-out infinite;
-  }
-  
-  .animate-float-delayed {
-    animation: float-delayed 3s ease-in-out infinite 0.5s;
-  }
-</style>

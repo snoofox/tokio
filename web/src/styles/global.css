@@ -1,26 +1,26 @@
 @import "tailwindcss";
 
 @theme {
-    --color-background: 0 0% 100%;
-    --color-foreground: 222.2 84% 4.9%;
+    --color-background: 45 100% 98%; /* Soft off-white/cream */
+    --color-foreground: 0 0% 0%;
     --color-card: 0 0% 100%;
-    --color-card-foreground: 222.2 84% 4.9%;
+    --color-card-foreground: 0 0% 0%;
     --color-popover: 0 0% 100%;
-    --color-popover-foreground: 222.2 84% 4.9%;
-    --color-primary: 330 81% 60%;
+    --color-popover-foreground: 0 0% 0%;
+    --color-primary: 330 100% 60%; /* Vibrant Pink */
     --color-primary-foreground: 0 0% 100%;
-    --color-secondary: 210 40% 96.1%;
-    --color-secondary-foreground: 222.2 47.4% 11.2%;
-    --color-muted: 210 40% 96.1%;
-    --color-muted-foreground: 215.4 16.3% 46.9%;
-    --color-accent: 210 40% 96.1%;
-    --color-accent-foreground: 222.2 47.4% 11.2%;
-    --color-destructive: 0 84.2% 60.2%;
-    --color-destructive-foreground: 0 0% 98%;
-    --color-border: 214.3 31.8% 91.4%;
-    --color-input: 214.3 31.8% 91.4%;
-    --color-ring: 330 81% 60%;
-    --radius: 0.5rem;
+    --color-secondary: 45 100% 70%; /* Vibrant Yellow */
+    --color-secondary-foreground: 0 0% 0%;
+    --color-muted: 0 0% 90%;
+    --color-muted-foreground: 0 0% 30%;
+    --color-accent: 180 100% 50%; /* Vibrant Cyan */
+    --color-accent-foreground: 0 0% 0%;
+    --color-destructive: 0 100% 50%;
+    --color-destructive-foreground: 0 0% 100%;
+    --color-border: 0 0% 0%;
+    --color-input: 0 0% 0%;
+    --color-ring: 330 100% 60%;
+    --radius: 0rem;
 }
 
 :root {
@@ -46,25 +46,14 @@
 }
 
 .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 330 81% 60%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 330 81% 60%;
+    --background: 240 10% 4%;
+    --foreground: 0 0% 100%;
+    --card: 240 10% 6%;
+    --card-foreground: 0 0% 100%;
+    --primary: 330 100% 65%;
+    --secondary: 45 100% 60%;
+    --accent: 180 100% 45%;
+    --border: 0 0% 100%;
 }
 
 * {
@@ -77,42 +66,36 @@ body {
     font-feature-settings: "rlig" 1, "calt" 1;
     position: relative;
     overflow-x: hidden;
+    background-image: radial-gradient(hsl(var(--foreground) / 0.1) 1px, transparent 1px);
+    background-size: 24px 24px;
 }
 
-/* Animated gradient background */
-body::before {
-    content: '';
-    position: fixed;
-    top: -50%;
-    left: -50%;
-    width: 200%;
-    height: 200%;
-    background: radial-gradient(circle at 20% 50%, hsl(330 81% 60% / 0.08) 0%, transparent 50%),
-        radial-gradient(circle at 80% 80%, hsl(330 81% 60% / 0.06) 0%, transparent 50%),
-        radial-gradient(circle at 40% 20%, hsl(280 81% 60% / 0.05) 0%, transparent 50%);
-    animation: gradient-shift 20s ease infinite;
-    pointer-events: none;
-    z-index: -1;
+/* Neo-Brutalist Utilities */
+.shadow-brutal {
+    box-shadow: 4px 4px 0 0 hsl(var(--foreground));
 }
 
-.dark body::before {
-    background: radial-gradient(circle at 20% 50%, hsl(330 81% 60% / 0.12) 0%, transparent 50%),
-        radial-gradient(circle at 80% 80%, hsl(330 81% 60% / 0.08) 0%, transparent 50%),
-        radial-gradient(circle at 40% 20%, hsl(280 81% 60% / 0.06) 0%, transparent 50%);
+.shadow-brutal-pink {
+    box-shadow: 6px 6px 0 0 hsl(var(--primary));
 }
 
-@keyframes gradient-shift {
+.shadow-brutal-yellow {
+    box-shadow: 6px 6px 0 0 hsl(var(--secondary));
+}
 
-    0%,
-    100% {
-        transform: translate(0, 0) rotate(0deg);
-    }
+.shadow-brutal-cyan {
+    box-shadow: 6px 6px 0 0 hsl(var(--accent));
+}
 
-    33% {
-        transform: translate(5%, -5%) rotate(120deg);
-    }
+.hover-pop {
+    transition: all 0.2s ease;
+}
 
-    66% {
-        transform: translate(-5%, 5%) rotate(240deg);
-    }
+.hover-pop:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 0 hsl(var(--foreground));
+}
+
+.dark .shadow-brutal {
+    box-shadow: 4px 4px 0 0 hsl(var(--foreground));
 }

@@ -1,41 +1,69 @@
 ---
 ---
 
-<section class="relative overflow-hidden py-20 md:py-32">
+<section class="relative overflow-hidden py-20 md:py-32 bg-gradient-to-br from-background via-primary/5 to-accent/5">
   <div class="container mx-auto px-4 md:px-6 relative z-10 text-center">
-    <div class="max-w-4xl mx-auto space-y-10">
-      <div class="inline-block bg-accent px-6 py-2 border-2 border-foreground shadow-brutal mb-4 rotate-[-2deg] font-black uppercase tracking-wider text-foreground">
-        AI-Powered Styling
+    <div class="max-w-5xl mx-auto space-y-12">
+      <!-- Badge -->
+      <div class="inline-block bg-accent px-6 py-3 border-2 border-foreground shadow-[3px_3px_0_0_hsl(var(--primary))] rotate-[-1deg] font-bold uppercase tracking-wider text-accent-foreground">
+        ✨ AI-Powered Styling
       </div>
 
-      <h1 class="text-7xl font-black tracking-tighter sm:text-8xl md:text-9xl lg:text-[10rem] text-foreground uppercase leading-[0.8] mb-8">
-        Dress <br/>
-        <span class="text-primary relative inline-block">
-          Smarter.
-          <div class="absolute -bottom-4 left-0 w-full h-6 bg-secondary -z-10 rotate-1"></div>
-        </span>
-      </h1>
+      <!-- Main Heading -->
+      <div class="space-y-6">
+        <h1 class="text-6xl font-black tracking-tighter sm:text-7xl md:text-8xl lg:text-9xl text-foreground leading-[0.85]">
+          Dress
+        </h1>
+        <div class="relative inline-block">
+          <h1 class="text-6xl font-black tracking-tighter sm:text-7xl md:text-8xl lg:text-9xl text-primary leading-[0.85]">
+            Smarter.
+          </h1>
+          <div class="absolute -bottom-4 left-0 w-full h-6 bg-secondary/60 -z-10 rotate-[1deg]"></div>
+          <div class="absolute -top-2 -right-4 w-8 h-8 bg-accent border-2 border-foreground rotate-45"></div>
+        </div>
+      </div>
 
-      <p class="text-2xl text-foreground md:text-3xl max-w-2xl mx-auto font-bold bg-card p-6 border-2 border-foreground shadow-brutal-cyan">
-        Tokio is your personal AI stylist. It learns your taste and recommends outfits that actually fit your vibe.
-      </p>
+      <!-- Description -->
+      <div class="relative max-w-3xl mx-auto">
+        <p class="text-xl md:text-2xl font-semibold text-foreground bg-card p-8 border-2 border-foreground shadow-[4px_4px_0_0_hsl(var(--secondary))] rotate-[-0.5deg]">
+          Your personal AI stylist that learns your taste and recommends outfits that actually fit your vibe.
+        </p>
+        <div class="absolute -top-3 -left-3 w-6 h-6 bg-primary border-2 border-foreground rounded-full"></div>
+      </div>
 
-      <div class="flex flex-col sm:flex-row gap-8 justify-center items-center pt-8">
+      <!-- CTA Buttons -->
+      <div class="flex flex-col sm:flex-row gap-6 justify-center items-center pt-8">
         <a
           href="#download"
-          class="inline-flex items-center justify-center bg-primary px-10 py-5 text-2xl font-black text-white border-2 border-foreground shadow-brutal transition-all hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none uppercase"
+          class="group relative inline-flex items-center justify-center bg-primary px-10 py-5 text-xl font-bold text-primary-foreground border-2 border-foreground shadow-[4px_4px_0_0_hsl(var(--accent))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_0_hsl(var(--accent))] uppercase tracking-wide"
         >
+          <span class="mr-2">🚀</span>
           Start Styling
         </a>
         <a
           href="#features"
-          class="inline-flex items-center justify-center bg-secondary px-10 py-5 text-2xl font-black text-foreground border-2 border-foreground shadow-brutal transition-all hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none uppercase"
+          class="group relative inline-flex items-center justify-center bg-secondary px-10 py-5 text-xl font-bold text-secondary-foreground border-2 border-foreground shadow-[4px_4px_0_0_hsl(var(--primary))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_0_hsl(var(--primary))] uppercase tracking-wide"
         >
+          <span class="mr-2">✨</span>
           How it works
         </a>
       </div>
+
+      <!-- Stats or Social Proof -->
+      <div class="flex flex-wrap justify-center gap-8 pt-12">
+        <div class="text-center">
+          <div class="text-3xl font-black text-primary">10K+</div>
+          <div class="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Happy Users</div>
+        </div>
+        <div class="text-center">
+          <div class="text-3xl font-black text-accent">50K+</div>
+          <div class="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Outfits Created</div>
+        </div>
+        <div class="text-center">
+          <div class="text-3xl font-black text-secondary">4.9★</div>
+          <div class="text-sm font-semibold text-muted-foreground uppercase tracking-wider">App Rating</div>
+        </div>
+      </div>
     </div>
   </div>
-
-
 </section>

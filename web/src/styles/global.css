@@ -1,19 +1,23 @@
 @import "tailwindcss";
 
 @theme {
-    --color-background: 45 100% 98%; /* Soft off-white/cream */
+    --color-background: 45 100% 98%;
+    /* Soft off-white/cream */
     --color-foreground: 0 0% 0%;
     --color-card: 0 0% 100%;
     --color-card-foreground: 0 0% 0%;
     --color-popover: 0 0% 100%;
     --color-popover-foreground: 0 0% 0%;
-    --color-primary: 330 100% 60%; /* Vibrant Pink */
+    --color-primary: 330 100% 60%;
+    /* Vibrant Pink */
     --color-primary-foreground: 0 0% 100%;
-    --color-secondary: 45 100% 70%; /* Vibrant Yellow */
+    --color-secondary: 45 100% 70%;
+    /* Vibrant Yellow */
     --color-secondary-foreground: 0 0% 0%;
     --color-muted: 0 0% 90%;
     --color-muted-foreground: 0 0% 30%;
-    --color-accent: 180 100% 50%; /* Vibrant Cyan */
+    --color-accent: 180 100% 50%;
+    /* Vibrant Cyan */
     --color-accent-foreground: 0 0% 0%;
     --color-destructive: 0 100% 50%;
     --color-destructive-foreground: 0 0% 100%;
@@ -70,21 +74,29 @@ body {
     background-size: 24px 24px;
 }
 
-/* Neo-Brutalist Utilities */
+/* Neo-Brutalist Utilities - Refined */
 .shadow-brutal {
-    box-shadow: 4px 4px 0 0 hsl(var(--foreground));
+    box-shadow: 2px 2px 0 0 hsl(var(--foreground));
 }
 
 .shadow-brutal-pink {
-    box-shadow: 6px 6px 0 0 hsl(var(--primary));
+    box-shadow: 3px 3px 0 0 hsl(var(--primary));
 }
 
 .shadow-brutal-yellow {
-    box-shadow: 6px 6px 0 0 hsl(var(--secondary));
+    box-shadow: 3px 3px 0 0 hsl(var(--secondary));
 }
 
 .shadow-brutal-cyan {
-    box-shadow: 6px 6px 0 0 hsl(var(--accent));
+    box-shadow: 3px 3px 0 0 hsl(var(--accent));
+}
+
+.shadow-neo {
+    box-shadow: 1px 1px 0 0 hsl(var(--foreground));
+}
+
+.shadow-neo-soft {
+    box-shadow: 2px 2px 4px 0 hsl(var(--foreground) / 0.1);
 }
 
 .hover-pop {
@@ -97,5 +109,13 @@ body {
 }
 
 .dark .shadow-brutal {
-    box-shadow: 4px 4px 0 0 hsl(var(--foreground));
+    box-shadow: 2px 2px 0 0 hsl(var(--foreground));
+}
+
+.dark .shadow-neo {
+    box-shadow: 1px 1px 0 0 hsl(var(--foreground));
+}
+
+.dark .shadow-neo-soft {
+    box-shadow: 2px 2px 4px 0 hsl(var(--foreground) / 0.1);
 }

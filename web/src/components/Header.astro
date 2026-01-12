@@ -4,7 +4,7 @@ import HeaderLink from './HeaderLink.astro';
 import ThemeSwitcher from './theme_switcher.astro';
 ---
 
-<header class="sticky top-0 z-50 bg-white border-b-4 border-foreground shadow-[0_4px_0_0_#000]">
+<header class="bg-card border-b-4 border-foreground shadow-sm">
 	<nav class="container mx-auto px-4 md:px-6 flex items-center justify-between h-20">
 		<a href="/" class="flex items-center gap-3 text-2xl font-black text-foreground hover:text-primary transition-colors group">
 			<div class="w-10 h-10 bg-primary flex items-center justify-center border-2 border-foreground shadow-brutal rotate-[-4deg] group-hover:rotate-0 transition-transform">
@@ -12,13 +12,13 @@ import ThemeSwitcher from './theme_switcher.astro';
 					<path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" fill="currentColor"/>
 				</svg>
 			</div>
-			<span class="tracking-tighter">TOKIO</span>
+			<span class="tracking-tighter text-foreground uppercase">TOKIO</span>
 		</a>
 		
 		<div class="flex items-center gap-6">
 			<div class="hidden md:flex items-center gap-8">
-				<HeaderLink href="/" class="text-lg font-bold uppercase tracking-widest">Home</HeaderLink>
-				<HeaderLink href="/blog" class="text-lg font-bold uppercase tracking-widest">Blog</HeaderLink>
+				<HeaderLink href="/" class="text-lg font-bold uppercase tracking-widest text-foreground hover:text-primary transition-all">Home</HeaderLink>
+				<HeaderLink href="/blog" class="text-lg font-bold uppercase tracking-widest text-foreground hover:text-primary transition-all">Blog</HeaderLink>
 			</div>
 			
 			<ThemeSwitcher />

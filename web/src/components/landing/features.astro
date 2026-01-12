@@ -58,7 +58,7 @@ const features = [
     
     <div class="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
       {features.map((feature) => (
-        <div class={`group relative border-2 border-foreground p-8 bg-white shadow-brutal transition-all hover:translate-x-[-4px] hover:translate-y-[-4px] hover:shadow-[8px_8px_0_0_#000] ${feature.tilt}`}>
+        <div class={`group relative border-2 border-foreground p-8 bg-card shadow-brutal transition-all hover:translate-x-[-4px] hover:translate-y-[-4px] hover:shadow-[8px_8px_0_0_#000] ${feature.tilt}`}>
           <div class={`mb-6 inline-flex h-16 w-16 items-center justify-center border-2 border-foreground ${feature.color} text-white shadow-brutal rotate-[-4deg]`}>
             {feature.icon === 'heart' && (
               <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 20 20">

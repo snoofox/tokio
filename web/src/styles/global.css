@@ -70,8 +70,16 @@ body {
     font-feature-settings: "rlig" 1, "calt" 1;
     position: relative;
     overflow-x: hidden;
-    background-image: radial-gradient(hsl(var(--foreground) / 0.1) 1px, transparent 1px);
-    background-size: 24px 24px;
+    background-image:
+        linear-gradient(to right, hsl(var(--foreground) / 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, hsl(var(--foreground) / 0.05) 1px, transparent 1px);
+    background-size: 40px 40px;
+}
+
+.dark body {
+    background-image:
+        linear-gradient(to right, hsl(var(--foreground) / 0.1) 1px, transparent 1px),
+        linear-gradient(to bottom, hsl(var(--foreground) / 0.1) 1px, transparent 1px);
 }
 
 /* Neo-Brutalist Utilities - Refined */

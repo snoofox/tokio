@@ -1,43 +1,43 @@
----
+--- 
 const features = [
   {
-    title: 'Learn what you like',
-    description: 'Show us outfits you like and we\'ll figure out your style so we can suggest things you\'ll actually want to wear.',
+    title: 'Discover Your Style',
+    description: 'Show us what you\'re into. We\'ll learn your taste and suggest looks you\'ll actually want to wear.',
     icon: 'heart',
     color: 'bg-primary',
     tilt: 'rotate-1'
   },
   {
-    title: 'Daily outfit ideas',
-    description: 'Get suggestions for what to wear based on your schedule and the weather using clothes you already have.',
+    title: 'Daily Looks',
+    description: 'Wake up to ready-to-wear suggestions based on the weather and your schedule.',
     icon: 'calendar',
     color: 'bg-secondary',
     tilt: '-rotate-1'
   },
   {
-    title: 'Smarter shopping',
-    description: 'Before you buy something new, see how it works with what you already own so you don\'t waste money.',
+    title: 'Shop Smarter',
+    description: 'Stop guessing. See how new items fit with your current wardrobe before you buy.',
     icon: 'shopping',
     color: 'bg-accent',
     tilt: 'rotate-0'
   },
   {
-    title: 'Mix and match',
-    description: 'We\'ll show you new ways to wear things you already have so you get more use out of your clothes.',
+    title: 'Remix Your Closet',
+    description: 'Unlock new combinations from clothes you already own. It\'s like a new wardrobe, for free.',
     icon: 'shuffle',
     color: 'bg-accent',
     tilt: '-rotate-1'
   },
   {
-    title: 'Better recommendations',
-    description: 'When you do need something new, we\'ll suggest pieces that go with lots of things you already own.',
+    title: 'Curated For You',
+    description: 'Need something new? We find pieces that play nice with what you already have.',
     icon: 'sparkles',
     color: 'bg-primary',
     tilt: 'rotate-1'
   },
   {
-    title: 'Track what you wear',
-    description: 'See which clothes you actually wear and which ones just take up space in your closet.',
+    title: 'Wear It All',
+    description: 'Find out what you actually wear and what\'s just taking up space.',
     icon: 'closet',
     color: 'bg-secondary',
     tilt: 'rotate-0'
@@ -49,17 +49,17 @@ const features = [
   <div class="container mx-auto px-4 md:px-6 relative z-10">
     <div class="text-center mb-16">
       <h2 class="text-5xl font-black tracking-tighter sm:text-6xl md:text-7xl mb-4 text-foreground uppercase">
-        The <span class="bg-primary text-primary-foreground px-4 py-2 rotate-2 inline-block shadow-[3px_3px_0_0_hsl(var(--accent))] border-2 border-foreground font-black">Magic</span> Inside
+        Why You'll <span class="bg-primary text-primary-foreground px-4 py-2 rotate-2 inline-block shadow-[3px_3px_0_0_hsl(var(--accent))] border-2 border-foreground font-black">Love It</span>
       </h2>
       <p class="text-xl text-foreground max-w-2xl mx-auto font-bold mt-8">
-        We're working on an app that helps you make better decisions about what to wear
+        Make better decisions about what to wear, every single day.
       </p>
     </div>
     
     <div class="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
       {features.map((feature) => (
         <div class={`group relative border-2 border-foreground p-8 bg-card shadow-brutal transition-all hover:translate-x-[-4px] hover:translate-y-[-4px] hover:shadow-[8px_8px_0_0_#000] ${feature.tilt}`}>
-          <div class={`mb-6 inline-flex h-16 w-16 items-center justify-center border-2 border-foreground shadow-brutal rotate-[-4deg]`}>
+          <div class="mb-6 inline-flex h-16 w-16 items-center justify-center border-2 border-foreground shadow-brutal rotate-[-4deg]">
             {feature.color === 'bg-primary' && (
               <div class="w-full h-full bg-primary flex items-center justify-center">
                 {feature.icon === 'heart' && (

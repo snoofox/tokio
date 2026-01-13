@@ -22,19 +22,19 @@ const { title, description, pubDate, updatedDate, heroImage } = Astro.props;
 			<article>
 				{heroImage && (
 					<div class="w-full bg-muted border-b-2 border-border">
-						<div class="container mx-auto px-4 md:px-6 py-8">
+						<div class="container mx-auto px-6 md:px-12 lg:px-20 py-8">
 							<Image 
 								width={1200} 
 								height={600} 
 								src={heroImage} 
 								alt={title}
-								class="w-full max-w-4xl mx-auto border-2 border-foreground shadow-brutal"
+								class="w-full max-w-4xl max-h-[400px] object-contain mx-auto border-2 border-foreground shadow-brutal bg-background"
 							/>
 						</div>
 					</div>
 				)}
 				
-				<div class="container mx-auto px-4 md:px-6 py-12">
+				<div class="container mx-auto px-6 md:px-12 lg:px-20 py-12">
 					<div class="max-w-3xl mx-auto">
 						<div class="mb-8">
 							<div class="flex items-center gap-4 text-sm text-muted-foreground mb-4 font-mono font-bold">

@@ -5,14 +5,14 @@ const features = [
     description: 'We bring together the best pieces from thousands of brands so you can see it all in one place.',
     icon: 'shopping',
     color: 'bg-primary',
-    tilt: 'rotate-1'
+    tilt: 'rotate-0.5'
   },
   {
     title: 'Learns Your Vibe',
     description: 'The more you browse, the better we get at showing you clothes you\'ll actually love.',
     icon: 'heart',
     color: 'bg-secondary',
-    tilt: '-rotate-1'
+    tilt: '-rotate-0.5'
   },
   {
     title: 'Ask Your AI Stylist',
@@ -26,14 +26,14 @@ const features = [
     description: 'Read what others think about a product before you buy. Share your own style tips with the community.',
     icon: 'shuffle',
     color: 'bg-accent',
-    tilt: '-rotate-1'
+    tilt: '-rotate-0.5'
   },
   {
     title: 'Smart Matching',
     description: 'Get suggestions for what to wear based on the pieces you like and the brands you love.',
     icon: 'calendar',
     color: 'bg-primary',
-    tilt: 'rotate-1'
+    tilt: 'rotate-0.5'
   },
   {
     title: 'Style Insights',
@@ -46,7 +46,7 @@ const features = [
 ---
 
 <section id="features" class="py-20 md:py-32 relative">
-  <div class="container mx-auto px-4 md:px-6 relative z-10">
+  <div class="container mx-auto px-6 md:px-12 lg:px-20 relative z-10">
     <div class="text-center mb-16">
       <h2 class="text-5xl font-black tracking-tighter sm:text-6xl md:text-7xl mb-4 text-foreground uppercase">
         Built for <span class="bg-primary text-primary-foreground px-4 py-2 rotate-2 inline-block shadow-[3px_3px_0_0_hsl(var(--accent))] border-2 border-foreground font-black">Style</span>
@@ -58,7 +58,7 @@ const features = [
     
     <div class="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
       {features.map((feature) => (
-        <div class={`group relative border-2 border-foreground p-8 bg-card shadow-brutal transition-all hover:translate-x-[-4px] hover:translate-y-[-4px] hover:shadow-[8px_8px_0_0_#000] ${feature.tilt}`}>
+        <div class={`group relative border-2 border-foreground p-10 bg-card shadow-brutal transition-all hover:shadow-neo-soft hover:scale-105 ${feature.tilt}`}>
           <div class={`mb-6 inline-flex h-16 w-16 items-center justify-center border-2 border-foreground shadow-brutal rotate-[-4deg]`}>
             {feature.color === 'bg-primary' && (
               <div class="w-full h-full bg-primary flex items-center justify-center">

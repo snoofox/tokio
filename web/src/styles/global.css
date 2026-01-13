@@ -65,21 +65,16 @@
 }
 
 body {
-    background-color: hsl(var(--background));
+    background: linear-gradient(135deg, #faf6f0 0%, #e8e0d5 100%);
     color: hsl(var(--foreground));
     font-feature-settings: "rlig" 1, "calt" 1;
     position: relative;
     overflow-x: hidden;
-    background-image:
-        linear-gradient(to right, hsl(var(--foreground) / 0.05) 1px, transparent 1px),
-        linear-gradient(to bottom, hsl(var(--foreground) / 0.05) 1px, transparent 1px);
-    background-size: 40px 40px;
+    min-height: 100vh;
 }
 
 .dark body {
-    background-image:
-        linear-gradient(to right, hsl(var(--foreground) / 0.05) 1px, transparent 1px),
-        linear-gradient(to bottom, hsl(var(--foreground) / 0.05) 1px, transparent 1px);
+    background: linear-gradient(135deg, #0a0b0f 0%, #1a1c24 100%);
 }
 
 /* Neo-Brutalist Utilities - Refined */

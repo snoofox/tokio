@@ -2,7 +2,7 @@
 title: 'Welcome to Tokio'
 description: 'We are making it easier to find clothes you actually like by bringing all your favorite brands into one place.'
 pubDate: 'Jan 13 2026'
-heroImage: '../../assets/logo.png'
+heroImage: '../../assets/blog.png'
 ---
 
 Let’s be honest: finding new clothes online is kind of a mess. You’re jumping between ten different websites, scrolling through endless pages of stuff you’d never wear, and half the time you just give up.

@@ -4,12 +4,12 @@
 <button
 	id="theme-toggle"
 	type="button"
-	class="inline-flex items-center justify-center p-2 text-foreground bg-secondary border border-accent shadow-[2px_2px_0_0_hsl(var(--primary))] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo transition-all"
+	class="inline-flex items-center justify-center p-2.5 text-muted-foreground hover:text-foreground bg-secondary hover:bg-secondary/80 rounded-full transition-all"
 	aria-label="Toggle theme"
 >
 	<svg
 		id="theme-toggle-light-icon"
-		class="w-6 h-6 text-foreground"
+		class="w-5 h-5"
 		fill="currentColor"
 		viewBox="0 0 20 20"
 	>
@@ -20,7 +20,7 @@
 	</svg>
 	<svg
 		id="theme-toggle-dark-icon"
-		class="w-6 h-6 hidden text-foreground"
+		class="w-5 h-5 hidden"
 		fill="currentColor"
 		viewBox="0 0 20 20"
 	>
@@ -41,7 +41,6 @@
 		
 		function updateIcons() {
 			const isDark = document.documentElement.classList.contains('dark');
-			console.log('Updating icons, isDark:', isDark);
 			if (isDark) {
 				lightIcon.classList.remove('hidden');
 				darkIcon.classList.add('hidden');
@@ -51,32 +50,16 @@
 			}
 		}
 		
-		function toggleTheme() {
-			const isDark = document.documentElement.classList.contains('dark');
-			console.log('Toggling theme, current isDark:', isDark);
-			
-			if (isDark) {
-				document.documentElement.classList.remove('dark');
-				localStorage.setItem('theme', 'light');
-			} else {
-				document.documentElement.classList.add('dark');
-				localStorage.setItem('theme', 'dark');
-			}
-			
-			updateIcons();
-		}
-		
-		button.addEventListener('click', toggleTheme);
 		updateIcons();
 		
-		console.log('Theme toggle initialized');
+		button.addEventListener('click', () => {
+			document.documentElement.classList.toggle('dark');
+			const isDark = document.documentElement.classList.contains('dark');
+			localStorage.setItem('theme', isDark ? 'dark' : 'light');
+			updateIcons();
+		});
 	}
 	
-	if (document.readyState === 'loading') {
-		document.addEventListener('DOMContentLoaded', init);
-	} else {
-		init();
-	}
-	
+	init();
 	document.addEventListener('astro:after-swap', init);
 </script>

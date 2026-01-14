@@ -7,37 +7,73 @@ const today = new Date();
 		<div class="grid gap-12 md:grid-cols-4">
 			<div class="md:col-span-2 space-y-4">
 				<div class="flex items-center gap-2.5">
-					<div class="w-9 h-9 bg-gradient-to-br from-primary to-primary/80 rounded-xl flex items-center justify-center shadow-sm">
-						<svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-							<path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" fill="currentColor"/>
+					<div
+						class="w-9 h-9 bg-gradient-to-br from-primary to-primary/80 rounded-xl flex items-center justify-center shadow-sm"
+					>
+						<svg
+							class="w-5 h-5 text-white"
+							viewBox="0 0 24 24"
+							fill="none"
+							xmlns="http://www.w3.org/2000/svg"
+						>
+							<path
+								d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"
+								fill="currentColor"></path>
 						</svg>
 					</div>
-					<span class="text-xl font-semibold text-foreground tracking-tight">Tokio</span>
+					<span
+						class="text-xl font-semibold text-foreground tracking-tight"
+						>Tokio</span
+					>
 				</div>
 				<p class="text-muted-foreground max-w-sm leading-relaxed">
-					We help you figure out what to wear so you always look good without spending hours thinking about it.
+					We help you figure out what to wear so you always look good
+					without spending hours thinking about it.
 				</p>
 			</div>
 
 			<div>
 				<h3 class="font-semibold text-foreground mb-4">Product</h3>
 				<ul class="space-y-3 text-muted-foreground">
-					<li><a href="#features" class="hover:text-primary transition-colors">Features</a></li>
-					<li><a href="#waitlist" class="hover:text-primary transition-colors">Waitlist</a></li>
-					<li><a href="/blog" class="hover:text-primary transition-colors">Blog</a></li>
+					<li>
+						<a
+							href="#features"
+							class="hover:text-primary transition-colors"
+							>Features</a>
+					</li>
+					<li>
+						<a
+							href="#waitlist"
+							class="hover:text-primary transition-colors"
+							>Waitlist</a>
+					</li>
+					<li>
+						<a
+							href="/blog"
+							class="hover:text-primary transition-colors"
+							>Blog</a>
+					</li>
 				</ul>
 			</div>
 
 			<div>
 				<h3 class="font-semibold text-foreground mb-4">Legal</h3>
 				<ul class="space-y-3 text-muted-foreground">
-					<li><a href="#" class="hover:text-primary transition-colors">Privacy</a></li>
-					<li><a href="#" class="hover:text-primary transition-colors">Terms</a></li>
+					<li>
+						<a href="#" class="hover:text-primary transition-colors"
+							>Privacy</a>
+					</li>
+					<li>
+						<a href="#" class="hover:text-primary transition-colors"
+							>Terms</a>
+					</li>
 				</ul>
 			</div>
 		</div>
 
-		<div class="border-t border-border mt-12 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
+		<div
+			class="border-t border-border mt-12 pt-8 flex flex-col md:flex-row justify-between items-center gap-4"
+		>
 			<p class="text-sm text-muted-foreground">
 				&copy; {today.getFullYear()} Tokio. Your style, discovered.
 			</p>

@@ -1,63 +1,59 @@
 @import "tailwindcss";
 
+@layer base {
+    :root {
+        --background: hsl(0, 0%, 100%);
+        --foreground: hsl(240, 10%, 4%);
+        --card: hsl(0, 0%, 100%);
+        --card-foreground: hsl(240, 10%, 4%);
+        --popover: hsl(0, 0%, 100%);
+        --popover-foreground: hsl(240, 10%, 4%);
+
+        /* Brand Colors - Pink & Yellow */
+        --primary: hsl(330, 85%, 60%);
+        --primary-foreground: hsl(0, 0%, 100%);
+
+        --secondary: hsl(45, 95%, 60%);
+        --secondary-foreground: hsl(30, 50%, 15%);
+
+        --muted: hsl(240, 5%, 96%);
+        --muted-foreground: hsl(240, 4%, 46%);
+
+        --accent: hsl(45, 95%, 60%);
+        --accent-foreground: hsl(30, 50%, 15%);
+
+        --destructive: hsl(0, 84%, 60%);
+        --destructive-foreground: hsl(0, 0%, 98%);
+
+        --border: hsl(240, 6%, 90%);
+        --input: hsl(240, 6%, 90%);
+        --ring: hsl(330, 85%, 60%);
+        --radius: 0.75rem;
+    }
+
+    .dark {
+        --background: hsl(240, 10%, 4%);
+        --foreground: hsl(0, 0%, 98%);
+        --card: hsl(240, 10%, 6%);
+        --card-foreground: hsl(0, 0%, 98%);
+        --primary: hsl(330, 85%, 60%);
+        --primary-foreground: hsl(0, 0%, 100%);
+        --secondary: hsl(45, 95%, 60%);
+        --secondary-foreground: hsl(30, 50%, 15%);
+        --muted: hsl(240, 4%, 16%);
+        --muted-foreground: hsl(240, 5%, 65%);
+        --accent: hsl(45, 95%, 60%);
+        --accent-foreground: hsl(30, 50%, 15%);
+        --destructive: hsl(0, 63%, 31%);
+        --destructive-foreground: hsl(0, 0%, 98%);
+        --border: hsl(240, 4%, 16%);
+        --input: hsl(240, 4%, 16%);
+        --ring: hsl(330, 85%, 60%);
+    }
+}
+
 @theme {
-    --color-background: 45 100% 98%;
-    /* Soft off-white/cream */
-    --color-foreground: 0 0% 0%;
-    --color-card: 0 0% 100%;
-    --color-card-foreground: 0 0% 0%;
-    --color-popover: 0 0% 100%;
-    --color-popover-foreground: 0 0% 0%;
-    --color-primary: 330 100% 60%;
-    /* Vibrant Pink */
-    --color-primary-foreground: 0 0% 100%;
-    --color-secondary: 45 100% 70%;
-    /* Vibrant Yellow */
-    --color-secondary-foreground: 0 0% 0%;
-    --color-muted: 0 0% 90%;
-    --color-muted-foreground: 0 0% 30%;
-    --color-accent: 180 100% 50%;
-    /* Vibrant Cyan */
-    --color-accent-foreground: 0 0% 0%;
-    --color-destructive: 0 100% 50%;
-    --color-destructive-foreground: 0 0% 100%;
-    --color-border: 0 0% 0%;
-    --color-input: 0 0% 0%;
-    --color-ring: 330 100% 60%;
-    --radius: 0rem;
-}
-
-:root {
-    --background: var(--color-background);
-    --foreground: var(--color-foreground);
-    --card: var(--color-card);
-    --card-foreground: var(--color-card-foreground);
-    --popover: var(--color-popover);
-    --popover-foreground: var(--color-popover-foreground);
-    --primary: var(--color-primary);
-    --primary-foreground: var(--color-primary-foreground);
-    --secondary: var(--color-secondary);
-    --secondary-foreground: var(--color-secondary-foreground);
-    --muted: var(--color-muted);
-    --muted-foreground: var(--color-muted-foreground);
-    --accent: var(--color-accent);
-    --accent-foreground: var(--color-accent-foreground);
-    --destructive: var(--color-destructive);
-    --destructive-foreground: var(--color-destructive-foreground);
-    --border: var(--color-border);
-    --input: var(--color-input);
-    --ring: var(--color-ring);
-}
-
-.dark {
-    --background: 240 10% 4%;
-    --foreground: 0 0% 100%;
-    --card: 240 10% 6%;
-    --card-foreground: 0 0% 100%;
-    --primary: 330 100% 65%;
-    --secondary: 45 100% 60%;
-    --accent: 180 100% 45%;
-    --border: 0 0% 100%;
+    --radius: 0.75rem;
 }
 
 * {
@@ -65,60 +61,23 @@
 }
 
 body {
-    background: linear-gradient(135deg, #faf6f0 0%, #e8e0d5 100%);
+    background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     font-feature-settings: "rlig" 1, "calt" 1;
-    position: relative;
-    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
     min-height: 100vh;
 }
 
-.dark body {
-    background: linear-gradient(135deg, #0a0b0f 0%, #1a1c24 100%);
+/* Modern Utilities */
+.shadow-soft {
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
 }
 
-/* Neo-Brutalist Utilities - Refined */
-.shadow-brutal {
-    box-shadow: 2px 2px 0 0 hsl(var(--foreground));
+.hover-lift {
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.shadow-brutal-pink {
-    box-shadow: 3px 3px 0 0 hsl(var(--primary));
-}
-
-.shadow-brutal-yellow {
-    box-shadow: 3px 3px 0 0 hsl(var(--secondary));
-}
-
-.shadow-brutal-cyan {
-    box-shadow: 3px 3px 0 0 hsl(var(--accent));
-}
-
-.shadow-neo {
-    box-shadow: 1px 1px 0 0 hsl(var(--foreground));
-}
-
-.shadow-neo-soft {
-    box-shadow: 2px 2px 4px 0 hsl(var(--foreground) / 0.1);
-}
-
-.hover-pop {
-    transition: all 0.2s ease;
-}
-
-.hover-pop:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0 0 hsl(var(--foreground));
-}
-
-.dark .shadow-brutal {
-    box-shadow: 2px 2px 0 0 hsl(var(--foreground));
-}
-
-.dark .shadow-neo {
-    box-shadow: 1px 1px 0 0 hsl(var(--foreground));
-}
-
-.dark .shadow-neo-soft {
-    box-shadow: 2px 2px 4px 0 hsl(var(--foreground) / 0.1);
+.hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.05), 0 4px 6px -4px rgb(0 0 0 / 0.05);
 }

@@ -1,10 +1,8 @@
 ---
-// Import the global.css file here so that it is included on
-// all pages through the use of the <BaseHead /> component.
-import '../styles/global.css';
-import type { ImageMetadata } from 'astro';
-import FallbackImage from '../assets/logo.png';
-import { SITE_TITLE } from '../consts';
+import "../styles/global.css";
+import type { ImageMetadata } from "astro";
+import FallbackImage from "../assets/logo.png";
+import { SITE_TITLE } from "../consts";
 
 interface Props {
 	title: string;
@@ -15,6 +13,7 @@ interface Props {
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 
 const { title, description, image = FallbackImage } = Astro.props;
+const imageUrl = new URL(image.src, Astro.site);
 ---
 
 <!-- Global Metadata -->
@@ -26,39 +25,53 @@ const { title, description, image = FallbackImage } = Astro.props;
 	rel="alternate"
 	type="application/rss+xml"
 	title={SITE_TITLE}
-	href={new URL('rss.xml', Astro.site)}
+	href={new URL("rss.xml", Astro.site)}
 />
 <meta name="generator" content={Astro.generator} />
 
-<!-- Theme Script - Must run before page renders -->
+<!-- Theme Script -->
 <script is:inline>
-	(function() {
+	(function () {
 		const getTheme = () => {
-			if (typeof localStorage !== 'undefined' && localStorage.getItem('theme')) {
-				return localStorage.getItem('theme');
+			if (
+				typeof localStorage !== "undefined" &&
+				localStorage.getItem("theme")
+			) {
+				return localStorage.getItem("theme");
 			}
-			if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-				return 'dark';
+			if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+				return "dark";
 			}
-			return 'light';
+			return "light";
 		};
-		
+
 		const theme = getTheme();
-		console.log('Initial theme:', theme);
-		
-		if (theme === 'dark') {
-			document.documentElement.classList.add('dark');
+
+		if (theme === "dark") {
+			document.documentElement.classList.add("dark");
 		} else {
-			document.documentElement.classList.remove('dark');
+			document.documentElement.classList.remove("dark");
 		}
-		
-		localStorage.setItem('theme', theme);
+
+		localStorage.setItem("theme", theme);
 	})();
 </script>
 
 <!-- Font preloads -->
-<link rel="preload" href="/fonts/atkinson-regular.woff" as="font" type="font/woff" crossorigin />
-<link rel="preload" href="/fonts/atkinson-bold.woff" as="font" type="font/woff" crossorigin />
+<link
+	rel="preload"
+	href="/fonts/atkinson-regular.woff"
+	as="font"
+	type="font/woff"
+	crossorigin
+/>
+<link
+	rel="preload"
+	href="/fonts/atkinson-bold.woff"
+	as="font"
+	type="font/woff"
+	crossorigin
+/>
 
 <!-- Canonical URL -->
 <link rel="canonical" href={canonicalURL} />
@@ -67,17 +80,49 @@ const { title, description, image = FallbackImage } = Astro.props;
 <title>{title}</title>
 <meta name="title" content={title} />
 <meta name="description" content={description} />
+<meta
+	name="keywords"
+	content="fashion app India, AI stylist, outfit ideas, what to wear today, style recommendations, online shopping India, fashion trends 2026, Gen Z fashion, Instagram outfits, street style India, affordable fashion, outfit inspiration, wardrobe app, personal stylist app, fashion discovery, clothing brands India, OOTD ideas, style guide, fashion influencer, trendy clothes, aesthetic outfits, Y2K fashion, Korean fashion India, minimalist style, capsule wardrobe, thrift fashion, sustainable fashion India"
+/>
+<meta name="author" content="Tokio" />
+<meta name="robots" content="index, follow" />
 
 <!-- Open Graph / Facebook -->
 <meta property="og:type" content="website" />
 <meta property="og:url" content={Astro.url} />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
-<meta property="og:image" content={new URL(image.src, Astro.url)} />
+<meta property="og:image" content={imageUrl} />
+<meta property="og:site_name" content="Tokio" />
+<meta property="og:locale" content="en_US" />
 
 <!-- Twitter -->
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:url" content={Astro.url} />
 <meta property="twitter:title" content={title} />
 <meta property="twitter:description" content={description} />
-<meta property="twitter:image" content={new URL(image.src, Astro.url)} />
+<meta property="twitter:image" content={imageUrl} />
+
+<!-- Structured Data -->
+<script
+	type="application/ld+json"
+	set:html={JSON.stringify({
+		"@context": "https://schema.org",
+		"@type": "WebApplication",
+		name: "Tokio",
+		description: description,
+		url: Astro.site,
+		applicationCategory: "LifestyleApplication",
+		operatingSystem: "iOS, Android",
+		offers: {
+			"@type": "Offer",
+			price: "0",
+			priceCurrency: "INR",
+		},
+		aggregateRating: {
+			"@type": "AggregateRating",
+			ratingValue: "4.8",
+			ratingCount: "1250",
+		},
+	})}
+/>

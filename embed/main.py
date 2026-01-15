@@ -22,11 +22,13 @@ PRODUCT_QUEUE = "queue"
 USER_PREF_QUEUE = "user_queue"
 TURSO_URL = os.getenv("TURSO_DB", "")
 TURSO_TOKEN = os.getenv("TURSO_TOKEN", "")
+API_KEY = os.getenv("API_KEY", "")
 PRODUCT_COLL = "products"
 USER_COLL = "users"
 TEXT_MODEL = "all-MiniLM-L6-v2"
 IMAGE_MODEL = "clip-ViT-B-32"
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+
 
 class JsonFormatter(logging.Formatter):
     def format(self, record):
@@ -41,13 +43,21 @@ class JsonFormatter(logging.Formatter):
             log_record.update(record.extra_data)
         return json.dumps(log_record)
 
+
 handler = logging.StreamHandler(sys.stdout)
 handler.setFormatter(JsonFormatter())
 logging.basicConfig(level=logging.INFO, handlers=[handler])
 log = logging.getLogger(__name__)
 
 r: redis.Redis = redis.Redis(decode_responses=True)
-qd = QdrantClient("localhost", port=6333)
+
+qd = QdrantClient(
+    host="vectors.trytokio.in",
+    grpc_port=443,
+    api_key=API_KEY,
+    https=True,
+    prefer_grpc=True,
+)
 txt_model = SentenceTransformer(TEXT_MODEL, device=DEVICE)
 img_model = SentenceTransformer(IMAGE_MODEL, device=DEVICE)
 
@@ -65,7 +75,10 @@ def ensure_collections():
 
 
 def log_fail(id_val: int, reason: str, typ: str = "product"):
-    log.error(f"{typ} failed", extra={"extra_data": {"type": typ, "id": id_val, "reason": reason}})
+    log.error(
+        f"{typ} failed",
+        extra={"extra_data": {"type": typ, "id": id_val, "reason": reason}},
+    )
 
 
 def get_image(url: str) -> Image.Image:
@@ -121,12 +134,7 @@ def process_product(pid: int, conn: Any):
 
 
 def process_user_pref(uid: int, conn: Any):
-    weights = {
-        "like": 1.0,
-        "comment": 1.5,
-        "view": 0.1,
-        "dislike": -0.5
-    }
+    weights = {"like": 1.0, "comment": 1.5, "view": 0.1, "dislike": -0.5}
     try:
         # Fetch last 50 events with their actions
         rs = conn.execute(
@@ -149,11 +157,7 @@ def process_user_pref(uid: int, conn: Any):
         actions = [row[1] for row in rows]
 
         # Retrieve existing vectors from Qdrant
-        points = qd.retrieve(
-            collection_name=PRODUCT_COLL,
-            ids=pids,
-            with_vectors=True
-        )
+        points = qd.retrieve(collection_name=PRODUCT_COLL, ids=pids, with_vectors=True)
 
         # Map points for quick lookup
         vec_map = {p.id: p.vector for p in points if p.vector}
@@ -168,7 +172,7 @@ def process_user_pref(uid: int, conn: Any):
 
             w = weights.get(action, 0.0)
             weighted_vecs.append(np.array(vec) * w)
-            total_weight += abs(w) # Use absolute weight for normalization base
+            total_weight += abs(w)  # Use absolute weight for normalization base
 
         if not weighted_vecs or total_weight == 0:
             log_fail(uid, "no valid weighted vectors", "user")
@@ -186,7 +190,10 @@ def process_user_pref(uid: int, conn: Any):
             collection_name=USER_COLL,
             points=[PointStruct(id=uid, vector=avg_vec.tolist(), payload={})],
         )
-        log.info(f"embedded uid={uid}", extra={"extra_data": {"interactions": len(weighted_vecs)}})
+        log.info(
+            f"embedded uid={uid}",
+            extra={"extra_data": {"interactions": len(weighted_vecs)}},
+        )
     except Exception as e:
         msg = str(e).lower()
         if "connection" in msg or "http error" in msg or "closed" in msg:
@@ -199,12 +206,11 @@ def main():
     ensure_collections()
 
     # Libsql is a C-extension, linters often miss the members.
-    conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN) # type: ignore[attr-defined]
+    conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN)  # type: ignore[attr-defined]
 
     while True:
-        result: Optional[Tuple[str, str]] = r.brpop( # type: ignore[assignment]
-            [USER_PREF_QUEUE, PRODUCT_QUEUE],
-            timeout=5
+        result: Optional[Tuple[str, str]] = r.brpop(  # type: ignore[assignment]
+            [USER_PREF_QUEUE, PRODUCT_QUEUE], timeout=5
         )
 
         if not result:
@@ -219,12 +225,18 @@ def main():
                     process_product(int(val), conn)
                 break
             except Exception as e:
-                log.error("DB Error, reconnecting", extra={"extra_data": {"error": str(e)}})
+                log.error(
+                    "DB Error, reconnecting", extra={"extra_data": {"error": str(e)}}
+                )
                 time.sleep(1)
                 try:
-                    conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN) # type: ignore[attr-defined]
+                    conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN)  # type: ignore[attr-defined]
                 except Exception as conn_err:
-                    log.error("Reconnection failed", extra={"extra_data": {"error": str(conn_err)}})
+                    log.error(
+                        "Reconnection failed",
+                        extra={"extra_data": {"error": str(conn_err)}},
+                    )
+
 
 if __name__ == "__main__":
     main()

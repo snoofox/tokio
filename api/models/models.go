@@ -50,7 +50,7 @@ type Product struct {
 	URL       string    `gorm:"uniqueIndex;not null"`
 	Title     string    `gorm:"not null"`
 	Brand     string    `gorm:"index"`
-	Price     float64   `gorm:"not null;type:decimal(10,2)"`
+	Price     float64   `gorm:"type:real;not null"`
 	Currency  string    `gorm:"not null"`
 	Color     string    `gorm:"index"`
 	Fabric    string    `gorm:"index"`

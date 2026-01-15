@@ -26,9 +26,13 @@ func main() {
 	r := gin.Default()
 	database := db.GetDB()
 
+	apiKey := os.Getenv("API_KEY")
 	client, err := qdrant.NewClient(&qdrant.Config{
-		Host: "localhost",
-		Port: 6334,
+		Host:                   "vectors.trytokio.in",
+		Port:                   443,
+		APIKey:                 apiKey,
+		UseTLS:                 true,
+		SkipCompatibilityCheck: true,
 	})
 	if err != nil {
 		slog.Error("Failed to initialize Qdrant client", "error", err)

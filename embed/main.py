@@ -3,7 +3,7 @@ import logging
 import os
 import sys
 import time
-from typing import Any, List, Optional, Tuple, cast
+from typing import Any, IO, List, Optional, Tuple, cast
 
 import libsql
 import numpy as np
@@ -39,8 +39,9 @@ class JsonFormatter(logging.Formatter):
         }
         if record.exc_info:
             log_record["exc"] = self.formatException(record.exc_info)
-        if hasattr(record, "extra_data"):
-            log_record.update(record.extra_data)
+        extra_data = getattr(record, "extra_data", None)
+        if extra_data is not None:
+            log_record.update(extra_data)
         return json.dumps(log_record)
 
 
@@ -84,7 +85,7 @@ def log_fail(id_val: int, reason: str, typ: str = "product"):
 def get_image(url: str) -> Image.Image:
     resp = requests.get(url, timeout=10, stream=True)
     resp.raise_for_status()
-    img = Image.open(resp.raw)
+    img = Image.open(cast(IO[bytes], resp.raw))
     return img.convert("RGB")
 
 

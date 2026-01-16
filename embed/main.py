@@ -3,10 +3,11 @@ import logging
 import os
 import sys
 import time
-from typing import Any, IO, List, Optional, Tuple, cast
+from typing import IO, Any, List, Optional, Tuple, cast
 
 import libsql
 import numpy as np
+import open_clip
 import redis
 import requests
 import torch
@@ -14,24 +15,24 @@ from dotenv import load_dotenv
 from PIL import Image
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
-from sentence_transformers import SentenceTransformer
 
 load_dotenv()
 
-PRODUCT_QUEUE = "queue"
-USER_PREF_QUEUE = "user_queue"
-TURSO_URL = os.getenv("TURSO_DB", "")
-TURSO_TOKEN = os.getenv("TURSO_TOKEN", "")
-API_KEY = os.getenv("API_KEY", "")
-PRODUCT_COLL = "products"
-USER_COLL = "users"
-TEXT_MODEL = "all-MiniLM-L6-v2"
-IMAGE_MODEL = "clip-ViT-B-32"
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+# --- Configuration ---
+PRODUCT_QUEUE: str = "queue"
+USER_PREF_QUEUE: str = "user_queue"
+TURSO_URL: str = os.getenv("TURSO_DB", "")
+TURSO_TOKEN: str = os.getenv("TURSO_TOKEN", "")
+API_KEY: str = os.getenv("API_KEY", "")
+PRODUCT_COLL: str = "products"
+USER_COLL: str = "users"
+CLIP_MODEL: str = "hf-hub:Marqo/marqo-fashionCLIP"
+DEVICE: str = "cuda" if torch.cuda.is_available() else "cpu"
 
 
+# --- Logging ---
 class JsonFormatter(logging.Formatter):
-    def format(self, record):
+    def format(self, record: logging.LogRecord) -> str:
         log_record = {
             "level": record.levelname,
             "msg": record.getMessage(),
@@ -50,6 +51,7 @@ handler.setFormatter(JsonFormatter())
 logging.basicConfig(level=logging.INFO, handlers=[handler])
 log = logging.getLogger(__name__)
 
+# --- Resources ---
 r: redis.Redis = redis.Redis(decode_responses=True)
 
 qd = QdrantClient(
@@ -59,12 +61,16 @@ qd = QdrantClient(
     https=True,
     prefer_grpc=True,
 )
-txt_model = SentenceTransformer(TEXT_MODEL, device=DEVICE)
-img_model = SentenceTransformer(IMAGE_MODEL, device=DEVICE)
+
+model, _, preprocess = open_clip.create_model_and_transforms(CLIP_MODEL)
+model = model.to(DEVICE)
+tokenizer: Any = open_clip.get_tokenizer(CLIP_MODEL)
+preprocess_fn: Any = preprocess
 
 
-def ensure_collections():
-    for coll, size in [(PRODUCT_COLL, 896), (USER_COLL, 896)]:
+# --- Functions ---
+def ensure_collections() -> None:
+    for coll, size in [(PRODUCT_COLL, 1024), (USER_COLL, 1024)]:
         try:
             qd.get_collection(coll)
         except Exception:
@@ -75,7 +81,7 @@ def ensure_collections():
             log.info(f"created collection {coll}")
 
 
-def log_fail(id_val: int, reason: str, typ: str = "product"):
+def log_fail(id_val: int, reason: str, typ: str = "product") -> None:
     log.error(
         f"{typ} failed",
         extra={"extra_data": {"type": typ, "id": id_val, "reason": reason}},
@@ -90,38 +96,40 @@ def get_image(url: str) -> Image.Image:
 
 
 def vectorize(title: str, img: Image.Image) -> List[float]:
-    # The stubs for SentenceTransformer only expect strings, not PIL Images.
-    txt_vec = cast(Any, txt_model).encode(title, convert_to_numpy=True)
+    with torch.no_grad():
+        txt_tok = tokenizer([title]).to(DEVICE)  # type: ignore
+        txt_vec = model.encode_text(txt_tok).cpu().numpy()[0]  # type: ignore
 
-    img_vec = cast(Any, img_model).encode(
-        img,
-        convert_to_numpy=True,
-        convert_to_tensor=False,
-        show_progress_bar=False,
-        normalize_embeddings=True,
-    )
+        img_tensor = preprocess_fn(img).unsqueeze(0).to(DEVICE)  # type: ignore
+        img_vec = model.encode_image(img_tensor).cpu().numpy()[0]  # type: ignore
+
+    txt_vec = txt_vec / np.linalg.norm(txt_vec)
+    img_vec = img_vec / np.linalg.norm(img_vec)
 
     combined = np.concatenate([img_vec, txt_vec])
     return combined.tolist()
 
 
-def process_product(pid: int, conn: Any):
+def process_product(pid: int, conn: Any) -> None:
     try:
         rs = conn.execute("SELECT title, images FROM products WHERE id = ?", [pid])
         row = rs.fetchone()
         if not row:
             log_fail(pid, "not found in db")
             return
+
         title, imgs_json = row
         imgs = json.loads(imgs_json) if imgs_json else []
         if isinstance(imgs, str):
             imgs = [imgs]
-        if not imgs:
+        if not imgs or not isinstance(imgs, list):
             log_fail(pid, "no images")
             return
-        url = imgs[0]
+
+        url: str = imgs[0]
         img = get_image(url)
         vec = vectorize(title, img)
+
         qd.upsert(
             collection_name=PRODUCT_COLL,
             points=[PointStruct(id=pid, vector=vec, payload={"title": title})],
@@ -129,15 +137,14 @@ def process_product(pid: int, conn: Any):
         log.info(f"embedded pid={pid}")
     except Exception as e:
         msg = str(e).lower()
-        if "connection" in msg or "http error" in msg or "closed" in msg:
+        if any(x in msg for x in ["connection", "http error", "closed"]):
             raise e
         log_fail(pid, str(e))
 
 
-def process_user_pref(uid: int, conn: Any):
+def process_user_pref(uid: int, conn: Any) -> None:
     weights = {"like": 1.0, "comment": 1.5, "view": 0.1, "dislike": -0.5}
     try:
-        # Fetch last 50 events with their actions
         rs = conn.execute(
             """
             SELECT p.id, e.action
@@ -157,13 +164,10 @@ def process_user_pref(uid: int, conn: Any):
         pids = [int(row[0]) for row in rows]
         actions = [row[1] for row in rows]
 
-        # Retrieve existing vectors from Qdrant
         points = qd.retrieve(collection_name=PRODUCT_COLL, ids=pids, with_vectors=True)
-
-        # Map points for quick lookup
         vec_map = {p.id: p.vector for p in points if p.vector}
 
-        weighted_vecs = []
+        weighted_vecs: List[np.ndarray[Any, Any]] = []
         total_weight = 0.0
 
         for pid, action in zip(pids, actions):
@@ -173,16 +177,13 @@ def process_user_pref(uid: int, conn: Any):
 
             w = weights.get(action, 0.0)
             weighted_vecs.append(np.array(vec) * w)
-            total_weight += abs(w)  # Use absolute weight for normalization base
+            total_weight += abs(w)
 
         if not weighted_vecs or total_weight == 0:
             log_fail(uid, "no valid weighted vectors", "user")
             return
 
-        # Sum and normalize
         avg_vec = np.sum(weighted_vecs, axis=0) / total_weight
-
-        # Unit normalization (best for Cosine distance)
         norm = np.linalg.norm(avg_vec)
         if norm > 0:
             avg_vec = avg_vec / norm
@@ -197,22 +198,21 @@ def process_user_pref(uid: int, conn: Any):
         )
     except Exception as e:
         msg = str(e).lower()
-        if "connection" in msg or "http error" in msg or "closed" in msg:
+        if any(x in msg for x in ["connection", "http error", "closed"]):
             raise e
         log_fail(uid, str(e), "user")
 
 
-def main():
+def main() -> None:
     log.info(f"starting on {DEVICE}")
     ensure_collections()
 
-    # Libsql is a C-extension, linters often miss the members.
-    conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN)  # type: ignore[attr-defined]
+    conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN)  # type: ignore
 
     while True:
-        result: Optional[Tuple[str, str]] = r.brpop(  # type: ignore[assignment]
+        result: Optional[Tuple[str, str]] = r.brpop(
             [USER_PREF_QUEUE, PRODUCT_QUEUE], timeout=5
-        )
+        )  # type: ignore
 
         if not result:
             continue
@@ -231,7 +231,7 @@ def main():
                 )
                 time.sleep(1)
                 try:
-                    conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN)  # type: ignore[attr-defined]
+                    conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN)  # type: ignore
                 except Exception as conn_err:
                     log.error(
                         "Reconnection failed",

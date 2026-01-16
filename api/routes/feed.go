@@ -124,12 +124,13 @@ func Feed(c *gin.Context) {
 
 	if len(pts) == 0 {
 		// Fallback: Random exploration if no user history
-		// Use uid + DayOfYear as seed for consistent pagination per day
 		seed := int64(uid) + int64(time.Now().YearDay())
 		r := rand.New(rand.NewSource(seed))
 
-		// Vector size is 896 (384 text + 512 image)
-		randVec := make([]float32, 896)
+		// UPDATED: Dimension is now 1024 (512 image + 512 text)
+		// Based on Marqo/marqo-fashionCLIP concatenation in ingestion script
+		const vectorDim = 1024
+		randVec := make([]float32, vectorDim)
 		for i := range randVec {
 			randVec[i] = float32(r.NormFloat64())
 		}
@@ -179,9 +180,10 @@ func Feed(c *gin.Context) {
 
 	var products []FeedProduct
 	if len(ids) > 0 {
+		// Using a specific order to preserve vector search relevance
 		if err := db.Raw(`
 			SELECT id, title, price, category, fabric,
-			       COALESCE(json_extract(images, '$[0]'), '') as image
+			        COALESCE(json_extract(images, '$[0]'), '') as image
 			FROM products
 			WHERE id IN ?
 		`, ids).Scan(&products).Error; err != nil {
@@ -189,6 +191,7 @@ func Feed(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "db query failed"})
 			return
 		}
+
 		idxMap := make(map[uint]int, len(ids))
 		for i, id := range ids {
 			idxMap[id] = i

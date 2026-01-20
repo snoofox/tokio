@@ -18,12 +18,12 @@ export class LogoutEventEmitter {
   subscribe(listener: () => void) {
     this.listeners.push(listener);
     return () => {
-      this.listeners = this.listeners.filter(l => l !== listener);
+      this.listeners = this.listeners.filter((l) => l !== listener);
     };
   }
 
   emit() {
-    this.listeners.forEach(listener => listener());
+    this.listeners.forEach((listener) => listener());
   }
 }
 
@@ -48,6 +48,7 @@ export interface RegisterParams {
 
 interface AuthContextType {
   user: User | null | undefined;
+  accessToken: string | null;
   login: (p: LoginParams) => Promise<AuthResult>;
   register: (p: RegisterParams) => Promise<AuthResult>;
   handleLogout: () => void;
@@ -59,15 +60,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
   const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
 
   const save = useCallback(async (tok: TokenPair) => {
     await AsyncStorage.setItem("token", JSON.stringify(tok));
     const decoded = jwtDecode<User>(tok.access);
     setUser(decoded);
+    setAccessToken(tok.access);
   }, []);
 
   const handleLogout = useCallback(async () => {
     setUser(null);
+    setAccessToken(null);
     await AsyncStorage.removeItem("token");
     router.replace("/login");
   }, []);
@@ -83,8 +87,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
         const parsed: TokenPair = JSON.parse(stored);
         const decoded = jwtDecode<User>(parsed.access);
         setUser(decoded);
+        setAccessToken(parsed.access);
       } catch {
         setUser(null);
+        setAccessToken(null);
       }
     };
     getUser();
@@ -101,12 +107,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
     password,
   }: LoginParams): Promise<AuthResult> => {
     try {
-      const response = await http.post('/auth/login', { email, password });
+      const response = await http.post("/auth/login", { email, password });
       await save(response.data as TokenPair);
       return { ok: true };
     } catch (error) {
-      const err = error as { response?: { data?: { error?: string } }; message?: string };
-      const message = err.response?.data?.error || err.message || "Login failed";
+      const err = error as {
+        response?: { data?: { error?: string } };
+        message?: string;
+      };
+      const message =
+        err.response?.data?.error || err.message || "Login failed";
       return { ok: false, error: message };
     }
   };
@@ -138,19 +148,23 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
       if (pics) payload.pics = pics;
       if (pref) payload.pref = pref;
 
-      const response = await http.post('/auth/register', payload);
+      const response = await http.post("/auth/register", payload);
       await save(response.data as TokenPair);
       return { ok: true };
     } catch (error) {
-      const err = error as { response?: { data?: { error?: string } }; message?: string };
-      const message = err.response?.data?.error || err.message || "Register failed";
+      const err = error as {
+        response?: { data?: { error?: string } };
+        message?: string;
+      };
+      const message =
+        err.response?.data?.error || err.message || "Register failed";
       return { ok: false, error: message };
     }
   };
 
   return (
     <AuthContext.Provider
-      value={{ user, login, register, handleLogout }}
+      value={{ user, accessToken, login, register, handleLogout }}
     >
       {children}
     </AuthContext.Provider>

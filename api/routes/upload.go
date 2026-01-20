@@ -46,9 +46,10 @@ func Upload(c *gin.Context) {
 	name := fmt.Sprintf("%d_%s%s", time.Now().Unix(), uuid.New().String(), ext)
 
 	typ := "image/jpeg"
-	if ext == ".png" {
+	switch ext {
+	case ".png":
 		typ = "image/png"
-	} else if ext == ".webp" {
+	case ".webp":
 		typ = "image/webp"
 	}
 

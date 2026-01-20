@@ -64,3 +64,28 @@ type Product struct {
 	PHash     string    `gorm:"index;size:32"`
 	FetchAt   time.Time `gorm:"not null"`
 }
+
+type Conversation struct {
+	gorm.Model
+	UserID   uint      `gorm:"not null;index"`
+	User     User      `gorm:"foreignKey:UserID"`
+	Title    string    `gorm:"type:varchar(100)"`
+	Messages []Message `gorm:"foreignKey:ConversationID"`
+}
+
+type Message struct {
+	gorm.Model
+	ConversationID uint         `gorm:"not null;index"`
+	Conversation   Conversation `gorm:"foreignKey:ConversationID"`
+	Role           string       `gorm:"not null"`
+	Content        string       `gorm:"type:text;not null"`
+	Images         JSONB        `gorm:"type:text"`
+}
+
+type RateLimit struct {
+	gorm.Model
+	UserID    uint      `gorm:"not null;uniqueIndex"`
+	User      User      `gorm:"foreignKey:UserID"`
+	Count     int       `gorm:"not null;default:0"`
+	ResetDate time.Time `gorm:"not null"`
+}

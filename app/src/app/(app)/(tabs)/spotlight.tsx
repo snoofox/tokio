@@ -1,21 +1,36 @@
-import React, { useState, useRef, useCallback, useEffect, ComponentRef } from "react";
-import { KeyboardAvoidingView, Platform, TextInput, Pressable, StyleSheet, Animated, Easing, Alert, Image, TouchableOpacity, ViewStyle } from "react-native";
-import { FlashList, type FlashListProps } from "@shopify/flash-list";
+import React, {
+  useState,
+  useRef,
+  useCallback,
+  useLayoutEffect,
+  useEffect,
+} from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  TextInput,
+  Pressable,
+  StyleSheet,
+  Animated,
+  Easing,
+  Alert,
+  Image,
+  TouchableOpacity,
+  ViewStyle,
+} from "react-native";
+import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
-import * as ImagePicker from 'expo-image-picker';
+import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import { IMAGE_CDN } from "@/utils/cfg";
-
-interface Message {
-  id: string;
-  text: string;
-  isUser: boolean;
-  timestamp: Date;
-}
+import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
+import { useChat, type UIMessage } from "@ai-sdk/react";
+import { DefaultChatTransport } from "ai";
+import http from "@/utils/http";
+import { useAuth } from "@/ctx/auth";
 
 interface SharedProduct {
   id: number;
@@ -28,50 +43,130 @@ interface SharedProduct {
 }
 
 export default function Spotlight() {
+  const { accessToken } = useAuth();
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
-  const [sharedProduct, setSharedProduct] = useState<SharedProduct | null>(null);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "1",
-      text: "Hi! I'm Tokio, your AI stylist. I'm here to help you discover amazing fashion finds. What style are you going for today?",
-      isUser: false,
-      timestamp: new Date(),
-    },
-  ]);
+  const [sharedProduct, setSharedProduct] = useState<SharedProduct | null>(
+    null,
+  );
+  const [conversationId, setConversationId] = useState<number | null>(null);
   const [isTyping, setIsTyping] = useState(false);
-  const [inputText, setInputText] = useState("");
   const [inputHeight, setInputHeight] = useState(24);
-  const flashListRef = useRef<ComponentRef<typeof FlashList<Message>>>(null);
+  const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [input, setInput] = useState("");
+
+  const flashListRef = useRef<any>(null);
   const productAnimation = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    if (params.sharedProduct) {
-      try {
-        const product = JSON.parse(params.sharedProduct as string) as SharedProduct;
-        setSharedProduct(product);
+  const { messages, sendMessage, setMessages, status } = useChat({
+    transport: new DefaultChatTransport({
+      api: `${BASE_URL}/api/chat`,
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      body: { conversationId: conversationId || 0 },
+    }),
+    onError: (err: Error) => {
+      console.error("Chat error:", err);
+      Alert.alert("Error", "Failed to send message.");
+    },
+    onFinish: () => setIsTyping(false),
+  });
 
+  const isLoading = status === "streaming" || status === "submitted";
+
+  useEffect(() => {
+    setIsTyping(isLoading);
+  }, [isLoading]);
+
+  useEffect(() => {
+    if (params.conversationId && accessToken) {
+      const id = parseInt(params.conversationId as string, 10);
+      if (!isNaN(id)) {
+        setConversationId(id);
+        setSharedProduct(null);
+        http
+          .get(`/api/chat/history?id=${id}`)
+          .then((res) => {
+            const msgs = res.data.messages || [];
+
+            const mapped: UIMessage[] = msgs.map((m: any) => {
+              const parts: any[] = [];
+
+              if (m.Content) {
+                parts.push({ type: "text", text: m.Content });
+              }
+
+              if (m.Images) {
+                try {
+                  const imgs = JSON.parse(m.Images);
+                  if (Array.isArray(imgs)) {
+                    imgs.forEach((url: string) => {
+                      parts.push({
+                        type: "file",
+                        url: url,
+                        mediaType: "image/jpeg",
+                      });
+                    });
+                  }
+                } catch (e) {}
+              }
+
+              return {
+                id: m.ID.toString(),
+                role: m.Role as "system" | "user" | "assistant",
+                parts: parts,
+              };
+            });
+            setMessages(mapped);
+          })
+          .catch((e) => console.error("Failed to load history", e));
+      }
+    } else if (params.sharedProduct) {
+      try {
+        const product = JSON.parse(
+          params.sharedProduct as string,
+        ) as SharedProduct;
+        setSharedProduct(product);
+        setConversationId(null);
         Animated.sequence([
           Animated.spring(productAnimation, {
             toValue: 1,
             useNativeDriver: true,
             tension: 100,
             friction: 8,
-          })
+          }),
         ]).start();
 
-        setMessages([{
-          id: "1",
-          text: `Hi! I see you've shared "${product.title}". How can I help you style this?`,
-          isUser: false,
-          timestamp: new Date(),
-        }]);
+        setMessages([
+          {
+            id: "init-1",
+            role: "assistant",
+            parts: [
+              {
+                type: "text",
+                text: `Hi! I see you've shared "${product.title}". How can I help you style this?`,
+              },
+            ],
+          } as UIMessage,
+        ]);
       } catch (error) {
-        console.error('Failed to parse shared product:', error);
+        console.error("Failed to parse shared product:", error);
       }
+    } else if (messages.length === 0 && !params.conversationId) {
+      setMessages([
+        {
+          id: "init-0",
+          role: "assistant",
+          parts: [
+            {
+              type: "text",
+              text: "Hi! I'm Tokio, your AI stylist. I'm here to help you discover amazing fashion finds. What style are you going for today?",
+            },
+          ],
+        } as UIMessage,
+      ]);
     }
-  }, [params.sharedProduct]);
+  }, [params.sharedProduct, params.conversationId, accessToken]);
 
   const scrollToBottom = useCallback(() => {
     setTimeout(() => {
@@ -79,48 +174,46 @@ export default function Spotlight() {
     }, 100);
   }, []);
 
-  const simulateResponse = useCallback(() => {
-    setIsTyping(true);
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, scrollToBottom]);
 
-    setTimeout(() => {
-      const responses = [
-        "That's a great choice! Here are some matching items.",
-        "I can definitely help you with that style.",
-        "Based on your preference, I'd suggest going for earth tones.",
-        "That look is trending right now!",
-        "Let me check my database for the best matches.",
-      ];
+  const handleSend = useCallback(async () => {
+    if (pendingImage) {
+      if (!input.trim() && !pendingImage) return;
 
-      const response = responses[Math.floor(Math.random() * responses.length)];
-
-      const newMessage: Message = {
-        id: Date.now().toString(),
-        text: response,
-        isUser: false,
-        timestamp: new Date(),
+      const filePart = {
+        type: "file" as const,
+        url: pendingImage,
+        mediaType: "image/jpeg",
       };
 
-      setMessages(prev => [...prev, newMessage]);
-      setIsTyping(false);
-      scrollToBottom();
-    }, 1500);
-  }, [scrollToBottom]);
+      const textPart = {
+        type: "text" as const,
+        text: input.trim(),
+      };
 
-  const handleSend = useCallback(() => {
-    if (!inputText.trim() || isTyping) return;
+      const parts = input.trim() ? [textPart, filePart] : [filePart];
 
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      text: inputText.trim(),
-      isUser: true,
-      timestamp: new Date(),
-    };
+      const newMsg: UIMessage = {
+        id: Date.now().toString(),
+        role: "user",
+        parts: parts,
+      };
 
-    setMessages(prev => [...prev, userMessage]);
-    setInputText("");
-    scrollToBottom();
-    simulateResponse();
-  }, [inputText, isTyping, simulateResponse, scrollToBottom]);
+      await sendMessage(newMsg as any);
+
+      setPendingImage(null);
+      setInput("");
+    } else {
+      if (!input.trim()) return;
+      await sendMessage({
+        role: "user",
+        content: input.trim(),
+      } as any);
+      setInput("");
+    }
+  }, [input, pendingImage, sendMessage]);
 
   const handleRemoveProduct = useCallback(() => {
     Animated.timing(productAnimation, {
@@ -134,24 +227,49 @@ export default function Spotlight() {
   }, [productAnimation]);
 
   const handleImageUpload = useCallback(async () => {
-    if (isTyping) return;
+    if (isLoading) return;
 
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permission needed', 'Please allow access to your photo library.');
+    if (status !== "granted") {
+      Alert.alert(
+        "Permission needed",
+        "Please allow access to your photo library.",
+      );
       return;
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
+      mediaTypes: ["images"],
       allowsEditing: true,
       quality: 0.8,
     });
 
-    if (!result.canceled) {
-      // Handle upload logic here
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+
+      const formData = new FormData();
+      const filename = asset.uri.split("/").pop() || "upload.jpg";
+      const match = /\.(\w+)$/.exec(filename);
+      const type = match ? `image/${match[1]}` : `image`;
+      formData.append("image", {
+        uri: asset.uri,
+        name: filename,
+        type,
+      } as any);
+
+      try {
+        const res = await http.post("/auth/upload", formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        if (res.data?.path) {
+          setPendingImage(res.data.path);
+        }
+      } catch (e) {
+        console.error("Upload failed", e);
+        Alert.alert("Upload failed", "Could not upload image");
+      }
     }
-  }, [isTyping]);
+  }, [isLoading]);
 
   const TypingDots = () => {
     const dot1 = useRef(new Animated.Value(0)).current;
@@ -159,7 +277,10 @@ export default function Spotlight() {
     const dot3 = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
-      const createAnimation = (animatedValue: Animated.Value, delay: number) => {
+      const createAnimation = (
+        animatedValue: Animated.Value,
+        delay: number,
+      ) => {
         return Animated.loop(
           Animated.sequence([
             Animated.delay(delay),
@@ -175,7 +296,7 @@ export default function Spotlight() {
               easing: Easing.inOut(Easing.ease),
               useNativeDriver: true,
             }),
-          ])
+          ]),
         );
       };
 
@@ -224,31 +345,62 @@ export default function Spotlight() {
     );
   };
 
-  const renderMessage = ({ item }: { item: Message }) => {
+  const renderMessage = ({ item }: { item: UIMessage }) => {
+    const isUser = item.role === "user";
     const bubbleStyle: ViewStyle = {
-      borderBottomRightRadius: item.isUser ? 4 : 20,
-      borderBottomLeftRadius: item.isUser ? 20 : 4,
+      borderBottomRightRadius: isUser ? 4 : 20,
+      borderBottomLeftRadius: isUser ? 20 : 4,
     };
+
+    let textContent = "";
+    let images: string[] = [];
+
+    if (item.parts && Array.isArray(item.parts)) {
+      item.parts.forEach((p) => {
+        if (p.type === "text") {
+          textContent += p.text;
+        } else if (p.type === "file" && p.url) {
+          images.push(p.url);
+        }
+      });
+    } else if ((item as any).content) {
+      textContent = (item as any).content;
+    }
 
     return (
       <Box
         marginVertical="s"
-        alignItems={item.isUser ? "flex-end" : "flex-start"}
+        alignItems={isUser ? "flex-end" : "flex-start"}
         paddingHorizontal="m"
       >
         <Box
           maxWidth="80%"
-          backgroundColor={item.isUser ? "primary" : "card"}
+          backgroundColor={isUser ? "primary" : "card"}
           borderRadius="xl"
           padding="m"
           style={bubbleStyle}
         >
+          {images.map((img, idx) => (
+            <Image
+              key={idx}
+              source={{
+                uri: img.startsWith("http") ? img : `${IMAGE_CDN}${img}`,
+              }}
+              style={{
+                width: 200,
+                height: 200,
+                borderRadius: 8,
+                marginBottom: 8,
+              }}
+              resizeMode="cover"
+            />
+          ))}
           <Text
             variant="body"
-            color={item.isUser ? "primaryForeground" : "foreground"}
+            color={isUser ? "primaryForeground" : "foreground"}
             lineHeight={22}
           >
-            {item.text}
+            {textContent}
           </Text>
         </Box>
       </Box>
@@ -269,7 +421,7 @@ export default function Spotlight() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={{
             paddingBottom: 20,
-            paddingTop: 60
+            paddingTop: 60,
           }}
           showsVerticalScrollIndicator={false}
           onContentSizeChange={scrollToBottom}
@@ -300,9 +452,19 @@ export default function Spotlight() {
                 ],
               }}
             >
-              <Box flexDirection="row" alignItems="center" justifyContent="space-between">
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                justifyContent="space-between"
+              >
                 <Box flexDirection="row" alignItems="center" flex={1}>
-                  <Box width={4} height={38} backgroundColor="primary" borderRadius="full" marginRight="s" />
+                  <Box
+                    width={4}
+                    height={38}
+                    backgroundColor="primary"
+                    borderRadius="full"
+                    marginRight="s"
+                  />
 
                   <Box
                     flexDirection="row"
@@ -315,7 +477,12 @@ export default function Spotlight() {
                     {sharedProduct.image && (
                       <Image
                         source={{ uri: `${IMAGE_CDN}${sharedProduct.image}` }}
-                        style={{ width: 36, height: 36, borderRadius: 8, marginRight: 10 }}
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 8,
+                          marginRight: 10,
+                        }}
                         resizeMode="cover"
                       />
                     )}
@@ -323,29 +490,70 @@ export default function Spotlight() {
                       <Text variant="caption" color="primary" fontWeight="700">
                         Styling this item
                       </Text>
-                      <Text variant="caption" numberOfLines={1} color="mutedForeground">
+                      <Text
+                        variant="caption"
+                        numberOfLines={1}
+                        color="mutedForeground"
+                      >
                         {sharedProduct.title}
                       </Text>
                     </Box>
                   </Box>
                 </Box>
 
-                <TouchableOpacity onPress={handleRemoveProduct} style={{ marginLeft: 8 }}>
-                  <Box width={24} height={24} alignItems="center" justifyContent="center" borderRadius="full" backgroundColor="muted">
-                    <MaterialIcons name="close" size={14} color={theme.colors.mutedForeground} />
+                <TouchableOpacity
+                  onPress={handleRemoveProduct}
+                  style={{ marginLeft: 8 }}
+                >
+                  <Box
+                    width={24}
+                    height={24}
+                    alignItems="center"
+                    justifyContent="center"
+                    borderRadius="full"
+                    backgroundColor="muted"
+                  >
+                    <MaterialIcons
+                      name="close"
+                      size={14}
+                      color={theme.colors.mutedForeground}
+                    />
                   </Box>
                 </TouchableOpacity>
               </Box>
             </Animated.View>
           )}
 
+          {pendingImage && (
+            <Box marginBottom="s" flexDirection="row" alignItems="center">
+              <Image
+                source={{
+                  uri: pendingImage.startsWith("http")
+                    ? pendingImage
+                    : pendingImage /* local uri */,
+                }}
+                style={{ width: 60, height: 60, borderRadius: 8 }}
+              />
+              <TouchableOpacity
+                onPress={() => setPendingImage(null)}
+                style={{ marginLeft: 8 }}
+              >
+                <MaterialIcons
+                  name="close"
+                  size={20}
+                  color={theme.colors.mutedForeground}
+                />
+              </TouchableOpacity>
+            </Box>
+          )}
+
           <Box flexDirection="row" alignItems="flex-end" gap="s">
             <Pressable
               onPress={handleImageUpload}
-              disabled={isTyping}
+              disabled={isLoading}
               style={({ pressed }) => ({
                 opacity: pressed ? 0.6 : 1,
-                paddingBottom: 6
+                paddingBottom: 6,
               })}
             >
               <Box
@@ -358,7 +566,11 @@ export default function Spotlight() {
                 borderWidth={1}
                 borderColor="border"
               >
-                <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
+                <MaterialIcons
+                  name="add"
+                  size={24}
+                  color={theme.colors.foreground}
+                />
               </Box>
             </Pressable>
 
@@ -381,29 +593,39 @@ export default function Spotlight() {
                   {
                     color: theme.colors.foreground,
                     height: Math.max(24, Math.min(inputHeight, 100)),
-                  }
+                  },
                 ]}
-                value={inputText}
-                onChangeText={setInputText}
-                onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
-                placeholder={sharedProduct ? "Ask about styling..." : "Message Tokio..."}
+                value={input}
+                onChangeText={setInput}
+                onContentSizeChange={(e) =>
+                  setInputHeight(e.nativeEvent.contentSize.height)
+                }
+                placeholder={
+                  sharedProduct ? "Ask about styling..." : "Message Tokio..."
+                }
                 placeholderTextColor={theme.colors.mutedForeground}
                 multiline
                 maxLength={1000}
-                editable={!isTyping}
+                editable={!isLoading}
               />
 
               <Pressable
                 onPress={handleSend}
-                disabled={!inputText.trim() || isTyping}
+                disabled={(!input.trim() && !pendingImage) || isLoading}
                 style={{ marginBottom: 3 }}
               >
-                <Animated.View style={{
-                  opacity: !inputText.trim() ? 0.5 : 1,
-                  transform: [{ scale: !inputText.trim() ? 0.9 : 1 }]
-                }}>
+                <Animated.View
+                  style={{
+                    opacity: !input.trim() && !pendingImage ? 0.5 : 1,
+                    transform: [
+                      { scale: !input.trim() && !pendingImage ? 0.9 : 1 },
+                    ],
+                  }}
+                >
                   <Box
-                    backgroundColor={inputText.trim() ? "primary" : "muted"}
+                    backgroundColor={
+                      input.trim() || pendingImage ? "primary" : "muted"
+                    }
                     borderRadius="full"
                     width={32}
                     height={32}
@@ -413,7 +635,11 @@ export default function Spotlight() {
                     <MaterialIcons
                       name="arrow-upward"
                       size={18}
-                      color={inputText.trim() ? theme.colors.primaryForeground : theme.colors.mutedForeground}
+                      color={
+                        input.trim() || pendingImage
+                          ? theme.colors.primaryForeground
+                          : theme.colors.mutedForeground
+                      }
                     />
                   </Box>
                 </Animated.View>
@@ -434,8 +660,7 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 4,
     marginRight: 8,
-    textAlignVertical: 'center',
+    textAlignVertical: "center",
     maxHeight: 100,
-    outlineWidth: 0,
   },
 });

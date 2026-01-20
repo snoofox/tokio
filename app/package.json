@@ -13,11 +13,13 @@
     "test:coverage": "jest --coverage"
   },
   "dependencies": {
+    "@ai-sdk/react": "^3.0.44",
     "@expo-google-fonts/poppins": "^0.4.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@shopify/flash-list": "2.0.2",
     "@shopify/restyle": "^2.4.5",
     "@types/react": "~19.1.10",
+    "ai": "^6.0.42",
     "axios": "^1.13.2",
     "dompurify": "^3.3.1",
     "expo": "^54.0.31",

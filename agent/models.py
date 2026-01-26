@@ -1,12 +1,19 @@
+from typing import List, Optional, Any
 from pydantic import BaseModel
 
 
+class ChatMessage(BaseModel):
+    role: str
+    content: Any
+
+
 class ChatReq(BaseModel):
-    msg: str
-    user_id: str
-    session_id: str
+    messages: List[ChatMessage]
+    conversation_id: Optional[int] = None
+    user_id: Optional[int] = None
+    product_data: Optional[Any] = None
 
 
 class ChatResp(BaseModel):
     reply: str
-    session_id: str
+    conversation_id: Optional[int] = None

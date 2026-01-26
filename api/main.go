@@ -80,7 +80,6 @@ func main() {
 		protected.POST("/bookmark", routes.ToggleBookmark)
 		protected.POST("/comment", routes.AddComment)
 		protected.GET("/product/:id/comments", routes.GetComments)
-		protected.POST("/api/chat", routes.Chat)
 		protected.GET("/api/conversations", routes.GetConversations)
 		protected.GET("/api/chat/history", routes.GetChatHistory)
 		protected.DELETE("/api/chat/history", routes.ClearChatHistory)

@@ -3,7 +3,7 @@ import logging
 import os
 import sys
 import time
-from typing import IO, Any, List, Optional, Tuple, cast
+from typing import Any, List, Optional, Tuple, cast
 
 import libsql
 import numpy as np
@@ -70,13 +70,16 @@ preprocess_fn: Any = preprocess
 
 # --- Functions ---
 def ensure_collections() -> None:
-    for coll, size in [(PRODUCT_COLL, 1024), (USER_COLL, 1024)]:
+    for coll in [PRODUCT_COLL, USER_COLL]:
         try:
             qd.get_collection(coll)
         except Exception:
             qd.create_collection(
                 collection_name=coll,
-                vectors_config=VectorParams(size=size, distance=Distance.COSINE),
+                vectors_config={
+                    "img": VectorParams(size=512, distance=Distance.COSINE),
+                    "txt": VectorParams(size=512, distance=Distance.COSINE),
+                },
             )
             log.info(f"created collection {coll}")
 
@@ -91,23 +94,19 @@ def log_fail(id_val: int, reason: str, typ: str = "product") -> None:
 def get_image(url: str) -> Image.Image:
     resp = requests.get(url, timeout=10, stream=True)
     resp.raise_for_status()
-    img = Image.open(cast(IO[bytes], resp.raw))
+    img = Image.open(cast(Any, resp.raw))
     return img.convert("RGB")
 
 
-def vectorize(title: str, img: Image.Image) -> List[float]:
+def vectorize_split(title: str, img: Image.Image) -> Tuple[List[float], List[float]]:
     with torch.no_grad():
-        txt_tok = tokenizer([title]).to(DEVICE)  # type: ignore
+        txt_tok = tokenizer([title]).to(DEVICE)
         txt_vec = model.encode_text(txt_tok).cpu().numpy()[0]  # type: ignore
-
-        img_tensor = preprocess_fn(img).unsqueeze(0).to(DEVICE)  # type: ignore
+        img_tensor = preprocess_fn(img).unsqueeze(0).to(DEVICE)
         img_vec = model.encode_image(img_tensor).cpu().numpy()[0]  # type: ignore
-
-    txt_vec = txt_vec / np.linalg.norm(txt_vec)
-    img_vec = img_vec / np.linalg.norm(img_vec)
-
-    combined = np.concatenate([img_vec, txt_vec])
-    return combined.tolist()
+        txt_vec = txt_vec / np.linalg.norm(txt_vec)
+        img_vec = img_vec / np.linalg.norm(img_vec)
+    return img_vec.tolist(), txt_vec.tolist()
 
 
 def process_product(pid: int, conn: Any) -> None:
@@ -128,11 +127,16 @@ def process_product(pid: int, conn: Any) -> None:
 
         url: str = imgs[0]
         img = get_image(url)
-        vec = vectorize(title, img)
-
+        img_vec, txt_vec = vectorize_split(title, img)
         qd.upsert(
             collection_name=PRODUCT_COLL,
-            points=[PointStruct(id=pid, vector=vec, payload={"title": title})],
+            points=[
+                PointStruct(
+                    id=pid,
+                    vector={"img": img_vec, "txt": txt_vec},
+                    payload={},
+                )
+            ],
         )
         log.info(f"embedded pid={pid}")
     except Exception as e:
@@ -163,10 +167,10 @@ def process_user_pref(uid: int, conn: Any) -> None:
 
         pids = [int(row[0]) for row in rows]
         actions = [row[1] for row in rows]
-
-        points = qd.retrieve(collection_name=PRODUCT_COLL, ids=pids, with_vectors=True)
-        vec_map = {p.id: p.vector for p in points if p.vector}
-
+        points = qd.retrieve(
+            collection_name=PRODUCT_COLL, ids=pids, with_vectors=["img"]
+        )
+        vec_map = {p.id: cast(dict, p.vector)["img"] for p in points if p.vector}
         weighted_vecs: List[np.ndarray[Any, Any]] = []
         total_weight = 0.0
 
@@ -190,7 +194,7 @@ def process_user_pref(uid: int, conn: Any) -> None:
 
         qd.upsert(
             collection_name=USER_COLL,
-            points=[PointStruct(id=uid, vector=avg_vec.tolist(), payload={})],
+            points=[PointStruct(id=uid, vector={"img": avg_vec.tolist()}, payload={})],
         )
         log.info(
             f"embedded uid={uid}",
@@ -227,7 +231,8 @@ def main() -> None:
                 break
             except Exception as e:
                 log.error(
-                    "DB Error, reconnecting", extra={"extra_data": {"error": str(e)}}
+                    "DB Error, reconnecting",
+                    extra={"extra_data": {"error": str(e)}},
                 )
                 time.sleep(1)
                 try:

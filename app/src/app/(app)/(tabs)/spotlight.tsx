@@ -18,6 +18,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, router, useNavigation } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 import useSWR from "swr";
@@ -177,6 +178,7 @@ export default function Spotlight() {
   const [inputHeight, setInputHeight] = useState(24);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [input, setInput] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const flashListRef = useRef<any>(null);
   const productAnimation = useRef(new Animated.Value(0)).current;
@@ -185,6 +187,12 @@ export default function Spotlight() {
     conversationId ? `/api/chat/history?id=${conversationId}` : null,
     (url) => http.get(url).then((res) => res.data),
   );
+
+  useEffect(() => {
+    if (historyError) {
+      setError("Failed to load conversation history. Please try refreshing.");
+    }
+  }, [historyError]);
 
   useEffect(() => {
     if (conversationId) {
@@ -210,6 +218,10 @@ export default function Spotlight() {
       setMessages(mapped);
     }
   }, [historyData]);
+
+  useEffect(() => {
+    setError(null);
+  }, [conversationId, params.conversationId]);
 
   useEffect(() => {
     if (params.conversationId && user?.uid) {
@@ -301,9 +313,11 @@ export default function Spotlight() {
       if (!conversationId && res.data.conversation_id) {
         setConversationId(res.data.conversation_id);
       }
-    } catch (err) {
-      console.error("Chat error:", err);
-      Alert.alert("Error", "Failed to send message.");
+    } catch (err: any) {
+      setError(err?.response?.data?.error || "Failed to send message");
+      setMessages((prev) => prev.slice(0, -1));
+      setInput(userMsg.content);
+      if (userMsg.images?.length) setPendingImage(userMsg.images[0]);
     } finally {
       setIsTyping(false);
     }
@@ -360,8 +374,7 @@ export default function Spotlight() {
           setPendingImage(res.data.path);
         }
       } catch (e) {
-        console.error("Upload failed", e);
-        Alert.alert("Upload failed", "Could not upload image");
+        setError("Failed to upload image. Please try again.");
       }
     }
   }, [isTyping]);
@@ -384,6 +397,12 @@ export default function Spotlight() {
           }}
           showsVerticalScrollIndicator={false}
           onContentSizeChange={scrollToBottom}
+        />
+
+        <ErrorBanner
+          message={error || ""}
+          visible={!!error}
+          onDismiss={() => setError(null)}
         />
 
         {isTyping && <TypingDots theme={theme} />}
@@ -489,7 +508,7 @@ export default function Spotlight() {
                 source={{
                   uri: pendingImage.startsWith("http")
                     ? pendingImage
-                    : pendingImage /* local uri */,
+                    : pendingImage,
                 }}
                 style={{ width: 60, height: 60, borderRadius: 8 }}
               />

@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from "react";
-import { FlatList, TouchableOpacity, View } from "react-native";
+import React from "react";
+import { FlatList, TouchableOpacity, Alert } from "react-native";
+import { MaterialIcons } from "@expo/vector-icons";
 import { Box, Text } from "@/components/ui/primitives";
 import http from "@/utils/http";
 import { router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
+import useSWR, { useSWRConfig } from "swr";
 
 interface Conversation {
   id: number;
@@ -13,59 +15,120 @@ interface Conversation {
 }
 
 export default function HistoryScreen() {
-  const [conversations, setConversations] = useState<Conversation[]>([]);
   const theme = useTheme<Theme>();
+  const { mutate } = useSWRConfig();
 
-  useEffect(() => {
-    const fetchConvs = async () => {
-      try {
-        const res = await http.get("/api/conversations");
-        if (Array.isArray(res.data)) {
-          setConversations(res.data);
-        }
-      } catch (e) {
-        console.error(e);
-      }
-    };
-    fetchConvs();
-  }, []);
+  const { data: conversations, isLoading } = useSWR<Conversation[]>(
+    "/api/conversations",
+    (url: string) => http.get(url).then((res) => res.data),
+  );
+
+  const handleDelete = async (id: number) => {
+    try {
+      await http.delete(`/api/conversations/${id}`);
+      mutate(
+        "/api/conversations",
+        conversations?.filter((c) => c.id !== id),
+        false,
+      );
+    } catch (e) {
+      Alert.alert("Error", "Failed to delete conversation.");
+    }
+  };
+
+  const renderItem = ({ item }: { item: Conversation }) => (
+    <TouchableOpacity
+      activeOpacity={0.7}
+      onPress={() => router.push(`/spotlight?conversationId=${item.id}`)}
+    >
+      <Box
+        backgroundColor="card"
+        marginHorizontal="m"
+        marginVertical="xs"
+        padding="m"
+        borderRadius="m"
+        flexDirection="row"
+        alignItems="center"
+        borderWidth={1}
+        borderColor="border"
+        style={{
+          shadowColor: theme.colors.shadow,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.05,
+          shadowRadius: 4,
+          elevation: 2,
+        }}
+      >
+        <Box
+          width={40}
+          height={40}
+          borderRadius="full"
+          backgroundColor="accent"
+          alignItems="center"
+          justifyContent="center"
+          marginRight="m"
+        >
+          <MaterialIcons
+            name="chat-bubble-outline"
+            size={20}
+            color={theme.colors.primary}
+          />
+        </Box>
+
+        <Box flex={1}>
+          <Text variant="body" fontWeight="700" numberOfLines={1}>
+            {item.title || `Conversation #${item.id}`}
+          </Text>
+          <Text variant="caption" color="mutedForeground" marginTop="xs">
+            {new Date(item.createdAt).toLocaleDateString(undefined, {
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </Text>
+        </Box>
+
+        <TouchableOpacity
+          onPress={() => handleDelete(item.id)}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Box padding="s">
+            <MaterialIcons
+              name="delete-outline"
+              size={22}
+              color={theme.colors.destructive}
+            />
+          </Box>
+        </TouchableOpacity>
+      </Box>
+    </TouchableOpacity>
+  );
 
   return (
-    <Box flex={1} backgroundColor="background" paddingTop="l">
-      <Box paddingHorizontal="m" marginBottom="m">
-        <Text variant="header">Chat History</Text>
+    <Box flex={1} backgroundColor="background">
+      <Box paddingHorizontal="m" paddingTop="l" paddingBottom="m">
+        <Text variant="caption">Manage your past spotlight sessions</Text>
       </Box>
+
       <FlatList
         data={conversations}
         keyExtractor={(item) => item.id.toString()}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            onPress={() => router.push(`/spotlight?conversationId=${item.id}`)}
-          >
-            <Box
-              padding="m"
-              borderBottomWidth={1}
-              borderColor="border"
-              backgroundColor="card"
-              flexDirection="row"
-              justifyContent="space-between"
-              alignItems="center"
-            >
-              <Box>
-                <Text variant="body" fontWeight="bold">
-                  {item.title || `Conversation #${item.id}`}
-                </Text>
-                <Text variant="caption" color="mutedForeground">
-                  {new Date(item.createdAt).toLocaleString()}
-                </Text>
-              </Box>
-            </Box>
-          </TouchableOpacity>
-        )}
+        renderItem={renderItem}
+        contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
         ListEmptyComponent={
-          <Box padding="xl" alignItems="center">
-            <Text color="mutedForeground">No conversations yet.</Text>
-          </Box>
+          !isLoading ? (
+            <Box paddingVertical="xxl" alignItems="center">
+              <MaterialIcons
+                name="history"
+                size={48}
+                color={theme.colors.muted}
+              />
+              <Text variant="body" color="mutedForeground" marginTop="m">
+                No conversations yet.
+              </Text>
+            </Box>
+          ) : null
         }
       />
     </Box>

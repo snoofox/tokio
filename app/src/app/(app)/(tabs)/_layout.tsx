@@ -80,6 +80,24 @@ export default function TabLayout() {
         name="spotlight"
         options={{
           title: "Spotlight",
+          headerShown: true,
+          headerStyle: {
+            backgroundColor: theme.colors.card,
+          },
+          headerShadowVisible: false,
+          headerTitleStyle: {
+            color: theme.colors.foreground,
+          },
+          headerRight: () => (
+            <TouchableOpacity onPress={() => router.push("/(app)/history")}>
+              <MaterialIcons
+                name="history"
+                size={24}
+                color={theme.colors.foreground}
+                style={{ marginRight: 16 }}
+              />
+            </TouchableOpacity>
+          ),
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="auto-awesome" size={size} color={color} />
           ),

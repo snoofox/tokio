@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from langchain.agents import create_agent
 from langchain.agents.middleware import ModelRequest, ModelResponse, wrap_model_call
 from langchain_groq import ChatGroq
-from models import ChatReq, ChatResp
+from models import Request, Response
 from pydantic import SecretStr
 from tools import get_user_info, save_outfit, search_products, search_similar_products
 
@@ -67,10 +67,12 @@ async def hello():
     return {"Hello": "World"}
 
 
-@app.post("/chat", response_model=ChatResp)
-async def chat(req: ChatReq):
+@app.post("/chat", response_model=Response)
+async def chat(req: Request):
     try:
-        input_data: Dict[str, Any] = {"messages": [m.model_dump() for m in req.messages]}
+        input_data: Dict[str, Any] = {
+            "messages": [m.model_dump() for m in req.messages]
+        }
         if req.user_id:
             input_data["user_id"] = req.user_id
 
@@ -91,9 +93,9 @@ async def chat(req: ChatReq):
         else:
             reply = str(result)
 
-        return ChatResp(reply=reply, conversation_id=req.conversation_id)
+        return Response(reply=reply, conversation_id=req.conversation_id)
     except Exception as e:
-        return ChatResp(
+        return Response(
             reply=f"I'm sorry, I encountered an error: {str(e)}",
             conversation_id=req.conversation_id,
         )

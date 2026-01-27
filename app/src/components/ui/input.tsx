@@ -64,8 +64,8 @@ export const Input = ({
           shadowColor: error
             ? theme.colors.destructive
             : isFocused
-            ? theme.colors.ring
-            : theme.colors.shadow,
+              ? theme.colors.ring
+              : theme.colors.shadow,
           shadowOffset: { width: 3, height: 3 },
           shadowOpacity: 1,
           shadowRadius: 0,
@@ -75,7 +75,10 @@ export const Input = ({
         <TextInput
           {...rest}
           placeholderTextColor={theme.colors.mutedForeground}
-          style={[styles.input, { color: theme.colors.foreground, fontWeight: "500" }]}
+          style={[
+            styles.input,
+            { color: theme.colors.foreground, fontWeight: "500" },
+          ]}
           onFocus={(e) => {
             setIsFocused(true);
             onFocus?.(e);
@@ -88,7 +91,12 @@ export const Input = ({
       </Box>
 
       {error && (
-        <Text variant="caption" color="destructive" marginTop="s" fontWeight="600">
+        <Text
+          variant="caption"
+          color="destructive"
+          marginTop="s"
+          fontWeight="600"
+        >
           {error}
         </Text>
       )}

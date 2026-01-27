@@ -81,6 +81,7 @@ func main() {
 		protected.POST("/comment", routes.AddComment)
 		protected.GET("/product/:id/comments", routes.GetComments)
 		protected.GET("/api/conversations", routes.GetConversations)
+		protected.DELETE("/api/conversations/:id", routes.DeleteConversation)
 		protected.GET("/api/chat/history", routes.GetChatHistory)
 		protected.DELETE("/api/chat/history", routes.ClearChatHistory)
 	}

@@ -56,8 +56,8 @@ const theme = createTheme({
     destructive: palette.error,
     destructiveForeground: palette.white,
 
-    border: palette.black,
-    input: palette.white,
+    border: palette.gray200,
+    input: palette.gray100,
     ring: palette.pink,
     shadow: palette.black,
 
@@ -158,7 +158,7 @@ export const darkTheme: Theme = {
     destructive: palette.error,
     destructiveForeground: palette.white,
 
-    border: palette.white,
+    border: palette.gray800,
     input: palette.gray900,
     ring: palette.pink,
     shadow: palette.white,

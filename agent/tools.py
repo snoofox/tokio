@@ -52,7 +52,6 @@ def search_products(query: str) -> str:
 def search_similar_products(product_id: int) -> str:
     """Find products similar to a given product ID using visual and text embeddings. Good for finding cheaper or higher quality alternatives."""
     try:
-        # 1. Get the vector for the product from Qdrant
         points = qd.retrieve(
             collection_name="products", ids=[product_id], with_vectors=True
         )
@@ -61,7 +60,6 @@ def search_similar_products(product_id: int) -> str:
 
         vector = points[0].vector
 
-        # 2. Search for similar products
         results = qd.search(
             collection_name="products", query_vector=vector, limit=6, with_payload=True
         )  # type: ignore

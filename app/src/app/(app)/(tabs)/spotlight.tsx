@@ -1,15 +1,8 @@
-import React, {
-  useState,
-  useRef,
-  useCallback,
-  useEffect,
-  memo
-} from "react";
+import React, { useState, useRef, useCallback, useEffect, memo } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
   TextInput,
-  Pressable,
   StyleSheet,
   Animated,
   Easing,
@@ -22,7 +15,7 @@ import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { useLocalSearchParams, router } from "expo-router";
+import { useLocalSearchParams, router, useNavigation } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
@@ -30,7 +23,6 @@ import { IMAGE_CDN } from "@/utils/cfg";
 import useSWR from "swr";
 import http from "@/utils/http";
 import { useAuth } from "@/ctx/auth";
-import { jwtDecode } from "jwt-decode";
 
 interface SharedProduct {
   id: number;
@@ -71,7 +63,7 @@ const TypingDots = memo(({ theme }: { theme: Theme }) => {
             easing: Easing.inOut(Easing.ease),
             useNativeDriver: true,
           }),
-        ])
+        ]),
       );
     };
 
@@ -120,61 +112,66 @@ const TypingDots = memo(({ theme }: { theme: Theme }) => {
   );
 });
 
-const MessageBubble = memo(({ item, theme }: { item: Message; theme: Theme }) => {
-  const isUser = item.role === "user";
-  const bubbleStyle: ViewStyle = {
-    borderBottomRightRadius: isUser ? 4 : 20,
-    borderBottomLeftRadius: isUser ? 20 : 4,
-  };
+const MessageBubble = memo(
+  ({ item, theme }: { item: Message; theme: Theme }) => {
+    const isUser = item.role === "user";
+    const bubbleStyle: ViewStyle = {
+      borderBottomRightRadius: isUser ? 4 : 20,
+      borderBottomLeftRadius: isUser ? 20 : 4,
+    };
 
-  return (
-    <Box
-      marginVertical="s"
-      alignItems={isUser ? "flex-end" : "flex-start"}
-      paddingHorizontal="m"
-    >
+    return (
       <Box
-        maxWidth="80%"
-        backgroundColor={isUser ? "primary" : "card"}
-        borderRadius="xl"
-        padding="m"
-        style={bubbleStyle}
+        marginVertical="s"
+        alignItems={isUser ? "flex-end" : "flex-start"}
+        paddingHorizontal="m"
       >
-        {item.images?.map((img, idx) => (
-          <Image
-            key={`${item.id}-${idx}`}
-            source={{
-              uri: img.startsWith("http") ? img : `${IMAGE_CDN}${img}`,
-            }}
-            style={{
-              width: 200,
-              height: 200,
-              borderRadius: 8,
-              marginBottom: 8,
-            }}
-            resizeMode="cover"
-          />
-        ))}
-        <Text
-          variant="body"
-          color={isUser ? "primaryForeground" : "foreground"}
-          lineHeight={22}
+        <Box
+          maxWidth="80%"
+          backgroundColor={isUser ? "primary" : "card"}
+          borderRadius="xl"
+          padding="m"
+          style={bubbleStyle}
         >
-          {item.content}
-        </Text>
+          {item.images?.map((img, idx) => (
+            <Image
+              key={`${item.id}-${idx}`}
+              source={{
+                uri: img.startsWith("http") ? img : `${IMAGE_CDN}${img}`,
+              }}
+              style={{
+                width: 200,
+                height: 200,
+                borderRadius: 8,
+                marginBottom: 8,
+              }}
+              resizeMode="cover"
+            />
+          ))}
+          <Text
+            variant="body"
+            color={isUser ? "primaryForeground" : "foreground"}
+            lineHeight={22}
+          >
+            {item.content}
+          </Text>
+        </Box>
       </Box>
-    </Box>
-  );
-});
+    );
+  },
+);
 
 export default function Spotlight() {
-  const { accessToken } = useAuth();
+  const { user } = useAuth();
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
-  
+  const navigation = useNavigation();
+
   const [messages, setMessages] = useState<Message[]>([]);
-  const [sharedProduct, setSharedProduct] = useState<SharedProduct | null>(null);
+  const [sharedProduct, setSharedProduct] = useState<SharedProduct | null>(
+    null,
+  );
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [isTyping, setIsTyping] = useState(false);
   const [inputHeight, setInputHeight] = useState(24);
@@ -184,11 +181,22 @@ export default function Spotlight() {
   const flashListRef = useRef<any>(null);
   const productAnimation = useRef(new Animated.Value(0)).current;
 
-  // Use SWR to load history if conversationId changes
   const { data: historyData, error: historyError } = useSWR(
     conversationId ? `/api/chat/history?id=${conversationId}` : null,
-    (url) => http.get(url).then(res => res.data)
+    (url) => http.get(url).then((res) => res.data),
   );
+
+  useEffect(() => {
+    if (conversationId) {
+      navigation.setOptions({
+        title: historyData?.title || "Spotlight",
+      });
+    } else {
+      navigation.setOptions({
+        title: "Spotlight",
+      });
+    }
+  }, [historyData, navigation, conversationId]);
 
   useEffect(() => {
     if (historyData) {
@@ -197,14 +205,14 @@ export default function Spotlight() {
         id: m.ID.toString(),
         role: m.Role,
         content: m.Content,
-        images: m.Images ? JSON.parse(m.Images) : []
+        images: m.Images ? JSON.parse(m.Images) : [],
       }));
       setMessages(mapped);
     }
   }, [historyData]);
 
   useEffect(() => {
-    if (params.conversationId && accessToken) {
+    if (params.conversationId && user?.uid) {
       const id = parseInt(params.conversationId as string, 10);
       if (!isNaN(id)) {
         setConversationId(id);
@@ -212,7 +220,9 @@ export default function Spotlight() {
       }
     } else if (params.sharedProduct) {
       try {
-        const product = JSON.parse(params.sharedProduct as string) as SharedProduct;
+        const product = JSON.parse(
+          params.sharedProduct as string,
+        ) as SharedProduct;
         setSharedProduct(product);
         setConversationId(null);
         Animated.spring(productAnimation, {
@@ -237,11 +247,12 @@ export default function Spotlight() {
         {
           id: "init-0",
           role: "assistant",
-          content: "Hi! I'm Tokio, your AI stylist. I'm here to help you discover amazing fashion finds. What style are you going for today?",
+          content:
+            "Hi! I'm Tokio, your AI stylist. I'm here to help you discover amazing fashion finds. What style are you going for today?",
         },
       ]);
     }
-  }, [params.sharedProduct, params.conversationId, accessToken]);
+  }, [params.sharedProduct, params.conversationId, user?.uid]);
 
   const scrollToBottom = useCallback(() => {
     setTimeout(() => {
@@ -256,16 +267,6 @@ export default function Spotlight() {
   const handleSend = useCallback(async () => {
     if (!input.trim() && !pendingImage) return;
 
-    let uid = 0;
-    if (accessToken) {
-      try {
-        const decoded = jwtDecode<any>(accessToken);
-        uid = decoded.uid ? parseInt(decoded.uid, 10) : 0;
-      } catch (e) {
-        console.error("JWT decode error:", e);
-      }
-    }
-
     const userMsg: Message = {
       id: Date.now().toString(),
       role: "user",
@@ -273,17 +274,20 @@ export default function Spotlight() {
       images: pendingImage ? [pendingImage] : [],
     };
 
-    setMessages(prev => [...prev, userMsg]);
+    setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setPendingImage(null);
     setIsTyping(true);
 
     try {
       const res = await http.post("http://localhost:8000/chat", {
-        messages: [...messages, userMsg].map(m => ({ role: m.role, content: m.content })),
+        messages: [...messages, userMsg].map((m) => ({
+          role: m.role,
+          content: m.content,
+        })),
         conversation_id: conversationId,
-        user_id: uid,
-        product_data: sharedProduct
+        user_id: user?.uid,
+        product_data: sharedProduct,
       });
 
       const assistantMsg: Message = {
@@ -292,8 +296,8 @@ export default function Spotlight() {
         content: res.data.reply,
       };
 
-      setMessages(prev => [...prev, assistantMsg]);
-      
+      setMessages((prev) => [...prev, assistantMsg]);
+
       if (!conversationId && res.data.conversation_id) {
         setConversationId(res.data.conversation_id);
       }
@@ -303,7 +307,7 @@ export default function Spotlight() {
     } finally {
       setIsTyping(false);
     }
-  }, [input, pendingImage, messages, conversationId, sharedProduct, accessToken]);
+  }, [input, pendingImage, messages, conversationId, sharedProduct, user?.uid]);
 
   const handleRemoveProduct = useCallback(() => {
     Animated.timing(productAnimation, {
@@ -319,7 +323,8 @@ export default function Spotlight() {
   const handleImageUpload = useCallback(async () => {
     if (isTyping) return;
 
-    const { status: mediaStatus } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const { status: mediaStatus } =
+      await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (mediaStatus !== "granted") {
       Alert.alert(
         "Permission needed",
@@ -377,7 +382,6 @@ export default function Spotlight() {
             paddingBottom: 20,
             paddingTop: 60,
           }}
-          estimatedItemSize={200}
           showsVerticalScrollIndicator={false}
           onContentSizeChange={scrollToBottom}
         />
@@ -502,24 +506,17 @@ export default function Spotlight() {
             </Box>
           )}
 
-          <Box flexDirection="row" alignItems="flex-end" gap="s">
-            <Pressable
-              onPress={handleImageUpload}
-              disabled={isTyping}
-              style={({ pressed }) => ({
-                opacity: pressed ? 0.6 : 1,
-                paddingBottom: 6,
-              })}
-            >
+          <Box flexDirection="row" alignItems="center" gap="s">
+            <TouchableOpacity onPress={handleImageUpload} disabled={isTyping}>
               <Box
-                width={38}
-                height={38}
-                borderRadius="full"
-                backgroundColor="card"
+                width={48}
+                height={48}
+                borderRadius="m"
+                borderWidth={1.5}
+                borderColor="border"
                 justifyContent="center"
                 alignItems="center"
-                borderWidth={1}
-                borderColor="border"
+                backgroundColor="input"
               >
                 <MaterialIcons
                   name="add"
@@ -527,22 +524,20 @@ export default function Spotlight() {
                   color={theme.colors.foreground}
                 />
               </Box>
-            </Pressable>
+            </TouchableOpacity>
 
             <Box
               flex={1}
               flexDirection="row"
-              alignItems="flex-end"
-              backgroundColor="card"
-              borderRadius="xl"
-              borderWidth={1}
+              alignItems="center"
+              backgroundColor="input"
+              borderRadius="l"
+              borderWidth={1.5}
               borderColor="border"
-              paddingLeft="m"
-              paddingRight="s"
-              paddingVertical="s"
+              paddingHorizontal="m"
               minHeight={50}
             >
-            <TextInput
+              <TextInput
                 style={[
                   styles.input,
                   {
@@ -564,41 +559,31 @@ export default function Spotlight() {
                 editable={!isTyping}
               />
 
-            <Pressable
+              <TouchableOpacity
                 onPress={handleSend}
                 disabled={(!input.trim() && !pendingImage) || isTyping}
-                style={{ marginBottom: 3 }}
               >
-                <Animated.View
-                  style={{
-                    opacity: !input.trim() && !pendingImage ? 0.5 : 1,
-                    transform: [
-                      { scale: !input.trim() && !pendingImage ? 0.9 : 1 },
-                    ],
-                  }}
+                <Box
+                  backgroundColor={
+                    input.trim() || pendingImage ? "primary" : "muted"
+                  }
+                  borderRadius="m"
+                  width={36}
+                  height={36}
+                  justifyContent="center"
+                  alignItems="center"
                 >
-                  <Box
-                    backgroundColor={
-                      input.trim() || pendingImage ? "primary" : "muted"
+                  <MaterialIcons
+                    name="arrow-upward"
+                    size={20}
+                    color={
+                      input.trim() || pendingImage
+                        ? theme.colors.primaryForeground
+                        : theme.colors.mutedForeground
                     }
-                    borderRadius="full"
-                    width={32}
-                    height={32}
-                    justifyContent="center"
-                    alignItems="center"
-                  >
-                    <MaterialIcons
-                      name="arrow-upward"
-                      size={18}
-                      color={
-                        input.trim() || pendingImage
-                          ? theme.colors.primaryForeground
-                          : theme.colors.mutedForeground
-                      }
-                    />
-                  </Box>
-                </Animated.View>
-              </Pressable>
+                  />
+                </Box>
+              </TouchableOpacity>
             </Box>
           </Box>
         </Box>
@@ -612,9 +597,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     lineHeight: 22,
-    paddingTop: 4,
-    paddingBottom: 4,
-    marginRight: 8,
+    paddingRight: 8,
     textAlignVertical: "center",
     maxHeight: 100,
   },

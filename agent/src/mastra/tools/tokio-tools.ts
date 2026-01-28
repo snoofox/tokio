@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import { turso } from "../../db/turso";
+import { qd } from "../../db/qdrant";
 import { z } from "zod";
 
 export const searchTool = createTool({
@@ -22,30 +23,49 @@ export const searchTool = createTool({
       gender: z.string().optional(),
       category: z.string().optional(),
       desc: z.string().optional(),
-      images: z.array(z.string()).optional(),
+      images: z.any().optional(),
     }),
   ),
   execute: async (inputData) => {
     try {
-      const kw = `%${inputData.keyword.toLowerCase()}%`;
+      const embedRes = await fetch("http://localhost:8000/embed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: inputData.keyword }),
+      });
+      if (!embedRes.ok) {
+        console.error("embedding failed:", await embedRes.text());
+        return [];
+      }
+      const embedData = (await embedRes.json()) as { text: number[] | null };
+      if (!embedData.text) {
+        console.error("embedding response is empty");
+        return [];
+      }
+
+      const searchResult = await qd.search("products", {
+        vector: {
+          name: "txt",
+          vector: embedData.text,
+        },
+        limit: 5,
+      });
+
+      if (!searchResult.length) {
+        return [];
+      }
+
+      const ids = searchResult.map((r) => r.id);
+
       const res = await turso.execute({
         sql: `
           SELECT id, url, title, brand, price, currency, color, fabric, fit, gender, category, desc, images
           FROM products
-          WHERE available = 1
-            AND (
-              LOWER(title) LIKE ?1
-              OR LOWER(brand) LIKE ?1
-              OR LOWER(color) LIKE ?1
-              OR LOWER(fabric) LIKE ?1
-              OR LOWER(category) LIKE ?1
-              OR LOWER(desc) LIKE ?1
-            )
-          ORDER BY id DESC
-          LIMIT 5
+          WHERE id IN (${ids.map(() => "?").join(",")})
         `,
-        args: [kw],
+        args: ids,
       });
+
       if (!res.rows.length) return [];
       return res.rows.map((r) => ({
         id: r.id as number,
@@ -60,7 +80,7 @@ export const searchTool = createTool({
         gender: (r.gender as string) || undefined,
         category: (r.category as string) || undefined,
         desc: (r.desc as string) || undefined,
-        images: r.images ? (r.images as unknown as string[]) : undefined,
+        images: r.images ? r.images : undefined,
       }));
     } catch (err) {
       console.error("search failed:", err);

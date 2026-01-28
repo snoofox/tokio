@@ -7,10 +7,19 @@ import {
 } from "@mastra/hono";
 import { mastra } from "./mastra/index.js";
 import "dotenv/config";
+import { cors } from "hono/cors";
 
 const app = new Hono<{ Bindings: HonoBindings; Variables: HonoVariables }>();
-const server = new MastraServer({ app, mastra });
+app.use(
+  "*",
+  cors({
+    origin: "*",
+    allowHeaders: ["Content-Type", "Authorization"],
+    allowMethods: ["POST", "GET", "OPTIONS"],
+  }),
+);
 
+const server = new MastraServer({ app, mastra });
 await server.init();
 
 app.get("/", (c) => {

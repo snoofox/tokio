@@ -1,9 +1,12 @@
 import json
 import logging
 import os
+import queue
 import sys
+import threading
 import time
-from typing import Any, List, Optional, Tuple, cast
+from contextlib import asynccontextmanager
+from typing import Any, List, Optional, Tuple, Union, cast
 
 import libsql
 import numpy as np
@@ -12,7 +15,9 @@ import redis
 import requests
 import torch
 from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
 from PIL import Image
+from pydantic import BaseModel
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 
@@ -53,7 +58,6 @@ log = logging.getLogger(__name__)
 
 # --- Resources ---
 r: redis.Redis = redis.Redis(decode_responses=True)
-
 qd = QdrantClient(
     host="vectors.trytokio.in",
     grpc_port=443,
@@ -64,8 +68,20 @@ qd = QdrantClient(
 
 model, _, preprocess = open_clip.create_model_and_transforms(CLIP_MODEL)
 model = model.to(DEVICE)
+model.eval()
 tokenizer: Any = open_clip.get_tokenizer(CLIP_MODEL)
 preprocess_fn: Any = preprocess
+
+if DEVICE == "cuda":
+    torch.set_num_threads(1)
+
+cuda_lock = threading.Lock()
+prio_q: queue.PriorityQueue[Tuple[int, int, str, int]] = queue.PriorityQueue()
+
+
+class EmbedReq(BaseModel):
+    text: Optional[str] = None
+    image_url: Optional[str] = None
 
 
 # --- Functions ---
@@ -98,6 +114,26 @@ def get_image(url: str) -> Image.Image:
     return img.convert("RGB")
 
 
+def vectorize_text(txt: str) -> List[float]:
+    with torch.no_grad():
+        tok = tokenizer([txt]).to(DEVICE)
+        vec = model.encode_text(tok).cpu().numpy()[0]  # type: ignore
+        vec = vec / np.linalg.norm(vec)
+        if DEVICE == "cuda":
+            torch.cuda.synchronize()
+    return vec.tolist()
+
+
+def vectorize_image(img: Image.Image) -> List[float]:
+    with torch.no_grad():
+        tensor = preprocess_fn(img).unsqueeze(0).to(DEVICE)
+        vec = model.encode_image(tensor).cpu().numpy()[0]  # type: ignore
+        vec = vec / np.linalg.norm(vec)
+        if DEVICE == "cuda":
+            torch.cuda.synchronize()
+    return vec.tolist()
+
+
 def vectorize_split(title: str, img: Image.Image) -> Tuple[List[float], List[float]]:
     with torch.no_grad():
         txt_tok = tokenizer([title]).to(DEVICE)
@@ -106,6 +142,8 @@ def vectorize_split(title: str, img: Image.Image) -> Tuple[List[float], List[flo
         img_vec = model.encode_image(img_tensor).cpu().numpy()[0]  # type: ignore
         txt_vec = txt_vec / np.linalg.norm(txt_vec)
         img_vec = img_vec / np.linalg.norm(img_vec)
+        if DEVICE == "cuda":
+            torch.cuda.synchronize()
     return img_vec.tolist(), txt_vec.tolist()
 
 
@@ -127,7 +165,8 @@ def process_product(pid: int, conn: Any) -> None:
 
         url: str = imgs[0]
         img = get_image(url)
-        img_vec, txt_vec = vectorize_split(title, img)
+        with cuda_lock:
+            img_vec, txt_vec = vectorize_split(title, img)
         qd.upsert(
             collection_name=PRODUCT_COLL,
             points=[
@@ -207,32 +246,33 @@ def process_user_pref(uid: int, conn: Any) -> None:
         log_fail(uid, str(e), "user")
 
 
-def main() -> None:
-    log.info(f"starting on {DEVICE}")
-    ensure_collections()
-
+def consumer_loop() -> None:
     conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN)  # type: ignore
-
     while True:
+        timeout = 0 if not prio_q.empty() else 1
         result: Optional[Tuple[str, str]] = r.brpop(
-            [USER_PREF_QUEUE, PRODUCT_QUEUE], timeout=5
+            [USER_PREF_QUEUE, PRODUCT_QUEUE], timeout=timeout
         )  # type: ignore
+        if result:
+            q_name, val = result
+            p = 2 if q_name == USER_PREF_QUEUE else 3
+            prio_q.put((p, int(time.time()), q_name, int(val)))
 
-        if not result:
+        try:
+            prio, _ts, typ, id_val = prio_q.get(timeout=1)
+        except queue.Empty:
             continue
 
-        queue, val = result
         while True:
             try:
-                if queue == USER_PREF_QUEUE:
-                    process_user_pref(int(val), conn)
+                if typ == USER_PREF_QUEUE:
+                    process_user_pref(id_val, conn)
                 else:
-                    process_product(int(val), conn)
+                    process_product(id_val, conn)
                 break
             except Exception as e:
                 log.error(
-                    "DB Error, reconnecting",
-                    extra={"extra_data": {"error": str(e)}},
+                    "DB Error, reconnecting", extra={"extra_data": {"error": str(e)}}
                 )
                 time.sleep(1)
                 try:
@@ -244,5 +284,51 @@ def main() -> None:
                     )
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    log.info(f"starting on {DEVICE}")
+    ensure_collections()
+    t = threading.Thread(target=consumer_loop, daemon=True)
+    t.start()
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+@app.post("/embed")
+def embed(req: EmbedReq) -> dict[str, Union[List[float], None]]:
+    if not req.text and not req.image_url:
+        raise HTTPException(400, "text or image_url required")
+    if req.text and req.image_url:
+        raise HTTPException(400, "only one of text or image_url")
+
+    try:
+        if req.text:
+            if not cuda_lock.acquire(timeout=10):
+                raise HTTPException(503, "inference busy")
+            try:
+                vec = vectorize_text(req.text)
+            finally:
+                cuda_lock.release()
+            return {"text": vec, "image": None}
+        else:
+            img = get_image(req.image_url)  # type: ignore
+            if not cuda_lock.acquire(timeout=10):
+                raise HTTPException(503, "inference busy")
+            try:
+                vec = vectorize_image(img)
+            finally:
+                cuda_lock.release()
+            return {"text": None, "image": vec}
+    except HTTPException:
+        raise
+    except Exception as e:
+        log.error(f"embed failed: {e}")
+        raise HTTPException(500, str(e))
+
+
 if __name__ == "__main__":
-    main()
+    import uvicorn
+
+    uvicorn.run(app, host="0.0.0.0", port=8000)

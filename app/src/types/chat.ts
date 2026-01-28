@@ -1,0 +1,30 @@
+export interface SharedProduct {
+  id: number;
+  title: string;
+  price: string;
+  category: string;
+  image?: string;
+  fabric?: string;
+  details?: Record<string, any>;
+}
+
+export interface Product {
+  id: number;
+  url: string;
+  title: string;
+  brand: string;
+  price: number;
+  currency: string;
+  color?: string;
+  fabric?: string;
+  fit?: string;
+  images?: string;
+}
+
+export interface Message {
+  id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  images?: string[];
+  products?: Product[];
+}

@@ -10,6 +10,8 @@ import {
   Image,
   TouchableOpacity,
   ViewStyle,
+  ScrollView,
+  Pressable,
 } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
@@ -35,11 +37,25 @@ interface SharedProduct {
   details?: Record<string, any>;
 }
 
+interface Product {
+  id: number;
+  url: string;
+  title: string;
+  brand: string;
+  price: number;
+  currency: string;
+  color?: string;
+  fabric?: string;
+  fit?: string;
+  images?: string;
+}
+
 interface Message {
   id: string;
   role: "user" | "assistant" | "system";
   content: string;
   images?: string[];
+  products?: Product[];
 }
 
 const TypingDots = memo(({ theme }: { theme: Theme }) => {
@@ -48,17 +64,17 @@ const TypingDots = memo(({ theme }: { theme: Theme }) => {
   const dot3 = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const createAnimation = (animatedValue: Animated.Value, delay: number) => {
-      return Animated.loop(
+    const anim = (val: Animated.Value, delay: number) =>
+      Animated.loop(
         Animated.sequence([
           Animated.delay(delay),
-          Animated.timing(animatedValue, {
+          Animated.timing(val, {
             toValue: 1,
             duration: 600,
             easing: Easing.inOut(Easing.ease),
             useNativeDriver: true,
           }),
-          Animated.timing(animatedValue, {
+          Animated.timing(val, {
             toValue: 0,
             duration: 600,
             easing: Easing.inOut(Easing.ease),
@@ -66,20 +82,19 @@ const TypingDots = memo(({ theme }: { theme: Theme }) => {
           }),
         ]),
       );
-    };
 
-    const anim1 = createAnimation(dot1, 0);
-    const anim2 = createAnimation(dot2, 200);
-    const anim3 = createAnimation(dot3, 400);
+    const a1 = anim(dot1, 0);
+    const a2 = anim(dot2, 200);
+    const a3 = anim(dot3, 400);
 
-    anim1.start();
-    anim2.start();
-    anim3.start();
+    a1.start();
+    a2.start();
+    a3.start();
 
     return () => {
-      anim1.stop();
-      anim2.stop();
-      anim3.stop();
+      a1.stop();
+      a2.stop();
+      a3.stop();
     };
   }, [dot1, dot2, dot3]);
 
@@ -96,9 +111,9 @@ const TypingDots = memo(({ theme }: { theme: Theme }) => {
         alignItems="center"
         gap="xs"
       >
-        {[dot1, dot2, dot3].map((dot, index) => (
+        {[dot1, dot2, dot3].map((dot, i) => (
           <Animated.View
-            key={index}
+            key={i}
             style={{
               width: 6,
               height: 6,
@@ -112,6 +127,91 @@ const TypingDots = memo(({ theme }: { theme: Theme }) => {
     </Box>
   );
 });
+
+const ProductCarousel = memo(
+  ({ products, theme }: { products: Product[]; theme: Theme }) => {
+    if (!products.length) return null;
+
+    return (
+      <Box marginBottom="m">
+        <Text variant="caption" color="mutedForeground" marginBottom="s">
+          {products.length} {products.length === 1 ? "result" : "results"} found
+        </Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 12 }}
+        >
+          {products.map((p) => {
+            const img = p.images ? JSON.parse(p.images)[0] : null;
+            return (
+              <Pressable key={p.id}>
+                <Box
+                  width={160}
+                  backgroundColor="background"
+                  borderRadius="l"
+                  borderWidth={1}
+                  borderColor="border"
+                  overflow="hidden"
+                >
+                  {img && (
+                    <Image
+                      source={{ uri: img }}
+                      style={{ width: 160, height: 200 }}
+                      resizeMode="cover"
+                    />
+                  )}
+                  <Box padding="s" gap="xs">
+                    <Text
+                      variant="caption"
+                      fontWeight="700"
+                      numberOfLines={2}
+                      lineHeight={16}
+                    >
+                      {p.title}
+                    </Text>
+                    <Text
+                      variant="caption"
+                      color="mutedForeground"
+                      fontSize={11}
+                    >
+                      {p.brand}
+                    </Text>
+                    <Box
+                      flexDirection="row"
+                      justifyContent="space-between"
+                      alignItems="center"
+                    >
+                      <Text variant="caption" color="primary" fontWeight="700">
+                        ₹{p.price}
+                      </Text>
+                      {p.fit && (
+                        <Box
+                          backgroundColor="muted"
+                          paddingHorizontal="xs"
+                          paddingVertical="xs"
+                          borderRadius="s"
+                        >
+                          <Text
+                            variant="caption"
+                            color="mutedForeground"
+                            fontSize={10}
+                          >
+                            {p.fit}
+                          </Text>
+                        </Box>
+                      )}
+                    </Box>
+                  </Box>
+                </Box>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </Box>
+    );
+  },
+);
 
 const MessageBubble = memo(
   ({ item, theme }: { item: Message; theme: Theme }) => {
@@ -149,13 +249,20 @@ const MessageBubble = memo(
               resizeMode="cover"
             />
           ))}
-          <Text
-            variant="body"
-            color={isUser ? "primaryForeground" : "foreground"}
-            lineHeight={22}
-          >
-            {item.content}
-          </Text>
+
+          {!isUser && item.products && item.products.length > 0 && (
+            <ProductCarousel products={item.products} theme={theme} />
+          )}
+
+          {item.content && (
+            <Text
+              variant="body"
+              color={isUser ? "primaryForeground" : "foreground"}
+              lineHeight={22}
+            >
+              {item.content}
+            </Text>
+          )}
         </Box>
       </Box>
     );
@@ -182,6 +289,7 @@ export default function Spotlight() {
 
   const flashListRef = useRef<any>(null);
   const productAnimation = useRef(new Animated.Value(0)).current;
+  const abortController = useRef<AbortController | null>(null);
 
   const { data: historyData, error: historyError } = useSWR(
     conversationId ? `/api/chat/history?id=${conversationId}` : null,
@@ -214,6 +322,7 @@ export default function Spotlight() {
         role: m.Role,
         content: m.Content,
         images: m.Images ? JSON.parse(m.Images) : [],
+        products: m.Products ? JSON.parse(m.Products) : [],
       }));
       setMessages(mapped);
     }
@@ -251,8 +360,8 @@ export default function Spotlight() {
             content: `Hi! I see you've shared "${product.title}". How can I help you style this?`,
           },
         ]);
-      } catch (error) {
-        console.error("Failed to parse shared product:", error);
+      } catch (err) {
+        console.error("Failed to parse shared product:", err);
       }
     } else if (messages.length === 0 && !params.conversationId) {
       setMessages([
@@ -291,37 +400,111 @@ export default function Spotlight() {
     setPendingImage(null);
     setIsTyping(true);
 
-    try {
-      const res = await http.post("http://localhost:8000/chat", {
-        messages: [...messages, userMsg].map((m) => ({
-          role: m.role,
-          content: m.content,
-        })),
-        conversation_id: conversationId,
-        user_id: user?.uid,
-        product_data: sharedProduct,
-      });
+    abortController.current = new AbortController();
 
-      const assistantMsg: Message = {
-        id: (Date.now() + 1).toString(),
+    const assistantId = (Date.now() + 1).toString();
+    let txt = "";
+    let prods: Product[] = [];
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: assistantId,
         role: "assistant",
-        content: res.data.reply,
-      };
+        content: "",
+        products: [],
+      },
+    ]);
 
-      setMessages((prev) => [...prev, assistantMsg]);
+    try {
+      const res = await fetch(
+        "http://192.168.1.28:3003/api/agents/tokio-agent/stream",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            messages: [...messages, userMsg].map((m) => ({
+              role: m.role,
+              content: m.content,
+            })),
+            conversationId,
+            userId: user?.uid,
+            productData: sharedProduct,
+          }),
+          signal: abortController.current.signal,
+        },
+      );
 
-      if (!conversationId && res.data.conversation_id) {
-        setConversationId(res.data.conversation_id);
+      if (!res.ok || !res.body) throw new Error("Stream failed");
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() || "";
+
+        for (const line of lines) {
+          if (!line.trim() || line === "data: [DONE]") continue;
+          if (!line.startsWith("data: ")) continue;
+
+          try {
+            const data = JSON.parse(line.slice(6));
+
+            if (data.type === "text-delta" && data.payload?.text) {
+              txt += data.payload.text;
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId ? { ...m, content: txt } : m,
+                ),
+              );
+            }
+
+            if (data.type === "tool-result" && data.payload?.result) {
+              const res = data.payload.result;
+              if (Array.isArray(res)) {
+                prods = res.filter(
+                  (r: any) => r && typeof r === "object" && "title" in r,
+                );
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId ? { ...m, products: prods } : m,
+                  ),
+                );
+              }
+            }
+
+            if (data.type === "finish" && data.payload?.conversationId) {
+              setConversationId(data.payload.conversationId);
+            }
+          } catch (e) {
+            // skip invalid JSON
+          }
+        }
       }
     } catch (err: any) {
-      setError(err?.response?.data?.error || "Failed to send message");
-      setMessages((prev) => prev.slice(0, -1));
+      if (err.name === "AbortError") return;
+      setError(err?.message || "Failed to send message");
+      setMessages((prev) => prev.filter((m) => m.id !== assistantId));
       setInput(userMsg.content);
       if (userMsg.images?.length) setPendingImage(userMsg.images[0]);
     } finally {
       setIsTyping(false);
+      abortController.current = null;
     }
   }, [input, pendingImage, messages, conversationId, sharedProduct, user?.uid]);
+
+  const handleStop = useCallback(() => {
+    if (abortController.current) {
+      abortController.current.abort();
+      setIsTyping(false);
+    }
+  }, []);
 
   const handleRemoveProduct = useCallback(() => {
     Animated.timing(productAnimation, {
@@ -337,9 +520,8 @@ export default function Spotlight() {
   const handleImageUpload = useCallback(async () => {
     if (isTyping) return;
 
-    const { status: mediaStatus } =
-      await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (mediaStatus !== "granted") {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
       Alert.alert(
         "Permission needed",
         "Please allow access to your photo library.",
@@ -579,12 +761,14 @@ export default function Spotlight() {
               />
 
               <TouchableOpacity
-                onPress={handleSend}
-                disabled={(!input.trim() && !pendingImage) || isTyping}
+                onPress={isTyping ? handleStop : handleSend}
+                disabled={!isTyping && !input.trim() && !pendingImage}
               >
                 <Box
                   backgroundColor={
-                    input.trim() || pendingImage ? "primary" : "muted"
+                    input.trim() || pendingImage || isTyping
+                      ? "primary"
+                      : "muted"
                   }
                   borderRadius="m"
                   width={36}
@@ -593,10 +777,10 @@ export default function Spotlight() {
                   alignItems="center"
                 >
                   <MaterialIcons
-                    name="arrow-upward"
+                    name={isTyping ? "stop" : "arrow-upward"}
                     size={20}
                     color={
-                      input.trim() || pendingImage
+                      input.trim() || pendingImage || isTyping
                         ? theme.colors.primaryForeground
                         : theme.colors.mutedForeground
                     }

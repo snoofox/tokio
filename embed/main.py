@@ -86,18 +86,26 @@ class EmbedReq(BaseModel):
 
 # --- Functions ---
 def ensure_collections() -> None:
-    for coll in [PRODUCT_COLL, USER_COLL]:
-        try:
-            qd.get_collection(coll)
-        except Exception:
-            qd.create_collection(
-                collection_name=coll,
-                vectors_config={
-                    "img": VectorParams(size=512, distance=Distance.COSINE),
-                    "txt": VectorParams(size=512, distance=Distance.COSINE),
-                },
-            )
-            log.info(f"created collection {coll}")
+    try:
+        qd.get_collection(PRODUCT_COLL)
+    except Exception:
+        qd.create_collection(
+            collection_name=PRODUCT_COLL,
+            vectors_config={
+                "img": VectorParams(size=512, distance=Distance.COSINE),
+                "txt": VectorParams(size=512, distance=Distance.COSINE),
+            },
+        )
+        log.info(f"Created named-vector collection: {PRODUCT_COLL}")
+
+    try:
+        qd.get_collection(USER_COLL)
+    except Exception:
+        qd.create_collection(
+            collection_name=USER_COLL,
+            vectors_config=VectorParams(size=512, distance=Distance.COSINE),
+        )
+        log.info(f"Created single-vector collection: {USER_COLL}")
 
 
 def log_fail(id_val: int, reason: str, typ: str = "product") -> None:
@@ -233,7 +241,7 @@ def process_user_pref(uid: int, conn: Any) -> None:
 
         qd.upsert(
             collection_name=USER_COLL,
-            points=[PointStruct(id=uid, vector={"img": avg_vec.tolist()}, payload={})],
+            points=[PointStruct(id=uid, vector=avg_vec.tolist(), payload={})],
         )
         log.info(
             f"embedded uid={uid}",

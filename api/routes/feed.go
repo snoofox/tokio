@@ -2,21 +2,16 @@ package routes
 
 import (
 	"api/models"
-	"fmt"
 	"log/slog"
-	"math"
-	"math/rand"
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/gorm"
 )
 
-const vectorDim = 512 // CLIP fashionCLIP embedding size
 type FeedProduct struct {
 	ID       uint   `json:"ID"`
 	Title    string `json:"Title"`
@@ -46,6 +41,7 @@ func ProductDetails(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthorized"})
 		return
 	}
+
 	uid, err := strconv.ParseUint(uidStr.(string), 10, 64)
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "invalid uid"})
@@ -97,6 +93,7 @@ func Feed(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthorized"})
 		return
 	}
+
 	uid, err := strconv.ParseUint(uidStr.(string), 10, 64)
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "invalid uid"})
@@ -111,59 +108,70 @@ func Feed(c *gin.Context) {
 
 	limit := uint64(10)
 	offset := uint64((page - 1) * 10)
+	ctx := c.Request.Context()
+
+	slog.Info("feed request started", "uid", uid, "page", page)
 
 	var pts []*qdrant.ScoredPoint
 
-	// 1. try personalized feed
-	userPt, err := q.Get(c.Request.Context(), &qdrant.GetPoints{
+	// user vector fetch (same as old feed)
+	userPt, err := q.Get(ctx, &qdrant.GetPoints{
 		CollectionName: "users",
 		Ids:            []*qdrant.PointId{qdrant.NewIDNum(uid)},
-		WithVectors: &qdrant.WithVectorsSelector{
-			SelectorOptions: &qdrant.WithVectorsSelector_Include{
-				Include: &qdrant.VectorsSelector{Names: []string{"img"}},
-			},
-		},
+		WithVectors:    qdrant.NewWithVectors(true),
 	})
 
-	if err == nil && len(userPt) > 0 {
-		if vec, ok := extractImgVec(userPt[0]); ok {
-			pts, err = q.Query(c.Request.Context(), &qdrant.QueryPoints{
-				CollectionName: "products",
-				Query:          qdrant.NewQueryNearest(qdrant.NewVectorInputDense(vec)),
-				Using:          qdrant.PtrOf("img"),
-				Limit:          &limit,
-				Offset:         &offset,
-			})
+	if err != nil {
+		slog.Error("user vector get failed", "uid", uid, "err", err)
+	} else if len(userPt) == 0 {
+		slog.Warn("user vector not found", "uid", uid)
+	} else {
+		vec := userPt[0].Vectors.GetVector()
+		if vec == nil {
+			slog.Warn("user vector empty", "uid", uid)
+		} else {
+			denseVec := vec.GetDenseVector()
+			if denseVec == nil || len(denseVec.Data) == 0 {
+				slog.Warn("dense vector missing", "uid", uid)
+			} else {
+				slog.Info(
+					"attempting personalized query",
+					"uid", uid,
+					"vec_dim", len(denseVec.Data),
+				)
+
+				pts, err = q.Query(ctx, &qdrant.QueryPoints{
+					CollectionName: "products",
+					Query: qdrant.NewQueryNearest(
+						qdrant.NewVectorInputDense(denseVec.Data),
+					),
+					Using:  qdrant.PtrOf("img"), // or "txt"
+					Limit:  &limit,
+					Offset: &offset,
+				})
+
+				if err != nil {
+					slog.Warn("personalized query failed", "uid", uid, "err", err)
+				} else {
+					slog.Info("personalized query success", "uid", uid, "count", len(pts))
+				}
+			}
 		}
 	}
 
-	// 2. fallback: deterministic random
+	// fallback
 	if len(pts) == 0 {
-		seed := int64(uid) + int64(time.Now().YearDay())
-		r := rand.New(rand.NewSource(seed))
+		slog.Info("falling back to random feed", "uid", uid)
 
-		randVec := make([]float32, vectorDim)
-		var sumSq float64
-		for i := range randVec {
-			v := float32(r.NormFloat64())
-			randVec[i] = v
-			sumSq += float64(v * v)
-		}
-
-		norm := float32(1.0 / (math.Sqrt(sumSq) + 1e-8))
-		for i := range randVec {
-			randVec[i] *= norm
-		}
-
-		pts, err = q.Query(c.Request.Context(), &qdrant.QueryPoints{
+		pts, err = q.Query(ctx, &qdrant.QueryPoints{
 			CollectionName: "products",
-			Query:          qdrant.NewQueryNearest(qdrant.NewVectorInputDense(randVec)),
-			Using:          qdrant.PtrOf("img"),
+			Query:          qdrant.NewQuerySample(qdrant.Sample_Random),
 			Limit:          &limit,
 			Offset:         &offset,
 		})
 
 		if err != nil {
+			slog.Error("random feed failed", "err", err)
 			c.JSON(http.StatusOK, gin.H{
 				"page":     page,
 				"products": []FeedProduct{},
@@ -173,7 +181,6 @@ func Feed(c *gin.Context) {
 		}
 	}
 
-	// extract ids in ranked order
 	ids := make([]uint, 0, len(pts))
 	for _, pt := range pts {
 		if n := pt.Id.GetNum(); n > 0 {
@@ -191,15 +198,14 @@ func Feed(c *gin.Context) {
 			args = append(args, id, i)
 		}
 
-		query := fmt.Sprintf(`
-			WITH ord(id, pos) AS (
-				VALUES %s
-			)
-			SELECT p.id, p.title, p.price, p.category, p.fabric,
-			       COALESCE(json_extract(p.images, '$[0]'), '') AS image
-			FROM products p
-			JOIN ord ON p.id = ord.id
-			ORDER BY ord.pos`, strings.Join(vals, ","))
+		query := `
+		WITH ord(id, pos) AS (VALUES ` + strings.Join(vals, ",") + `)
+		SELECT p.id, p.title, p.price, p.category, p.fabric,
+		       COALESCE(json_extract(p.images, '$[0]'), '') AS image
+		FROM products p
+		JOIN ord ON p.id = ord.id
+		ORDER BY ord.pos
+		`
 
 		if err := db.Raw(query, args...).Scan(&products).Error; err != nil {
 			slog.Error("product fetch failed", "err", err)
@@ -215,21 +221,4 @@ func Feed(c *gin.Context) {
 		"products": products,
 		"next":     len(pts) == int(limit),
 	})
-}
-
-// extractImgVec pulls image vector from point, returns false if missing
-func extractImgVec(pt *qdrant.RetrievedPoint) ([]float32, bool) {
-	vectors := pt.Vectors.GetVectors()
-	if vectors == nil {
-		return nil, false
-	}
-	imgVec := vectors.Vectors["img"]
-	if imgVec == nil {
-		return nil, false
-	}
-	denseVec := imgVec.GetDense()
-	if denseVec == nil || len(denseVec.Data) == 0 {
-		return nil, false
-	}
-	return denseVec.Data, true
 }

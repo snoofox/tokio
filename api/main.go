@@ -84,6 +84,10 @@ func main() {
 		protected.DELETE("/api/conversations/:id", routes.DeleteConversation)
 		protected.GET("/api/chat/history", routes.GetChatHistory)
 		protected.DELETE("/api/chat/history", routes.ClearChatHistory)
+
+		protected.GET("/wardrobe", routes.GetWardrobeItems)
+		protected.POST("/wardrobe", routes.AddWardrobeItem)
+		protected.DELETE("/wardrobe/:id", routes.DeleteWardrobeItem)
 	}
 
 	r.Run(":8787")

@@ -67,3 +67,12 @@ export interface ProductDetailsResponse {
   user_action: string;
   is_bookmarked: boolean;
 }
+
+export interface WardrobeItem {
+  ID: number;
+  UserID: number;
+  Image: string;
+  Title: string;
+  Desc: string;
+  CreatedAt: string;
+}

@@ -25,6 +25,7 @@ const routes: Route[] = [
   { name: "Home", path: "/home", icon: "home" },
   { name: "Search", path: "/search", icon: "search" },
   { name: "Spotlight", path: "/spotlight", icon: "auto-awesome" },
+  { name: "Wardrobe", path: "/wardrobe", icon: "checkroom" },
 ];
 
 const btmRoutes: Route[] = [

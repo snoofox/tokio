@@ -33,6 +33,15 @@ type Bookmark struct {
 	Product   Product `gorm:"foreignKey:ProductID"`
 }
 
+type WardrobeItem struct {
+	gorm.Model
+	UserID uint   `gorm:"not null;index"`
+	User   User   `gorm:"foreignKey:UserID"`
+	Image  string `gorm:"not null"`
+	Title  string `gorm:"not null"`
+	Desc   string `gorm:"type:text"`
+}
+
 type Comment struct {
 	gorm.Model
 	UserID    uint      `gorm:"not null;index:idx_product_comments"`

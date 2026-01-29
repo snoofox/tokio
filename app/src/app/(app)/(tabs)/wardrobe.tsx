@@ -1,11 +1,10 @@
-import React, { useState, useCallback } from "react";
+import React, { useState } from "react";
 import {
   useWindowDimensions,
   Image,
   ActivityIndicator,
   TouchableOpacity,
   Modal,
-  TextInput,
   ScrollView,
   Platform,
   Alert,

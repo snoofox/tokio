@@ -16,7 +16,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-var agentURL = os.Getenv("AGENT_URL")
+var AgentURL = getAgentURL()
+
+func getAgentURL() string {
+	url := os.Getenv("AGENT_URL")
+	if url == "" {
+		return "http://localhost:3003/api/agents/tokio-agent/stream"
+	}
+	return url
+}
 
 func GetConversations(c *gin.Context) {
 	db := util.GetDB(c)
@@ -238,7 +246,7 @@ func Chat(c *gin.Context) {
 
 	jsonData, _ := json.Marshal(agentReqBody)
 
-	proxyReq, err := http.NewRequest("POST", agentURL, bytes.NewBuffer(jsonData))
+	proxyReq, err := http.NewRequest("POST", AgentURL, bytes.NewBuffer(jsonData))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create proxy request"})
 		return
@@ -248,7 +256,6 @@ func Chat(c *gin.Context) {
 	client := &http.Client{}
 	resp, err := client.Do(proxyReq)
 	if err != nil {
-		fmt.Printf("Failed to contact agent: %v\n", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to contact agent"})
 		return
 	}

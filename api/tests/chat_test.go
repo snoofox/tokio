@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 	"time"
 
@@ -139,10 +138,7 @@ func TestDeleteConversation(t *testing.T) {
 
 	var checkConv models.Conversation
 	result := testDB.First(&checkConv, conv.ID)
-	assert.Error(t, result.Error) // Should not be found (or soft deleted if paranoid, but GORM Delete deletes records unless DeletedAt is set, checked User model has gorm.Model so soft delete is likely active. But 'Find' should verify soft delete logic usually filters them out)
-    // Actually, gorm.Model implies Soft Delete. So we check if Unscoped().Find finds it.
-    // routes.DeleteConversation does a Delete. If it's soft delete, First() without Unscoped() should fail or return error record not found.
-    // Let's verify routes logic. It uses Delete().
+	assert.Error(t, result.Error)
 }
 
 func TestChatEndpoint(t *testing.T) {
@@ -173,9 +169,10 @@ func TestChatEndpoint(t *testing.T) {
     }))
     defer agentServer.Close()
 
-    // Set ENV to point to mock server
-    os.Setenv("AGENT_URL", agentServer.URL)
-    defer os.Unsetenv("AGENT_URL")
+    // Manually override the global AgentURL
+    originalURL := routes.AgentURL
+    routes.AgentURL = agentServer.URL
+    defer func() { routes.AgentURL = originalURL }()
 
     router := gin.New()
 	router.Use(func(c *gin.Context) {
@@ -194,12 +191,9 @@ func TestChatEndpoint(t *testing.T) {
 	jsonBody, _ := json.Marshal(body)
 
 	req := httptest.NewRequest(http.MethodPost, "/chat", bytes.NewBuffer(jsonBody))
+    req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-
-    if w.Code != http.StatusOK {
-        t.Logf("Response Body: %s", w.Body.String())
-    }
 
 	assert.Equal(t, http.StatusOK, w.Code)
     
@@ -207,7 +201,7 @@ func TestChatEndpoint(t *testing.T) {
     var conv models.Conversation
     testDB.Where("user_id = ?", user.ID).First(&conv)
     assert.NotZero(t, conv.ID)
-    assert.Equal(t, "Hi", conv.Title) // Code sets title to last user msg
+    assert.Equal(t, "Hi", conv.Title)
 
     // Check if messages were stored
     var msgs []models.Message

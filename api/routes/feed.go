@@ -74,12 +74,22 @@ func ProductDetails(c *gin.Context) {
 }
 
 func Feed(c *gin.Context) {
-	v, ok := c.Get("vector")
-	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "vector not in context"})
+	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if err != nil || page < 1 {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "page must be >= 1"})
 		return
 	}
-	q := v.(*qdrant.Client)
+
+	v, ok := c.Get("vector")
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "vector db not found"})
+		return
+	}
+	q, ok := v.(*qdrant.Client)
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "invalid vector client"})
+		return
+	}
 
 	d, ok := c.Get("db")
 	if !ok {
@@ -97,12 +107,6 @@ func Feed(c *gin.Context) {
 	uid, err := strconv.ParseUint(uidStr.(string), 10, 64)
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "invalid uid"})
-		return
-	}
-
-	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
-	if err != nil || page < 1 {
-		c.JSON(http.StatusBadRequest, gin.H{"message": "page must be >= 1"})
 		return
 	}
 

@@ -72,7 +72,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
     if (!finalUser) {
         // Fallback to decode if user not provided, but we expect it now
         const decoded = jwtDecode<any>(access);
-        finalUser = { ID: decoded.uid } as User;
+        finalUser = { ID: parseInt(decoded.uid, 10) } as User;
     }
     
     await AsyncStorage.setItem("user", JSON.stringify(finalUser));

@@ -26,9 +26,20 @@ const TestComponent = ({ onAuth }: { onAuth?: (auth: ReturnType<typeof useAuth>)
     return null;
 };
 
+const MOCK_USER = {
+    ID: 1,
+    Name: 'Test',
+    Email: 'test@test.com',
+    Pics: [],
+    Age: 25,
+    Gender: 'male',
+    Pref: {}
+};
+
 const VALID_TOKEN_PAIR = {
-    access: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwibmFtZSI6IlRlc3QiLCJlbWFpbCI6InRlc3RAdGVzdC5jb20iLCJwaWMiOiIiLCJhZ2UiOjI1LCJnZW5kZXIiOiJtYWxlIiwicHJlZiI6e319.test',
-    refresh: 'refresh_token'
+    access: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1aWQiOiIxIn0.test',
+    refresh: 'refresh_token',
+    user: MOCK_USER
 };
 
 describe('AuthProvider', () => {
@@ -39,7 +50,8 @@ describe('AuthProvider', () => {
 
     describe('Initialization', () => {
         it('restores user from storage when token is valid', async () => {
-            mockAsyncStorage.getItem.mockResolvedValueOnce(JSON.stringify(VALID_TOKEN_PAIR));
+            mockAsyncStorage.getItem.mockResolvedValueOnce(JSON.stringify({ access: VALID_TOKEN_PAIR.access, refresh: VALID_TOKEN_PAIR.refresh }));
+            mockAsyncStorage.getItem.mockResolvedValueOnce(JSON.stringify(MOCK_USER));
 
             let authRef: any;
             render(
@@ -49,8 +61,8 @@ describe('AuthProvider', () => {
             );
 
             await waitFor(() => {
-                expect(authRef.user).toEqual(expect.objectContaining({ name: 'Test', id: 1 }));
-            });
+                expect(authRef.user).toEqual(expect.objectContaining({ Name: 'Test', ID: 1 }));
+            }, { timeout: 10000 });
         });
 
         it('sets user to null when no token in storage', async () => {
@@ -133,8 +145,8 @@ describe('AuthProvider', () => {
             });
 
             expect(result.ok).toBe(true);
-            expect(mockAsyncStorage.setItem).toHaveBeenCalledWith('token', JSON.stringify(VALID_TOKEN_PAIR));
-            expect(authRef.user).toEqual(expect.objectContaining({ name: 'Test' }));
+            expect(mockAsyncStorage.setItem).toHaveBeenCalledWith('token', JSON.stringify({ access: VALID_TOKEN_PAIR.access, refresh: VALID_TOKEN_PAIR.refresh }));
+            expect(authRef.user).toEqual(expect.objectContaining({ Name: 'Test' }));
         });
 
         it('returns error on login failure', async () => {

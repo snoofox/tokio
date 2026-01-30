@@ -86,7 +86,7 @@ const refreshTokens = async (): Promise<string | null> => {
 http.interceptors.request.use(
     async (config: InternalAxiosRequestConfig) => {
         const tokens = await getStoredTokens();
-        if (tokens && !isTokenExpired(tokens.access)) {
+        if (tokens?.access) {
             config.headers.Authorization = `Bearer ${tokens.access}`;
         }
 

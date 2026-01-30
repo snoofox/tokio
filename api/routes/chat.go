@@ -3,7 +3,11 @@ package routes
 import (
 	"api/models"
 	"api/util"
+	"bufio"
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -116,7 +120,7 @@ func DeleteConversation(c *gin.Context) {
 		return
 	}
 
-	convIDStr := c.Param("id") // Get ID from URL parameter
+	convIDStr := c.Param("id")
 
 	id, err := strconv.Atoi(convIDStr)
 	if err != nil {
@@ -124,21 +128,18 @@ func DeleteConversation(c *gin.Context) {
 		return
 	}
 
-	// Start a transaction to ensure atomicity
 	tx := db.Begin()
 	if tx.Error != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to start transaction"})
 		return
 	}
 
-	// Delete associated messages first
 	if err := tx.Where("conversation_id = ? AND conversation_id IN (SELECT id FROM conversations WHERE user_id = ?)", id, userIDUint).Delete(&models.Message{}).Error; err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete associated messages"})
 		return
 	}
 
-	// Then delete the conversation itself
 	if err := tx.Where("id = ? AND user_id = ?", id, userIDUint).Delete(&models.Conversation{}).Error; err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete conversation"})
@@ -152,6 +153,194 @@ func DeleteConversation(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Conversation deleted successfully"})
+}
+
+func Chat(c *gin.Context) {
+	db := util.GetDB(c)
+	userID, ok := c.Get("uid")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
+		return
+	}
+
+	userIDUint, err := convertUserID(userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid user ID format"})
+		return
+	}
+
+	var rateLimit models.RateLimit
+	now := time.Now()
+	if err := db.Where("user_id = ?", userIDUint).First(&rateLimit).Error; err != nil {
+		rateLimit = models.RateLimit{UserID: userIDUint, Count: 0, ResetDate: now.Add(24 * time.Hour)}
+		db.Create(&rateLimit)
+	}
+
+	if now.After(rateLimit.ResetDate) {
+		rateLimit.Count = 0
+		rateLimit.ResetDate = now.Add(24 * time.Hour)
+		db.Save(&rateLimit)
+	}
+
+	if rateLimit.Count >= 50 {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "Rate limit exceeded"})
+		return
+	}
+
+	var req struct {
+		Messages       []map[string]string `json:"messages"`
+		ConversationID uint                `json:"conversationId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
+		return
+	}
+
+	if len(req.Messages) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Messages required"})
+		return
+	}
+
+	lastUserMsg := req.Messages[len(req.Messages)-1]["content"]
+
+	var conv models.Conversation
+	if req.ConversationID == 0 {
+		conv = models.Conversation{
+			UserID: userIDUint,
+			Title:  lastUserMsg,
+		}
+		if len(conv.Title) > 100 {
+			conv.Title = conv.Title[:97] + "..."
+		}
+		db.Create(&conv)
+	} else {
+		if err := db.Where("id = ? AND user_id = ?", req.ConversationID, userIDUint).First(&conv).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Conversation not found"})
+			return
+		}
+	}
+
+	userMsg := models.Message{
+		ConversationID: conv.ID,
+		Role:           "user",
+		Content:        lastUserMsg,
+	}
+	db.Create(&userMsg)
+
+	agentURL := "http://localhost:3003/api/agents/tokio-agent/stream"
+
+	agentReqBody := map[string]any{
+		"messages": req.Messages,
+		"user":     userID,
+		"session":  conv.ID,
+	}
+
+	jsonData, _ := json.Marshal(agentReqBody)
+
+	proxyReq, err := http.NewRequest("POST", agentURL, bytes.NewBuffer(jsonData))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create proxy request"})
+		return
+	}
+	proxyReq.Header.Set("Content-Type", "application/json")
+
+	client := &http.Client{}
+	resp, err := client.Do(proxyReq)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to contact agent"})
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		fmt.Printf("Agent error body: %s\n", string(body))
+		c.JSON(resp.StatusCode, gin.H{"error": "Agent returned error", "details": string(body)})
+		return
+	}
+
+	c.Header("Content-Type", "text/event-stream")
+	c.Header("Cache-Control", "no-cache")
+	c.Header("Connection", "keep-alive")
+	c.Header("X-Accel-Buffering", "no")
+
+	flusher, ok := c.Writer.(http.Flusher)
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Streaming not supported"})
+		return
+	}
+
+	fullContent := ""
+	var products []any
+	reader := bufio.NewReader(resp.Body)
+
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			if err == io.EOF {
+				break
+			}
+			break
+		}
+
+		fmt.Fprint(c.Writer, line)
+		flusher.Flush()
+
+		if len(line) > 6 && line[:6] == "data: " {
+			data := line[6:]
+			if data != "[DONE]\n" && data != "[DONE]\r\n" {
+				var event struct {
+					Type    string `json:"type"`
+					Payload any    `json:"payload"`
+				}
+				if err := json.Unmarshal([]byte(data), &event); err == nil {
+					if event.Type == "text-delta" {
+						if payload, ok := event.Payload.(map[string]any); ok {
+							if text, ok := payload["text"].(string); ok {
+								fullContent += text
+							}
+						}
+					} else if event.Type == "tool-result" {
+						if payload, ok := event.Payload.(map[string]any); ok {
+							if result, ok := payload["result"].([]any); ok {
+								products = append(products, result...)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if fullContent != "" || len(products) > 0 {
+		var productsJSON models.JSONB
+		if len(products) > 0 {
+			pj, _ := json.Marshal(products)
+			productsJSON = models.JSONB(pj)
+		}
+
+		agentMsg := models.Message{
+			ConversationID: conv.ID,
+			Role:           "assistant",
+			Content:        fullContent,
+			Products:       productsJSON,
+		}
+		db.Create(&agentMsg)
+
+		if req.ConversationID == 0 {
+			terminalData := map[string]any{
+				"type": "finish",
+				"payload": map[string]any{
+					"conversationId": conv.ID,
+				},
+			}
+			terminalJSON, _ := json.Marshal(terminalData)
+			fmt.Fprintf(c.Writer, "data: %s\n\n", string(terminalJSON))
+			flusher.Flush()
+		}
+
+		db.Model(&rateLimit).Update("count", rateLimit.Count+1)
+	}
 }
 
 func convertUserID(userID any) (uint, error) {

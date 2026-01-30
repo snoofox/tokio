@@ -18,6 +18,24 @@ export default function AppLayout() {
           },
           headerTintColor: theme.colors.foreground,
           headerShadowVisible: false,
+          headerTitleStyle: {
+            fontWeight: "800",
+          },
+        }}
+      />
+      <Stack.Screen
+        name="personal-info"
+        options={{
+          headerShown: true,
+          headerTitle: "Personal Info",
+          headerStyle: {
+            backgroundColor: theme.colors.card,
+          },
+          headerTintColor: theme.colors.foreground,
+          headerShadowVisible: false,
+          headerTitleStyle: {
+            fontWeight: "800",
+          },
         }}
       />
     </Stack>

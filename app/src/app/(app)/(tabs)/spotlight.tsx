@@ -1,11 +1,10 @@
-import React, { useState, useRef, useCallback, useEffect, memo } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
   TextInput,
   StyleSheet,
   Animated,
-  Easing,
   Alert,
   Image,
   TouchableOpacity,
@@ -19,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Theme } from "@/theme";
-import { IMAGE_CDN } from "@/utils/cfg";
+import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
 import useSWR from "swr";
 import http from "@/utils/http";
 import { useAuth } from "@/ctx/auth";
@@ -28,8 +27,16 @@ import { SharedProduct, Product, Message } from "@/types/chat";
 import { MessageBubble } from "@/components/spotlight/MessageBubble";
 import { TypingDots } from "@/components/spotlight/TypingDots";
 
+interface ApiMessage {
+  ID: number;
+  Role: "user" | "assistant" | "system";
+  Content: string;
+  Images?: string | string[] | null;
+  Products?: string | Product[] | null;
+}
+
 export default function Spotlight() {
-  const { user } = useAuth();
+  const { user, accessToken } = useAuth();
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
@@ -50,9 +57,12 @@ export default function Spotlight() {
   const productAnimation = useRef(new Animated.Value(0)).current;
   const abortController = useRef<AbortController | null>(null);
 
-  const { data: historyData, error: historyError } = useSWR(
+  const { data: historyData, error: historyError } = useSWR<{
+    messages: ApiMessage[];
+    title?: string;
+  }>(
     conversationId ? `/api/chat/history?id=${conversationId}` : null,
-    (url) => http.get(url).then((res) => res.data),
+    (url: string) => http.get(url).then((res) => res.data),
   );
 
   useEffect(() => {
@@ -76,13 +86,27 @@ export default function Spotlight() {
   useEffect(() => {
     if (historyData) {
       const msgs = historyData.messages || [];
-      const mapped: Message[] = msgs.map((m: any) => ({
-        id: m.ID.toString(),
-        role: m.Role,
-        content: m.Content,
-        images: m.Images ? JSON.parse(m.Images) : [],
-        products: m.Products ? JSON.parse(m.Products) : [],
-      }));
+      const mapped: Message[] = msgs.map((m: ApiMessage) => {
+        const parseJson = <T,>(val: string | T[] | null | undefined): T[] => {
+          if (!val) return [];
+          if (typeof val === "string") {
+            try {
+              return JSON.parse(val);
+            } catch (e) {
+              return [];
+            }
+          }
+          return val as T[];
+        };
+
+        return {
+          id: m.ID.toString(),
+          role: m.Role,
+          content: m.Content,
+          images: parseJson<string>(m.Images),
+          products: parseJson<Product>(m.Products),
+        };
+      });
       setMessages(mapped);
     }
   }, [historyData]);
@@ -92,7 +116,7 @@ export default function Spotlight() {
   }, [conversationId, params.conversationId]);
 
   useEffect(() => {
-    if (params.conversationId && user?.uid) {
+    if (params.conversationId && user?.ID) {
       const id = parseInt(params.conversationId as string, 10);
       if (!isNaN(id)) {
         setConversationId(id);
@@ -132,7 +156,7 @@ export default function Spotlight() {
         },
       ]);
     }
-  }, [params.sharedProduct, params.conversationId, user?.uid]);
+  }, [params.sharedProduct, params.conversationId, user?.ID]);
 
   const scrollToBottom = useCallback(() => {
     setTimeout(() => {
@@ -176,23 +200,21 @@ export default function Spotlight() {
     ]);
 
     try {
-      const res = await fetch(
-        "http://192.168.1.28:3003/api/agents/tokio-agent/stream",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            messages: [...messages, userMsg].map((m) => ({
-              role: m.role,
-              content: m.content,
-            })),
-            conversationId,
-            userId: user?.uid,
-            productData: sharedProduct,
-          }),
-          signal: abortController.current.signal,
+      const res = await fetch(`${BASE_URL}/api/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
         },
-      );
+        body: JSON.stringify({
+          messages: [...messages, userMsg].map((m) => ({
+            role: m.role,
+            content: m.content,
+          })),
+          conversationId,
+        }),
+        signal: abortController.current.signal,
+      });
 
       if (!res.ok || !res.body) throw new Error("Stream failed");
 
@@ -215,6 +237,7 @@ export default function Spotlight() {
           try {
             const data = JSON.parse(line.slice(6));
 
+            // Handle text-delta events from your backend
             if (data.type === "text-delta" && data.payload?.text) {
               txt += data.payload.text;
               setMessages((prev) =>
@@ -224,6 +247,7 @@ export default function Spotlight() {
               );
             }
 
+            // Handle tool results with products
             if (data.type === "tool-result" && data.payload?.result) {
               const res = data.payload.result;
               if (Array.isArray(res)) {
@@ -238,12 +262,11 @@ export default function Spotlight() {
               }
             }
 
+            // Handle conversation ID from finish event
             if (data.type === "finish" && data.payload?.conversationId) {
               setConversationId(data.payload.conversationId);
             }
-          } catch (e) {
-            // skip invalid JSON
-          }
+          } catch (e) {}
         }
       }
     } catch (err: any) {
@@ -256,7 +279,7 @@ export default function Spotlight() {
       setIsTyping(false);
       abortController.current = null;
     }
-  }, [input, pendingImage, messages, conversationId, sharedProduct, user?.uid]);
+  }, [input, pendingImage, messages, conversationId, sharedProduct, user?.ID]);
 
   const handleStop = useCallback(() => {
     if (abortController.current) {

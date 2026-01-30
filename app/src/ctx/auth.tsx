@@ -52,6 +52,8 @@ interface AuthContextType {
   login: (p: LoginParams) => Promise<AuthResult>;
   register: (p: RegisterParams) => Promise<AuthResult>;
   handleLogout: () => void;
+  refreshUser: () => Promise<void>;
+  updateProfile: (data: { Name?: string; Age?: number; Gender?: string }) => Promise<AuthResult>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -62,32 +64,87 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [accessToken, setAccessToken] = useState<string | null>(null);
 
-  const save = useCallback(async (tok: TokenPair) => {
-    await AsyncStorage.setItem("token", JSON.stringify(tok));
-    const decoded = jwtDecode<User>(tok.access);
-    setUser(decoded);
-    setAccessToken(tok.access);
+  const save = useCallback(async (data: { access: string; refresh: string; user?: User }) => {
+    const { access, refresh, user: userData } = data;
+    await AsyncStorage.setItem("token", JSON.stringify({ access, refresh }));
+    
+    let finalUser = userData;
+    if (!finalUser) {
+        // Fallback to decode if user not provided, but we expect it now
+        const decoded = jwtDecode<any>(access);
+        finalUser = { ID: decoded.uid } as User;
+    }
+    
+    await AsyncStorage.setItem("user", JSON.stringify(finalUser));
+    setUser(finalUser);
+    setAccessToken(access);
   }, []);
 
   const handleLogout = useCallback(async () => {
     setUser(null);
     setAccessToken(null);
     await AsyncStorage.removeItem("token");
+    await AsyncStorage.removeItem("user");
     router.replace("/login");
   }, []);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const response = await http.get("/auth/me");
+      const userData = response.data as User;
+      await AsyncStorage.setItem("user", JSON.stringify(userData));
+      setUser(userData);
+    } catch (error) {
+      console.error("Failed to refresh user", error);
+    }
+  }, []);
+
+  const updateProfile = async (data: { Name?: string; Age?: number; Gender?: string }): Promise<AuthResult> => {
+    try {
+      // API expects lowercase keys
+      const payload = {
+        name: data.Name,
+        age: data.Age,
+        gender: data.Gender,
+      };
+      const response = await http.put("/auth/me", payload);
+      const userData = response.data as User;
+      await AsyncStorage.setItem("user", JSON.stringify(userData));
+      setUser(userData);
+      return { ok: true };
+    } catch (error) {
+      const err = error as {
+        response?: { data?: { error?: string } };
+        message?: string;
+      };
+      const message =
+        err.response?.data?.error || err.message || "Update failed";
+      return { ok: false, error: message };
+    }
+  };
 
   useEffect(() => {
     const getUser = async () => {
       try {
-        const stored = await AsyncStorage.getItem("token");
-        if (!stored) {
+        const storedToken = await AsyncStorage.getItem("token");
+        const storedUser = await AsyncStorage.getItem("user");
+        
+        if (!storedToken) {
           setUser(null);
           return;
         }
-        const parsed: TokenPair = JSON.parse(stored);
-        const decoded = jwtDecode<User>(parsed.access);
-        setUser(decoded);
-        setAccessToken(parsed.access);
+        
+        const parsedToken: TokenPair = JSON.parse(storedToken);
+        setAccessToken(parsedToken.access);
+        
+        if (storedUser) {
+          setUser(JSON.parse(storedUser));
+        } else {
+           // If no stored user, try to fetch it
+           const decoded = jwtDecode<any>(parsedToken.access);
+           setUser({ ID: decoded.uid } as User);
+           // We'll let the app trigger a refresh if needed
+        }
       } catch {
         setUser(null);
         setAccessToken(null);
@@ -164,7 +221,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
 
   return (
     <AuthContext.Provider
-      value={{ user, accessToken, login, register, handleLogout }}
+      value={{ user, accessToken, login, register, handleLogout, refreshUser, updateProfile }}
     >
       {children}
     </AuthContext.Provider>

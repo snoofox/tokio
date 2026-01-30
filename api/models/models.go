@@ -10,7 +10,7 @@ type User struct {
 	gorm.Model
 	Name     string `gorm:"not null"`
 	Email    string `gorm:"uniqueIndex;not null"`
-	Password string `gorm:"not null"`
+	Password string `gorm:"not null" json:"-"`
 	Pics     JSONB  `gorm:"type:text"`
 	Age      uint8
 	Gender   string
@@ -89,6 +89,7 @@ type Message struct {
 	Role           string       `gorm:"not null"`
 	Content        string       `gorm:"type:text;not null"`
 	Images         JSONB        `gorm:"type:text"`
+	Products       JSONB        `gorm:"type:text"`
 }
 
 type RateLimit struct {

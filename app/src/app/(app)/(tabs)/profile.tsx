@@ -1,5 +1,5 @@
 import React from "react";
-import { ScrollView, Switch, TouchableOpacity } from "react-native";
+import { ScrollView, Switch, TouchableOpacity, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -10,6 +10,9 @@ import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
+import { IMAGE_CDN } from "@/utils/cfg";
+
+import { router } from "expo-router";
 
 type MenuItemProps = {
   icon: keyof typeof MaterialIcons.glyphMap;
@@ -95,9 +98,45 @@ const StatItem = ({ label, value }: { label: string; value: string }) => (
 );
 
 export default function ProfileScreen() {
-  const { handleLogout } = useAuth();
+  const { user, handleLogout, refreshUser } = useAuth();
   const theme = useTheme<Theme>();
   const { theme: currentTheme, toggle: toggleTheme } = useCustomTheme();
+
+  React.useEffect(() => {
+    refreshUser();
+  }, []);
+
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
+  const getProfilePic = () => {
+    if (!user?.Pics) return null;
+    try {
+      const pics = Array.isArray(user.Pics) ? user.Pics : JSON.parse(user.Pics as string);
+      if (pics && pics.length > 0) {
+        return pics[0];
+      }
+    } catch (e) {
+      console.log("Error parsing pics", e);
+    }
+    return null;
+  };
+
+  if (!user) {
+    return (
+      <Box flex={1} backgroundColor="background" justifyContent="center" alignItems="center">
+        <Text>Loading profile...</Text>
+      </Box>
+    );
+  }
+
+  const profilePic = getProfilePic();
 
   return (
     <Box flex={1} backgroundColor="background">
@@ -122,6 +161,7 @@ export default function ProfileScreen() {
               alignItems="center"
               justifyContent="center"
               marginBottom="m"
+              overflow="hidden"
               style={{
                 shadowColor: "#000",
                 shadowOffset: { width: 3, height: 3 },
@@ -130,18 +170,26 @@ export default function ProfileScreen() {
                 elevation: 3,
               }}
             >
-              <Text
-                variant="header"
-                fontSize={32}
-                color="foreground"
-                fontWeight="900"
-              >
-                JD
-              </Text>
+              {profilePic ? (
+                 <Image
+                   source={{ uri: `${IMAGE_CDN}${profilePic}` }}
+                   style={{ width: "100%", height: "100%" }}
+                   resizeMode="cover"
+                 />
+              ) : (
+                <Text
+                    variant="header"
+                    fontSize={32}
+                    color="foreground"
+                    fontWeight="900"
+                >
+                    {getInitials(user.Name || "User")}
+                </Text>
+              )}
             </Box>
 
             <Text variant="header" fontSize={28} fontWeight="900">
-              Jane Doe
+              {user.Name || "Anonymous"}
             </Text>
             <Text
               variant="body"
@@ -150,7 +198,7 @@ export default function ProfileScreen() {
               marginBottom="l"
               fontWeight="500"
             >
-              jane.doe@tokio.design
+              {user.Email}
             </Text>
 
             <Box flexDirection="row" alignItems="center">
@@ -242,7 +290,11 @@ export default function ProfileScreen() {
               backgroundColor="card"
               variant="flat"
             >
-              <MenuItem icon="person" label="Personal Information" />
+              <MenuItem
+                icon="person"
+                label="Personal Information"
+                onPress={() => router.push("/personal-info")}
+              />
               <Separator />
               <MenuItem icon="credit-card" label="Payment Methods" />
               <Separator />

@@ -59,6 +59,8 @@ func main() {
 		auth.POST("/register", routes.Register)
 		auth.POST("/refresh", routes.Refresh)
 		auth.POST("/upload", routes.Upload)
+		auth.GET("/me", middleware.AuthMiddleware, routes.Me)
+		auth.PUT("/me", middleware.AuthMiddleware, routes.UpdateMe)
 	}
 
 	protected := r.Group("/")
@@ -84,6 +86,7 @@ func main() {
 		protected.DELETE("/api/conversations/:id", routes.DeleteConversation)
 		protected.GET("/api/chat/history", routes.GetChatHistory)
 		protected.DELETE("/api/chat/history", routes.ClearChatHistory)
+		protected.POST("/api/chat", routes.Chat)
 
 		protected.GET("/wardrobe", routes.GetWardrobeItems)
 		protected.POST("/wardrobe", routes.AddWardrobeItem)

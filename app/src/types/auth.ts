@@ -1,11 +1,11 @@
 export interface User {
-  uid: number;
-  name: string;
-  email: string;
-  pic: string;
-  age: number;
-  gender: string;
-  pref: Record<string, unknown>;
+  ID: number;
+  Name: string;
+  Email: string;
+  Pics: string[] | string;
+  Age: number;
+  Gender: string;
+  Pref: any;
 }
 
 export interface JwtPayload {

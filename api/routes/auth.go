@@ -29,13 +29,19 @@ func Login(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(in.Password)); err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
+		return
+	}
+
 	access, refresh, err := util.GetJwt(strconv.FormatInt(int64(user.ID), 10))
 	if err != nil {
 		slog.Error("Token generation failed", "error", err)
 		c.JSON(500, gin.H{"error": "token failed"})
 		return
 	}
-	c.JSON(200, gin.H{"access": access, "refresh": refresh})
+	c.JSON(200, gin.H{"access": access, "refresh": refresh, "user": user})
 }
 
 func Register(c *gin.Context) {
@@ -118,7 +124,7 @@ func Register(c *gin.Context) {
 		c.JSON(500, gin.H{"error": "token failed"})
 		return
 	}
-	c.JSON(201, gin.H{"access": access, "refresh": refresh})
+	c.JSON(201, gin.H{"access": access, "refresh": refresh, "user": user})
 }
 
 func Refresh(c *gin.Context) {
@@ -141,4 +147,64 @@ func Refresh(c *gin.Context) {
 		return
 	}
 	c.JSON(200, gin.H{"access": access})
+}
+
+func Me(c *gin.Context) {
+	db := util.GetDB(c)
+	uid, ok := c.Get("uid")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	var user models.User
+	if err := db.First(&user, uid).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		return
+	}
+
+	c.JSON(200, user)
+}
+
+func UpdateMe(c *gin.Context) {
+	db := util.GetDB(c)
+	uid, ok := c.Get("uid")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	var user models.User
+	if err := db.First(&user, uid).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		return
+	}
+
+	var in struct {
+		Name   string `json:"name"`
+		Age    uint8  `json:"age"`
+		Gender string `json:"gender"`
+	}
+
+	if err := c.ShouldBindJSON(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
+		return
+	}
+
+	if in.Name != "" {
+		user.Name = in.Name
+	}
+	if in.Age != 0 {
+		user.Age = in.Age
+	}
+	if in.Gender != "" {
+		user.Gender = in.Gender
+	}
+
+	if err := db.Save(&user).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update profile"})
+		return
+	}
+
+	c.JSON(200, user)
 }

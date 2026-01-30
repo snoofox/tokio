@@ -9,11 +9,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 )
+
+var agentURL = os.Getenv("AGENT_URL")
 
 func GetConversations(c *gin.Context) {
 	db := util.GetDB(c)
@@ -227,8 +230,6 @@ func Chat(c *gin.Context) {
 	}
 	db.Create(&userMsg)
 
-	agentURL := "http://localhost:3003/api/agents/tokio-agent/stream"
-
 	agentReqBody := map[string]any{
 		"messages": req.Messages,
 		"user":     userID,
@@ -247,6 +248,7 @@ func Chat(c *gin.Context) {
 	client := &http.Client{}
 	resp, err := client.Do(proxyReq)
 	if err != nil {
+		fmt.Printf("Failed to contact agent: %v\n", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to contact agent"})
 		return
 	}

@@ -1,60 +1,18 @@
 package tests
 
 import (
-	"api/models"
 	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/assert"
-	"golang.org/x/crypto/bcrypt"
-	"gorm.io/driver/sqlite"
-	"gorm.io/gorm"
 )
-
-func TestMain(m *testing.M) {
-	gin.SetMode(gin.TestMode)
-	os.Setenv("JWT_SECRET", "test-secret-key-for-testing")
-
-	var err error
-	testDB, err = gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
-	if err != nil {
-		panic("failed to connect test database")
-	}
-	testDB.AutoMigrate(&models.User{})
-
-	router = setupRouter()
-	protectedRouter = setupProtectedRouter()
-	code := m.Run()
-	os.Exit(code)
-}
-
-func clearUsers() {
-	testDB.Exec("DELETE FROM users")
-}
-
-func createTestUser(email, password string) *models.User {
-	hash, _ := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	user := &models.User{
-		Name:     "Test User",
-		Email:    email,
-		Password: string(hash),
-		Age:      25,
-		Gender:   "male",
-		Pics:     models.JSONB(`["pic1.jpg"]`),
-		Pref:     models.JSONB(`{}`),
-	}
-	testDB.Create(user)
-	return user
-}
 
 func TestLogin_Success(t *testing.T) {
 	clearUsers()

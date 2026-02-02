@@ -3,50 +3,120 @@ import { turso } from "../../db/turso";
 import { qd } from "../../db/qdrant";
 import { z } from "zod";
 
+export const visualSearchTool = createTool({
+  id: "visualSearch",
+  description: "Find visually similar products using product ID or image data.",
+  inputSchema: z.object({
+    productId: z.number().describe("Product ID to find similar items for"),
+    limit: z.number().optional().default(5).describe("Number of similar products to return"),
+  }),
+  outputSchema: z.array(z.object({
+    id: z.number(),
+    title: z.string(),
+    brand: z.string(),
+    price: z.number(),
+    currency: z.string(),
+    category: z.string().optional(),
+    color: z.string().optional(),
+    fabric: z.string().optional(),
+    fit: z.string().optional(),
+    gender: z.string().optional(),
+    images: z.any().optional(),
+    similarity: z.number().describe("Similarity score (0-1, higher is more similar)"),
+  })),
+  execute: async ({ productId, limit = 5 }) => {
+    try {
+      let searchVector: number[];
+
+      const vectorResult = await qd.retrieve("products", {
+        ids: [productId],
+        with_vector: true,
+      });
+
+      if (!vectorResult.length || !vectorResult[0].vector) {
+        console.log(`No vector found for product ID: ${productId}`);
+        return [];
+      }
+
+      const vectorData = vectorResult[0].vector as any;
+      if (vectorData.img) {
+        searchVector = vectorData.img;
+      } else if (Array.isArray(vectorData)) {
+        searchVector = vectorData;
+      } else {
+        console.log(`Invalid vector format for product ID: ${productId}`);
+        return [];
+      }
+
+      const searchResults = await qd.search("products", {
+        vector: { name: "img", vector: searchVector },
+        limit: limit + 1,
+      });
+
+      if (!searchResults.length) return [];
+
+      const filteredResults = searchResults.filter(result =>
+        parseInt(result.id as string) !== productId
+      ).slice(0, limit);
+
+      const productIds = filteredResults.map(r => parseInt(r.id as string));
+      if (!productIds.length) return [];
+
+      const placeholders = productIds.map(() => "?").join(",");
+      const res = await turso.execute(
+        `SELECT * FROM products WHERE id IN (${placeholders}) AND available = true`,
+        productIds
+      );
+
+      const productsWithSimilarity = res.rows.map(row => {
+        const searchResult = filteredResults.find(r => parseInt(r.id as string) === row.id);
+        return {
+          id: row.id as number,
+          title: row.title as string,
+          brand: row.brand as string,
+          price: row.price as number,
+          currency: row.currency as string,
+          category: row.category as string || undefined,
+          color: row.color as string || undefined,
+          fabric: row.fabric as string || undefined,
+          fit: row.fit as string || undefined,
+          gender: row.gender as string || undefined,
+          images: row.images ? JSON.parse(row.images as string) : undefined,
+          similarity: searchResult?.score || 0,
+        };
+      });
+
+      return productsWithSimilarity.sort((a, b) => b.similarity - a.similarity);
+    } catch (err) {
+      console.error("Visual search failed:", err);
+      return [];
+    }
+  },
+});
+
 export const searchTool = createTool({
   id: "search",
-  description:
-    "Search products using keywords and optional filters like gender and price range.",
+  description: "Search products using keywords and optional filters like gender and price range.",
   inputSchema: z.object({
     keyword: z.string().describe("Semantic search term for finding products"),
-    gender: z
-      .enum(["male", "female", "unisex"])
-      .optional()
-      .describe("Product gender category. Valid values: male, female, unisex"),
+    gender: z.enum(["men", "women", "kids", "unisex"]).optional().describe("Product gender category"),
     minPrice: z.number().int().optional(),
     maxPrice: z.number().int().optional(),
   }),
-  outputSchema: z.array(
-    z.object({
-      id: z.number().describe("Unique product identifier"),
-      url: z.string().describe("Product page URL"),
-      title: z.string().describe("Product title/name"),
-      brand: z.string().describe("Brand or manufacturer name"),
-      price: z.number().describe("Product price in smallest currency unit"),
-      currency: z.string().describe("ISO currency code (e.g., INR)"),
-      color: z
-        .string()
-        .optional()
-        .describe("Primary product color if available"),
-      fabric: z
-        .string()
-        .optional()
-        .describe("Material/fabric type if available"),
-      fit: z
-        .string()
-        .optional()
-        .describe("Fit style (e.g., slim, regular, loose) if available"),
-      gender: z
-        .string()
-        .optional()
-        .describe("Target gender: male, female, or unisex"),
-      category: z
-        .string()
-        .optional()
-        .describe("Product category (e.g., shirt, pants, shoes)"),
-      images: z.any().optional().describe("Product images data"),
-    }),
-  ),
+  outputSchema: z.array(z.object({
+    id: z.number(),
+    url: z.string(),
+    title: z.string(),
+    brand: z.string(),
+    price: z.number(),
+    currency: z.string(),
+    color: z.string().optional(),
+    fabric: z.string().optional(),
+    fit: z.string().optional(),
+    gender: z.string().optional(),
+    category: z.string().optional(),
+    images: z.any().optional(),
+  })),
   execute: async ({ keyword, gender, minPrice, maxPrice }) => {
     try {
       const embedRes = await fetch("http://localhost:8000/embed", {
@@ -57,14 +127,17 @@ export const searchTool = createTool({
       if (!embedRes.ok) return [];
       const embedData = (await embedRes.json()) as { text: number[] | null };
       if (!embedData.text) return [];
+
       const searchResult = await qd.search("products", {
         vector: { name: "txt", vector: embedData.text },
         limit: 100,
       });
       if (!searchResult.length) return [];
+
       const ids = searchResult.map((r) => r.id);
       let query = `SELECT * FROM products WHERE id IN (${ids.map(() => "?").join(",")})`;
       const args: any[] = [...ids];
+
       if (gender) {
         query += ` AND gender = ?`;
         args.push(gender);
@@ -78,7 +151,8 @@ export const searchTool = createTool({
         args.push(maxPrice);
       }
       query += ` LIMIT 5`;
-      const res = await turso.execute({ sql: query, args });
+
+      const res = await turso.execute(query, args);
       return res.rows.map((r) => ({
         id: r.id as number,
         url: r.url as string,

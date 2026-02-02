@@ -212,6 +212,7 @@ export default function Spotlight() {
             content: m.content,
           })),
           conversationId,
+          sharedProduct,
         }),
         signal: abortController.current.signal,
       });
@@ -266,7 +267,9 @@ export default function Spotlight() {
             if (data.type === "finish" && data.payload?.conversationId) {
               setConversationId(data.payload.conversationId);
             }
-          } catch (e) {}
+          } catch (e) {
+            continue;
+          }
         }
       }
     } catch (err: any) {

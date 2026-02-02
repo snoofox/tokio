@@ -201,6 +201,7 @@ func Chat(c *gin.Context) {
 	var req struct {
 		Messages       []map[string]string `json:"messages"`
 		ConversationID uint                `json:"conversationId"`
+		SharedProduct  any                 `json:"sharedProduct,omitempty"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
@@ -238,10 +239,31 @@ func Chat(c *gin.Context) {
 	}
 	db.Create(&userMsg)
 
+	var user models.User
+	db.First(&user, userIDUint)
+
+	requestContext := map[string]any{}
+	if user.ID != 0 {
+		requestContext["userId"] = userIDUint
+		requestContext["userName"] = user.Name
+		if user.Age > 0 {
+			requestContext["userAge"] = user.Age
+		}
+		if user.Gender != "" {
+			requestContext["userGender"] = user.Gender
+		}
+		if user.Pref != nil {
+			requestContext["userPreferences"] = string(user.Pref)
+		}
+	}
+
+	if req.SharedProduct != nil {
+		requestContext["sharedProduct"] = req.SharedProduct
+	}
+
 	agentReqBody := map[string]any{
-		"messages": req.Messages,
-		"user":     userID,
-		"session":  conv.ID,
+		"messages":       req.Messages,
+		"requestContext": requestContext,
 	}
 
 	jsonData, _ := json.Marshal(agentReqBody)

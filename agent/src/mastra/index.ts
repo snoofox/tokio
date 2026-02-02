@@ -8,6 +8,7 @@ import {
   SensitiveDataFilter,
 } from "@mastra/observability";
 import { tokioAgent } from "./agents/tokio-agent";
+
 export const mastra = new Mastra({
   agents: { tokioAgent },
   storage: new LibSQLStore({

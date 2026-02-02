@@ -19,7 +19,17 @@ export const ProductCarousel = memo(
           contentContainerStyle={{ gap: 12 }}
         >
           {products.map((p) => {
-            const img = p.images ? JSON.parse(p.images)[0] : null;
+            let img = null;
+            try {
+              if (p.images) {
+                const parsed = typeof p.images === 'string' ? JSON.parse(p.images) : p.images;
+                img = Array.isArray(parsed) ? parsed[0] : parsed;
+              }
+            } catch (e) {
+              // If parsing fails, try to use images directly if it's already a string
+              img = typeof p.images === 'string' ? p.images : null;
+            }
+
             return (
               <Pressable key={p.id}>
                 <Box

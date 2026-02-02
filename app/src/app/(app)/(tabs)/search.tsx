@@ -394,15 +394,15 @@ export default function Search() {
             justifyContent="center"
             overflow="hidden"
           >
-             {item.Image ? (
-                <Image
-                  source={{ uri: item.Image }}
-                  style={{ width: "100%", height: "100%" }}
-                  resizeMode="cover"
-                />
-              ) : (
-                <MaterialIcons name="image" size={40} color={theme.colors.mutedForeground} />
-              )}
+            {item.Image ? (
+              <Image
+                source={{ uri: item.Image }}
+                style={{ width: "100%", height: "100%" }}
+                resizeMode="cover"
+              />
+            ) : (
+              <MaterialIcons name="image" size={40} color={theme.colors.mutedForeground} />
+            )}
           </Box>
           {/* Subtle Price Tag */}
           <Box
@@ -438,19 +438,15 @@ export default function Search() {
 
   const renderEmptyState = () => (
     <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl" paddingTop="xl">
-      <Box
-        width={100}
-        height={100}
-        borderRadius="l"
-        backgroundColor="card"
-        alignItems="center"
-        justifyContent="center"
-        marginBottom="l"
-      >
-        <MaterialIcons
-          name={hasSearched ? "search" : "auto-awesome"}
-          size={40}
-          color={theme.colors.primary}
+      <Box alignItems="center" marginBottom="xl">
+        <Image
+          source={hasSearched ? require("@/assets/svg/undraw_void_wez2.svg") : require("@/assets/svg/undraw_browsing_z5g5.svg")}
+          style={{
+            width: 200,
+            height: 150,
+            marginBottom: 24,
+          }}
+          resizeMode="contain"
         />
       </Box>
 

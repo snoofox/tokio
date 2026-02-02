@@ -243,10 +243,14 @@ export default function Wardrobe() {
               justifyContent="center"
               paddingTop="xxl"
             >
-              <MaterialIcons
-                name="checkroom"
-                size={64}
-                color={theme.colors.muted}
+              <Image
+                source={require("@/assets/svg/undraw_empty_4zx0.svg")}
+                style={{
+                  width: 200,
+                  height: 150,
+                  marginBottom: 24,
+                }}
+                resizeMode="contain"
               />
               <Text variant="subheader" marginTop="m" textAlign="center">
                 Your wardrobe is empty

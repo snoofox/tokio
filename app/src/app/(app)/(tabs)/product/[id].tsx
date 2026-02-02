@@ -560,8 +560,22 @@ export default function ProductDetails() {
 
   if (error) {
     return (
-      <Box flex={1} justifyContent="center" alignItems="center" backgroundColor="background">
-        <Text variant="body" color="destructive">Product not found or error occurred.</Text>
+      <Box flex={1} justifyContent="center" alignItems="center" backgroundColor="background" paddingHorizontal="xl">
+        <Image
+          source={require("@/assets/svg/undraw_not-found_6bgl.svg")}
+          style={{
+            width: 200,
+            height: 150,
+            marginBottom: 24,
+          }}
+          resizeMode="contain"
+        />
+        <Text variant="header" textAlign="center" marginBottom="s">
+          Product Not Found
+        </Text>
+        <Text variant="body" color="mutedForeground" textAlign="center">
+          This product might have been removed or the link is incorrect.
+        </Text>
       </Box>
     );
   }

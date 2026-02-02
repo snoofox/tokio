@@ -397,7 +397,7 @@ const CommentInputArea = memo(
               <MaterialIcons
                 name="arrow-upward"
                 size={24}
-                color={theme.colors.primaryForeground}
+                color={txt.trim() ? "white" : theme.colors.foreground}
               />
             </Box>
           </TouchableOpacity>

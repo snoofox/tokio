@@ -108,7 +108,6 @@ export default function Spotlight() {
           return val as T[];
         };
 
-        // Parse shared product if it exists
         let sharedProduct: SharedProduct | undefined;
         if (m.SharedProduct) {
           sharedProduct = {
@@ -158,26 +157,14 @@ export default function Spotlight() {
           tension: 100,
           friction: 8,
         }).start();
-
-        setMessages([
-          {
-            id: "init-1",
-            role: "assistant",
-            content: `Hi! I see you've shared "${product.title}". How can I help you style this?`,
-          },
-        ]);
       } catch (err) {
         console.error("Failed to parse shared product:", err);
       }
-    } else if (messages.length === 0 && !params.conversationId) {
-      setMessages([
-        {
-          id: "init-0",
-          role: "assistant",
-          content:
-            "Hi! I'm Tokio, your AI stylist. I'm here to help you discover amazing fashion finds. What style are you going for today?",
-        },
-      ]);
+    } else if (!params.conversationId && !params.sharedProduct) {
+      // Clear everything for new chat
+      setConversationId(null);
+      setSharedProduct(null);
+      setMessages([]);
     }
   }, [params.sharedProduct, params.conversationId, user?.ID]);
 
@@ -207,7 +194,6 @@ export default function Spotlight() {
     setPendingImage(null);
     setIsTyping(true);
 
-    // Clear shared product from UI after sending message
     if (sharedProduct) {
       setSharedProduct(null);
       Animated.timing(productAnimation, {
@@ -272,7 +258,6 @@ export default function Spotlight() {
           try {
             const data = JSON.parse(line.slice(6));
 
-            // Handle text-delta events from your backend
             if (data.type === "text-delta" && data.payload?.text) {
               txt += data.payload.text;
               setMessages((prev) =>
@@ -282,7 +267,6 @@ export default function Spotlight() {
               );
             }
 
-            // Handle tool results with products
             if (data.type === "tool-result" && data.payload?.result) {
               const res = data.payload.result;
               if (Array.isArray(res)) {
@@ -297,9 +281,9 @@ export default function Spotlight() {
               }
             }
 
-            // Handle conversation ID from finish event
             if (data.type === "finish" && data.payload?.conversationId) {
               setConversationId(data.payload.conversationId);
+              router.replace(`/spotlight?conversationId=${data.payload.conversationId}`);
             }
           } catch (e) {
             continue;
@@ -312,7 +296,6 @@ export default function Spotlight() {
       setMessages((prev) => prev.filter((m) => m.id !== assistantId));
       setInput(userMsg.content);
       if (userMsg.images?.length) setPendingImage(userMsg.images[0]);
-      // Restore shared product if there was an error
       if (userMsg.sharedProduct) {
         setSharedProduct(userMsg.sharedProduct);
         Animated.spring(productAnimation, {
@@ -408,6 +391,86 @@ export default function Spotlight() {
           }}
           showsVerticalScrollIndicator={false}
           onContentSizeChange={scrollToBottom}
+          ListEmptyComponent={
+            <Box
+              flex={1}
+              justifyContent="center"
+              alignItems="center"
+              paddingHorizontal="xl"
+              style={{ minHeight: 400 }}
+            >
+              <Box alignItems="center" marginBottom="xl">
+                <Image
+                  source={require("@/assets/svg/undraw_cat.svg")}
+                  style={{
+                    width: 200,
+                    height: 200,
+                  }}
+                  resizeMode="contain"
+                />
+                <Text
+                  variant="header"
+                  textAlign="center"
+                  marginBottom="m"
+                  color="foreground"
+                  style={{ marginTop: -20 }}
+                >
+                  Hi! I'm Tokio
+                </Text>
+                <Text
+                  variant="body"
+                  textAlign="center"
+                  color="mutedForeground"
+                  lineHeight={24}
+                >
+                  Your AI fashion stylist. I can help you discover amazing fashion finds, style outfits, and find the perfect pieces for any occasion.
+                </Text>
+              </Box>
+
+              <Box width="100%" maxWidth={300}>
+                <Text
+                  variant="caption"
+                  color="mutedForeground"
+                  textAlign="center"
+                  marginBottom="s"
+                >
+                  Try asking me:
+                </Text>
+                <Box gap="s">
+                  <TouchableOpacity
+                    onPress={() => setInput("Find me casual summer outfits")}
+                  >
+                    <Box
+                      backgroundColor="card"
+                      padding="m"
+                      borderRadius="l"
+                      borderWidth={1}
+                      borderColor="border"
+                    >
+                      <Text variant="caption" color="foreground">
+                        "Find me casual summer outfits"
+                      </Text>
+                    </Box>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setInput("Show me formal wear under ₹3000")}
+                  >
+                    <Box
+                      backgroundColor="card"
+                      padding="m"
+                      borderRadius="l"
+                      borderWidth={1}
+                      borderColor="border"
+                    >
+                      <Text variant="caption" color="foreground">
+                        "Show me formal wear under ₹3000"
+                      </Text>
+                    </Box>
+                  </TouchableOpacity>
+                </Box>
+              </Box>
+            </Box>
+          }
         />
 
         <ErrorBanner

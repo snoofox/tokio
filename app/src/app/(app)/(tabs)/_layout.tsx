@@ -4,6 +4,7 @@ import { useWindowDimensions, Platform, TouchableOpacity } from "react-native";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
 import { Sidebar } from "@/components/sidebar";
+import { Box } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 
 export default function TabLayout() {
@@ -89,14 +90,25 @@ export default function TabLayout() {
             color: theme.colors.foreground,
           },
           headerRight: () => (
-            <TouchableOpacity onPress={() => router.push("/(app)/history")}>
-              <MaterialIcons
-                name="history"
-                size={24}
-                color={theme.colors.foreground}
-                style={{ marginRight: 16 }}
-              />
-            </TouchableOpacity>
+            <Box flexDirection="row" alignItems="center" marginRight="m">
+              <TouchableOpacity
+                onPress={() => router.push("/spotlight")}
+                style={{ marginRight: 12 }}
+              >
+                <MaterialIcons
+                  name="add"
+                  size={24}
+                  color={theme.colors.foreground}
+                />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => router.push("/(app)/history")}>
+                <MaterialIcons
+                  name="history"
+                  size={24}
+                  color={theme.colors.foreground}
+                />
+              </TouchableOpacity>
+            </Box>
           ),
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="auto-awesome" size={size} color={color} />

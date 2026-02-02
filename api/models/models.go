@@ -84,12 +84,14 @@ type Conversation struct {
 
 type Message struct {
 	gorm.Model
-	ConversationID uint         `gorm:"not null;index"`
-	Conversation   Conversation `gorm:"foreignKey:ConversationID"`
-	Role           string       `gorm:"not null"`
-	Content        string       `gorm:"type:text;not null"`
-	Images         JSONB        `gorm:"type:text"`
-	Products       JSONB        `gorm:"type:text"`
+	ConversationID  uint         `gorm:"not null;index"`
+	Conversation    Conversation `gorm:"foreignKey:ConversationID"`
+	Role            string       `gorm:"not null"`
+	Content         string       `gorm:"type:text;not null"`
+	Images          JSONB        `gorm:"type:text"`
+	Products        JSONB        `gorm:"type:text"`
+	SharedProductID *uint        `gorm:"index"`
+	SharedProduct   *Product     `gorm:"foreignKey:SharedProductID"`
 }
 
 type RateLimit struct {

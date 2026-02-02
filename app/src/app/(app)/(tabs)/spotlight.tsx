@@ -33,6 +33,15 @@ interface ApiMessage {
   Content: string;
   Images?: string | string[] | null;
   Products?: string | Product[] | null;
+  SharedProduct?: {
+    ID: number;
+    Title: string;
+    Price: number;
+    Currency: string;
+    Category?: string;
+    Images?: string[];
+    Fabric?: string;
+  } | null;
 }
 
 export default function Spotlight() {
@@ -99,12 +108,26 @@ export default function Spotlight() {
           return val as T[];
         };
 
+        // Parse shared product if it exists
+        let sharedProduct: SharedProduct | undefined;
+        if (m.SharedProduct) {
+          sharedProduct = {
+            id: m.SharedProduct.ID,
+            title: m.SharedProduct.Title,
+            price: `${m.SharedProduct.Currency} ${m.SharedProduct.Price}`,
+            category: m.SharedProduct.Category || '',
+            image: m.SharedProduct.Images?.[0],
+            fabric: m.SharedProduct.Fabric,
+          };
+        }
+
         return {
           id: m.ID.toString(),
           role: m.Role,
           content: m.Content,
           images: parseJson<string>(m.Images),
           products: parseJson<Product>(m.Products),
+          sharedProduct,
         };
       });
       setMessages(mapped);
@@ -176,12 +199,23 @@ export default function Spotlight() {
       role: "user",
       content: input.trim(),
       images: pendingImage ? [pendingImage] : [],
+      sharedProduct: sharedProduct || undefined,
     };
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setPendingImage(null);
     setIsTyping(true);
+
+    // Clear shared product from UI after sending message
+    if (sharedProduct) {
+      setSharedProduct(null);
+      Animated.timing(productAnimation, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }).start();
+    }
 
     abortController.current = new AbortController();
 
@@ -212,7 +246,7 @@ export default function Spotlight() {
             content: m.content,
           })),
           conversationId,
-          sharedProduct,
+          sharedProduct: userMsg.sharedProduct,
         }),
         signal: abortController.current.signal,
       });
@@ -278,11 +312,21 @@ export default function Spotlight() {
       setMessages((prev) => prev.filter((m) => m.id !== assistantId));
       setInput(userMsg.content);
       if (userMsg.images?.length) setPendingImage(userMsg.images[0]);
+      // Restore shared product if there was an error
+      if (userMsg.sharedProduct) {
+        setSharedProduct(userMsg.sharedProduct);
+        Animated.spring(productAnimation, {
+          toValue: 1,
+          useNativeDriver: true,
+          tension: 100,
+          friction: 8,
+        }).start();
+      }
     } finally {
       setIsTyping(false);
       abortController.current = null;
     }
-  }, [input, pendingImage, messages, conversationId, sharedProduct, user?.ID]);
+  }, [input, pendingImage, messages, conversationId, sharedProduct, user?.ID, accessToken, productAnimation]);
 
   const handleStop = useCallback(() => {
     if (abortController.current) {

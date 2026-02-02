@@ -27,4 +27,5 @@ export interface Message {
   content: string;
   images?: string[];
   products?: Product[];
+  sharedProduct?: SharedProduct;
 }

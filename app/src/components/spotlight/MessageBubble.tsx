@@ -1,11 +1,12 @@
-import { Box } from "@/components/ui/primitives";
+import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { Message } from "@/types/chat";
 import { IMAGE_CDN } from "@/utils/cfg";
 import React, { memo, useMemo } from "react";
-import { Image, ViewStyle } from "react-native";
+import { Image, ViewStyle, TouchableOpacity } from "react-native";
 import Markdown from "react-native-markdown-display";
 import { ProductCarousel } from "./ProductCarousel";
+import { MaterialIcons } from "@expo/vector-icons";
 
 export const MessageBubble = memo(
   ({ item, theme }: { item: Message; theme: Theme }) => {
@@ -61,6 +62,62 @@ export const MessageBubble = memo(
         alignItems={isUser ? "flex-end" : "flex-start"}
         paddingHorizontal="m"
       >
+        {/* Show shared product indicator for user messages */}
+        {isUser && item.sharedProduct && (
+          <Box
+            marginBottom="s"
+            maxWidth="80%"
+            backgroundColor="card"
+            borderRadius="l"
+            padding="s"
+            borderWidth={1}
+            borderColor="border"
+          >
+            <Box flexDirection="row" alignItems="center" marginBottom="xs">
+              <Box
+                width={4}
+                height={20}
+                backgroundColor="primary"
+                borderRadius="full"
+                marginRight="s"
+              />
+              <Text variant="caption" color="primary" fontWeight="700">
+                Styling this item
+              </Text>
+            </Box>
+            <Box flexDirection="row" alignItems="center">
+              {item.sharedProduct.image && (
+                <Image
+                  source={{ uri: `${IMAGE_CDN}${item.sharedProduct.image}` }}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 6,
+                    marginRight: 8,
+                  }}
+                  resizeMode="cover"
+                />
+              )}
+              <Box flex={1}>
+                <Text
+                  variant="caption"
+                  numberOfLines={1}
+                  fontWeight="600"
+                >
+                  {item.sharedProduct.title}
+                </Text>
+                <Text
+                  variant="caption"
+                  color="mutedForeground"
+                  fontSize={11}
+                >
+                  {item.sharedProduct.price}
+                </Text>
+              </Box>
+            </Box>
+          </Box>
+        )}
+
         <Box
           maxWidth="80%"
           backgroundColor={isUser ? "primary" : "card"}

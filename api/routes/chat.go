@@ -87,7 +87,7 @@ func GetChatHistory(c *gin.Context) {
 	}
 
 	var msgs []models.Message
-	db.Where("conversation_id = ?", conv.ID).Order("created_at ASC").Find(&msgs)
+	db.Where("conversation_id = ?", conv.ID).Preload("SharedProduct").Order("created_at ASC").Find(&msgs)
 
 	c.JSON(200, gin.H{"messages": msgs, "conversationId": conv.ID})
 }
@@ -237,6 +237,17 @@ func Chat(c *gin.Context) {
 		Role:           "user",
 		Content:        lastUserMsg,
 	}
+
+	// If there's a shared product, extract the ID and store it
+	if req.SharedProduct != nil {
+		if productMap, ok := req.SharedProduct.(map[string]interface{}); ok {
+			if idFloat, ok := productMap["id"].(float64); ok {
+				productID := uint(idFloat)
+				userMsg.SharedProductID = &productID
+			}
+		}
+	}
+
 	db.Create(&userMsg)
 
 	var user models.User

@@ -5,6 +5,8 @@ import {
   TextInput,
   ScrollView,
   useWindowDimensions,
+  Share,
+  Platform,
 } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams, router } from "expo-router";
@@ -78,75 +80,152 @@ const ActionButtons = memo(
     actions,
     onAction,
     onShare,
+    onAIChat,
   }: {
     actions: ProductActions;
     onAction: (type: ActionType) => void;
     onShare: () => void;
+    onAIChat: () => void;
   }) => {
     const theme = useTheme<Theme>();
-    const buttons: Array<{
-      type: ActionType;
-      icon: keyof typeof MaterialIcons.glyphMap;
-      color: keyof Theme["colors"];
-      active: boolean;
-    }> = [
-        {
-          type: "liked",
-          icon: actions.liked ? "favorite" : "favorite-border",
-          color: "primary",
-          active: actions.liked,
-        },
-        {
-          type: "disliked",
-          icon: actions.disliked ? "thumb-down" : "thumb-down-off-alt",
-          color: "destructive",
-          active: actions.disliked,
-        },
-        {
-          type: "saved",
-          icon: actions.saved ? "bookmark" : "bookmark-border",
-          color: "primary",
-          active: actions.saved,
-        },
-      ];
 
     return (
-      <Box
-        flexDirection="row"
-        justifyContent="space-around"
-        paddingVertical="xl"
-      >
-        {buttons.map((btn) => (
-          <TouchableOpacity key={btn.type} onPress={() => onAction(btn.type)}>
+      <Box paddingHorizontal="l" paddingVertical="l">
+        {/* Main Action Buttons Row */}
+        <Box
+          flexDirection="row"
+          justifyContent="space-between"
+          alignItems="center"
+          marginBottom="l"
+        >
+          {/* Left side - Like/Dislike/Save */}
+          <Box flexDirection="row" gap="m">
+            <TouchableOpacity onPress={() => onAction("liked")}>
+              <Box
+                width={56}
+                height={56}
+                borderRadius="full"
+                backgroundColor={actions.liked ? "primary" : "card"}
+                justifyContent="center"
+                alignItems="center"
+                borderWidth={1}
+                borderColor={actions.liked ? "primary" : "border"}
+              >
+                <MaterialIcons
+                  name={actions.liked ? "favorite" : "favorite-border"}
+                  size={24}
+                  color={actions.liked ? "white" : theme.colors.foreground}
+                />
+              </Box>
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => onAction("disliked")}>
+              <Box
+                width={56}
+                height={56}
+                borderRadius="full"
+                backgroundColor={actions.disliked ? "destructive" : "card"}
+                justifyContent="center"
+                alignItems="center"
+                borderWidth={1}
+                borderColor={actions.disliked ? "destructive" : "border"}
+              >
+                <MaterialIcons
+                  name={actions.disliked ? "thumb-down" : "thumb-down-off-alt"}
+                  size={24}
+                  color={actions.disliked ? "white" : theme.colors.foreground}
+                />
+              </Box>
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => onAction("saved")}>
+              <Box
+                width={56}
+                height={56}
+                borderRadius="full"
+                backgroundColor={actions.saved ? "primary" : "card"}
+                justifyContent="center"
+                alignItems="center"
+                borderWidth={1}
+                borderColor={actions.saved ? "primary" : "border"}
+              >
+                <MaterialIcons
+                  name={actions.saved ? "bookmark" : "bookmark-border"}
+                  size={24}
+                  color={actions.saved ? "white" : theme.colors.foreground}
+                />
+              </Box>
+            </TouchableOpacity>
+          </Box>
+
+          {/* Right side - Share */}
+          <TouchableOpacity onPress={onShare}>
             <Box
               width={56}
               height={56}
               borderRadius="full"
-              backgroundColor={btn.active ? btn.color : "card"}
+              backgroundColor="card"
               justifyContent="center"
               alignItems="center"
+              borderWidth={1}
+              borderColor="border"
             >
               <MaterialIcons
-                name={btn.icon}
+                name="share"
                 size={24}
-                color={btn.active ? "white" : theme.colors.foreground}
+                color={theme.colors.foreground}
               />
             </Box>
           </TouchableOpacity>
-        ))}
-        <TouchableOpacity onPress={onShare}>
+        </Box>
+
+        {/* AI Chat Button - Redesigned */}
+        <TouchableOpacity onPress={onAIChat}>
           <Box
-            width={56}
-            height={56}
-            borderRadius="full"
             backgroundColor="card"
-            justifyContent="center"
+            borderWidth={1}
+            borderColor="border"
+            paddingVertical="m"
+            paddingHorizontal="l"
+            borderRadius="xl"
+            flexDirection="row"
             alignItems="center"
+            justifyContent="center"
+            style={{
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.05,
+              shadowRadius: 4,
+              elevation: 2,
+            }}
           >
+            <Box
+              backgroundColor="primary"
+              width={32}
+              height={32}
+              borderRadius="full"
+              justifyContent="center"
+              alignItems="center"
+              marginRight="m"
+            >
+              <MaterialIcons
+                name="auto-awesome"
+                size={18}
+                color="white"
+              />
+            </Box>
+            <Box flex={1}>
+              <Text variant="body" fontWeight="700" color="foreground">
+                Ask AI about this product
+              </Text>
+              <Text variant="caption" color="mutedForeground" marginTop="xs">
+                Get styling tips, size advice & more
+              </Text>
+            </Box>
             <MaterialIcons
-              name="share"
-              size={24}
-              color={theme.colors.foreground}
+              name="arrow-forward"
+              size={20}
+              color={theme.colors.primary}
             />
           </Box>
         </TouchableOpacity>
@@ -176,8 +255,8 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
         <Text variant="header" color="primary" marginRight="m">
           {p.Currency} {p.Price}
         </Text>
-        <Box backgroundColor="secondary" px="m" py="xs" borderRadius="m">
-          <Text variant="caption" fontWeight="600">
+        <Box backgroundColor="muted" px="m" py="xs" borderRadius="m">
+          <Text variant="caption" fontWeight="600" color="foreground">
             {p.Category}
           </Text>
         </Box>
@@ -364,7 +443,7 @@ export default function ProductDetails() {
   const handleAction = useCallback(
     async (type: "liked" | "disliked" | "saved") => {
       if (!data?.product) return;
-      
+
       const prevActions = { ...actions };
       setActions((prev) => ({
         ...prev,
@@ -408,8 +487,42 @@ export default function ProductDetails() {
     [data, replyTo, mutateComments],
   );
 
-  const handleShare = useCallback(() => {
+  const handleShare = useCallback(async () => {
     if (!data?.product) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    const shareUrl = `https://tokio.app/product/${data.product.ID}`;
+    const shareContent = {
+      message: `Check out this ${data.product.Category} from ${data.product.Brand || 'Tokio'}: ${data.product.Title}`,
+      url: shareUrl,
+      title: data.product.Title,
+    };
+
+    try {
+      if (Platform.OS === 'ios' || Platform.OS === 'android') {
+        await Share.share({
+          message: `${shareContent.message}\n\n${shareUrl}`,
+          url: shareUrl,
+          title: shareContent.title,
+        });
+      } else {
+        // Web fallback
+        if (navigator.share) {
+          await navigator.share(shareContent);
+        } else {
+          await navigator.clipboard.writeText(`${shareContent.message}\n\n${shareUrl}`);
+          // You might want to show a toast here
+        }
+      }
+    } catch (error) {
+      console.log('Share cancelled or failed:', error);
+    }
+  }, [data]);
+
+  const handleAIChat = useCallback(() => {
+    if (!data?.product) return;
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push({
       pathname: "/spotlight",
@@ -418,9 +531,14 @@ export default function ProductDetails() {
           id: data.product.ID,
           title: data.product.Title,
           price: data.product.Price,
+          currency: data.product.Currency,
           category: data.product.Category,
+          brand: data.product.Brand,
           image: data.product.Images?.[0],
           fabric: data.product.Fabric,
+          fit: data.product.Fit,
+          gender: data.product.Gender,
+          color: data.product.Color,
           desc: data.product.Desc,
         }),
       },
@@ -481,6 +599,7 @@ export default function ProductDetails() {
                 actions={actions}
                 onAction={handleAction}
                 onShare={handleShare}
+                onAIChat={handleAIChat}
               />
               <ProductInfo p={data?.product} />
               <Text variant="subheader" px="l" mb="m">

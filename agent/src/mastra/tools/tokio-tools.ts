@@ -173,3 +173,79 @@ export const searchTool = createTool({
     }
   },
 });
+
+export const bookmarkProductTool = createTool({
+  id: "bookmarkProduct",
+  description: "Bookmark a product for a user or remove if already bookmarked.",
+  inputSchema: z.object({
+    userId: z.number().describe("User ID"),
+    productId: z.number().describe("Product ID to bookmark"),
+  }),
+  outputSchema: z.object({
+    message: z.string(),
+    isBookmarked: z.boolean(),
+  }),
+  execute: async ({ userId, productId }) => {
+    try {
+      const existing = await turso.execute(
+        "SELECT id FROM bookmarks WHERE user_id = ? AND product_id = ? AND deleted_at IS NULL",
+        [userId, productId]
+      );
+
+      if (existing.rows.length > 0) {
+        await turso.execute(
+          "UPDATE bookmarks SET deleted_at = datetime('now') WHERE id = ?",
+          [existing.rows[0].id]
+        );
+        return { message: "bookmark removed", isBookmarked: false };
+      } else {
+        await turso.execute(
+          "INSERT INTO bookmarks (user_id, product_id, created_at, updated_at) VALUES (?, ?, datetime('now'), datetime('now'))",
+          [userId, productId]
+        );
+        return { message: "bookmarked", isBookmarked: true };
+      }
+    } catch (err) {
+      console.error("Bookmark failed:", err);
+      throw err;
+    }
+  },
+});
+
+export const likeProductTool = createTool({
+  id: "likeProduct",
+  description: "Record a user interaction with a product (like, view, etc.). Default is 'like'.",
+  inputSchema: z.object({
+    userId: z.number().describe("User ID"),
+    productId: z.number().describe("Product ID"),
+    action: z.enum(["like", "dislike", "view", "comment"]).optional().default("like"),
+  }),
+  outputSchema: z.object({
+    message: z.string(),
+    success: z.boolean(),
+  }),
+  execute: async ({ userId, productId, action = "like" }) => {
+    try {
+      const existing = await turso.execute(
+        "SELECT id FROM events WHERE user_id = ? AND product_id = ?",
+        [userId, productId]
+      );
+
+      if (existing.rows.length > 0) {
+        await turso.execute(
+          "UPDATE events SET action = ?, updated_at = datetime('now') WHERE id = ?",
+          [action, existing.rows[0].id]
+        );
+      } else {
+        await turso.execute(
+          "INSERT INTO events (user_id, product_id, action, created_at, updated_at) VALUES (?, ?, ?, datetime('now'), datetime('now'))",
+          [userId, productId, action]
+        );
+      }
+      return { message: "recorded", success: true };
+    } catch (err) {
+      console.error("Like/Event failed:", err);
+      throw err;
+    }
+  },
+});

@@ -457,7 +457,7 @@ export default function Search() {
       <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22} marginBottom="l">
         {hasSearched
           ? "Try changing your keywords or removing some filters to see more results."
-          : "Explore our AI-curated collection of the latest fashion trends tailored just for you."
+          : "Search for brands, products, and styles to find exactly what you're looking for."
         }
       </Text>
 

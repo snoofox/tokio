@@ -3,6 +3,17 @@ import { turso } from "../../db/turso";
 import { qd } from "../../db/qdrant";
 import { z } from "zod";
 
+const fashionCategories = [
+  "Tops",
+  "Bottoms",
+  "Outerwear",
+  "Dresses",
+  "Footwear",
+  "Accessories",
+  "Bags",
+  "Jewelry",
+] as const;
+
 export const visualSearchTool = createTool({
   id: "visualSearch",
   description: "Find visually similar products using product ID or image data.",
@@ -246,6 +257,42 @@ export const likeProductTool = createTool({
     } catch (err) {
       console.error("Like/Event failed:", err);
       throw err;
+    }
+  },
+});
+
+export const getWardrobeTool = createTool({
+  id: "getWardrobe",
+  description: "Get the user's wardrobe items to see what they already own.",
+  inputSchema: z.object({
+    userId: z.number().describe("User ID"),
+    category: z.enum(fashionCategories).optional().describe("Filter by category"),
+  }),
+  outputSchema: z.array(z.object({
+    id: z.number(),
+    title: z.string(),
+    category: z.string().optional(),
+  })),
+  execute: async ({ userId, category }) => {
+    try {
+      let query = "SELECT id, title, category FROM wardrobe_items WHERE user_id = ? AND deleted_at IS NULL";
+      const args: any[] = [userId];
+
+      if (category) {
+        query += " AND category = ?";
+        args.push(category);
+      }
+
+      const res = await turso.execute(query, args);
+
+      return res.rows.map(row => ({
+        id: row.id as number,
+        title: row.title as string,
+        category: row.category as string || undefined,
+      }));
+    } catch (err) {
+      console.error("Get wardrobe failed:", err);
+      return [];
     }
   },
 });

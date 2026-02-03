@@ -10,9 +10,9 @@ import (
 )
 
 type AddWardrobeItemRequest struct {
-	Image string `json:"image" binding:"required"`
-	Title string `json:"title" binding:"required"`
-	Desc  string `json:"desc"`
+	Image    string `json:"image" binding:"required"`
+	Title    string `json:"title" binding:"required"`
+	Category string `json:"category"`
 }
 
 func AddWardrobeItem(c *gin.Context) {
@@ -33,10 +33,10 @@ func AddWardrobeItem(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 
 	item := models.WardrobeItem{
-		UserID: userID,
-		Image:  req.Image,
-		Title:  req.Title,
-		Desc:   req.Desc,
+		UserID:   userID,
+		Image:    req.Image,
+		Title:    req.Title,
+		Category: req.Category,
 	}
 
 	if err := db.Create(&item).Error; err != nil {

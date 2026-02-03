@@ -73,6 +73,6 @@ export interface WardrobeItem {
   UserID: number;
   Image: string;
   Title: string;
-  Desc: string;
+  Category: string;
   CreatedAt: string;
 }

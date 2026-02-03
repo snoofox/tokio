@@ -24,12 +24,22 @@ import { IMAGE_CDN } from "@/utils/cfg";
 import http from "@/utils/http";
 import { WardrobeItem } from "@/types/api";
 
+const FASHION_CATEGORIES = [
+  "Tops",
+  "Bottoms",
+  "Outerwear",
+  "Dresses",
+  "Footwear",
+  "Accessories",
+  "Bags",
+  "Jewelry",
+];
+
 function getCols(w: number): number {
   if (w >= 1024) return 4;
   if (w >= 768) return 3;
   return 2;
 }
-
 export default function Wardrobe() {
   const theme = useTheme<Theme>();
   const { width } = useWindowDimensions();
@@ -44,7 +54,7 @@ export default function Wardrobe() {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [newTitle, setNewTitle] = useState("");
-  const [newDesc, setNewDesc] = useState("");
+  const [newCategory, setNewCategory] = useState("");
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
   const pickImage = async () => {
@@ -97,11 +107,11 @@ export default function Wardrobe() {
       await http.post("/wardrobe", {
         image: imageUrl,
         title: newTitle,
-        desc: newDesc,
+        category: newCategory,
       });
 
       setNewTitle("");
-      setNewDesc("");
+      setNewCategory("");
       setSelectedImage(null);
       setIsModalVisible(false);
       mutate();
@@ -172,14 +182,14 @@ export default function Wardrobe() {
           <Text variant="body" fontWeight="700" numberOfLines={1}>
             {item.Title}
           </Text>
-          {item.Desc ? (
+          {item.Category ? (
             <Text
               variant="caption"
               color="mutedForeground"
               numberOfLines={2}
               marginTop="xs"
             >
-              {item.Desc}
+              {item.Category}
             </Text>
           ) : null}
         </Box>
@@ -345,17 +355,42 @@ export default function Wardrobe() {
                 marginBottom="m"
               />
 
-              <Input
-                label="Description (Optional)"
-                placeholder="e.g. Oversized fit, light wash denim from 90s."
-                value={newDesc}
-                onChangeText={setNewDesc}
-                multiline
-                numberOfLines={4}
-                marginBottom="xl"
-                height={100}
-                textAlignVertical="top"
-              />
+              <Box width="100%" marginBottom="xl">
+                <Text variant="body" fontWeight="700" marginBottom="s">
+                  Category
+                </Text>
+                <Box flexDirection="row" flexWrap="wrap">
+                  {FASHION_CATEGORIES.map((cat) => (
+                    <TouchableOpacity
+                      key={cat}
+                      onPress={() => setNewCategory(cat)}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 20,
+                        backgroundColor:
+                          newCategory === cat
+                            ? theme.colors.primary
+                            : theme.colors.muted,
+                        marginRight: 8,
+                        marginBottom: 8,
+                        borderWidth: 2,
+                        borderColor:
+                          newCategory === cat
+                            ? theme.colors.primary
+                            : theme.colors.border,
+                      }}
+                    >
+                      <Text
+                        color={newCategory === cat ? "white" : "foreground"}
+                        fontWeight={newCategory === cat ? "bold" : "normal"}
+                      >
+                        {cat}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </Box>
+              </Box>
 
               <Button
                 label={isUploading ? "Adding..." : "Add to Wardrobe"}

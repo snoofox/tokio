@@ -21,7 +21,17 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import http from "@/utils/http";
 
-const CATEGORIES = ["All", "Dresses", "Tops", "Bottoms", "Outerwear", "Shoes", "Accessories", "Bags"];
+const CATEGORIES = [
+  "All",
+  "Tops",
+  "Bottoms",
+  "Outerwear",
+  "Dresses",
+  "Footwear",
+  "Accessories",
+  "Bags",
+  "Jewelry",
+];
 
 const PRICE_RANGES = [
   { label: "Any Price", min: 0, max: 0 },
@@ -73,13 +83,17 @@ const FilterChip = ({
         paddingHorizontal="m"
         paddingVertical="s"
         marginRight="s"
-        style={selected ? {
-          shadowColor: "#000",
-          shadowOffset: { width: 2, height: 2 },
-          shadowOpacity: 1,
-          shadowRadius: 0,
-          elevation: 2,
-        } : undefined}
+        style={
+          selected
+            ? {
+                shadowColor: "#000",
+                shadowOffset: { width: 2, height: 2 },
+                shadowOpacity: 1,
+                shadowRadius: 0,
+                elevation: 2,
+              }
+            : undefined
+        }
       >
         <Text
           variant="caption"
@@ -161,7 +175,6 @@ export default function Search() {
     setSelectedCategory(category);
   }, []);
 
-
   const renderFilterModal = () => (
     <Modal
       animationType="slide"
@@ -169,7 +182,16 @@ export default function Search() {
       visible={isFilterModalVisible}
       onRequestClose={() => setFilterModalVisible(false)}
     >
-      <Box flex={1} backgroundColor="background" opacity={0.3} position="absolute" top={0} left={0} right={0} bottom={0} />
+      <Box
+        flex={1}
+        backgroundColor="background"
+        opacity={0.3}
+        position="absolute"
+        top={0}
+        left={0}
+        right={0}
+        bottom={0}
+      />
       <Box flex={1} justifyContent="flex-end">
         <Box
           backgroundColor="background"
@@ -188,15 +210,26 @@ export default function Search() {
             elevation: 10,
           }}
         >
-          <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="l">
+          <Box
+            flexDirection="row"
+            justifyContent="space-between"
+            alignItems="center"
+            marginBottom="l"
+          >
             <Text variant="subheader">Refine Results</Text>
             <TouchableOpacity onPress={() => setFilterModalVisible(false)}>
-              <MaterialIcons name="close" size={24} color={theme.colors.foreground} />
+              <MaterialIcons
+                name="close"
+                size={24}
+                color={theme.colors.foreground}
+              />
             </TouchableOpacity>
           </Box>
 
           <ScrollView showsVerticalScrollIndicator={false}>
-            <Text variant="body" fontWeight="700" marginBottom="m">Sort By</Text>
+            <Text variant="body" fontWeight="700" marginBottom="m">
+              Sort By
+            </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {SORT_OPTIONS.map((option) => (
                 <FilterChip
@@ -208,7 +241,9 @@ export default function Search() {
               ))}
             </Box>
 
-            <Text variant="body" fontWeight="700" marginBottom="m">Price Range</Text>
+            <Text variant="body" fontWeight="700" marginBottom="m">
+              Price Range
+            </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {PRICE_RANGES.map((range) => (
                 <FilterChip
@@ -255,7 +290,9 @@ export default function Search() {
                   elevation: 3,
                 }}
               >
-                <Text color="background" fontWeight="800">Apply</Text>
+                <Text color="background" fontWeight="800">
+                  Apply
+                </Text>
               </Box>
             </TouchableOpacity>
           </Box>
@@ -267,7 +304,10 @@ export default function Search() {
   const renderHeader = () => (
     <Box paddingBottom="s" backgroundColor="background">
       {/* Search Input Area */}
-      <Box paddingHorizontal="m" paddingTop={Platform.OS === 'android' ? 'xl' : 's'}>
+      <Box
+        paddingHorizontal="m"
+        paddingTop={Platform.OS === "android" ? "xl" : "s"}
+      >
         <Box flexDirection="row" gap="s" alignItems="center" marginBottom="m">
           <Box
             flex={1}
@@ -280,7 +320,11 @@ export default function Search() {
             height={48}
             paddingHorizontal="m"
           >
-            <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
+            <MaterialIcons
+              name="search"
+              size={20}
+              color={theme.colors.mutedForeground}
+            />
             <TextInput
               ref={searchInputRef}
               style={{
@@ -299,7 +343,11 @@ export default function Search() {
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={() => setSearchQuery("")}>
-                <MaterialIcons name="cancel" size={18} color={theme.colors.mutedForeground} />
+                <MaterialIcons
+                  name="cancel"
+                  size={18}
+                  color={theme.colors.mutedForeground}
+                />
               </TouchableOpacity>
             )}
           </Box>
@@ -316,8 +364,13 @@ export default function Search() {
               alignItems="center"
               justifyContent="center"
             >
-              <MaterialIcons name="tune" size={22} color={theme.colors.foreground} />
-              {(selectedPriceRange.min > 0 || selectedSort.value !== 'relevance') && (
+              <MaterialIcons
+                name="tune"
+                size={22}
+                color={theme.colors.foreground}
+              />
+              {(selectedPriceRange.min > 0 ||
+                selectedSort.value !== "relevance") && (
                 <Box
                   position="absolute"
                   top={8}
@@ -333,11 +386,18 @@ export default function Search() {
         </Box>
 
         {/* Horizontal Categories */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 20 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingRight: 20 }}
+        >
           {CATEGORIES.map((category) => {
             const isSelected = selectedCategory === category;
             return (
-              <Pressable key={category} onPress={() => handleCategoryChange(category)}>
+              <Pressable
+                key={category}
+                onPress={() => handleCategoryChange(category)}
+              >
                 <Box
                   marginRight="s"
                   paddingHorizontal="l"
@@ -346,13 +406,17 @@ export default function Search() {
                   backgroundColor={isSelected ? "foreground" : "transparent"}
                   borderWidth={2}
                   borderColor={isSelected ? "foreground" : "border"}
-                  style={isSelected ? {
-                    shadowColor: "#000",
-                    shadowOffset: { width: 2, height: 2 },
-                    shadowOpacity: 1,
-                    shadowRadius: 0,
-                    elevation: 2,
-                  } : undefined}
+                  style={
+                    isSelected
+                      ? {
+                          shadowColor: "#000",
+                          shadowOffset: { width: 2, height: 2 },
+                          shadowOpacity: 1,
+                          shadowRadius: 0,
+                          elevation: 2,
+                        }
+                      : undefined
+                  }
                 >
                   <Text
                     fontWeight={isSelected ? "800" : "600"}
@@ -401,7 +465,11 @@ export default function Search() {
                 resizeMode="cover"
               />
             ) : (
-              <MaterialIcons name="image" size={40} color={theme.colors.mutedForeground} />
+              <MaterialIcons
+                name="image"
+                size={40}
+                color={theme.colors.mutedForeground}
+              />
             )}
           </Box>
           {/* Subtle Price Tag */}
@@ -428,7 +496,12 @@ export default function Search() {
           <Text variant="body" fontWeight="600" numberOfLines={1}>
             {item.Brand || "Brand Name"}
           </Text>
-          <Text variant="caption" color="mutedForeground" numberOfLines={1} marginTop="xs">
+          <Text
+            variant="caption"
+            color="mutedForeground"
+            numberOfLines={1}
+            marginTop="xs"
+          >
             {item.Title}
           </Text>
         </Box>
@@ -437,10 +510,20 @@ export default function Search() {
   };
 
   const renderEmptyState = () => (
-    <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl" paddingTop="xl">
+    <Box
+      flex={1}
+      alignItems="center"
+      justifyContent="center"
+      paddingHorizontal="xl"
+      paddingTop="xl"
+    >
       <Box alignItems="center" marginBottom="xl">
         <Image
-          source={hasSearched ? require("@/assets/svg/undraw_void_wez2.svg") : require("@/assets/svg/undraw_browsing_z5g5.svg")}
+          source={
+            hasSearched
+              ? require("@/assets/svg/undraw_void_wez2.svg")
+              : require("@/assets/svg/undraw_browsing_z5g5.svg")
+          }
           style={{
             width: 200,
             height: 150,
@@ -454,18 +537,42 @@ export default function Search() {
         {hasSearched ? "No matches found" : "Discover Your Style"}
       </Text>
 
-      <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22} marginBottom="l">
+      <Text
+        variant="body"
+        color="mutedForeground"
+        textAlign="center"
+        lineHeight={22}
+        marginBottom="l"
+      >
         {hasSearched
           ? "Try changing your keywords or removing some filters to see more results."
-          : "Search for brands, products, and styles to find exactly what you're looking for."
-        }
+          : "Search for brands, products, and styles to find exactly what you're looking for."}
       </Text>
 
       {!hasSearched && (
-        <Box flexDirection="row" flexWrap="wrap" justifyContent="center" gap="s" marginTop="m">
-          {["Summer Dress", "Leather Jacket", "Sneakers"].map(tag => (
-            <TouchableOpacity key={tag} onPress={() => { setSearchQuery(tag); setActiveQuery(tag); }}>
-              <Box paddingHorizontal="m" paddingVertical="s" backgroundColor="card" borderRadius="m" borderWidth={1} borderColor="border">
+        <Box
+          flexDirection="row"
+          flexWrap="wrap"
+          justifyContent="center"
+          gap="s"
+          marginTop="m"
+        >
+          {["Summer Dress", "Leather Jacket", "Sneakers"].map((tag) => (
+            <TouchableOpacity
+              key={tag}
+              onPress={() => {
+                setSearchQuery(tag);
+                setActiveQuery(tag);
+              }}
+            >
+              <Box
+                paddingHorizontal="m"
+                paddingVertical="s"
+                backgroundColor="card"
+                borderRadius="m"
+                borderWidth={1}
+                borderColor="border"
+              >
                 <Text color="primary">{tag}</Text>
               </Box>
             </TouchableOpacity>
@@ -481,7 +588,7 @@ export default function Search() {
       <SafeAreaView style={{ flex: 1 }}>
         {renderHeader()}
 
-        {(!hasSearched && !activeQuery && selectedCategory === 'All') ? (
+        {!hasSearched && !activeQuery && selectedCategory === "All" ? (
           <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
             {renderEmptyState()}
           </ScrollView>
@@ -502,9 +609,14 @@ export default function Search() {
                 ListFooterComponent={() =>
                   isLoading ? (
                     <Box padding="l" alignItems="center">
-                      <ActivityIndicator size="small" color={theme.colors.primary} />
+                      <ActivityIndicator
+                        size="small"
+                        color={theme.colors.primary}
+                      />
                     </Box>
-                  ) : <Box height={40} />
+                  ) : (
+                    <Box height={40} />
+                  )
                 }
                 renderItem={renderProductItem}
               />

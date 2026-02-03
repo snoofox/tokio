@@ -7,6 +7,7 @@ import {
   useWindowDimensions,
   Share,
   Platform,
+  Linking,
 } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams, router } from "expo-router";
@@ -235,7 +236,15 @@ const ActionButtons = memo(
 );
 
 const ProductInfo = memo(({ p }: { p?: Product }) => {
+  const theme = useTheme<Theme>();
   if (!p) return null;
+
+  const handleOpenURL = () => {
+    if (p.URL) {
+      Linking.openURL(p.URL);
+    }
+  };
+
   return (
     <Box paddingHorizontal="l">
       {p.Brand && (
@@ -298,6 +307,31 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
           </Text>
           <RenderHtml html={p.Desc} />
         </Box>
+      )}
+
+      {p.URL && (
+        <TouchableOpacity onPress={handleOpenURL}>
+          <Box
+            flexDirection="row"
+            alignItems="center"
+            justifyContent="center"
+            padding="m"
+            borderWidth={1}
+            borderColor="border"
+            borderRadius="m"
+            marginBottom="l"
+            backgroundColor="card"
+          >
+            <MaterialIcons
+              name="open-in-new"
+              size={18}
+              color={theme.colors.primary}
+            />
+            <Text variant="body" color="primary" fontWeight="600" marginLeft="s">
+              View on Seller's Site
+            </Text>
+          </Box>
+        </TouchableOpacity>
       )}
     </Box>
   );

@@ -86,12 +86,12 @@ const FilterChip = ({
         style={
           selected
             ? {
-                shadowColor: "#000",
-                shadowOffset: { width: 2, height: 2 },
-                shadowOpacity: 1,
-                shadowRadius: 0,
-                elevation: 2,
-              }
+              shadowColor: "#000",
+              shadowOffset: { width: 2, height: 2 },
+              shadowOpacity: 1,
+              shadowRadius: 0,
+              elevation: 2,
+            }
             : undefined
         }
       >
@@ -353,7 +353,11 @@ export default function Search() {
           </Box>
 
           {/* Filter Button */}
-          <TouchableOpacity onPress={() => setFilterModalVisible(true)}>
+          <TouchableOpacity
+            onPress={() => setFilterModalVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Filter results"
+          >
             <Box
               width={48}
               height={48}
@@ -371,16 +375,16 @@ export default function Search() {
               />
               {(selectedPriceRange.min > 0 ||
                 selectedSort.value !== "relevance") && (
-                <Box
-                  position="absolute"
-                  top={8}
-                  right={8}
-                  width={8}
-                  height={8}
-                  borderRadius="full"
-                  backgroundColor="primary"
-                />
-              )}
+                  <Box
+                    position="absolute"
+                    top={8}
+                    right={8}
+                    width={8}
+                    height={8}
+                    borderRadius="full"
+                    backgroundColor="primary"
+                  />
+                )}
             </Box>
           </TouchableOpacity>
         </Box>
@@ -409,12 +413,12 @@ export default function Search() {
                   style={
                     isSelected
                       ? {
-                          shadowColor: "#000",
-                          shadowOffset: { width: 2, height: 2 },
-                          shadowOpacity: 1,
-                          shadowRadius: 0,
-                          elevation: 2,
-                        }
+                        shadowColor: "#000",
+                        shadowOffset: { width: 2, height: 2 },
+                        shadowOpacity: 1,
+                        shadowRadius: 0,
+                        elevation: 2,
+                      }
                       : undefined
                   }
                 >

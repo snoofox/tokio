@@ -35,6 +35,8 @@ interface ButtonProps extends RestyleProps {
   isLoading?: boolean;
   disabled?: boolean;
   block?: boolean;
+  accessibilityRole?: "button" | "link";
+  accessibilityLabel?: string;
 }
 
 export const Button = ({
@@ -44,6 +46,8 @@ export const Button = ({
   isLoading = false,
   disabled = false,
   block = false,
+  accessibilityRole = "button",
+  accessibilityLabel,
   ...rest
 }: ButtonProps) => {
   const theme = useTheme<Theme>();
@@ -107,6 +111,8 @@ export const Button = ({
     <Pressable
       onPress={onPress}
       disabled={disabled || isLoading}
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel || label}
       style={({ pressed }) => ({
         opacity: pressed || disabled ? 0.6 : 1,
         alignSelf: block ? "stretch" : "flex-start",
@@ -131,12 +137,12 @@ export const Button = ({
           variant === "unstyled"
             ? {}
             : {
-                shadowColor: theme.colors.shadow,
-                shadowOffset: { width: 4, height: 4 },
-                shadowOpacity: 1,
-                shadowRadius: 0,
-                elevation: 4,
-              }
+              shadowColor: theme.colors.shadow,
+              shadowOffset: { width: 4, height: 4 },
+              shadowOpacity: 1,
+              shadowRadius: 0,
+              elevation: 4,
+            }
         }
       >
         {isLoading ? (

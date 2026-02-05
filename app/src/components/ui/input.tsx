@@ -74,6 +74,7 @@ export const Input = ({
       >
         <TextInput
           {...rest}
+          accessibilityLabel={label}
           placeholderTextColor={theme.colors.mutedForeground}
           style={[
             styles.input,

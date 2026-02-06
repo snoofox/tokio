@@ -82,5 +82,9 @@ Tools:
     likeProductTool,
     getWardrobeTool,
   },
-  memory: new Memory(),
+  memory: new Memory({
+    options: {
+      lastMessages: 20,
+    },
+  }),
 });

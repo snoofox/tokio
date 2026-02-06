@@ -45,8 +45,6 @@ export const visualSearchTool = createTool({
   ),
   execute: async ({ productId, limit = 5 }) => {
     try {
-      let searchVector: number[];
-
       const vectorResult = await qd.retrieve("products", {
         ids: [productId],
         with_vector: true,
@@ -58,6 +56,8 @@ export const visualSearchTool = createTool({
       }
 
       const vectorData = vectorResult[0].vector as any;
+      let searchVector: number[];
+
       if (vectorData.img) {
         searchVector = vectorData.img;
       } else if (Array.isArray(vectorData)) {
@@ -75,10 +75,10 @@ export const visualSearchTool = createTool({
       if (!searchResults.length) return [];
 
       const filteredResults = searchResults
-        .filter((result) => parseInt(result.id as string) !== productId)
+        .filter((result) => Number(result.id) !== productId)
         .slice(0, limit);
 
-      const productIds = filteredResults.map((r) => parseInt(r.id as string));
+      const productIds = filteredResults.map((r) => Number(r.id));
       if (!productIds.length) return [];
 
       const res = await sql`
@@ -89,15 +89,17 @@ export const visualSearchTool = createTool({
         ORDER BY t.ord
       `;
 
-      const productsWithSimilarity = res.map((row) => {
-        const searchResult = filteredResults.find(
-          (r) => Number(r.id) === row.id,
-        );
+      const scoreMap = new Map(
+        filteredResults.map((r) => [Number(r.id), r.score]),
+      );
+
+      return res.map((row) => {
+        const rowId = Number(row.id);
         return {
-          id: row.id as number,
+          id: rowId,
           title: row.title as string,
           brand: row.brand as string,
-          price: row.price as number,
+          price: Number(row.price),
           currency: row.currency as string,
           category: (row.category as string) || undefined,
           color: (row.color as string) || undefined,
@@ -109,11 +111,9 @@ export const visualSearchTool = createTool({
               ? JSON.parse(row.images)
               : row.images
             : undefined,
-          similarity: searchResult?.score || 0,
+          similarity: scoreMap.get(rowId) || 0,
         };
       });
-
-      return productsWithSimilarity;
     } catch (err) {
       console.error("Visual search failed:", err);
       return [];
@@ -182,11 +182,11 @@ export const searchTool = createTool({
       `;
 
       return res.map((r) => ({
-        id: r.id as number,
+        id: Number(r.id),
         url: r.url as string,
         title: r.title as string,
         brand: r.brand as string,
-        price: r.price as number,
+        price: Number(r.price),
         currency: r.currency as string,
         color: (r.color as string) || undefined,
         fabric: (r.fabric as string) || undefined,
@@ -226,7 +226,7 @@ export const bookmarkProductTool = createTool({
 
       if (existing.length > 0) {
         await sql`
-          UPDATE bookmarks SET deleted_at = CURRENT_TIMESTAMP WHERE id = ${existing[0].id}
+          UPDATE bookmarks SET deleted_at = CURRENT_TIMESTAMP WHERE id = ${Number(existing[0].id)}
         `;
         return { message: "bookmark removed", isBookmarked: false };
       } else {
@@ -267,7 +267,7 @@ export const likeProductTool = createTool({
 
       if (existing.length > 0) {
         await sql`
-          UPDATE events SET action = ${action}, updated_at = CURRENT_TIMESTAMP WHERE id = ${existing[0].id}
+          UPDATE events SET action = ${action}, updated_at = CURRENT_TIMESTAMP WHERE id = ${Number(existing[0].id)}
         `;
       } else {
         await sql`
@@ -309,7 +309,7 @@ export const getWardrobeTool = createTool({
       `;
 
       return res.map((row) => ({
-        id: row.id as number,
+        id: Number(row.id),
         title: row.title as string,
         category: (row.category as string) || undefined,
       }));

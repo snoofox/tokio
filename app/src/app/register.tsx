@@ -387,13 +387,7 @@ export default function Register() {
         ))}
 
         {data.pics.length < 5 && (
-          <Pressable
-            onPress={pickImage}
-            disabled={uploadingImage}
-            testID="add-photo-button"
-            accessibilityRole="button"
-            accessibilityLabel="Add photo"
-          >
+          <Pressable onPress={pickImage} disabled={uploadingImage}>
             <Box
               width={100}
               height={130}
@@ -481,8 +475,6 @@ export default function Register() {
                     onPress={handleBack}
                     variant="outline"
                     block
-                    accessibilityRole="button"
-                    accessibilityLabel="Back"
                   />
                 </Box>
               )}
@@ -493,8 +485,6 @@ export default function Register() {
                   isLoading={loading}
                   variant="primary"
                   block
-                  accessibilityRole="button"
-                  accessibilityLabel={step === "preferences" ? "Complete" : "Next"}
                 />
               </Box>
             </Box>

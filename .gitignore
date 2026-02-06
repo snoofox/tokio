@@ -64,5 +64,3 @@ coverage/
 uploads/
 
 .wrangler/
-playwright-report
-test-results

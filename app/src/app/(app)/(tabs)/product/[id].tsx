@@ -101,11 +101,7 @@ const ActionButtons = memo(
         >
           {/* Left side - Like/Dislike/Save */}
           <Box flexDirection="row" gap="m">
-            <TouchableOpacity
-              onPress={() => onAction("liked")}
-              accessibilityRole="button"
-              accessibilityLabel="Like product"
-            >
+            <TouchableOpacity onPress={() => onAction("liked")}>
               <Box
                 width={56}
                 height={56}
@@ -421,8 +417,6 @@ const CommentInputArea = memo(
               setTxt("");
             }}
             disabled={!txt.trim()}
-            accessibilityRole="button"
-            accessibilityLabel="Send comment"
           >
             <Box
               backgroundColor={txt.trim() ? "primary" : "muted"}

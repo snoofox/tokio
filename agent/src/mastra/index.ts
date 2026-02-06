@@ -1,6 +1,6 @@
 import { Mastra } from "@mastra/core/mastra";
 import { PinoLogger } from "@mastra/loggers";
-import { LibSQLStore } from "@mastra/libsql";
+import { PostgresStore } from "@mastra/pg";
 import {
   Observability,
   DefaultExporter,
@@ -11,10 +11,9 @@ import { tokioAgent } from "./agents/tokio-agent";
 
 export const mastra = new Mastra({
   agents: { tokioAgent },
-  storage: new LibSQLStore({
-    id: "mastra-storage",
-    // stores observability, scores, ... into memory storage, if it needs to persist, change to file:../mastra.db
-    url: ":memory:",
+  storage: new PostgresStore({
+    id: "tokio-agent-store",
+    connectionString: process.env.DATABASE_URL,
   }),
   logger: new PinoLogger({
     name: "Mastra",
@@ -24,13 +23,8 @@ export const mastra = new Mastra({
     configs: {
       default: {
         serviceName: "mastra",
-        exporters: [
-          new DefaultExporter(), // Persists traces to storage for Mastra Studio
-          new CloudExporter(), // Sends traces to Mastra Cloud (if MASTRA_CLOUD_ACCESS_TOKEN is set)
-        ],
-        spanOutputProcessors: [
-          new SensitiveDataFilter(), // Redacts sensitive data like passwords, tokens, keys
-        ],
+        exporters: [new DefaultExporter(), new CloudExporter()],
+        spanOutputProcessors: [new SensitiveDataFilter()],
       },
     },
   }),

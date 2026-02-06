@@ -10,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -26,6 +25,29 @@ func getAgentURL() string {
 	return url
 }
 
+type MastraThread struct {
+	ID        string    `json:"id" gorm:"primaryKey"`
+	UserID    string    `json:"userId"`
+	Title     string    `json:"title"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	Metadata  []byte    `json:"metadata" gorm:"type:jsonb"`
+}
+
+func (MastraThread) TableName() string { return "mastra_threads" }
+
+// Mastra message structure
+type MastraMessage struct {
+	ID        string    `json:"id" gorm:"primaryKey"`
+	ThreadID  string    `json:"threadId"`
+	Role      string    `json:"role"`
+	Content   []byte    `json:"content" gorm:"type:jsonb"`
+	CreatedAt time.Time `json:"createdAt"`
+	Metadata  []byte    `json:"metadata" gorm:"type:jsonb"`
+}
+
+func (MastraMessage) TableName() string { return "mastra_messages" }
+
 func GetConversations(c *gin.Context) {
 	db := util.GetDB(c)
 	userID, ok := c.Get("uid")
@@ -34,23 +56,19 @@ func GetConversations(c *gin.Context) {
 		return
 	}
 
-	userIDUint, err := convertUserID(userID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid user ID format"})
-		return
-	}
+	userIDStr := fmt.Sprintf("%v", userID)
 
-	var convs []models.Conversation
-	db.Where("user_id = ?", userIDUint).Order("updated_at DESC").Find(&convs)
+	var threads []MastraThread
+	db.Where("user_id = ?", userIDStr).Order("updated_at DESC").Find(&threads)
 
 	type ConvResp struct {
-		ID        uint      `json:"id"`
+		ID        string    `json:"id"`
 		Title     string    `json:"title"`
 		CreatedAt time.Time `json:"createdAt"`
 	}
-	res := make([]ConvResp, len(convs))
-	for i, c := range convs {
-		res[i] = ConvResp{ID: c.ID, Title: c.Title, CreatedAt: c.CreatedAt}
+	res := make([]ConvResp, len(threads))
+	for i, t := range threads {
+		res[i] = ConvResp{ID: t.ID, Title: t.Title, CreatedAt: t.CreatedAt}
 	}
 	c.JSON(200, res)
 }
@@ -63,33 +81,70 @@ func GetChatHistory(c *gin.Context) {
 		return
 	}
 
-	userIDUint, err := convertUserID(userID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid user ID format"})
-		return
-	}
+	userIDStr := fmt.Sprintf("%v", userID)
+	threadID := c.Query("id")
 
-	convIDStr := c.Query("id")
-
-	var conv models.Conversation
-	if convIDStr != "" {
-		id, _ := strconv.Atoi(convIDStr)
-		if err := db.Where("id = ? AND user_id = ?", id, userIDUint).First(&conv).Error; err != nil {
-			c.JSON(404, gin.H{"error": "Conversation not found"})
+	var thread MastraThread
+	if threadID != "" {
+		if err := db.Where("id = ? AND user_id = ?", threadID, userIDStr).First(&thread).Error; err != nil {
+			c.JSON(404, gin.H{"error": "Thread not found"})
 			return
 		}
 	} else {
-		// Default to latest
-		if err := db.Where("user_id = ?", userIDUint).Last(&conv).Error; err != nil {
-			c.JSON(200, gin.H{"messages": []models.Message{}})
+		if err := db.Where("user_id = ?", userIDStr).Order("updated_at DESC").First(&thread).Error; err != nil {
+			c.JSON(200, gin.H{"messages": []MastraMessage{}, "conversationId": ""})
 			return
 		}
 	}
 
-	var msgs []models.Message
-	db.Where("conversation_id = ?", conv.ID).Preload("SharedProduct").Order("created_at ASC").Find(&msgs)
+	var msgs []MastraMessage
+	db.Where("thread_id = ?", thread.ID).Order("created_at ASC").Find(&msgs)
 
-	c.JSON(200, gin.H{"messages": msgs, "conversationId": conv.ID})
+	// Parse content from JSONB
+	type MessageResp struct {
+		ID              string    `json:"id"`
+		Role            string    `json:"role"`
+		Content         string    `json:"content"`
+		SharedProductId *uint     `json:"sharedProductId,omitempty"`
+		CreatedAt       time.Time `json:"createdAt"`
+	}
+	resp := make([]MessageResp, len(msgs))
+	for i, m := range msgs {
+		var content []map[string]any
+		json.Unmarshal(m.Content, &content)
+
+		var metadata map[string]any
+		if len(m.Metadata) > 0 {
+			json.Unmarshal(m.Metadata, &metadata)
+		}
+
+		text := ""
+		for _, c := range content {
+			if c["type"] == "text" {
+				if t, ok := c["text"].(string); ok {
+					text += t
+				}
+			}
+		}
+
+		var sharedProductID *uint
+		if metadata != nil {
+			if id, ok := metadata["sharedProductId"].(float64); ok {
+				uId := uint(id)
+				sharedProductID = &uId
+			}
+		}
+
+		resp[i] = MessageResp{
+			ID:              m.ID,
+			Role:            m.Role,
+			Content:         text,
+			SharedProductId: sharedProductID,
+			CreatedAt:       m.CreatedAt,
+		}
+	}
+
+	c.JSON(200, gin.H{"messages": resp, "conversationId": thread.ID})
 }
 
 func ClearChatHistory(c *gin.Context) {
@@ -100,21 +155,16 @@ func ClearChatHistory(c *gin.Context) {
 		return
 	}
 
-	userIDUint, err := convertUserID(userID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid user ID format"})
+	userIDStr := fmt.Sprintf("%v", userID)
+	threadID := c.Query("id")
+
+	if threadID == "" {
+		c.JSON(400, gin.H{"error": "id required"})
 		return
 	}
 
-	convIDStr := c.Query("id")
-
-	if convIDStr != "" {
-		id, _ := strconv.Atoi(convIDStr)
-		db.Where("conversation_id = ? AND conversation_id IN (SELECT id FROM conversations WHERE user_id = ?)", id, userIDUint).Delete(&models.Message{})
-		c.JSON(200, gin.H{"message": "Chat history cleared"})
-	} else {
-		c.JSON(400, gin.H{"error": "id required"})
-	}
+	db.Where("thread_id = ? AND thread_id IN (SELECT id FROM mastra_threads WHERE user_id = ?)", threadID, userIDStr).Delete(&MastraMessage{})
+	c.JSON(200, gin.H{"message": "Chat history cleared"})
 }
 
 func DeleteConversation(c *gin.Context) {
@@ -125,19 +175,8 @@ func DeleteConversation(c *gin.Context) {
 		return
 	}
 
-	userIDUint, err := convertUserID(userID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid user ID format"})
-		return
-	}
-
-	convIDStr := c.Param("id")
-
-	id, err := strconv.Atoi(convIDStr)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid conversation ID"})
-		return
-	}
+	userIDStr := fmt.Sprintf("%v", userID)
+	threadID := c.Param("id")
 
 	tx := db.Begin()
 	if tx.Error != nil {
@@ -145,24 +184,19 @@ func DeleteConversation(c *gin.Context) {
 		return
 	}
 
-	if err := tx.Where("conversation_id = ? AND conversation_id IN (SELECT id FROM conversations WHERE user_id = ?)", id, userIDUint).Delete(&models.Message{}).Error; err != nil {
+	if err := tx.Where("thread_id = ?", threadID).Delete(&MastraMessage{}).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete associated messages"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete messages"})
 		return
 	}
 
-	if err := tx.Where("id = ? AND user_id = ?", id, userIDUint).Delete(&models.Conversation{}).Error; err != nil {
+	if err := tx.Where("id = ? AND user_id = ?", threadID, userIDStr).Delete(&MastraThread{}).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete conversation"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete thread"})
 		return
 	}
 
 	tx.Commit()
-	if tx.Error != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to commit transaction"})
-		return
-	}
-
 	c.JSON(http.StatusOK, gin.H{"message": "Conversation deleted successfully"})
 }
 
@@ -179,6 +213,7 @@ func Chat(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid user ID format"})
 		return
 	}
+	userIDStr := fmt.Sprintf("%d", userIDUint)
 
 	var rateLimit models.RateLimit
 	now := time.Now()
@@ -199,9 +234,9 @@ func Chat(c *gin.Context) {
 	}
 
 	var req struct {
-		Messages       []map[string]string `json:"messages"`
-		ConversationID uint                `json:"conversationId"`
-		SharedProduct  any                 `json:"sharedProduct,omitempty"`
+		Messages      []map[string]any `json:"messages"`
+		ThreadID      string           `json:"threadId"`
+		SharedProduct any              `json:"sharedProduct,omitempty"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
@@ -213,49 +248,13 @@ func Chat(c *gin.Context) {
 		return
 	}
 
-	lastUserMsg := req.Messages[len(req.Messages)-1]["content"]
-
-	var conv models.Conversation
-	if req.ConversationID == 0 {
-		conv = models.Conversation{
-			UserID: userIDUint,
-			Title:  lastUserMsg,
-		}
-		if len(conv.Title) > 100 {
-			conv.Title = conv.Title[:97] + "..."
-		}
-		db.Create(&conv)
-	} else {
-		if err := db.Where("id = ? AND user_id = ?", req.ConversationID, userIDUint).First(&conv).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"error": "Conversation not found"})
-			return
-		}
-	}
-
-	userMsg := models.Message{
-		ConversationID: conv.ID,
-		Role:           "user",
-		Content:        lastUserMsg,
-	}
-
-	// If there's a shared product, extract the ID and store it
-	if req.SharedProduct != nil {
-		if productMap, ok := req.SharedProduct.(map[string]interface{}); ok {
-			if idFloat, ok := productMap["id"].(float64); ok {
-				productID := uint(idFloat)
-				userMsg.SharedProductID = &productID
-			}
-		}
-	}
-
-	db.Create(&userMsg)
-
 	var user models.User
 	db.First(&user, userIDUint)
 
-	requestContext := map[string]any{}
+	requestContext := map[string]any{
+		"userId": userIDStr,
+	}
 	if user.ID != 0 {
-		requestContext["userId"] = userIDUint
 		requestContext["userName"] = user.Name
 		if user.Age > 0 {
 			requestContext["userAge"] = user.Age
@@ -270,10 +269,32 @@ func Chat(c *gin.Context) {
 
 	if req.SharedProduct != nil {
 		requestContext["sharedProduct"] = req.SharedProduct
+
+		// Add metadata to the last message if it's a user message
+		if len(req.Messages) > 0 {
+			lastIdx := len(req.Messages) - 1
+			if role, ok := req.Messages[lastIdx]["role"].(string); ok && role == "user" {
+				metadata := map[string]any{
+					"sharedProduct": req.SharedProduct,
+				}
+
+				// Try to extract ID for easier retrieval
+				if productMap, ok := req.SharedProduct.(map[string]any); ok {
+					if id, ok := productMap["id"].(float64); ok {
+						metadata["sharedProductId"] = uint(id)
+					} else if id, ok := productMap["id"].(int); ok {
+						metadata["sharedProductId"] = uint(id)
+					}
+				}
+
+				req.Messages[lastIdx]["metadata"] = metadata
+			}
+		}
 	}
 
 	agentReqBody := map[string]any{
 		"messages":       req.Messages,
+		"threadId":       req.ThreadID,
 		"requestContext": requestContext,
 	}
 
@@ -312,10 +333,7 @@ func Chat(c *gin.Context) {
 		return
 	}
 
-	fullContent := ""
-	var products []any
 	reader := bufio.NewReader(resp.Body)
-
 	for {
 		line, err := reader.ReadString('\n')
 		if err != nil {
@@ -327,62 +345,9 @@ func Chat(c *gin.Context) {
 
 		fmt.Fprint(c.Writer, line)
 		flusher.Flush()
-
-		if len(line) > 6 && line[:6] == "data: " {
-			data := line[6:]
-			if data != "[DONE]\n" && data != "[DONE]\r\n" {
-				var event struct {
-					Type    string `json:"type"`
-					Payload any    `json:"payload"`
-				}
-				if err := json.Unmarshal([]byte(data), &event); err == nil {
-					if event.Type == "text-delta" {
-						if payload, ok := event.Payload.(map[string]any); ok {
-							if text, ok := payload["text"].(string); ok {
-								fullContent += text
-							}
-						}
-					} else if event.Type == "tool-result" {
-						if payload, ok := event.Payload.(map[string]any); ok {
-							if result, ok := payload["result"].([]any); ok {
-								products = append(products, result...)
-							}
-						}
-					}
-				}
-			}
-		}
 	}
 
-	if fullContent != "" || len(products) > 0 {
-		var productsJSON models.JSONB
-		if len(products) > 0 {
-			pj, _ := json.Marshal(products)
-			productsJSON = models.JSONB(pj)
-		}
-
-		agentMsg := models.Message{
-			ConversationID: conv.ID,
-			Role:           "assistant",
-			Content:        fullContent,
-			Products:       productsJSON,
-		}
-		db.Create(&agentMsg)
-
-		if req.ConversationID == 0 {
-			terminalData := map[string]any{
-				"type": "finish",
-				"payload": map[string]any{
-					"conversationId": conv.ID,
-				},
-			}
-			terminalJSON, _ := json.Marshal(terminalData)
-			fmt.Fprintf(c.Writer, "data: %s\n\n", string(terminalJSON))
-			flusher.Flush()
-		}
-
-		db.Model(&rateLimit).Update("count", rateLimit.Count+1)
-	}
+	db.Model(&rateLimit).Update("count", rateLimit.Count+1)
 }
 
 func convertUserID(userID any) (uint, error) {
@@ -390,11 +355,9 @@ func convertUserID(userID any) (uint, error) {
 	case uint:
 		return v, nil
 	case string:
-		parsedID, err := strconv.ParseUint(v, 10, 32)
-		if err != nil {
-			return 0, err
-		}
-		return uint(parsedID), nil
+		var n uint64
+		fmt.Sscanf(v, "%d", &n)
+		return uint(n), nil
 	default:
 		return 0, fmt.Errorf("invalid user ID type: %T", v)
 	}

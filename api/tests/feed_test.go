@@ -13,28 +13,19 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
+	"gorm.io/datatypes"
 )
-
-func setupFeedTests() {
-	testDB.AutoMigrate(&models.Product{}, &models.Event{}, &models.Bookmark{})
-}
-
-func clearFeedData() {
-	testDB.Exec("DELETE FROM products")
-	testDB.Exec("DELETE FROM events")
-	testDB.Exec("DELETE FROM bookmarks")
-}
 
 func createTestProduct(title, category string, price float64) *models.Product {
 	p := &models.Product{
-		URL:       "https://example.com/" + title,
+		URL:       "https://example.com/" + title + strconv.FormatInt(time.Now().UnixNano(), 10),
 		Title:     title,
 		Brand:     "TestBrand",
 		Price:     price,
 		Currency:  "USD",
 		Category:  category,
 		Fabric:    "Cotton",
-		Images:    models.JSONB(`["image1.jpg"]`),
+		Images:    datatypes.JSON(`["image1.jpg"]`),
 		Available: true,
 		FetchAt:   time.Now(),
 	}
@@ -43,8 +34,6 @@ func createTestProduct(title, category string, price float64) *models.Product {
 }
 
 func TestProductDetails_Success(t *testing.T) {
-	setupFeedTests()
-	clearFeedData()
 	clearUsers()
 
 	user := createTestUser("test@example.com", "password123")
@@ -69,8 +58,7 @@ func TestProductDetails_Success(t *testing.T) {
 }
 
 func TestProductDetails_NotFound(t *testing.T) {
-	setupFeedTests()
-	clearFeedData()
+
 	clearUsers()
 
 	user := createTestUser("test@example.com", "password123")
@@ -86,7 +74,7 @@ func TestProductDetails_NotFound(t *testing.T) {
 }
 
 func TestProductDetails_InvalidID(t *testing.T) {
-	setupFeedTests()
+
 	clearUsers()
 
 	user := createTestUser("test@example.com", "password123")
@@ -102,8 +90,7 @@ func TestProductDetails_InvalidID(t *testing.T) {
 }
 
 func TestProductDetails_WithBookmark(t *testing.T) {
-	setupFeedTests()
-	clearFeedData()
+
 	clearUsers()
 
 	user := createTestUser("test@example.com", "password123")
@@ -131,8 +118,7 @@ func TestProductDetails_WithBookmark(t *testing.T) {
 }
 
 func TestProductDetails_WithUserAction(t *testing.T) {
-	setupFeedTests()
-	clearFeedData()
+
 	clearUsers()
 
 	user := createTestUser("test@example.com", "password123")
@@ -161,8 +147,6 @@ func TestProductDetails_WithUserAction(t *testing.T) {
 }
 
 func TestProductDetails_Unauthorized(t *testing.T) {
-	setupFeedTests()
-	clearFeedData()
 
 	p := createTestProduct("Test Product", "Shirts", 29.99)
 	pid := strconv.FormatUint(uint64(p.ID), 10)
@@ -176,8 +160,6 @@ func TestProductDetails_Unauthorized(t *testing.T) {
 }
 
 func TestProductDetails_InvalidToken(t *testing.T) {
-	setupFeedTests()
-	clearFeedData()
 
 	p := createTestProduct("Test Product", "Shirts", 29.99)
 	pid := strconv.FormatUint(uint64(p.ID), 10)
@@ -192,7 +174,7 @@ func TestProductDetails_InvalidToken(t *testing.T) {
 }
 
 func TestFeed_NoVectorDB(t *testing.T) {
-	setupFeedTests()
+
 	clearUsers()
 
 	user := createTestUser("test@example.com", "password123")
@@ -220,7 +202,7 @@ func TestFeed_NoVectorDB(t *testing.T) {
 }
 
 func TestFeed_InvalidPage(t *testing.T) {
-	setupFeedTests()
+
 	clearUsers()
 
 	user := createTestUser("test@example.com", "password123")
@@ -242,7 +224,6 @@ func TestFeed_InvalidPage(t *testing.T) {
 }
 
 func TestFeed_Unauthorized(t *testing.T) {
-	setupFeedTests()
 
 	req := httptest.NewRequest(http.MethodGet, "/feed", nil)
 	w := httptest.NewRecorder()
@@ -253,7 +234,7 @@ func TestFeed_Unauthorized(t *testing.T) {
 }
 
 func TestFeed_ExpiredToken(t *testing.T) {
-	setupFeedTests()
+
 	clearUsers()
 
 	user := createTestUser("test@example.com", "password123")
@@ -269,7 +250,7 @@ func TestFeed_ExpiredToken(t *testing.T) {
 }
 
 func TestProductDetails_NegativeID(t *testing.T) {
-	setupFeedTests()
+
 	clearUsers()
 
 	user := createTestUser("test@example.com", "password123")
@@ -285,7 +266,7 @@ func TestProductDetails_NegativeID(t *testing.T) {
 }
 
 func TestProductDetails_ZeroID(t *testing.T) {
-	setupFeedTests()
+
 	clearUsers()
 
 	user := createTestUser("test@example.com", "password123")
@@ -301,7 +282,7 @@ func TestProductDetails_ZeroID(t *testing.T) {
 }
 
 func TestProductDetails_ExtremelyLargeID(t *testing.T) {
-	setupFeedTests()
+
 	clearUsers()
 
 	user := createTestUser("test@example.com", "password123")
@@ -317,7 +298,7 @@ func TestProductDetails_ExtremelyLargeID(t *testing.T) {
 }
 
 func TestProductDetails_SQLInjection(t *testing.T) {
-	setupFeedTests()
+
 	clearUsers()
 
 	user := createTestUser("test@example.com", "password123")

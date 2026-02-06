@@ -1,5 +1,5 @@
 import { createTool } from "@mastra/core/tools";
-import { turso } from "../../db/turso";
+import { sql } from "../../db/postgres";
 import { qd } from "../../db/qdrant";
 import { z } from "zod";
 
@@ -19,22 +19,30 @@ export const visualSearchTool = createTool({
   description: "Find visually similar products using product ID or image data.",
   inputSchema: z.object({
     productId: z.number().describe("Product ID to find similar items for"),
-    limit: z.number().optional().default(5).describe("Number of similar products to return"),
+    limit: z
+      .number()
+      .optional()
+      .default(5)
+      .describe("Number of similar products to return"),
   }),
-  outputSchema: z.array(z.object({
-    id: z.number(),
-    title: z.string(),
-    brand: z.string(),
-    price: z.number(),
-    currency: z.string(),
-    category: z.string().optional(),
-    color: z.string().optional(),
-    fabric: z.string().optional(),
-    fit: z.string().optional(),
-    gender: z.string().optional(),
-    images: z.any().optional(),
-    similarity: z.number().describe("Similarity score (0-1, higher is more similar)"),
-  })),
+  outputSchema: z.array(
+    z.object({
+      id: z.number(),
+      title: z.string(),
+      brand: z.string(),
+      price: z.number(),
+      currency: z.string(),
+      category: z.string().optional(),
+      color: z.string().optional(),
+      fabric: z.string().optional(),
+      fit: z.string().optional(),
+      gender: z.string().optional(),
+      images: z.any().optional(),
+      similarity: z
+        .number()
+        .describe("Similarity score (0-1, higher is more similar)"),
+    }),
+  ),
   execute: async ({ productId, limit = 5 }) => {
     try {
       let searchVector: number[];
@@ -66,38 +74,46 @@ export const visualSearchTool = createTool({
 
       if (!searchResults.length) return [];
 
-      const filteredResults = searchResults.filter(result =>
-        parseInt(result.id as string) !== productId
-      ).slice(0, limit);
+      const filteredResults = searchResults
+        .filter((result) => parseInt(result.id as string) !== productId)
+        .slice(0, limit);
 
-      const productIds = filteredResults.map(r => parseInt(r.id as string));
+      const productIds = filteredResults.map((r) => parseInt(r.id as string));
       if (!productIds.length) return [];
 
-      const placeholders = productIds.map(() => "?").join(",");
-      const res = await turso.execute(
-        `SELECT * FROM products WHERE id IN (${placeholders}) AND available = true`,
-        productIds
-      );
+      const res = await sql`
+        SELECT p.*
+        FROM unnest(${productIds}::bigint[]) WITH ORDINALITY AS t(id, ord)
+        JOIN products p ON p.id = t.id
+        WHERE p.available = true
+        ORDER BY t.ord
+      `;
 
-      const productsWithSimilarity = res.rows.map(row => {
-        const searchResult = filteredResults.find(r => parseInt(r.id as string) === row.id);
+      const productsWithSimilarity = res.map((row) => {
+        const searchResult = filteredResults.find(
+          (r) => Number(r.id) === row.id,
+        );
         return {
           id: row.id as number,
           title: row.title as string,
           brand: row.brand as string,
           price: row.price as number,
           currency: row.currency as string,
-          category: row.category as string || undefined,
-          color: row.color as string || undefined,
-          fabric: row.fabric as string || undefined,
-          fit: row.fit as string || undefined,
-          gender: row.gender as string || undefined,
-          images: row.images ? JSON.parse(row.images as string) : undefined,
+          category: (row.category as string) || undefined,
+          color: (row.color as string) || undefined,
+          fabric: (row.fabric as string) || undefined,
+          fit: (row.fit as string) || undefined,
+          gender: (row.gender as string) || undefined,
+          images: row.images
+            ? typeof row.images === "string"
+              ? JSON.parse(row.images)
+              : row.images
+            : undefined,
           similarity: searchResult?.score || 0,
         };
       });
 
-      return productsWithSimilarity.sort((a, b) => b.similarity - a.similarity);
+      return productsWithSimilarity;
     } catch (err) {
       console.error("Visual search failed:", err);
       return [];
@@ -107,27 +123,33 @@ export const visualSearchTool = createTool({
 
 export const searchTool = createTool({
   id: "search",
-  description: "Search products using keywords and optional filters like gender and price range.",
+  description:
+    "Search products using keywords and optional filters like gender and price range.",
   inputSchema: z.object({
     keyword: z.string().describe("Semantic search term for finding products"),
-    gender: z.enum(["men", "women", "kids", "unisex"]).optional().describe("Product gender category"),
+    gender: z
+      .enum(["men", "women", "kids", "unisex"])
+      .optional()
+      .describe("Product gender category"),
     minPrice: z.number().int().optional(),
     maxPrice: z.number().int().optional(),
   }),
-  outputSchema: z.array(z.object({
-    id: z.number(),
-    url: z.string(),
-    title: z.string(),
-    brand: z.string(),
-    price: z.number(),
-    currency: z.string(),
-    color: z.string().optional(),
-    fabric: z.string().optional(),
-    fit: z.string().optional(),
-    gender: z.string().optional(),
-    category: z.string().optional(),
-    images: z.any().optional(),
-  })),
+  outputSchema: z.array(
+    z.object({
+      id: z.number(),
+      url: z.string(),
+      title: z.string(),
+      brand: z.string(),
+      price: z.number(),
+      currency: z.string(),
+      color: z.string().optional(),
+      fabric: z.string().optional(),
+      fit: z.string().optional(),
+      gender: z.string().optional(),
+      category: z.string().optional(),
+      images: z.any().optional(),
+    }),
+  ),
   execute: async ({ keyword, gender, minPrice, maxPrice }) => {
     try {
       const embedRes = await fetch("http://localhost:8000/embed", {
@@ -146,25 +168,20 @@ export const searchTool = createTool({
       if (!searchResult.length) return [];
 
       const ids = searchResult.map((r) => r.id);
-      let query = `SELECT * FROM products WHERE id IN (${ids.map(() => "?").join(",")})`;
-      const args: any[] = [...ids];
 
-      if (gender) {
-        query += ` AND gender = ?`;
-        args.push(gender);
-      }
-      if (minPrice !== undefined) {
-        query += ` AND price >= ?`;
-        args.push(minPrice);
-      }
-      if (maxPrice !== undefined) {
-        query += ` AND price <= ?`;
-        args.push(maxPrice);
-      }
-      query += ` LIMIT 5`;
+      const res = await sql`
+        SELECT p.*
+        FROM unnest(${ids}::bigint[]) WITH ORDINALITY AS t(id, ord)
+        JOIN products p ON p.id = t.id
+        WHERE p.available = true
+        ${gender ? sql`AND p.gender = ${gender}` : sql``}
+        ${minPrice !== undefined ? sql`AND p.price >= ${minPrice}` : sql``}
+        ${maxPrice !== undefined ? sql`AND p.price <= ${maxPrice}` : sql``}
+        ORDER BY t.ord
+        LIMIT 5
+      `;
 
-      const res = await turso.execute(query, args);
-      return res.rows.map((r) => ({
+      return res.map((r) => ({
         id: r.id as number,
         url: r.url as string,
         title: r.title as string,
@@ -176,7 +193,11 @@ export const searchTool = createTool({
         fit: (r.fit as string) || undefined,
         gender: (r.gender as string) || undefined,
         category: (r.category as string) || undefined,
-        images: r.images ? r.images : undefined,
+        images: r.images
+          ? typeof r.images === "string"
+            ? JSON.parse(r.images)
+            : r.images
+          : undefined,
       }));
     } catch (err) {
       console.error("Search failed:", err);
@@ -198,22 +219,21 @@ export const bookmarkProductTool = createTool({
   }),
   execute: async ({ userId, productId }) => {
     try {
-      const existing = await turso.execute(
-        "SELECT id FROM bookmarks WHERE user_id = ? AND product_id = ? AND deleted_at IS NULL",
-        [userId, productId]
-      );
+      const existing = await sql`
+        SELECT id FROM bookmarks
+        WHERE user_id = ${userId} AND product_id = ${productId} AND deleted_at IS NULL
+      `;
 
-      if (existing.rows.length > 0) {
-        await turso.execute(
-          "UPDATE bookmarks SET deleted_at = datetime('now') WHERE id = ?",
-          [existing.rows[0].id]
-        );
+      if (existing.length > 0) {
+        await sql`
+          UPDATE bookmarks SET deleted_at = CURRENT_TIMESTAMP WHERE id = ${existing[0].id}
+        `;
         return { message: "bookmark removed", isBookmarked: false };
       } else {
-        await turso.execute(
-          "INSERT INTO bookmarks (user_id, product_id, created_at, updated_at) VALUES (?, ?, datetime('now'), datetime('now'))",
-          [userId, productId]
-        );
+        await sql`
+          INSERT INTO bookmarks (user_id, product_id, created_at, updated_at)
+          VALUES (${userId}, ${productId}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        `;
         return { message: "bookmarked", isBookmarked: true };
       }
     } catch (err) {
@@ -225,11 +245,15 @@ export const bookmarkProductTool = createTool({
 
 export const likeProductTool = createTool({
   id: "likeProduct",
-  description: "Record a user interaction with a product (like, view, etc.). Default is 'like'.",
+  description:
+    "Record a user interaction with a product (like, view, etc.). Default is 'like'.",
   inputSchema: z.object({
     userId: z.number().describe("User ID"),
     productId: z.number().describe("Product ID"),
-    action: z.enum(["like", "dislike", "view", "comment"]).optional().default("like"),
+    action: z
+      .enum(["like", "dislike", "view", "comment"])
+      .optional()
+      .default("like"),
   }),
   outputSchema: z.object({
     message: z.string(),
@@ -237,21 +261,19 @@ export const likeProductTool = createTool({
   }),
   execute: async ({ userId, productId, action = "like" }) => {
     try {
-      const existing = await turso.execute(
-        "SELECT id FROM events WHERE user_id = ? AND product_id = ?",
-        [userId, productId]
-      );
+      const existing = await sql`
+        SELECT id FROM events WHERE user_id = ${userId} AND product_id = ${productId}
+      `;
 
-      if (existing.rows.length > 0) {
-        await turso.execute(
-          "UPDATE events SET action = ?, updated_at = datetime('now') WHERE id = ?",
-          [action, existing.rows[0].id]
-        );
+      if (existing.length > 0) {
+        await sql`
+          UPDATE events SET action = ${action}, updated_at = CURRENT_TIMESTAMP WHERE id = ${existing[0].id}
+        `;
       } else {
-        await turso.execute(
-          "INSERT INTO events (user_id, product_id, action, created_at, updated_at) VALUES (?, ?, ?, datetime('now'), datetime('now'))",
-          [userId, productId, action]
-        );
+        await sql`
+          INSERT INTO events (user_id, product_id, action, created_at, updated_at)
+          VALUES (${userId}, ${productId}, ${action}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        `;
       }
       return { message: "recorded", success: true };
     } catch (err) {
@@ -266,29 +288,30 @@ export const getWardrobeTool = createTool({
   description: "Get the user's wardrobe items to see what they already own.",
   inputSchema: z.object({
     userId: z.number().describe("User ID"),
-    category: z.enum(fashionCategories).optional().describe("Filter by category"),
+    category: z
+      .enum(fashionCategories)
+      .optional()
+      .describe("Filter by category"),
   }),
-  outputSchema: z.array(z.object({
-    id: z.number(),
-    title: z.string(),
-    category: z.string().optional(),
-  })),
+  outputSchema: z.array(
+    z.object({
+      id: z.number(),
+      title: z.string(),
+      category: z.string().optional(),
+    }),
+  ),
   execute: async ({ userId, category }) => {
     try {
-      let query = "SELECT id, title, category FROM wardrobe_items WHERE user_id = ? AND deleted_at IS NULL";
-      const args: any[] = [userId];
+      const res = await sql`
+        SELECT id, title, category FROM wardrobe_items
+        WHERE user_id = ${userId} AND deleted_at IS NULL
+        ${category ? sql`AND category = ${category}` : sql``}
+      `;
 
-      if (category) {
-        query += " AND category = ?";
-        args.push(category);
-      }
-
-      const res = await turso.execute(query, args);
-
-      return res.rows.map(row => ({
+      return res.map((row) => ({
         id: row.id as number,
         title: row.title as string,
-        category: row.category as string || undefined,
+        category: (row.category as string) || undefined,
       }));
     } catch (err) {
       console.error("Get wardrobe failed:", err);

@@ -5,6 +5,7 @@ import (
 	"api/models"
 	"api/routes"
 	"api/util"
+	"fmt"
 	"os"
 	"strconv"
 	"testing"
@@ -13,7 +14,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
-	"gorm.io/driver/sqlite"
+	"gorm.io/datatypes"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -29,12 +31,17 @@ func TestMain(m *testing.M) {
 	os.Setenv("JWT_SECRET", "test-secret-key-for-testing")
 
 	var err error
-	testDB, err = gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		fmt.Println("DATABASE_URL environment variable is not set")
+		os.Exit(1)
+	}
+
+	testDB, err = gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
 		panic("failed to connect test database")
 	}
-	testDB.AutoMigrate(&models.User{}, &models.Conversation{}, &models.Message{}, &models.RateLimit{}, &models.Product{}, &models.Comment{})
-    // Added other models needed for tests
+	testDB.AutoMigrate(&models.User{}, &routes.MastraThread{}, &routes.MastraMessage{}, &models.RateLimit{}, &models.Product{}, &models.Comment{}, &models.WardrobeItem{}, &models.Bookmark{}, &models.Event{})
 
 	router = setupRouter()
 	protectedRouter = setupProtectedRouter()
@@ -43,7 +50,7 @@ func TestMain(m *testing.M) {
 }
 
 func clearUsers() {
-	testDB.Exec("DELETE FROM users")
+	testDB.Exec("TRUNCATE TABLE rate_limits, mastra_messages, mastra_threads, bookmarks, events, wardrobe_items, users RESTART IDENTITY CASCADE")
 }
 
 func createTestUser(email, password string) *models.User {
@@ -54,8 +61,8 @@ func createTestUser(email, password string) *models.User {
 		Password: string(hash),
 		Age:      25,
 		Gender:   "male",
-		Pics:     models.JSONB(`["pic1.jpg"]`),
-		Pref:     models.JSONB(`{}`),
+		Pics:     datatypes.JSON(`["pic1.jpg"]`),
+		Pref:     datatypes.JSON(`{}`),
 	}
 	testDB.Create(user)
 	return user
@@ -65,18 +72,6 @@ type Claims = util.Claims
 
 func getTestJwt(userID uint) (access, refresh string, err error) {
 	return util.GetJwt(strconv.FormatUint(uint64(userID), 10))
-}
-
-func parseTestJwt(tok string) (*util.Claims, error) {
-	return util.ParseJwt(tok)
-}
-
-func getAccessToken(uid string) (string, error) {
-	return util.GetAccessToken(uid)
-}
-
-func getDB(c *gin.Context) *gorm.DB {
-	return util.GetDB(c)
 }
 
 func setupRouter() *gin.Engine {

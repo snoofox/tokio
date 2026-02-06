@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -36,6 +35,13 @@ func Search(c *gin.Context) {
 	minPriceStr := c.Query("min_price")
 	maxPriceStr := c.Query("max_price")
 	sortOpt := c.Query("sort")
+	uidStr, ok := c.Get("uid")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	_ = uidStr
+
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	if page < 1 {
 		page = 1
@@ -43,17 +49,16 @@ func Search(c *gin.Context) {
 	limit := 20
 	offset := (page - 1) * limit
 
-	// Build the query
 	query := db.Table("products").
-		Select("id, title, brand, price, category, COALESCE(json_extract(images, '$[0]'), '') as image")
+		Select("id, title, brand, price, category, COALESCE(images->>0, '') as image")
 
 	if q != "" {
 		search := "%" + q + "%"
-		query = query.Where("title LIKE ? OR brand LIKE ?", search, search)
+		query = query.Where("title ILIKE ? OR brand ILIKE ?", search, search)
 	}
 
 	if category != "" && category != "All" {
-		query = query.Where("lower(category) = ?", strings.ToLower(category))
+		query = query.Where("category ILIKE ?", category)
 	}
 
 	if minPriceStr != "" {

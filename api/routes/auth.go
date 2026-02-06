@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/datatypes"
 )
 
 func Login(c *gin.Context) {
@@ -84,7 +85,7 @@ func Register(c *gin.Context) {
 		return
 	}
 
-	var prefJSON models.JSONB
+	var prefJSON datatypes.JSON
 	if in.Pref != "" {
 		prefData, err := json.Marshal(map[string]string{"preferences": in.Pref})
 		if err != nil {
@@ -92,9 +93,9 @@ func Register(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pref format"})
 			return
 		}
-		prefJSON = models.JSONB(prefData)
+		prefJSON = datatypes.JSON(prefData)
 	} else {
-		prefJSON = models.JSONB("{}")
+		prefJSON = datatypes.JSON("{}")
 	}
 
 	user := &models.User{
@@ -103,13 +104,13 @@ func Register(c *gin.Context) {
 		Password: string(hash),
 		Age:      in.Age,
 		Gender:   in.Gender,
-		Pics:     models.JSONB(picsJSON),
+		Pics:     datatypes.JSON(picsJSON),
 		Pref:     prefJSON,
 	}
 
 	result := db.Create(user)
 	if result.Error != nil {
-		if strings.Contains(result.Error.Error(), "UNIQUE constraint") {
+		if strings.Contains(result.Error.Error(), "UNIQUE constraint") || strings.Contains(result.Error.Error(), "duplicate key value") {
 			c.JSON(http.StatusConflict, gin.H{"error": "email already registered"})
 			return
 		}

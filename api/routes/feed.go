@@ -118,7 +118,6 @@ func Feed(c *gin.Context) {
 
 	var pts []*qdrant.ScoredPoint
 
-	// user vector fetch (same as old feed)
 	userPt, err := q.Get(ctx, &qdrant.GetPoints{
 		CollectionName: "users",
 		Ids:            []*qdrant.PointId{qdrant.NewIDNum(uid)},
@@ -194,24 +193,21 @@ func Feed(c *gin.Context) {
 
 	var products []FeedProduct
 	if len(ids) > 0 {
-		vals := make([]string, len(ids))
-		args := make([]any, 0, len(ids)*2)
-
+		strIds := make([]string, len(ids))
 		for i, id := range ids {
-			vals[i] = "(?, ?)"
-			args = append(args, id, i)
+			strIds[i] = strconv.FormatUint(uint64(id), 10)
 		}
+		idStr := "{" + strings.Join(strIds, ",") + "}"
 
 		query := `
-		WITH ord(id, pos) AS (VALUES ` + strings.Join(vals, ",") + `)
 		SELECT p.id, p.title, p.price, p.category, p.fabric,
-		       COALESCE(json_extract(p.images, '$[0]'), '') AS image
-		FROM products p
-		JOIN ord ON p.id = ord.id
-		ORDER BY ord.pos
+		       COALESCE(p.images->>0, '') AS image
+		FROM unnest(?::int[]) WITH ORDINALITY AS t(id, ord)
+		JOIN products p ON p.id = t.id
+		ORDER BY t.ord
 		`
 
-		if err := db.Raw(query, args...).Scan(&products).Error; err != nil {
+		if err := db.Raw(query, idStr).Scan(&products).Error; err != nil {
 			slog.Error("product fetch failed", "err", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "db query failed"})
 			return

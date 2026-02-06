@@ -1,17 +1,30 @@
 import os
+import sys
 
 from dotenv import load_dotenv
 from qdrant_client import QdrantClient
 
-load_dotenv()
-API_KEY = os.getenv("API_KEY", "")
+# Load .env from project root
+root_env = os.path.join(os.path.dirname(__file__), "..", ".env")
+if os.path.exists(root_env):
+    load_dotenv(root_env)
+else:
+    load_dotenv()
 
-collection_name = "users"
+QD_URL = os.getenv("QDRANT_URL")
+QD_API_KEY = os.getenv("QDRANT_API_KEY")
+QD_PORT = os.getenv("QDRANT_PORT") or "443"
+
+if not all([QD_URL, QD_API_KEY, QD_PORT]):
+    print("Error: Missing required environment variables")
+    sys.exit(1)
+
+collection_name = "products"
 
 qd = QdrantClient(
-    host="vectors.trytokio.in",
-    grpc_port=443,
-    api_key=API_KEY,
+    host=QD_URL,
+    grpc_port=int(QD_PORT),
+    api_key=QD_API_KEY,
     https=True,
     prefer_grpc=True,
 )

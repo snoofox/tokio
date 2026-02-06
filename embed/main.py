@@ -6,11 +6,11 @@ import sys
 import threading
 import time
 from contextlib import asynccontextmanager
-from typing import Any, List, Optional, Tuple, Union, cast
+from typing import Any, cast
 
-import libsql
 import numpy as np
 import open_clip
+import psycopg2
 import redis
 import requests
 import torch
@@ -21,14 +21,25 @@ from pydantic import BaseModel
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 
-load_dotenv()
+# Load .env from project root
+root_env = os.path.join(os.path.dirname(__file__), "..", ".env")
+if os.path.exists(root_env):
+    load_dotenv(root_env)
+else:
+    load_dotenv()
 
 # --- Configuration ---
 PRODUCT_QUEUE: str = "queue"
 USER_PREF_QUEUE: str = "user_queue"
-TURSO_URL: str = os.getenv("TURSO_DB", "")
-TURSO_TOKEN: str = os.getenv("TURSO_TOKEN", "")
-API_KEY: str = os.getenv("API_KEY", "")
+DATABASE_URL = os.getenv("DATABASE_URL")
+QD_URL = os.getenv("QDRANT_URL")
+QD_API_KEY = os.getenv("QDRANT_API_KEY")
+QD_PORT = os.getenv("QDRANT_PORT") or "443"
+
+if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT]):
+    print("Error: Missing required environment variables")
+    sys.exit(1)
+
 PRODUCT_COLL: str = "products"
 USER_COLL: str = "users"
 CLIP_MODEL: str = "hf-hub:Marqo/marqo-fashionCLIP"
@@ -59,9 +70,9 @@ log = logging.getLogger(__name__)
 # --- Resources ---
 r: redis.Redis = redis.Redis(decode_responses=True)
 qd = QdrantClient(
-    host="vectors.trytokio.in",
-    grpc_port=443,
-    api_key=API_KEY,
+    host=QD_URL,
+    grpc_port=int(QD_PORT),
+    api_key=QD_API_KEY,
     https=True,
     prefer_grpc=True,
 )
@@ -76,12 +87,12 @@ if DEVICE == "cuda":
     torch.set_num_threads(1)
 
 cuda_lock = threading.Lock()
-prio_q: queue.PriorityQueue[Tuple[int, int, str, int]] = queue.PriorityQueue()
+prio_q: queue.PriorityQueue[tuple[int, int, str, int]] = queue.PriorityQueue()
 
 
 class EmbedReq(BaseModel):
-    text: Optional[str] = None
-    image_url: Optional[str] = None
+    text: str | None = None
+    image_url: str | None = None
 
 
 # --- Functions ---
@@ -122,7 +133,7 @@ def get_image(url: str) -> Image.Image:
     return img.convert("RGB")
 
 
-def vectorize_text(txt: str) -> List[float]:
+def vectorize_text(txt: str) -> list[float]:
     with torch.no_grad():
         tok = tokenizer([txt]).to(DEVICE)
         vec = model.encode_text(tok).cpu().numpy()[0]  # type: ignore
@@ -132,7 +143,7 @@ def vectorize_text(txt: str) -> List[float]:
     return vec.tolist()
 
 
-def vectorize_image(img: Image.Image) -> List[float]:
+def vectorize_image(img: Image.Image) -> list[float]:
     with torch.no_grad():
         tensor = preprocess_fn(img).unsqueeze(0).to(DEVICE)
         vec = model.encode_image(tensor).cpu().numpy()[0]  # type: ignore
@@ -142,7 +153,7 @@ def vectorize_image(img: Image.Image) -> List[float]:
     return vec.tolist()
 
 
-def vectorize_split(title: str, img: Image.Image) -> Tuple[List[float], List[float]]:
+def vectorize_split(title: str, img: Image.Image) -> tuple[list[float], list[float]]:
     with torch.no_grad():
         txt_tok = tokenizer([title]).to(DEVICE)
         txt_vec = model.encode_text(txt_tok).cpu().numpy()[0]  # type: ignore
@@ -157,35 +168,42 @@ def vectorize_split(title: str, img: Image.Image) -> Tuple[List[float], List[flo
 
 def process_product(pid: int, conn: Any) -> None:
     try:
-        rs = conn.execute("SELECT title, images FROM products WHERE id = ?", [pid])
-        row = rs.fetchone()
-        if not row:
-            log_fail(pid, "not found in db")
-            return
+        with conn.cursor() as cur:
+            cur.execute("SELECT title, images FROM products WHERE id = %s", [pid])
+            row = cur.fetchone()
+            if not row:
+                log_fail(pid, "not found in db")
+                return
 
-        title, imgs_json = row
-        imgs = json.loads(imgs_json) if imgs_json else []
-        if isinstance(imgs, str):
-            imgs = [imgs]
-        if not imgs or not isinstance(imgs, list):
-            log_fail(pid, "no images")
-            return
+            title, imgs_json = row
+            imgs = (
+                imgs_json
+                if isinstance(imgs_json, list)
+                else json.loads(imgs_json)
+                if imgs_json
+                else []
+            )
+            if isinstance(imgs, str):
+                imgs = [imgs]
+            if not imgs or not isinstance(imgs, list):
+                log_fail(pid, "no images")
+                return
 
-        url: str = imgs[0]
-        img = get_image(url)
-        with cuda_lock:
-            img_vec, txt_vec = vectorize_split(title, img)
-        qd.upsert(
-            collection_name=PRODUCT_COLL,
-            points=[
-                PointStruct(
-                    id=pid,
-                    vector={"img": img_vec, "txt": txt_vec},
-                    payload={},
-                )
-            ],
-        )
-        log.info(f"embedded pid={pid}")
+            url: str = imgs[0]
+            img = get_image(url)
+            with cuda_lock:
+                img_vec, txt_vec = vectorize_split(title, img)
+            qd.upsert(
+                collection_name=PRODUCT_COLL,
+                points=[
+                    PointStruct(
+                        id=pid,
+                        vector={"img": img_vec, "txt": txt_vec},
+                        payload={},
+                    )
+                ],
+            )
+            log.info(f"embedded pid={pid}")
     except Exception as e:
         msg = str(e).lower()
         if any(x in msg for x in ["connection", "http error", "closed"]):
@@ -196,57 +214,58 @@ def process_product(pid: int, conn: Any) -> None:
 def process_user_pref(uid: int, conn: Any) -> None:
     weights = {"like": 1.0, "comment": 1.5, "view": 0.1, "dislike": -0.5}
     try:
-        rs = conn.execute(
-            """
-            SELECT p.id, e.action
-            FROM events e
-            JOIN products p ON e.product_id = p.id
-            WHERE e.user_id = ?
-            ORDER BY e.created_at DESC
-            LIMIT 50
-            """,
-            [uid],
-        )
-        rows = rs.fetchall()
-        if not rows:
-            log_fail(uid, "no interactions", "user")
-            return
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT p.id, e.action
+                FROM events e
+                JOIN products p ON e.product_id = p.id
+                WHERE e.user_id = %s
+                ORDER BY e.created_at DESC
+                LIMIT 50
+                """,
+                [uid],
+            )
+            rows = cur.fetchall()
+            if not rows:
+                log_fail(uid, "no interactions", "user")
+                return
 
-        pids = [int(row[0]) for row in rows]
-        actions = [row[1] for row in rows]
-        points = qd.retrieve(
-            collection_name=PRODUCT_COLL, ids=pids, with_vectors=["img"]
-        )
-        vec_map = {p.id: cast(dict, p.vector)["img"] for p in points if p.vector}
-        weighted_vecs: List[np.ndarray[Any, Any]] = []
-        total_weight = 0.0
+            pids = [int(row[0]) for row in rows]
+            actions = [row[1] for row in rows]
+            points = qd.retrieve(
+                collection_name=PRODUCT_COLL, ids=pids, with_vectors=["img"]
+            )
+            vec_map = {p.id: cast(dict, p.vector)["img"] for p in points if p.vector}
+            weighted_vecs: list[np.ndarray[Any, Any]] = []
+            total_weight = 0.0
 
-        for pid, action in zip(pids, actions):
-            vec = vec_map.get(pid)
-            if vec is None:
-                continue
+            for pid, action in zip(pids, actions):
+                vec = vec_map.get(pid)
+                if vec is None:
+                    continue
 
-            w = weights.get(action, 0.0)
-            weighted_vecs.append(np.array(vec) * w)
-            total_weight += abs(w)
+                w = weights.get(action, 0.0)
+                weighted_vecs.append(np.array(vec) * w)
+                total_weight += abs(w)
 
-        if not weighted_vecs or total_weight == 0:
-            log_fail(uid, "no valid weighted vectors", "user")
-            return
+            if not weighted_vecs or total_weight == 0:
+                log_fail(uid, "no valid weighted vectors", "user")
+                return
 
-        avg_vec = np.sum(weighted_vecs, axis=0) / total_weight
-        norm = np.linalg.norm(avg_vec)
-        if norm > 0:
-            avg_vec = avg_vec / norm
+            avg_vec = np.sum(weighted_vecs, axis=0) / total_weight
+            norm = np.linalg.norm(avg_vec)
+            if norm > 0:
+                avg_vec = avg_vec / norm
 
-        qd.upsert(
-            collection_name=USER_COLL,
-            points=[PointStruct(id=uid, vector=avg_vec.tolist(), payload={})],
-        )
-        log.info(
-            f"embedded uid={uid}",
-            extra={"extra_data": {"interactions": len(weighted_vecs)}},
-        )
+            qd.upsert(
+                collection_name=USER_COLL,
+                points=[PointStruct(id=uid, vector=avg_vec.tolist(), payload={})],
+            )
+            log.info(
+                f"embedded uid={uid}",
+                extra={"extra_data": {"interactions": len(weighted_vecs)}},
+            )
     except Exception as e:
         msg = str(e).lower()
         if any(x in msg for x in ["connection", "http error", "closed"]):
@@ -255,10 +274,11 @@ def process_user_pref(uid: int, conn: Any) -> None:
 
 
 def consumer_loop() -> None:
-    conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN)  # type: ignore
+    conn = psycopg2.connect(DATABASE_URL)
+    conn.autocommit = True
     while True:
         timeout = 0 if not prio_q.empty() else 1
-        result: Optional[Tuple[str, str]] = r.brpop(
+        result: tuple[str, str] | None = r.brpop(
             [USER_PREF_QUEUE, PRODUCT_QUEUE], timeout=timeout
         )  # type: ignore
         if result:
@@ -284,7 +304,8 @@ def consumer_loop() -> None:
                 )
                 time.sleep(1)
                 try:
-                    conn = libsql.connect(TURSO_URL, auth_token=TURSO_TOKEN)  # type: ignore
+                    conn = psycopg2.connect(DATABASE_URL)
+                    conn.autocommit = True
                 except Exception as conn_err:
                     log.error(
                         "Reconnection failed",
@@ -305,7 +326,7 @@ app = FastAPI(lifespan=lifespan)
 
 
 @app.post("/embed")
-def embed(req: EmbedReq) -> dict[str, Union[List[float], None]]:
+def embed(req: EmbedReq) -> dict[str, list[float] | None]:
     if not req.text and not req.image_url:
         raise HTTPException(400, "text or image_url required")
     if req.text and req.image_url:

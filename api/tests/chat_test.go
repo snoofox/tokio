@@ -15,40 +15,15 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func setupChatRouter() *gin.Engine {
-	r := gin.New()
-	r.Use(func(c *gin.Context) {
-		c.Set("db", testDB)
-		// Mock authenticated user ID 1
-		c.Set("uid", uint(1))
-		c.Next()
-	})
-
-	chat := r.Group("/chat")
-	{
-		chat.GET("/conversations", routes.GetConversations)
-		chat.GET("/history", routes.GetChatHistory)
-		chat.DELETE("/conversations/:id", routes.DeleteConversation)
-		chat.POST("", routes.Chat)
-		chat.DELETE("/history", routes.ClearChatHistory)
-	}
-
-	return r
-}
-
 func TestGetConversations(t *testing.T) {
-	clearUsers() // Clears DB effectively since we drop tables or delete all. 
-    // Actually clearUsers just deletes users. We need to clear conversations too.
-    testDB.Exec("DELETE FROM conversations")
-    testDB.Exec("DELETE FROM messages")
-    
+	clearUsers()
+	testDB.Exec("DELETE FROM mastra_threads")
+	testDB.Exec("DELETE FROM mastra_messages")
+
 	user := createTestUser("chatuser@example.com", "password123")
-	// Update user ID to 1 to match our mock middleware if needed, 
-    // but createTestUser lets DB assign ID. 
-    // We should update the middleware in setupChatRouter to use the user.ID
-    
-    // Better: Helper function that takes uid
-    router := gin.New()
+	userIDStr := fmt.Sprintf("%d", user.ID)
+
+	router := gin.New()
 	router.Use(func(c *gin.Context) {
 		c.Set("db", testDB)
 		c.Set("uid", user.ID)
@@ -57,10 +32,8 @@ func TestGetConversations(t *testing.T) {
 	chat := router.Group("/chat")
 	chat.GET("/conversations", routes.GetConversations)
 
-
-	// Create dummy conversations
-	testDB.Create(&models.Conversation{UserID: user.ID, Title: "Conv 1"})
-	testDB.Create(&models.Conversation{UserID: user.ID, Title: "Conv 2"})
+	testDB.Create(&routes.MastraThread{ID: "thread-1", UserID: userIDStr, Title: "Conv 1", UpdatedAt: time.Now()})
+	testDB.Create(&routes.MastraThread{ID: "thread-2", UserID: userIDStr, Title: "Conv 2", UpdatedAt: time.Now().Add(time.Minute)})
 
 	req := httptest.NewRequest(http.MethodGet, "/chat/conversations", nil)
 	w := httptest.NewRecorder()
@@ -74,12 +47,13 @@ func TestGetConversations(t *testing.T) {
 }
 
 func TestGetChatHistory(t *testing.T) {
-    testDB.Exec("DELETE FROM conversations")
-    testDB.Exec("DELETE FROM messages")
-    
+	testDB.Exec("DELETE FROM mastra_threads")
+	testDB.Exec("DELETE FROM mastra_messages")
+
 	user := createTestUser("historyuser@example.com", "password123")
-    
-    router := gin.New()
+	userIDStr := fmt.Sprintf("%d", user.ID)
+
+	router := gin.New()
 	router.Use(func(c *gin.Context) {
 		c.Set("db", testDB)
 		c.Set("uid", user.ID)
@@ -88,16 +62,18 @@ func TestGetChatHistory(t *testing.T) {
 	chat := router.Group("/chat")
 	chat.GET("/history", routes.GetChatHistory)
 
-	conv := models.Conversation{UserID: user.ID, Title: "History Conv"}
+	conv := routes.MastraThread{ID: "thread-history", UserID: userIDStr, Title: "History Conv", UpdatedAt: time.Now()}
 	testDB.Create(&conv)
 
-	msg1 := models.Message{ConversationID: conv.ID, Role: "user", Content: "Hello"}
-	msg2 := models.Message{ConversationID: conv.ID, Role: "assistant", Content: "Hi there"}
+	content1, _ := json.Marshal([]map[string]any{{"type": "text", "text": "Hello"}})
+	content2, _ := json.Marshal([]map[string]any{{"type": "text", "text": "Hi there"}})
+
+	msg1 := routes.MastraMessage{ID: "msg-1", ThreadID: conv.ID, Role: "user", Content: content1, CreatedAt: time.Now()}
+	msg2 := routes.MastraMessage{ID: "msg-2", ThreadID: conv.ID, Role: "assistant", Content: content2, CreatedAt: time.Now().Add(time.Second)}
 	testDB.Create(&msg1)
 	testDB.Create(&msg2)
 
-	// Test get by ID
-	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/chat/history?id=%d", conv.ID), nil)
+	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/chat/history?id=%s", conv.ID), nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
@@ -105,19 +81,20 @@ func TestGetChatHistory(t *testing.T) {
 
 	var resp map[string]any
 	json.Unmarshal(w.Body.Bytes(), &resp)
-	
-    messages := resp["messages"].([]any)
-    assert.Len(t, messages, 2)
-    assert.Equal(t, float64(conv.ID), resp["conversationId"])
+
+	messages := resp["messages"].([]any)
+	assert.Len(t, messages, 2)
+	assert.Equal(t, conv.ID, resp["conversationId"])
 }
 
 func TestDeleteConversation(t *testing.T) {
-    testDB.Exec("DELETE FROM conversations")
-    testDB.Exec("DELETE FROM messages")
+	testDB.Exec("DELETE FROM mastra_threads")
+	testDB.Exec("DELETE FROM mastra_messages")
 
 	user := createTestUser("deleteuser@example.com", "password123")
+	userIDStr := fmt.Sprintf("%d", user.ID)
 
-    router := gin.New()
+	router := gin.New()
 	router.Use(func(c *gin.Context) {
 		c.Set("db", testDB)
 		c.Set("uid", user.ID)
@@ -126,55 +103,48 @@ func TestDeleteConversation(t *testing.T) {
 	chat := router.Group("/chat")
 	chat.DELETE("/conversations/:id", routes.DeleteConversation)
 
-	conv := models.Conversation{UserID: user.ID, Title: "Delete Me"}
+	conv := routes.MastraThread{ID: "delete-me", UserID: userIDStr, Title: "Delete Me"}
 	testDB.Create(&conv)
-    testDB.Create(&models.Message{ConversationID: conv.ID, Role: "user", Content: "bye"})
+	content, _ := json.Marshal([]map[string]any{{"type": "text", "text": "bye"}})
+	testDB.Create(&routes.MastraMessage{ID: "msg-bye", ThreadID: conv.ID, Role: "user", Content: content})
 
-	req := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/chat/conversations/%d", conv.ID), nil)
+	req := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/chat/conversations/%s", conv.ID), nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
 
-	var checkConv models.Conversation
-	result := testDB.First(&checkConv, conv.ID)
+	var checkConv routes.MastraThread
+	result := testDB.First(&checkConv, "id = ?", conv.ID)
 	assert.Error(t, result.Error)
 }
 
 func TestChatEndpoint(t *testing.T) {
-    testDB.Exec("DELETE FROM conversations")
-    testDB.Exec("DELETE FROM messages")
-    testDB.Exec("DELETE FROM rate_limits")
+	testDB.Exec("DELETE FROM mastra_threads")
+	testDB.Exec("DELETE FROM mastra_messages")
+	testDB.Exec("DELETE FROM rate_limits")
 
 	user := createTestUser("chatagent@example.com", "password123")
 
-    // Mock Agent Server
-    agentServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-        // Mock streaming response
-        w.Header().Set("Content-Type", "text/event-stream")
-        
-        // Send a text delta
-        data1 := `{"type": "text-delta", "payload": {"text": "Hello "}}`
-        fmt.Fprintf(w, "data: %s\n\n", data1)
-        w.(http.Flusher).Flush()
-        
-        // Send another text delta
-        data2 := `{"type": "text-delta", "payload": {"text": "World"}}`
-        fmt.Fprintf(w, "data: %s\n\n", data2)
-        w.(http.Flusher).Flush()
+	agentServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		data1 := `{"type": "text-delta", "payload": {"text": "Hello "}}`
+		fmt.Fprintf(w, "data: %s\n\n", data1)
+		w.(http.Flusher).Flush()
 
-        // Send done
-        fmt.Fprintf(w, "data: [DONE]\n\n")
-        w.(http.Flusher).Flush()
-    }))
-    defer agentServer.Close()
+		data2 := `{"type": "text-delta", "payload": {"text": "World"}}`
+		fmt.Fprintf(w, "data: %s\n\n", data2)
+		w.(http.Flusher).Flush()
+		fmt.Fprintf(w, "data: [DONE]\n\n")
+		w.(http.Flusher).Flush()
+	}))
+	defer agentServer.Close()
 
-    // Manually override the global AgentURL
-    originalURL := routes.AgentURL
-    routes.AgentURL = agentServer.URL
-    defer func() { routes.AgentURL = originalURL }()
+	originalURL := routes.AgentURL
+	routes.AgentURL = agentServer.URL
+	defer func() { routes.AgentURL = originalURL }()
 
-    router := gin.New()
+	router := gin.New()
 	router.Use(func(c *gin.Context) {
 		c.Set("db", testDB)
 		c.Set("uid", user.ID)
@@ -184,43 +154,34 @@ func TestChatEndpoint(t *testing.T) {
 	chat.POST("", routes.Chat)
 
 	body := map[string]any{
-		"messages": []map[string]string{
-            {"role": "user", "content": "Hi"},
-        },
+		"messages": []map[string]any{
+			{"role": "user", "content": "Hi"},
+		},
 	}
 	jsonBody, _ := json.Marshal(body)
 
 	req := httptest.NewRequest(http.MethodPost, "/chat", bytes.NewBuffer(jsonBody))
-    req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
-    
-    // Check if conversation was created
-    var conv models.Conversation
-    testDB.Where("user_id = ?", user.ID).First(&conv)
-    assert.NotZero(t, conv.ID)
-    assert.Equal(t, "Hi", conv.Title)
+	assert.Contains(t, w.Body.String(), "Hello World")
 
-    // Check if messages were stored
-    var msgs []models.Message
-    testDB.Where("conversation_id = ?", conv.ID).Find(&msgs)
-    assert.Equal(t, 2, len(msgs)) // User msg + Assistant msg
-    assert.Equal(t, "Hi", msgs[0].Content)
-    assert.Equal(t, "Hello World", msgs[1].Content)
+	var rateLimit models.RateLimit
+	testDB.Where("user_id = ?", user.ID).First(&rateLimit)
+	assert.Equal(t, 1, rateLimit.Count)
 }
 
 func TestChatRateLimit(t *testing.T) {
-    testDB.Exec("DELETE FROM conversations")
-    testDB.Exec("DELETE FROM rate_limits")
+	testDB.Exec("DELETE FROM conversations")
+	testDB.Exec("DELETE FROM rate_limits")
 
-    user := createTestUser("ratelimit@example.com", "password123")
-    
-    // Create rate limit entry with 50 count
-    testDB.Create(&models.RateLimit{UserID: user.ID, Count: 50, ResetDate: time.Now().Add(1 * time.Hour)})
+	user := createTestUser("ratelimit@example.com", "password123")
 
-    router := gin.New()
+	testDB.Create(&models.RateLimit{UserID: user.ID, Count: 50, ResetDate: time.Now().Add(1 * time.Hour)})
+
+	router := gin.New()
 	router.Use(func(c *gin.Context) {
 		c.Set("db", testDB)
 		c.Set("uid", user.ID)
@@ -229,17 +190,17 @@ func TestChatRateLimit(t *testing.T) {
 	chat := router.Group("/chat")
 	chat.POST("", routes.Chat)
 
-    body := map[string]any{
-		"messages": []map[string]string{
-            {"role": "user", "content": "Hi"},
-        },
+	body := map[string]any{
+		"messages": []map[string]any{
+			{"role": "user", "content": "Hi"},
+		},
 	}
 	jsonBody, _ := json.Marshal(body)
 
 	req := httptest.NewRequest(http.MethodPost, "/chat", bytes.NewBuffer(jsonBody))
-    req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-    assert.Equal(t, http.StatusTooManyRequests, w.Code)
+	assert.Equal(t, http.StatusTooManyRequests, w.Code)
 }

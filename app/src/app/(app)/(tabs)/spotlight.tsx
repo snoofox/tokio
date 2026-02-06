@@ -114,7 +114,7 @@ export default function Spotlight() {
             id: m.SharedProduct.ID,
             title: m.SharedProduct.Title,
             price: `${m.SharedProduct.Currency} ${m.SharedProduct.Price}`,
-            category: m.SharedProduct.Category || '',
+            category: m.SharedProduct.Category || "",
             image: m.SharedProduct.Images?.[0],
             fabric: m.SharedProduct.Fabric,
           };
@@ -268,22 +268,32 @@ export default function Spotlight() {
             }
 
             if (data.type === "tool-result" && data.payload?.result) {
-              const res = data.payload.result;
-              if (Array.isArray(res)) {
-                prods = res.filter(
-                  (r: any) => r && typeof r === "object" && "title" in r,
-                );
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantId ? { ...m, products: prods } : m,
-                  ),
-                );
+              const toolName =
+                data.payload.toolName || data.payload.args?.toolName;
+
+              if (
+                toolName === "searchTool" ||
+                toolName === "visualSearchTool"
+              ) {
+                const res = data.payload.result;
+                if (Array.isArray(res)) {
+                  prods = res.filter(
+                    (r: any) => r && typeof r === "object" && "title" in r,
+                  );
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === assistantId ? { ...m, products: prods } : m,
+                    ),
+                  );
+                }
               }
             }
 
             if (data.type === "finish" && data.payload?.conversationId) {
               setConversationId(data.payload.conversationId);
-              router.replace(`/spotlight?conversationId=${data.payload.conversationId}`);
+              router.replace(
+                `/spotlight?conversationId=${data.payload.conversationId}`,
+              );
             }
           } catch (e) {
             continue;
@@ -309,7 +319,16 @@ export default function Spotlight() {
       setIsTyping(false);
       abortController.current = null;
     }
-  }, [input, pendingImage, messages, conversationId, sharedProduct, user?.ID, accessToken, productAnimation]);
+  }, [
+    input,
+    pendingImage,
+    messages,
+    conversationId,
+    sharedProduct,
+    user?.ID,
+    accessToken,
+    productAnimation,
+  ]);
 
   const handleStop = useCallback(() => {
     if (abortController.current) {
@@ -423,7 +442,9 @@ export default function Spotlight() {
                   color="mutedForeground"
                   lineHeight={24}
                 >
-                  Your AI fashion stylist. I can help you discover amazing fashion finds, style outfits, and find the perfect pieces for any occasion.
+                  Your AI fashion stylist. I can help you discover amazing
+                  fashion finds, style outfits, and find the perfect pieces for
+                  any occasion.
                 </Text>
               </Box>
 

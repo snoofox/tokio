@@ -116,6 +116,13 @@ jest.mock('swr/infinite', () => ({
     })),
 }));
 
+jest.mock('react-native/Libraries/Share/Share', () => ({
+    __esModule: true,
+    default: {
+        share: jest.fn(() => Promise.resolve({ action: 'sharedAction' })),
+    },
+}));
+
 global.console = {
     ...console,
     warn: jest.fn(),

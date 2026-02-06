@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
-import { useWindowDimensions } from 'react-native';
+import { useWindowDimensions, Share } from 'react-native';
 import useSWR from 'swr';
 import useSWRInfinite from 'swr/infinite';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -145,11 +145,11 @@ describe('Product Details Screen', () => {
         });
     });
 
-    it('handles sharing', () => {
+    it('handles AI chat', () => {
         const { getByText } = render(<ProductDetails />);
-        const shareBtn = getByText('share');
+        const aiBtn = getByText('Ask AI about this product');
         
-        fireEvent.press(shareBtn);
+        fireEvent.press(aiBtn);
         
         expect(Haptics.impactAsync).toHaveBeenCalled();
         expect(mockRouter.push).toHaveBeenCalledWith(expect.objectContaining({
@@ -160,6 +160,18 @@ describe('Product Details Screen', () => {
         }));
     });
 
+    it('handles sharing', async () => {
+        const { getByText } = render(<ProductDetails />);
+        const shareBtn = getByText('share');
+        
+        fireEvent.press(shareBtn);
+        
+        expect(Haptics.impactAsync).toHaveBeenCalled();
+        await waitFor(() => {
+            expect(Share.share).toHaveBeenCalled();
+        });
+    });
+
     it('shows error when product not found or API fails', () => {
         mockUseSWR.mockReturnValue({
             data: undefined,
@@ -167,7 +179,7 @@ describe('Product Details Screen', () => {
         });
 
         const { getByText } = render(<ProductDetails />);
-        expect(getByText('Product not found or error occurred.')).toBeTruthy();
+        expect(getByText('Product Not Found')).toBeTruthy();
     });
 
     it('rolls back like action on API failure', async () => {

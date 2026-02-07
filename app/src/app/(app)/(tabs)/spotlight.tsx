@@ -356,30 +356,15 @@ export default function Spotlight() {
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
       quality: 0.8,
+      base64: true,
     });
 
     if (!result.canceled && result.assets[0]) {
       const asset = result.assets[0];
-
-      const formData = new FormData();
-      const filename = asset.uri.split("/").pop() || "upload.jpg";
-      const match = /\.(\w+)$/.exec(filename);
-      const type = match ? `image/${match[1]}` : `image`;
-      formData.append("image", {
-        uri: asset.uri,
-        name: filename,
-        type,
-      } as any);
-
-      try {
-        const res = await http.post("/auth/upload", formData, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-        if (res.data?.path) {
-          setPendingImage(res.data.path);
-        }
-      } catch (e) {
-        setError("Failed to upload image. Please try again.");
+      if (asset.base64) {
+        const match = /\.(\w+)$/.exec(asset.uri.split("/").pop() || "upload.jpg");
+        const type = match ? `image/${match[1]}` : `image/jpeg`;
+        setPendingImage(`data:${type};base64,${asset.base64}`);
       }
     }
   }, [isTyping]);

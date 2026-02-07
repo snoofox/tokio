@@ -129,7 +129,7 @@ export const MessageBubble = memo(
             <Image
               key={`${item.id}-${idx}`}
               source={{
-                uri: img.startsWith("http") ? img : `${IMAGE_CDN}${img}`,
+                uri: img.startsWith("http") || img.startsWith("data:") ? img : `${IMAGE_CDN}${img}`,
               }}
               style={{
                 width: 200,

@@ -72,7 +72,7 @@ Tools:
 - likeProductTool: record preference
 - getWardrobeTool: check user's owned items. Categories: Tops, Bottoms, Outerwear, Dresses, Footwear, Accessories, Bags, Jewelry.`;
   },
-  model: "groq/llama-3.3-70b-versatile",
+  model: "groq/meta-llama/llama-4-scout-17b-16e-instruct",
   tools: {
     searchTool,
     bookmarkProductTool,

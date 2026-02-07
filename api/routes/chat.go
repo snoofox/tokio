@@ -144,9 +144,13 @@ func GetChatHistory(c *gin.Context) {
 							}
 						}
 						if partMap["type"] == "image" {
-							if url, ok := partMap["url"].(string); ok {
-								images = append(images, url)
-							} else if url, ok := partMap["image"].(string); ok {
+							if imgData, ok := partMap["image"].(string); ok {
+								images = append(images, imgData)
+							} else if imgData, ok := partMap["image"].(map[string]any); ok {
+								if url, ok := imgData["url"].(string); ok {
+									images = append(images, url)
+								}
+							} else if url, ok := partMap["url"].(string); ok {
 								images = append(images, url)
 							}
 						}
@@ -386,8 +390,44 @@ func Chat(c *gin.Context) {
 		threadID = uuid.NewString()
 	}
 
+	// Transform messages for multi-modal support (vision)
+	transformedMessages := make([]map[string]any, len(req.Messages))
+	for i, m := range req.Messages {
+		transformedMsg := make(map[string]any)
+		for k, v := range m {
+			transformedMsg[k] = v
+		}
+
+		if images, ok := m["images"].([]any); ok && len(images) > 0 {
+			contentParts := []map[string]any{}
+
+			// Add text part if content exists
+			if content, ok := m["content"].(string); ok && content != "" {
+				contentParts = append(contentParts, map[string]any{
+					"type": "text",
+					"text": content,
+				})
+			}
+
+			// Add image parts
+			for _, img := range images {
+				if imgStr, ok := img.(string); ok {
+					contentParts = append(contentParts, map[string]any{
+						"type": "image",
+						"image": imgStr,
+					})
+				}
+			}
+
+			if len(contentParts) > 0 {
+				transformedMsg["content"] = contentParts
+			}
+		}
+		transformedMessages[i] = transformedMsg
+	}
+
 	agentReqBody := map[string]any{
-		"messages": req.Messages,
+		"messages": transformedMessages,
 		"memory": map[string]any{
 			"resource": userIDStr,
 			"thread":   threadID,

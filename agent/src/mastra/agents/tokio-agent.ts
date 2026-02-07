@@ -2,7 +2,6 @@ import { Agent } from "@mastra/core/agent";
 import { Memory } from "@mastra/memory";
 import {
   searchTool,
-  visualSearchTool,
   bookmarkProductTool,
   likeProductTool,
   getWardrobeTool,
@@ -39,9 +38,7 @@ export const tokioAgent = new Agent({
 - Price: ${p.price || "N/A"}
 - Category: ${p.category || "N/A"}
 - Fabric: ${p.fabric || "N/A"}
-- Description: ${p.desc || "No description"}
-
-Use visualSearchTool with productId: ${p.id} for similar items.`;
+- Description: ${p.desc || "No description"}`;
     }
 
     return `${ctx}
@@ -56,11 +53,13 @@ CRITICAL RULES:
 - If they own a suitable item (e.g., they ask for a "white shirt" and already have one), use it. Do NOT suggest buying a duplicate.
 - Your product knowledge comes ONLY from tool results. Never invent products.
 - Never mention titles, URLs, or prices not returned by tools in this session.
+- **Search Efficiency**: Call \`searchTool\` ONLY ONCE per turn. Do not call it multiple times with similar queries.
+- **Feedback Loop**: If a user says they don't like the suggestions, do NOT suggest the same items again. Try a different search query or look for complementary items in their wardrobe.
 
 SEARCH STRATEGY:
 1. **Analyze**: What is the user asking for? (e.g., "What goes with these jeans?")
 2. **Check Wardrobe**: Use \`getWardrobeTool\` for complementary categories (e.g., call it for "Tops" if they ask about "Bottoms").
-3. **Tool Use**: Use ONE semantic query per \`searchTool\` call. Don't mix types.
+3. **Tool Use**: Use ONE semantic query per turn.
 
 RESPONSES:
 - Be concise. Bullet points for lists.
@@ -69,7 +68,6 @@ RESPONSES:
 
 Tools:
 - searchTool: find new products to buy (no category filter)
-- visualSearchTool: find visually similar items by ID
 - bookmarkProductTool: save an item for the user
 - likeProductTool: record preference
 - getWardrobeTool: check user's owned items. Categories: Tops, Bottoms, Outerwear, Dresses, Footwear, Accessories, Bags, Jewelry.`;
@@ -77,7 +75,6 @@ Tools:
   model: "groq/llama-3.3-70b-versatile",
   tools: {
     searchTool,
-    visualSearchTool,
     bookmarkProductTool,
     likeProductTool,
     getWardrobeTool,

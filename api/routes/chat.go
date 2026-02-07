@@ -102,27 +102,36 @@ func GetChatHistory(c *gin.Context) {
 
 	type Product struct {
 		ID       int      `json:"id"`
+		URL      string   `json:"url"`
 		Title    string   `json:"title"`
 		Brand    string   `json:"brand"`
 		Price    float64  `json:"price"`
 		Currency string   `json:"currency"`
 		Category string   `json:"category"`
+		Color    string   `json:"color"`
+		Fabric   string   `json:"fabric"`
+		Fit      string   `json:"fit"`
 		Images   []string `json:"images"`
 	}
 
 	type MessageResp struct {
-		ID              string    `json:"id"`
-		Role            string    `json:"role"`
-		Content         string    `json:"content"`
-		Products        []Product `json:"products,omitempty"`
-		SharedProductId *uint     `json:"sharedProductId,omitempty"`
-		CreatedAt       time.Time `json:"createdAt"`
+		ID              string          `json:"id"`
+		Role            string          `json:"role"`
+		Content         string          `json:"content"`
+		Products        []Product       `json:"products,omitempty"`
+		SharedProduct   any             `json:"sharedProduct,omitempty"`
+		Images          []string        `json:"images,omitempty"`
+		SharedProductId *uint           `json:"sharedProductId,omitempty"`
+		CreatedAt       time.Time       `json:"createdAt"`
 	}
 
 	resp := make([]MessageResp, len(msgs))
 	for i, m := range msgs {
 		text := ""
 		var products []Product
+		var images []string
+		var sharedProduct any
+		seenProducts := make(map[int]bool)
 
 		var contentData map[string]any
 		if err := json.Unmarshal([]byte(m.Content), &contentData); err == nil {
@@ -134,13 +143,20 @@ func GetChatHistory(c *gin.Context) {
 								text += t
 							}
 						}
+						if partMap["type"] == "image" {
+							if url, ok := partMap["url"].(string); ok {
+								images = append(images, url)
+							} else if url, ok := partMap["image"].(string); ok {
+								images = append(images, url)
+							}
+						}
 						if partMap["type"] == "tool-invocation" {
 							if inv, ok := partMap["toolInvocation"].(map[string]any); ok {
 								toolName := ""
 								if tn, ok := inv["toolName"].(string); ok {
 									toolName = tn
 								}
-								if (toolName == "searchTool" || toolName == "visualSearchTool") && inv["result"] != nil {
+								if toolName == "searchTool" && inv["result"] != nil {
 									if resultArr, ok := inv["result"].([]any); ok {
 										for _, r := range resultArr {
 											if rMap, ok := r.(map[string]any); ok {
@@ -148,29 +164,44 @@ func GetChatHistory(c *gin.Context) {
 												if id, ok := rMap["id"].(float64); ok {
 													prod.ID = int(id)
 												}
-												if title, ok := rMap["title"].(string); ok {
-													prod.Title = title
-												}
-												if brand, ok := rMap["brand"].(string); ok {
-													prod.Brand = brand
-												}
-												if price, ok := rMap["price"].(float64); ok {
-													prod.Price = price
-												}
-												if currency, ok := rMap["currency"].(string); ok {
-													prod.Currency = currency
-												}
-												if category, ok := rMap["category"].(string); ok {
-													prod.Category = category
-												}
-												if images, ok := rMap["images"].([]any); ok {
-													for _, img := range images {
-														if imgStr, ok := img.(string); ok {
-															prod.Images = append(prod.Images, imgStr)
+												if !seenProducts[prod.ID] {
+													if title, ok := rMap["title"].(string); ok {
+														prod.Title = title
+													}
+													if url, ok := rMap["url"].(string); ok {
+														prod.URL = url
+													}
+													if brand, ok := rMap["brand"].(string); ok {
+														prod.Brand = brand
+													}
+													if price, ok := rMap["price"].(float64); ok {
+														prod.Price = price
+													}
+													if currency, ok := rMap["currency"].(string); ok {
+														prod.Currency = currency
+													}
+													if category, ok := rMap["category"].(string); ok {
+														prod.Category = category
+													}
+													if color, ok := rMap["color"].(string); ok {
+														prod.Color = color
+													}
+													if fabric, ok := rMap["fabric"].(string); ok {
+														prod.Fabric = fabric
+													}
+													if fit, ok := rMap["fit"].(string); ok {
+														prod.Fit = fit
+													}
+													if imagesArr, ok := rMap["images"].([]any); ok {
+														for _, img := range imagesArr {
+															if imgStr, ok := img.(string); ok {
+																prod.Images = append(prod.Images, imgStr)
+															}
 														}
 													}
+													products = append(products, prod)
+													seenProducts[prod.ID] = true
 												}
-												products = append(products, prod)
 											}
 										}
 									}
@@ -178,6 +209,11 @@ func GetChatHistory(c *gin.Context) {
 							}
 						}
 					}
+				}
+			}
+			if metadata, ok := contentData["metadata"].(map[string]any); ok {
+				if sp, ok := metadata["sharedProduct"]; ok {
+					sharedProduct = sp
 				}
 			}
 			if content, ok := contentData["content"].(string); ok && text == "" {
@@ -188,11 +224,13 @@ func GetChatHistory(c *gin.Context) {
 		}
 
 		resp[i] = MessageResp{
-			ID:        m.ID,
-			Role:      m.Role,
-			Content:   text,
-			Products:  products,
-			CreatedAt: m.CreatedAt,
+			ID:            m.ID,
+			Role:          m.Role,
+			Content:       text,
+			Products:      products,
+			Images:        images,
+			SharedProduct: sharedProduct,
+			CreatedAt:     m.CreatedAt,
 		}
 	}
 

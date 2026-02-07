@@ -32,7 +32,8 @@ interface ApiMessage {
   role: "user" | "assistant" | "system";
   content: string;
   products?: Product[];
-  sharedProductId?: number;
+  sharedProduct?: SharedProduct;
+  images?: string[];
   createdAt: string;
 }
 
@@ -106,6 +107,8 @@ export default function Spotlight() {
           role: m.role,
           content: m.content,
           products: m.products || [],
+          sharedProduct: m.sharedProduct,
+          images: m.images || [],
         };
       });
       setMessages(mapped);
@@ -120,7 +123,7 @@ export default function Spotlight() {
     const urlThreadId = params.threadId as string | undefined;
 
     if (urlThreadId && user?.ID) {
-      if (threadId !== urlThreadId) {
+      if (threadId !== urlThreadId && !isTyping) {
         setThreadId(urlThreadId);
         setSharedProduct(null);
         setMessages([]);
@@ -143,18 +146,16 @@ export default function Spotlight() {
         console.error("Failed to parse shared product:", err);
       }
     } else {
-      if (threadId !== null || messages.length > 0 || sharedProduct !== null) {
+      if (!isTyping && (threadId !== null || messages.length > 0 || sharedProduct !== null)) {
         setThreadId(null);
         setSharedProduct(null);
         setMessages([]);
       }
     }
-  }, [params.sharedProduct, params.threadId, user?.ID]);
+  }, [params.sharedProduct, params.threadId, user?.ID, isTyping]);
 
   const scrollToBottom = useCallback(() => {
-    setTimeout(() => {
-      flashListRef.current?.scrollToEnd({ animated: true });
-    }, 100);
+    flashListRef.current?.scrollToEnd({ animated: true });
   }, []);
 
   useEffect(() => {
@@ -197,7 +198,6 @@ export default function Spotlight() {
 
     const assistantId = (Date.now() + 1).toString();
     let txt = "";
-    let prods: Product[] = [];
 
     setMessages((prev) => [
       ...prev,
@@ -217,9 +217,10 @@ export default function Spotlight() {
           Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
-          messages: [...messages, userMsg].map((m) => ({
+          messages: [userMsg].map((m) => ({
             role: m.role,
             content: m.content,
+            images: m.images,
           })),
           threadId: currentThreadId,
           sharedProduct: userMsg.sharedProduct,
@@ -262,18 +263,26 @@ export default function Spotlight() {
                 data.payload.toolName || data.payload.args?.toolName;
 
               if (
-                toolName === "searchTool" ||
-                toolName === "visualSearchTool"
+                toolName === "searchTool"
               ) {
-                const res = data.payload.result;
-                if (Array.isArray(res)) {
-                  prods = res.filter(
+                const result = data.payload.result;
+                if (Array.isArray(result)) {
+                  const toolProds = result.filter(
                     (r: any) => r && typeof r === "object" && "title" in r,
                   );
+                  
                   setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantId ? { ...m, products: prods } : m,
-                    ),
+                    prev.map((m) => {
+                      if (m.id === assistantId) {
+                        const existingIds = new Set(m.products?.map(p => p.id) || []);
+                        const uniqueNewProds = toolProds.filter(p => !existingIds.has(p.id));
+                        return { 
+                          ...m, 
+                          products: [...(m.products || []), ...uniqueNewProds] 
+                        };
+                      }
+                      return m;
+                    }),
                   );
                 }
               }

@@ -39,7 +39,7 @@ export default function HistoryScreen() {
   const renderItem = ({ item }: { item: Conversation }) => (
     <TouchableOpacity
       activeOpacity={0.7}
-      onPress={() => router.push(`/spotlight?conversationId=${item.id}`)}
+      onPress={() => router.push(`/spotlight?threadId=${item.id}`)}
     >
       <Box
         backgroundColor="card"

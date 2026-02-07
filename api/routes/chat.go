@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 var AgentURL = getAgentURL()
@@ -26,24 +27,23 @@ func getAgentURL() string {
 }
 
 type MastraThread struct {
-	ID        string    `json:"id" gorm:"primaryKey"`
-	UserID    string    `json:"userId"`
-	Title     string    `json:"title"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
-	Metadata  []byte    `json:"metadata" gorm:"type:jsonb"`
+	ID         string    `json:"id" gorm:"primaryKey;column:id"`
+	ResourceID string    `json:"resourceId" gorm:"column:resourceId"`
+	Title      string    `json:"title" gorm:"column:title"`
+	CreatedAt  time.Time `json:"createdAt" gorm:"column:createdAt"`
+	UpdatedAt  time.Time `json:"updatedAt" gorm:"column:updatedAt"`
+	Metadata   []byte    `json:"metadata" gorm:"type:jsonb;column:metadata"`
 }
 
 func (MastraThread) TableName() string { return "mastra_threads" }
 
-// Mastra message structure
 type MastraMessage struct {
-	ID        string    `json:"id" gorm:"primaryKey"`
-	ThreadID  string    `json:"threadId"`
-	Role      string    `json:"role"`
-	Content   []byte    `json:"content" gorm:"type:jsonb"`
-	CreatedAt time.Time `json:"createdAt"`
-	Metadata  []byte    `json:"metadata" gorm:"type:jsonb"`
+	ID        string    `json:"id" gorm:"primaryKey;column:id"`
+	ThreadID  string    `json:"threadId" gorm:"column:thread_id"`
+	Role      string    `json:"role" gorm:"column:role"`
+	Content   string    `json:"content" gorm:"column:content"`
+	Type      string    `json:"type" gorm:"column:type"`
+	CreatedAt time.Time `json:"createdAt" gorm:"column:createdAt"`
 }
 
 func (MastraMessage) TableName() string { return "mastra_messages" }
@@ -59,7 +59,7 @@ func GetConversations(c *gin.Context) {
 	userIDStr := fmt.Sprintf("%v", userID)
 
 	var threads []MastraThread
-	db.Where("user_id = ?", userIDStr).Order("updated_at DESC").Find(&threads)
+	db.Where("\"resourceId\" = ?", userIDStr).Order("\"updatedAt\" DESC").Find(&threads)
 
 	type ConvResp struct {
 		ID        string    `json:"id"`
@@ -86,65 +86,117 @@ func GetChatHistory(c *gin.Context) {
 
 	var thread MastraThread
 	if threadID != "" {
-		if err := db.Where("id = ? AND user_id = ?", threadID, userIDStr).First(&thread).Error; err != nil {
+		if err := db.Where("id = ? AND \"resourceId\" = ?", threadID, userIDStr).First(&thread).Error; err != nil {
 			c.JSON(404, gin.H{"error": "Thread not found"})
 			return
 		}
 	} else {
-		if err := db.Where("user_id = ?", userIDStr).Order("updated_at DESC").First(&thread).Error; err != nil {
-			c.JSON(200, gin.H{"messages": []MastraMessage{}, "conversationId": ""})
+		if err := db.Where("\"resourceId\" = ?", userIDStr).Order("\"updatedAt\" DESC").First(&thread).Error; err != nil {
+			c.JSON(200, gin.H{"messages": []MastraMessage{}, "threadId": ""})
 			return
 		}
 	}
 
 	var msgs []MastraMessage
-	db.Where("thread_id = ?", thread.ID).Order("created_at ASC").Find(&msgs)
+	db.Where("thread_id = ?", thread.ID).Order("\"createdAt\" ASC").Find(&msgs)
 
-	// Parse content from JSONB
+	type Product struct {
+		ID       int      `json:"id"`
+		Title    string   `json:"title"`
+		Brand    string   `json:"brand"`
+		Price    float64  `json:"price"`
+		Currency string   `json:"currency"`
+		Category string   `json:"category"`
+		Images   []string `json:"images"`
+	}
+
 	type MessageResp struct {
 		ID              string    `json:"id"`
 		Role            string    `json:"role"`
 		Content         string    `json:"content"`
+		Products        []Product `json:"products,omitempty"`
 		SharedProductId *uint     `json:"sharedProductId,omitempty"`
 		CreatedAt       time.Time `json:"createdAt"`
 	}
+
 	resp := make([]MessageResp, len(msgs))
 	for i, m := range msgs {
-		var content []map[string]any
-		json.Unmarshal(m.Content, &content)
-
-		var metadata map[string]any
-		if len(m.Metadata) > 0 {
-			json.Unmarshal(m.Metadata, &metadata)
-		}
-
 		text := ""
-		for _, c := range content {
-			if c["type"] == "text" {
-				if t, ok := c["text"].(string); ok {
-					text += t
+		var products []Product
+
+		var contentData map[string]any
+		if err := json.Unmarshal([]byte(m.Content), &contentData); err == nil {
+			if parts, ok := contentData["parts"].([]any); ok {
+				for _, part := range parts {
+					if partMap, ok := part.(map[string]any); ok {
+						if partMap["type"] == "text" {
+							if t, ok := partMap["text"].(string); ok {
+								text += t
+							}
+						}
+						if partMap["type"] == "tool-invocation" {
+							if inv, ok := partMap["toolInvocation"].(map[string]any); ok {
+								toolName := ""
+								if tn, ok := inv["toolName"].(string); ok {
+									toolName = tn
+								}
+								if (toolName == "searchTool" || toolName == "visualSearchTool") && inv["result"] != nil {
+									if resultArr, ok := inv["result"].([]any); ok {
+										for _, r := range resultArr {
+											if rMap, ok := r.(map[string]any); ok {
+												prod := Product{}
+												if id, ok := rMap["id"].(float64); ok {
+													prod.ID = int(id)
+												}
+												if title, ok := rMap["title"].(string); ok {
+													prod.Title = title
+												}
+												if brand, ok := rMap["brand"].(string); ok {
+													prod.Brand = brand
+												}
+												if price, ok := rMap["price"].(float64); ok {
+													prod.Price = price
+												}
+												if currency, ok := rMap["currency"].(string); ok {
+													prod.Currency = currency
+												}
+												if category, ok := rMap["category"].(string); ok {
+													prod.Category = category
+												}
+												if images, ok := rMap["images"].([]any); ok {
+													for _, img := range images {
+														if imgStr, ok := img.(string); ok {
+															prod.Images = append(prod.Images, imgStr)
+														}
+													}
+												}
+												products = append(products, prod)
+											}
+										}
+									}
+								}
+							}
+						}
+					}
 				}
 			}
-		}
-
-		var sharedProductID *uint
-		if metadata != nil {
-			if id, ok := metadata["sharedProductId"].(float64); ok {
-				uId := uint(id)
-				sharedProductID = &uId
+			if content, ok := contentData["content"].(string); ok && text == "" {
+				text = content
 			}
+		} else {
+			text = m.Content
 		}
 
 		resp[i] = MessageResp{
-			ID:              m.ID,
-			Role:            m.Role,
-			Content:         text,
-			SharedProductId: sharedProductID,
-			CreatedAt:       m.CreatedAt,
+			ID:        m.ID,
+			Role:      m.Role,
+			Content:   text,
+			Products:  products,
+			CreatedAt: m.CreatedAt,
 		}
 	}
 
-	c.JSON(200, gin.H{"messages": resp, "conversationId": thread.ID})
+	c.JSON(200, gin.H{"messages": resp, "threadId": thread.ID})
 }
 
 func ClearChatHistory(c *gin.Context) {
@@ -163,7 +215,7 @@ func ClearChatHistory(c *gin.Context) {
 		return
 	}
 
-	db.Where("thread_id = ? AND thread_id IN (SELECT id FROM mastra_threads WHERE user_id = ?)", threadID, userIDStr).Delete(&MastraMessage{})
+	db.Where("thread_id = ? AND thread_id IN (SELECT id FROM mastra_threads WHERE \"resourceId\" = ?)", threadID, userIDStr).Delete(&MastraMessage{})
 	c.JSON(200, gin.H{"message": "Chat history cleared"})
 }
 
@@ -190,7 +242,7 @@ func DeleteConversation(c *gin.Context) {
 		return
 	}
 
-	if err := tx.Where("id = ? AND user_id = ?", threadID, userIDStr).Delete(&MastraThread{}).Error; err != nil {
+	if err := tx.Where("id = ? AND \"resourceId\" = ?", threadID, userIDStr).Delete(&MastraThread{}).Error; err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete thread"})
 		return
@@ -278,7 +330,6 @@ func Chat(c *gin.Context) {
 					"sharedProduct": req.SharedProduct,
 				}
 
-				// Try to extract ID for easier retrieval
 				if productMap, ok := req.SharedProduct.(map[string]any); ok {
 					if id, ok := productMap["id"].(float64); ok {
 						metadata["sharedProductId"] = uint(id)
@@ -292,9 +343,17 @@ func Chat(c *gin.Context) {
 		}
 	}
 
+	threadID := req.ThreadID
+	if threadID == "" {
+		threadID = uuid.NewString()
+	}
+
 	agentReqBody := map[string]any{
-		"messages":       req.Messages,
-		"threadId":       req.ThreadID,
+		"messages": req.Messages,
+		"memory": map[string]any{
+			"resource": userIDStr,
+			"thread":   threadID,
+		},
 		"requestContext": requestContext,
 	}
 

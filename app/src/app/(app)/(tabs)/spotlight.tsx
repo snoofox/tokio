@@ -28,20 +28,12 @@ import { MessageBubble } from "@/components/spotlight/MessageBubble";
 import { TypingDots } from "@/components/spotlight/TypingDots";
 
 interface ApiMessage {
-  ID: number;
-  Role: "user" | "assistant" | "system";
-  Content: string;
-  Images?: string | string[] | null;
-  Products?: string | Product[] | null;
-  SharedProduct?: {
-    ID: number;
-    Title: string;
-    Price: number;
-    Currency: string;
-    Category?: string;
-    Images?: string[];
-    Fabric?: string;
-  } | null;
+  id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  products?: Product[];
+  sharedProductId?: number;
+  createdAt: string;
 }
 
 export default function Spotlight() {
@@ -55,7 +47,7 @@ export default function Spotlight() {
   const [sharedProduct, setSharedProduct] = useState<SharedProduct | null>(
     null,
   );
-  const [conversationId, setConversationId] = useState<number | null>(null);
+  const [threadId, setThreadId] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
   const [inputHeight, setInputHeight] = useState(24);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
@@ -66,13 +58,26 @@ export default function Spotlight() {
   const productAnimation = useRef(new Animated.Value(0)).current;
   const abortController = useRef<AbortController | null>(null);
 
+  const generateThreadId = () => {
+    return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+  };
+
+  const shouldFetch = threadId && messages.length === 0 && !isTyping;
+
   const { data: historyData, error: historyError } = useSWR<{
     messages: ApiMessage[];
     title?: string;
+    threadId?: string;
   }>(
-    conversationId ? `/api/chat/history?id=${conversationId}` : null,
+    shouldFetch ? `/api/chat/history?id=${threadId}` : null,
     (url: string) => http.get(url).then((res) => res.data),
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+    }
   );
+
+  const isLoadingHistory = shouldFetch && !historyData && !historyError;
 
   useEffect(() => {
     if (historyError) {
@@ -81,7 +86,7 @@ export default function Spotlight() {
   }, [historyError]);
 
   useEffect(() => {
-    if (conversationId) {
+    if (threadId) {
       navigation.setOptions({
         title: historyData?.title || "Spotlight",
       });
@@ -90,43 +95,17 @@ export default function Spotlight() {
         title: "Spotlight",
       });
     }
-  }, [historyData, navigation, conversationId]);
+  }, [historyData, navigation, threadId]);
 
   useEffect(() => {
     if (historyData) {
       const msgs = historyData.messages || [];
       const mapped: Message[] = msgs.map((m: ApiMessage) => {
-        const parseJson = <T,>(val: string | T[] | null | undefined): T[] => {
-          if (!val) return [];
-          if (typeof val === "string") {
-            try {
-              return JSON.parse(val);
-            } catch (e) {
-              return [];
-            }
-          }
-          return val as T[];
-        };
-
-        let sharedProduct: SharedProduct | undefined;
-        if (m.SharedProduct) {
-          sharedProduct = {
-            id: m.SharedProduct.ID,
-            title: m.SharedProduct.Title,
-            price: `${m.SharedProduct.Currency} ${m.SharedProduct.Price}`,
-            category: m.SharedProduct.Category || "",
-            image: m.SharedProduct.Images?.[0],
-            fabric: m.SharedProduct.Fabric,
-          };
-        }
-
         return {
-          id: m.ID.toString(),
-          role: m.Role,
-          content: m.Content,
-          images: parseJson<string>(m.Images),
-          products: parseJson<Product>(m.Products),
-          sharedProduct,
+          id: m.id,
+          role: m.role,
+          content: m.content,
+          products: m.products || [],
         };
       });
       setMessages(mapped);
@@ -135,14 +114,16 @@ export default function Spotlight() {
 
   useEffect(() => {
     setError(null);
-  }, [conversationId, params.conversationId]);
+  }, [threadId, params.threadId]);
 
   useEffect(() => {
-    if (params.conversationId && user?.ID) {
-      const id = parseInt(params.conversationId as string, 10);
-      if (!isNaN(id)) {
-        setConversationId(id);
+    const urlThreadId = params.threadId as string | undefined;
+
+    if (urlThreadId && user?.ID) {
+      if (threadId !== urlThreadId) {
+        setThreadId(urlThreadId);
         setSharedProduct(null);
+        setMessages([]);
       }
     } else if (params.sharedProduct) {
       try {
@@ -150,7 +131,8 @@ export default function Spotlight() {
           params.sharedProduct as string,
         ) as SharedProduct;
         setSharedProduct(product);
-        setConversationId(null);
+        setThreadId(null);
+        setMessages([]);
         Animated.spring(productAnimation, {
           toValue: 1,
           useNativeDriver: true,
@@ -160,13 +142,14 @@ export default function Spotlight() {
       } catch (err) {
         console.error("Failed to parse shared product:", err);
       }
-    } else if (!params.conversationId && !params.sharedProduct) {
-      // Clear everything for new chat
-      setConversationId(null);
-      setSharedProduct(null);
-      setMessages([]);
+    } else {
+      if (threadId !== null || messages.length > 0 || sharedProduct !== null) {
+        setThreadId(null);
+        setSharedProduct(null);
+        setMessages([]);
+      }
     }
-  }, [params.sharedProduct, params.conversationId, user?.ID]);
+  }, [params.sharedProduct, params.threadId, user?.ID]);
 
   const scrollToBottom = useCallback(() => {
     setTimeout(() => {
@@ -180,6 +163,13 @@ export default function Spotlight() {
 
   const handleSend = useCallback(async () => {
     if (!input.trim() && !pendingImage) return;
+
+    let currentThreadId = threadId;
+    if (!currentThreadId) {
+      currentThreadId = generateThreadId();
+      setThreadId(currentThreadId);
+      router.replace(`/spotlight?threadId=${currentThreadId}`);
+    }
 
     const userMsg: Message = {
       id: Date.now().toString(),
@@ -231,7 +221,7 @@ export default function Spotlight() {
             role: m.role,
             content: m.content,
           })),
-          conversationId,
+          threadId: currentThreadId,
           sharedProduct: userMsg.sharedProduct,
         }),
         signal: abortController.current.signal,
@@ -288,13 +278,6 @@ export default function Spotlight() {
                 }
               }
             }
-
-            if (data.type === "finish" && data.payload?.conversationId) {
-              setConversationId(data.payload.conversationId);
-              router.replace(
-                `/spotlight?conversationId=${data.payload.conversationId}`,
-              );
-            }
           } catch (e) {
             continue;
           }
@@ -323,7 +306,7 @@ export default function Spotlight() {
     input,
     pendingImage,
     messages,
-    conversationId,
+    threadId,
     sharedProduct,
     user?.ID,
     accessToken,

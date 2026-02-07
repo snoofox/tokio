@@ -37,10 +37,10 @@ const CATEGORIES = [
 
 const PRICE_RANGES = [
   { label: "Any Price", min: 0, max: 0 },
-  { label: "Under $50", min: 0, max: 50 },
-  { label: "$50 - $100", min: 50, max: 100 },
-  { label: "$100 - $200", min: 100, max: 200 },
-  { label: "Luxury ($200+)", min: 200, max: 0 },
+  { label: "Under ₹1,000", min: 0, max: 1000 },
+  { label: "₹1,000 - ₹3,000", min: 1000, max: 3000 },
+  { label: "₹3,000 - ₹10,000", min: 3000, max: 10000 },
+  { label: "Luxury (₹10,000+)", min: 10000, max: 0 },
 ];
 
 const SORT_OPTIONS = [

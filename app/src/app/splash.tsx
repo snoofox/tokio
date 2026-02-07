@@ -4,11 +4,7 @@ import { useAuth } from "@/ctx/auth";
 
 SplashScreen.preventAutoHideAsync();
 
-export default function SplashScreenController({
-  fontsLoaded,
-}: {
-  fontsLoaded: boolean;
-}) {
+export default function SplashScreenController({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { user } = useAuth();
 
   useEffect(() => {

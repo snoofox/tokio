@@ -1,220 +1,163 @@
-import React from 'react';
-import { render } from '@testing-library/react-native';
-import { SplashScreen } from 'expo-router';
-import SplashScreenController from '../app/splash';
-import { useAuth } from '../ctx/auth';
+import React from "react";
+import { render } from "@testing-library/react-native";
+import { SplashScreen } from "expo-router";
+import SplashScreenController from "../app/splash";
+import { useAuth, User } from "../ctx/auth";
 
-jest.mock('../ctx/auth');
+jest.mock("../ctx/auth");
 
 const mockUseAuth = useAuth as jest.MockedFunction<typeof useAuth>;
 const mockSplashScreen = SplashScreen as jest.Mocked<typeof SplashScreen>;
 
-const mockUser = {
+const mockUser: User = {
+  ID: 1,
 
-    ID: 1,
+  Name: "Test User",
 
-    Name: 'Test User',
+  Email: "test@test.com",
 
-    Email: 'test@test.com',
+  Pics: "avatar.jpg",
 
-    Pics: 'avatar.jpg',
+  Age: 25,
 
-    Age: 25,
-
-    Gender: 'male',
-
-    Pref: {}
-
+  Gender: "male",
+  Pref: [],
 };
 
+describe("SplashScreenController Edge Cases", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
 
+  it("should not hide splash when user is undefined (auth loading)", () => {
+    mockUseAuth.mockReturnValue({
+      user: undefined,
 
-describe('SplashScreenController Edge Cases', () => {
+      accessToken: null,
 
-    beforeEach(() => {
+      login: jest.fn(),
 
-        jest.clearAllMocks();
+      register: jest.fn(),
 
+      handleLogout: jest.fn(),
+
+      refreshUser: jest.fn(),
+
+      updateProfile: jest.fn(),
     });
 
+    render(<SplashScreenController fontsLoaded={true} />);
 
+    expect(mockSplashScreen.hideAsync).not.toHaveBeenCalled();
+  });
 
-    it('should not hide splash when user is undefined (auth loading)', () => {
+  it("should not hide splash when fonts are not loaded", () => {
+    mockUseAuth.mockReturnValue({
+      user: mockUser,
 
-        mockUseAuth.mockReturnValue({
+      accessToken: "token",
 
-            user: undefined,
+      login: jest.fn(),
 
-            accessToken: null,
+      register: jest.fn(),
 
-            login: jest.fn(),
+      handleLogout: jest.fn(),
 
-            register: jest.fn(),
+      refreshUser: jest.fn(),
 
-            handleLogout: jest.fn(),
-
-            refreshUser: jest.fn(),
-
-        });
-
-
-
-        render(<SplashScreenController fontsLoaded={true} />);
-
-
-
-        expect(mockSplashScreen.hideAsync).not.toHaveBeenCalled();
-
+      updateProfile: jest.fn(),
     });
 
+    render(<SplashScreenController fontsLoaded={false} />);
 
+    expect(mockSplashScreen.hideAsync).not.toHaveBeenCalled();
+  });
 
-    it('should not hide splash when fonts are not loaded', () => {
+  it("should not hide splash when both conditions fail", () => {
+    mockUseAuth.mockReturnValue({
+      user: undefined,
 
-        mockUseAuth.mockReturnValue({
+      accessToken: null,
 
-            user: mockUser as any,
+      login: jest.fn(),
 
-            accessToken: 'token',
+      register: jest.fn(),
 
-            login: jest.fn(),
+      handleLogout: jest.fn(),
 
-            register: jest.fn(),
+      refreshUser: jest.fn(),
 
-            handleLogout: jest.fn(),
-
-            refreshUser: jest.fn(),
-
-        });
-
-
-
-        render(<SplashScreenController fontsLoaded={false} />);
-
-
-
-        expect(mockSplashScreen.hideAsync).not.toHaveBeenCalled();
-
+      updateProfile: jest.fn(),
     });
 
+    render(<SplashScreenController fontsLoaded={false} />);
 
+    expect(mockSplashScreen.hideAsync).not.toHaveBeenCalled();
+  });
 
-    it('should not hide splash when both conditions fail', () => {
+  it("should hide splash when user is null (logged out) and fonts loaded", () => {
+    mockUseAuth.mockReturnValue({
+      user: null,
 
-        mockUseAuth.mockReturnValue({
+      accessToken: null,
 
-            user: undefined,
+      login: jest.fn(),
 
-            accessToken: null,
+      register: jest.fn(),
 
-            login: jest.fn(),
+      handleLogout: jest.fn(),
 
-            register: jest.fn(),
+      refreshUser: jest.fn(),
 
-            handleLogout: jest.fn(),
-
-            refreshUser: jest.fn(),
-
-        });
-
-
-
-        render(<SplashScreenController fontsLoaded={false} />);
-
-
-
-        expect(mockSplashScreen.hideAsync).not.toHaveBeenCalled();
-
+      updateProfile: jest.fn(),
     });
 
+    render(<SplashScreenController fontsLoaded={true} />);
 
+    expect(mockSplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+  });
 
-    it('should hide splash when user is null (logged out) and fonts loaded', () => {
+  it("should hide splash when user is authenticated and fonts loaded", () => {
+    mockUseAuth.mockReturnValue({
+      user: mockUser,
 
-        mockUseAuth.mockReturnValue({
+      accessToken: "token",
 
-            user: null,
+      login: jest.fn(),
 
-            accessToken: null,
+      register: jest.fn(),
 
-            login: jest.fn(),
+      handleLogout: jest.fn(),
 
-            register: jest.fn(),
+      refreshUser: jest.fn(),
 
-            handleLogout: jest.fn(),
-
-            refreshUser: jest.fn(),
-
-        });
-
-
-
-        render(<SplashScreenController fontsLoaded={true} />);
-
-
-
-        expect(mockSplashScreen.hideAsync).toHaveBeenCalledTimes(1);
-
+      updateProfile: jest.fn(),
     });
 
+    render(<SplashScreenController fontsLoaded={true} />);
 
+    expect(mockSplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+  });
 
-    it('should hide splash when user is authenticated and fonts loaded', () => {
+  it("should render null component", () => {
+    mockUseAuth.mockReturnValue({
+      user: mockUser,
 
-        mockUseAuth.mockReturnValue({
+      accessToken: "token",
 
-            user: mockUser as any,
+      login: jest.fn(),
 
-            accessToken: 'token',
+      register: jest.fn(),
 
-            login: jest.fn(),
+      handleLogout: jest.fn(),
 
-            register: jest.fn(),
+      refreshUser: jest.fn(),
 
-            handleLogout: jest.fn(),
-
-            refreshUser: jest.fn(),
-
-        });
-
-
-
-        render(<SplashScreenController fontsLoaded={true} />);
-
-
-
-        expect(mockSplashScreen.hideAsync).toHaveBeenCalledTimes(1);
-
+      updateProfile: jest.fn(),
     });
 
+    const result = render(<SplashScreenController fontsLoaded={true} />);
 
-
-    it('should render null component', () => {
-
-        mockUseAuth.mockReturnValue({
-
-            user: mockUser as any,
-
-            accessToken: 'token',
-
-            login: jest.fn(),
-
-            register: jest.fn(),
-
-            handleLogout: jest.fn(),
-
-            refreshUser: jest.fn(),
-
-        });
-
-
-
-        const result = render(<SplashScreenController fontsLoaded={true} />);
-
-
-
-        expect(result.toJSON()).toBeNull();
-
-    });
-
+    expect(result.toJSON()).toBeNull();
+  });
 });

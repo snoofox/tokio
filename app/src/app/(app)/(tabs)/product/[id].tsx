@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, memo } from "react";
+import React, { useState, useCallback, memo } from "react";
 import {
   Image,
   TouchableOpacity,
@@ -21,15 +21,11 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 import http from "@/utils/http";
-import {
-  ProductDetailsResponse,
-  CommentsResponse,
-  Comment,
-  Product,
-} from "@/types/api";
+import { ProductDetailsResponse, CommentsResponse, Comment, Product } from "@/types/api";
 import ProductSkeleton from "@/components/skeletons/product_skeleton";
 import CommentItem from "@/components/comment-item";
 import RenderHtml from "@/components/render-html";
+import NotFoundSvg from "@/assets/svg/undraw_not-found_6bgl.svg";
 
 const ProductCarousel = memo(
   ({
@@ -67,6 +63,7 @@ const ProductCarousel = memo(
     );
   },
 );
+ProductCarousel.displayName = "ProductCarousel";
 
 type ActionType = "liked" | "disliked" | "saved";
 
@@ -171,11 +168,7 @@ const ActionButtons = memo(
               borderWidth={1}
               borderColor="border"
             >
-              <MaterialIcons
-                name="share"
-                size={24}
-                color={theme.colors.foreground}
-              />
+              <MaterialIcons name="share" size={24} color={theme.colors.foreground} />
             </Box>
           </TouchableOpacity>
         </Box>
@@ -209,11 +202,7 @@ const ActionButtons = memo(
               alignItems="center"
               marginRight="m"
             >
-              <MaterialIcons
-                name="auto-awesome"
-                size={18}
-                color="white"
-              />
+              <MaterialIcons name="auto-awesome" size={18} color="white" />
             </Box>
             <Box flex={1}>
               <Text variant="body" fontWeight="700" color="foreground">
@@ -223,17 +212,14 @@ const ActionButtons = memo(
                 Get styling tips, size advice & more
               </Text>
             </Box>
-            <MaterialIcons
-              name="arrow-forward"
-              size={20}
-              color={theme.colors.primary}
-            />
+            <MaterialIcons name="arrow-forward" size={20} color={theme.colors.primary} />
           </Box>
         </TouchableOpacity>
       </Box>
     );
   },
 );
+ActionButtons.displayName = "ActionButtons";
 
 const ProductInfo = memo(({ p }: { p?: Product }) => {
   const theme = useTheme<Theme>();
@@ -248,12 +234,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
   return (
     <Box paddingHorizontal="l">
       {p.Brand && (
-        <Text
-          variant="body"
-          color="primary"
-          fontWeight="700"
-          textTransform="uppercase"
-        >
+        <Text variant="body" color="primary" fontWeight="700" textTransform="uppercase">
           {p.Brand}
         </Text>
       )}
@@ -284,13 +265,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
             return true;
           })
           .map((item) => (
-            <Box
-              key={item.label}
-              backgroundColor="card"
-              p="m"
-              borderRadius="m"
-              flexBasis="48%"
-            >
+            <Box key={item.label} backgroundColor="card" p="m" borderRadius="m" flexBasis="48%">
               <Text variant="caption" color="mutedForeground">
                 {item.label}
               </Text>
@@ -322,13 +297,9 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
             marginBottom="l"
             backgroundColor="card"
           >
-            <MaterialIcons
-              name="open-in-new"
-              size={18}
-              color={theme.colors.primary}
-            />
+            <MaterialIcons name="open-in-new" size={18} color={theme.colors.primary} />
             <Text variant="body" color="primary" fontWeight="600" marginLeft="s">
-              View on Seller's Site
+              View on Seller&apos;s Site
             </Text>
           </Box>
         </TouchableOpacity>
@@ -336,6 +307,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
     </Box>
   );
 });
+ProductInfo.displayName = "ProductInfo";
 
 const CommentInputArea = memo(
   ({
@@ -392,23 +364,22 @@ const CommentInputArea = memo(
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
               onContentSizeChange={(e) =>
-                setH(
-                  Math.max(
-                    48,
-                    Math.min(120, e.nativeEvent.contentSize.height + 20),
-                  ),
-                )
+                setH(Math.max(48, Math.min(120, e.nativeEvent.contentSize.height + 20)))
               }
               placeholder="Add a comment..."
               placeholderTextColor={theme.colors.mutedForeground}
-              style={{
-                color: theme.colors.foreground,
-                fontSize: 16,
-                paddingHorizontal: 16,
-                paddingVertical: 12,
-                height: h,
-                outlineStyle: "none",
-              } as any}
+              style={[
+                {
+                  color: theme.colors.foreground,
+                  fontSize: 16,
+                  paddingHorizontal: 16,
+                  paddingVertical: 12,
+                  height: h,
+                },
+                Platform.select({
+                  web: { outlineStyle: "none" } as never,
+                }),
+              ]}
             />
           </Box>
           <TouchableOpacity
@@ -440,20 +411,35 @@ const CommentInputArea = memo(
     );
   },
 );
+CommentInputArea.displayName = "CommentInputArea";
 
 export default function ProductDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width: windowWidth } = useWindowDimensions();
+  const [replyTo, setReplyTo] = useState<number | null>(null);
+
+  const {
+    data,
+    error,
+    mutate: mutateProduct,
+  } = useSWR<ProductDetailsResponse>(id ? `/product/${id}` : null);
+
   const [actions, setActions] = useState<ProductActions>({
     liked: false,
     disliked: false,
     saved: false,
   });
-  const [replyTo, setReplyTo] = useState<number | null>(null);
 
-  const { data, error, mutate: mutateProduct } = useSWR<ProductDetailsResponse>(
-    id ? `/product/${id}` : null,
-  );
+  const [initializedId, setInitializedId] = useState<string | null>(null);
+
+  if (data && initializedId !== id) {
+    setInitializedId(id || null);
+    setActions({
+      liked: data.user_action === "like",
+      disliked: data.user_action === "dislike",
+      saved: data.is_bookmarked,
+    });
+  }
 
   const {
     data: commentPages,
@@ -464,15 +450,6 @@ export default function ProductDetails() {
   } = useSWRInfinite<CommentsResponse>((idx, prev) =>
     prev && !prev.next ? null : `/product/${id}/comments?page=${idx + 1}`,
   );
-
-  useEffect(() => {
-    if (data)
-      setActions({
-        liked: data.user_action === "like",
-        disliked: data.user_action === "dislike",
-        saved: data.is_bookmarked,
-      });
-  }, [data]);
 
   const handleAction = useCallback(
     async (type: "liked" | "disliked" | "saved") => {
@@ -492,16 +469,17 @@ export default function ProductDetails() {
           type === "saved"
             ? { product_id: data.product.ID }
             : {
-              product_id: data.product.ID,
-              action: type === "liked" ? "like" : "dislike",
-            };
+                product_id: data.product.ID,
+                action: type === "liked" ? "like" : "dislike",
+              };
         await http.post(path, body);
         mutateProduct();
-      } catch {
+      } catch (err) {
+        console.error("Action failed:", err);
         setActions(prevActions);
       }
     },
-    [data, actions, mutateProduct],
+    [data, actions, mutateProduct, setActions],
   );
 
   const handleCommentSubmit = useCallback(
@@ -515,7 +493,8 @@ export default function ProductDetails() {
         });
         setReplyTo(null);
         mutateComments();
-      } catch {
+      } catch (err) {
+        console.error("Comment submission failed:", err);
       }
     },
     [data, replyTo, mutateComments],
@@ -526,31 +505,29 @@ export default function ProductDetails() {
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-    const shareUrl = `https://tokio.app/product/${data.product.ID}`;
+    const shareUrl = `https://web.trytokio.in/product/${data.product.ID}`;
     const shareContent = {
-      message: `Check out this ${data.product.Category} from ${data.product.Brand || 'Tokio'}: ${data.product.Title}`,
+      message: `Check out this ${data.product.Category} from ${data.product.Brand || "Tokio"}: ${data.product.Title}`,
       url: shareUrl,
       title: data.product.Title,
     };
 
     try {
-      if (Platform.OS === 'ios' || Platform.OS === 'android') {
+      if (Platform.OS === "ios" || Platform.OS === "android") {
         await Share.share({
           message: `${shareContent.message}\n\n${shareUrl}`,
           url: shareUrl,
           title: shareContent.title,
         });
       } else {
-        // Web fallback
         if (navigator.share) {
           await navigator.share(shareContent);
         } else {
           await navigator.clipboard.writeText(`${shareContent.message}\n\n${shareUrl}`);
-          // You might want to show a toast here
         }
       }
     } catch (error) {
-      console.log('Share cancelled or failed:', error);
+      console.log("Share cancelled or failed:", error);
     }
   }, [data]);
 
@@ -579,31 +556,26 @@ export default function ProductDetails() {
     });
   }, [data]);
 
-  const renderComment = useCallback(
-    (c: Comment, level = 0) => (
-      <CommentItem
-        key={c.ID}
-        comment={c}
-        level={level}
-        onReplyPress={setReplyTo}
-        renderComment={renderComment}
-      />
-    ),
-    [],
+  const renderComment = (c: Comment, level = 0) => (
+    <CommentItem
+      key={c.ID}
+      comment={c}
+      level={level}
+      onReplyPress={setReplyTo}
+      renderComment={renderComment}
+    />
   );
 
   if (error) {
     return (
-      <Box flex={1} justifyContent="center" alignItems="center" backgroundColor="background" paddingHorizontal="xl">
-        <Image
-          source={require("@/assets/svg/undraw_not-found_6bgl.svg")}
-          style={{
-            width: 200,
-            height: 150,
-            marginBottom: 24,
-          }}
-          resizeMode="contain"
-        />
+      <Box
+        flex={1}
+        justifyContent="center"
+        alignItems="center"
+        backgroundColor="background"
+        paddingHorizontal="xl"
+      >
+        <NotFoundSvg width={200} height={150} style={{ marginBottom: 24 }} />
         <Text variant="header" textAlign="center" marginBottom="s">
           Product Not Found
         </Text>
@@ -624,9 +596,7 @@ export default function ProductDetails() {
       <FlashList
         data={comments}
         keyExtractor={(item) => item.ID.toString()}
-        onEndReached={() =>
-          !isValidating && commentPages?.[size - 1]?.next && setSize(size + 1)
-        }
+        onEndReached={() => !isValidating && commentPages?.[size - 1]?.next && setSize(size + 1)}
         renderItem={({ item }) => (
           <Box width="100%" alignItems="center">
             <Box width="100%" style={{ maxWidth: 800 }}>

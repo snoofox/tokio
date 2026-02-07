@@ -20,6 +20,8 @@ import { router } from "expo-router";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import http from "@/utils/http";
+import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
+import BrowsingSvg from "@/assets/svg/undraw_browsing_z5g5.svg";
 
 const CATEGORIES = [
   "All",
@@ -72,7 +74,6 @@ const FilterChip = ({
   selected: boolean;
   onPress: () => void;
 }) => {
-  const theme = useTheme<Theme>();
   return (
     <Pressable onPress={onPress}>
       <Box
@@ -95,11 +96,7 @@ const FilterChip = ({
             : undefined
         }
       >
-        <Text
-          variant="caption"
-          fontWeight="700"
-          color={selected ? "background" : "foreground"}
-        >
+        <Text variant="caption" fontWeight="700" color={selected ? "background" : "foreground"}>
           {label}
         </Text>
       </Box>
@@ -125,7 +122,7 @@ export default function Search() {
   const fetchProducts = useCallback(async () => {
     setIsLoading(true);
     try {
-      const params: any = {
+      const params: Record<string, string | number> = {
         q: activeQuery,
         sort: selectedSort.value,
       };
@@ -218,11 +215,7 @@ export default function Search() {
           >
             <Text variant="subheader">Refine Results</Text>
             <TouchableOpacity onPress={() => setFilterModalVisible(false)}>
-              <MaterialIcons
-                name="close"
-                size={24}
-                color={theme.colors.foreground}
-              />
+              <MaterialIcons name="close" size={24} color={theme.colors.foreground} />
             </TouchableOpacity>
           </Box>
 
@@ -304,10 +297,7 @@ export default function Search() {
   const renderHeader = () => (
     <Box paddingBottom="s" backgroundColor="background">
       {/* Search Input Area */}
-      <Box
-        paddingHorizontal="m"
-        paddingTop={Platform.OS === "android" ? "xl" : "s"}
-      >
+      <Box paddingHorizontal="m" paddingTop={Platform.OS === "android" ? "xl" : "s"}>
         <Box flexDirection="row" gap="s" alignItems="center" marginBottom="m">
           <Box
             flex={1}
@@ -320,11 +310,7 @@ export default function Search() {
             height={48}
             paddingHorizontal="m"
           >
-            <MaterialIcons
-              name="search"
-              size={20}
-              color={theme.colors.mutedForeground}
-            />
+            <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
             <TextInput
               ref={searchInputRef}
               style={{
@@ -343,11 +329,7 @@ export default function Search() {
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={() => setSearchQuery("")}>
-                <MaterialIcons
-                  name="cancel"
-                  size={18}
-                  color={theme.colors.mutedForeground}
-                />
+                <MaterialIcons name="cancel" size={18} color={theme.colors.mutedForeground} />
               </TouchableOpacity>
             )}
           </Box>
@@ -364,13 +346,8 @@ export default function Search() {
               alignItems="center"
               justifyContent="center"
             >
-              <MaterialIcons
-                name="tune"
-                size={22}
-                color={theme.colors.foreground}
-              />
-              {(selectedPriceRange.min > 0 ||
-                selectedSort.value !== "relevance") && (
+              <MaterialIcons name="tune" size={22} color={theme.colors.foreground} />
+              {(selectedPriceRange.min > 0 || selectedSort.value !== "relevance") && (
                 <Box
                   position="absolute"
                   top={8}
@@ -394,10 +371,7 @@ export default function Search() {
           {CATEGORIES.map((category) => {
             const isSelected = selectedCategory === category;
             return (
-              <Pressable
-                key={category}
-                onPress={() => handleCategoryChange(category)}
-              >
+              <Pressable key={category} onPress={() => handleCategoryChange(category)}>
                 <Box
                   marginRight="s"
                   paddingHorizontal="l"
@@ -465,11 +439,7 @@ export default function Search() {
                 resizeMode="cover"
               />
             ) : (
-              <MaterialIcons
-                name="image"
-                size={40}
-                color={theme.colors.mutedForeground}
-              />
+              <MaterialIcons name="image" size={40} color={theme.colors.mutedForeground} />
             )}
           </Box>
           {/* Subtle Price Tag */}
@@ -496,12 +466,7 @@ export default function Search() {
           <Text variant="body" fontWeight="600" numberOfLines={1}>
             {item.Brand || "Brand Name"}
           </Text>
-          <Text
-            variant="caption"
-            color="mutedForeground"
-            numberOfLines={1}
-            marginTop="xs"
-          >
+          <Text variant="caption" color="mutedForeground" numberOfLines={1} marginTop="xs">
             {item.Title}
           </Text>
         </Box>
@@ -518,19 +483,11 @@ export default function Search() {
       paddingTop="xl"
     >
       <Box alignItems="center" marginBottom="xl">
-        <Image
-          source={
-            hasSearched
-              ? require("@/assets/svg/undraw_void_wez2.svg")
-              : require("@/assets/svg/undraw_browsing_z5g5.svg")
-          }
-          style={{
-            width: 200,
-            height: 150,
-            marginBottom: 24,
-          }}
-          resizeMode="contain"
-        />
+        {hasSearched ? (
+          <VoidSvg width={200} height={150} style={{ marginBottom: 24 }} />
+        ) : (
+          <BrowsingSvg width={200} height={150} style={{ marginBottom: 24 }} />
+        )}
       </Box>
 
       <Text variant="header" textAlign="center" marginBottom="s">
@@ -550,13 +507,7 @@ export default function Search() {
       </Text>
 
       {!hasSearched && (
-        <Box
-          flexDirection="row"
-          flexWrap="wrap"
-          justifyContent="center"
-          gap="s"
-          marginTop="m"
-        >
+        <Box flexDirection="row" flexWrap="wrap" justifyContent="center" gap="s" marginTop="m">
           {["Summer Dress", "Leather Jacket", "Sneakers"].map((tag) => (
             <TouchableOpacity
               key={tag}
@@ -589,9 +540,7 @@ export default function Search() {
         {renderHeader()}
 
         {!hasSearched && !activeQuery && selectedCategory === "All" ? (
-          <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-            {renderEmptyState()}
-          </ScrollView>
+          <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{renderEmptyState()}</ScrollView>
         ) : (
           <Box flex={1}>
             {isEmpty && !isLoading ? (
@@ -609,10 +558,7 @@ export default function Search() {
                 ListFooterComponent={() =>
                   isLoading ? (
                     <Box padding="l" alignItems="center">
-                      <ActivityIndicator
-                        size="small"
-                        color={theme.colors.primary}
-                      />
+                      <ActivityIndicator size="small" color={theme.colors.primary} />
                     </Box>
                   ) : (
                     <Box height={40} />

@@ -27,10 +27,7 @@ export const Dialog = ({
       animationType="fade"
       onRequestClose={dismissable ? onClose : undefined}
     >
-      <Pressable
-        style={styles.overlay}
-        onPress={dismissable ? onClose : undefined}
-      >
+      <Pressable style={styles.overlay} onPress={dismissable ? onClose : undefined}>
         <Pressable onPress={(e) => e.stopPropagation()}>
           <Box
             backgroundColor="popover"

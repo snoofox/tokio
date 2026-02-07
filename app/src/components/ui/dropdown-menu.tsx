@@ -1,6 +1,6 @@
-import React, { useState, useRef } from "react";
-import { Modal, Pressable, StyleSheet, Animated } from "react-native";
-import { useEffect } from "react";
+import React, { useState, useRef, useEffect } from "react";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { Box, Text } from "./primitives";
 import { Theme } from "@/theme";
 
@@ -20,27 +20,16 @@ interface DropdownMenuProps {
 export const DropdownMenu = ({ trigger, items }: DropdownMenuProps) => {
   const [visible, setVisible] = useState(false);
   const [layout, setLayout] = useState({ x: 0, y: 0, w: 0, h: 0 });
-  const scale = useRef(new Animated.Value(0)).current;
-  const triggerRef = useRef<any>(null);
+  const scale = useSharedValue(0);
+  const triggerRef = useRef<View>(null);
 
   useEffect(() => {
-    Animated.timing(scale, {
-      toValue: visible ? 1 : 0,
-      duration: 200,
-      useNativeDriver: true,
-    }).start();
+    scale.value = withTiming(visible ? 1 : 0, { duration: 200 });
   }, [visible, scale]);
 
   const open = () => {
     triggerRef.current?.measure(
-      (
-        _x: number,
-        _y: number,
-        w: number,
-        h: number,
-        px: number,
-        py: number,
-      ) => {
+      (_x: number, _y: number, w: number, h: number, px: number, py: number) => {
         setLayout({ x: px, y: py, w, h });
         setVisible(true);
       },
@@ -54,6 +43,11 @@ export const DropdownMenu = ({ trigger, items }: DropdownMenuProps) => {
     item.onPress();
     close();
   };
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+    opacity: scale.value,
+  }));
 
   return (
     <>
@@ -69,16 +63,11 @@ export const DropdownMenu = ({ trigger, items }: DropdownMenuProps) => {
               {
                 top: layout.y + layout.h + 4,
                 left: layout.x,
-                transform: [{ scale }],
               },
+              animatedStyle,
             ]}
           >
-            <Box
-              backgroundColor="popover"
-              borderRadius="m"
-              padding="xs"
-              minWidth={160}
-            >
+            <Box backgroundColor="popover" borderRadius="m" padding="xs" minWidth={160}>
               {items.map((item, idx) => (
                 <Pressable
                   key={idx}

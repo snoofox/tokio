@@ -1,0 +1,26 @@
+#!/usr/bin/env sh
+
+# Skip if HUSKY is 0
+if [ "$HUSKY" = "0" ]; then
+  exit 0
+fi
+
+# Go to the app directory
+cd app
+
+echo "🔍 Running type-check..."
+# Run type-check. Using npx to ensure we use the local tsc
+npx tsc --noEmit
+if [ $? -ne 0 ]; then
+  echo "❌ Type-check failed. Commit aborted."
+  exit 1
+fi
+
+echo "🔍 Running lint-staged..."
+npx lint-staged
+if [ $? -ne 0 ]; then
+  echo "❌ Linting or formatting failed. Commit aborted."
+  exit 1
+fi
+
+echo "✅ Pre-commit checks passed!"

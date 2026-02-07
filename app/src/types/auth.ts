@@ -5,7 +5,7 @@ export interface User {
   Pics: string[] | string;
   Age: number;
   Gender: string;
-  Pref: any;
+  Pref: string[];
 }
 
 export interface JwtPayload {

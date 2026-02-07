@@ -1,6 +1,12 @@
 import { router, Stack } from "expo-router";
-import { useEffect, useRef } from "react";
-import { Animated, Easing } from "react-native";
+import { useEffect } from "react";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withSpring,
+  Easing,
+} from "react-native-reanimated";
 import { Box, Text } from "@/components/ui/primitives";
 import { useAuth } from "@/ctx/auth";
 import { StatusBar } from "expo-status-bar";
@@ -8,24 +14,18 @@ import { StatusBar } from "expo-status-bar";
 export default function Index() {
   const { user } = useAuth();
 
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.9)).current;
+  const fadeAnim = useSharedValue(0);
+  const scaleAnim = useSharedValue(0.9);
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 800,
-        useNativeDriver: true,
-        easing: Easing.out(Easing.cubic),
-      }),
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        friction: 8,
-        tension: 40,
-        useNativeDriver: true,
-      }),
-    ]).start();
+    fadeAnim.value = withTiming(1, {
+      duration: 800,
+      easing: Easing.out(Easing.cubic),
+    });
+    scaleAnim.value = withSpring(1, {
+      damping: 12,
+      stiffness: 100,
+    });
 
     const timer = setTimeout(() => {
       if (user === null) {
@@ -38,22 +38,23 @@ export default function Index() {
     return () => clearTimeout(timer);
   }, [user, fadeAnim, scaleAnim]);
 
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: fadeAnim.value,
+    transform: [{ scale: scaleAnim.value }],
+  }));
+
   return (
-    <Box
-      flex={1}
-      backgroundColor="black"
-      justifyContent="center"
-      alignItems="center"
-    >
+    <Box flex={1} backgroundColor="black" justifyContent="center" alignItems="center">
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar style="light" />
 
       <Animated.View
-        style={{
-          opacity: fadeAnim,
-          transform: [{ scale: scaleAnim }],
-          alignItems: "center",
-        }}
+        style={[
+          {
+            alignItems: "center",
+          },
+          animatedStyle,
+        ]}
       >
         <Text
           variant="header"
@@ -69,19 +70,14 @@ export default function Index() {
           <Text color="primary">.</Text>
         </Text>
 
-        <Box
-          marginTop="l"
-          backgroundColor="secondary"
-          paddingHorizontal="m"
-          paddingVertical="xs"
-        >
+        <Box marginTop="l" backgroundColor="secondary" paddingHorizontal="m" paddingVertical="xs">
           <Text
             variant="buttonLabel"
             color="black"
             style={{
-              textTransform: 'lowercase',
+              textTransform: "lowercase",
               fontSize: 14,
-              letterSpacing: 0.5
+              letterSpacing: 0.5,
             }}
           >
             Your style, discovered.
@@ -90,7 +86,7 @@ export default function Index() {
       </Animated.View>
 
       <Box position="absolute" bottom={40}>
-         <Box width={40} height={4} backgroundColor="primary" />
+        <Box width={40} height={4} backgroundColor="primary" />
       </Box>
     </Box>
   );

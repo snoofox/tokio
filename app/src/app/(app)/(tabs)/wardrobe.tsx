@@ -23,6 +23,7 @@ import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 import http from "@/utils/http";
 import { WardrobeItem } from "@/types/api";
+import EmptySvg from "@/assets/svg/undraw_empty_4zx0.svg";
 
 const FASHION_CATEGORIES = [
   "Tops",
@@ -45,11 +46,7 @@ export default function Wardrobe() {
   const { width } = useWindowDimensions();
   const cols = getCols(width);
 
-  const {
-    data: items,
-    isLoading,
-    mutate,
-  } = useSWR<WardrobeItem[]>("/wardrobe");
+  const { data: items, isLoading, mutate } = useSWR<WardrobeItem[]>("/wardrobe");
 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -95,7 +92,7 @@ export default function Wardrobe() {
           uri: selectedImage,
           name: filename,
           type: "image/jpeg",
-        } as any);
+        } as unknown as Blob);
       }
 
       const uploadRes = await http.post("/auth/upload", formData, {
@@ -124,41 +121,30 @@ export default function Wardrobe() {
   };
 
   const handleDeleteItem = (id: number) => {
-    Alert.alert(
-      "Delete Item",
-      "Are you sure you want to remove this item from your wardrobe?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await http.delete(`/wardrobe/${id}`);
-              mutate();
-            } catch (error) {
-              Alert.alert("Error", "Failed to delete item.");
-            }
-          },
+    Alert.alert("Delete Item", "Are you sure you want to remove this item from your wardrobe?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await http.delete(`/wardrobe/${id}`);
+            mutate();
+          } catch {
+            Alert.alert("Error", "Failed to delete item.");
+          }
         },
-      ],
-    );
+      },
+    ]);
   };
 
   const renderItem = ({ item }: { item: WardrobeItem }) => (
     <Box padding="s">
-      <Card
-        variant="flat"
-        padding="none"
-        overflow="hidden"
-        backgroundColor="card"
-      >
+      <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">
         <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
           <Image
             source={{
-              uri: item.Image.startsWith("http")
-                ? item.Image
-                : `${IMAGE_CDN}${item.Image}`,
+              uri: item.Image.startsWith("http") ? item.Image : `${IMAGE_CDN}${item.Image}`,
             }}
             style={{ width: "100%", height: "100%" }}
             resizeMode="cover"
@@ -183,12 +169,7 @@ export default function Wardrobe() {
             {item.Title}
           </Text>
           {item.Category ? (
-            <Text
-              variant="caption"
-              color="mutedForeground"
-              numberOfLines={2}
-              marginTop="xs"
-            >
+            <Text variant="caption" color="mutedForeground" numberOfLines={2} marginTop="xs">
               {item.Category}
             </Text>
           ) : null}
@@ -199,12 +180,7 @@ export default function Wardrobe() {
 
   return (
     <Box flex={1} backgroundColor="background">
-      <Box
-        padding="m"
-        flexDirection="row"
-        justifyContent="space-between"
-        alignItems="center"
-      >
+      <Box padding="m" flexDirection="row" justifyContent="space-between" alignItems="center">
         <Box>
           <Text variant="header">Wardrobe</Text>
           <Text variant="caption">Manage your personal items</Text>
@@ -247,37 +223,16 @@ export default function Wardrobe() {
             paddingBottom: 100,
           }}
           ListEmptyComponent={() => (
-            <Box
-              flex={1}
-              alignItems="center"
-              justifyContent="center"
-              paddingTop="xxl"
-            >
-              <Image
-                source={require("@/assets/svg/undraw_empty_4zx0.svg")}
-                style={{
-                  width: 200,
-                  height: 150,
-                  marginBottom: 24,
-                }}
-                resizeMode="contain"
-              />
+            <Box flex={1} alignItems="center" justifyContent="center" paddingTop="xxl">
+              <EmptySvg width={200} height={150} style={{ marginBottom: 24 }} />
               <Text variant="subheader" marginTop="m" textAlign="center">
                 Your wardrobe is empty
               </Text>
-              <Text
-                variant="body"
-                color="mutedForeground"
-                textAlign="center"
-                marginTop="s"
-              >
+              <Text variant="body" color="mutedForeground" textAlign="center" marginTop="s">
                 Start adding items you own to get better style advice.
               </Text>
               <Box marginTop="l">
-                <Button
-                  label="Add First Item"
-                  onPress={() => setIsModalVisible(true)}
-                />
+                <Button label="Add First Item" onPress={() => setIsModalVisible(true)} />
               </Box>
             </Box>
           )}
@@ -296,11 +251,7 @@ export default function Wardrobe() {
             borderBottomColor="border"
           >
             <TouchableOpacity onPress={() => setIsModalVisible(false)}>
-              <MaterialIcons
-                name="close"
-                size={28}
-                color={theme.colors.foreground}
-              />
+              <MaterialIcons name="close" size={28} color={theme.colors.foreground} />
             </TouchableOpacity>
             <Text variant="subheader">Add Item</Text>
             <Box width={28} />
@@ -369,16 +320,12 @@ export default function Wardrobe() {
                         paddingVertical: 8,
                         borderRadius: 20,
                         backgroundColor:
-                          newCategory === cat
-                            ? theme.colors.primary
-                            : theme.colors.muted,
+                          newCategory === cat ? theme.colors.primary : theme.colors.muted,
                         marginRight: 8,
                         marginBottom: 8,
                         borderWidth: 2,
                         borderColor:
-                          newCategory === cat
-                            ? theme.colors.primary
-                            : theme.colors.border,
+                          newCategory === cat ? theme.colors.primary : theme.colors.border,
                       }}
                     >
                       <Text

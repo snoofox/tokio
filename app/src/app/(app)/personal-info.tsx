@@ -11,7 +11,7 @@ import { router } from "expo-router";
 export default function PersonalInfoScreen() {
   const theme = useTheme<Theme>();
   const { user, updateProfile } = useAuth();
-  
+
   const [name, setName] = useState(user?.Name || "");
   const [age, setAge] = useState(user?.Age?.toString() || "");
   const [gender, setGender] = useState(user?.Gender || "");
@@ -42,11 +42,15 @@ export default function PersonalInfoScreen() {
   return (
     <Box flex={1} backgroundColor="background">
       <ScrollView contentContainerStyle={{ padding: theme.spacing.m }}>
-        <Text variant="subheader" marginBottom="m">Update your information</Text>
-        
+        <Text variant="subheader" marginBottom="m">
+          Update your information
+        </Text>
+
         <Card padding="m" variant="flat" backgroundColor="card">
           <Box marginBottom="m">
-            <Text variant="caption" marginBottom="xs">Full Name</Text>
+            <Text variant="caption" marginBottom="xs">
+              Full Name
+            </Text>
             <TextInput
               style={{
                 borderWidth: 1,
@@ -64,7 +68,9 @@ export default function PersonalInfoScreen() {
           </Box>
 
           <Box marginBottom="m">
-            <Text variant="caption" marginBottom="xs">Email (Cannot be changed)</Text>
+            <Text variant="caption" marginBottom="xs">
+              Email (Cannot be changed)
+            </Text>
             <TextInput
               style={{
                 borderWidth: 1,
@@ -80,7 +86,9 @@ export default function PersonalInfoScreen() {
           </Box>
 
           <Box marginBottom="m">
-            <Text variant="caption" marginBottom="xs">Age</Text>
+            <Text variant="caption" marginBottom="xs">
+              Age
+            </Text>
             <TextInput
               style={{
                 borderWidth: 1,
@@ -99,7 +107,9 @@ export default function PersonalInfoScreen() {
           </Box>
 
           <Box marginBottom="l">
-            <Text variant="caption" marginBottom="xs">Gender</Text>
+            <Text variant="caption" marginBottom="xs">
+              Gender
+            </Text>
             <Box flexDirection="row" gap="s">
               {["male", "female", "other"].map((g) => (
                 <TouchableOpacity
@@ -117,7 +127,8 @@ export default function PersonalInfoScreen() {
                 >
                   <Text
                     style={{
-                      color: gender === g ? theme.colors.primaryForeground : theme.colors.foreground,
+                      color:
+                        gender === g ? theme.colors.primaryForeground : theme.colors.foreground,
                       fontWeight: "700",
                       textTransform: "capitalize",
                     }}
@@ -129,10 +140,7 @@ export default function PersonalInfoScreen() {
             </Box>
           </Box>
 
-          <TouchableOpacity
-            onPress={handleUpdate}
-            disabled={loading}
-          >
+          <TouchableOpacity onPress={handleUpdate} disabled={loading}>
             <Box
               backgroundColor="primary"
               padding="m"
@@ -152,7 +160,12 @@ export default function PersonalInfoScreen() {
                 <ActivityIndicator color={theme.colors.primaryForeground} />
               ) : (
                 <>
-                  <MaterialIcons name="save" size={20} color={theme.colors.primaryForeground} style={{ marginRight: 8 }} />
+                  <MaterialIcons
+                    name="save"
+                    size={20}
+                    color={theme.colors.primaryForeground}
+                    style={{ marginRight: 8 }}
+                  />
                   <Text variant="buttonLabel" color="primaryForeground" fontWeight="800">
                     Save Changes
                   </Text>

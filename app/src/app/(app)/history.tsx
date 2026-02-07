@@ -31,7 +31,7 @@ export default function HistoryScreen() {
         conversations?.filter((c) => c.id !== id),
         false,
       );
-    } catch (e) {
+    } catch {
       Alert.alert("Error", "Failed to delete conversation.");
     }
   };
@@ -68,11 +68,7 @@ export default function HistoryScreen() {
           justifyContent="center"
           marginRight="m"
         >
-          <MaterialIcons
-            name="chat-bubble-outline"
-            size={20}
-            color={theme.colors.primary}
-          />
+          <MaterialIcons name="chat-bubble-outline" size={20} color={theme.colors.primary} />
         </Box>
 
         <Box flex={1}>
@@ -94,11 +90,7 @@ export default function HistoryScreen() {
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Box padding="s">
-            <MaterialIcons
-              name="delete-outline"
-              size={22}
-              color={theme.colors.destructive}
-            />
+            <MaterialIcons name="delete-outline" size={22} color={theme.colors.destructive} />
           </Box>
         </TouchableOpacity>
       </Box>
@@ -119,11 +111,7 @@ export default function HistoryScreen() {
         ListEmptyComponent={
           !isLoading ? (
             <Box paddingVertical="xxl" alignItems="center">
-              <MaterialIcons
-                name="history"
-                size={48}
-                color={theme.colors.muted}
-              />
+              <MaterialIcons name="history" size={48} color={theme.colors.muted} />
               <Text variant="body" color="mutedForeground" marginTop="m">
                 No conversations yet.
               </Text>

@@ -1,9 +1,9 @@
 import { router, Stack } from "expo-router";
 import React from "react";
-import { Image } from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { Box, Text } from "@/components/ui/primitives";
+import PageNotFoundSvg from "@/assets/svg/undraw_page-not-found_6wni.svg";
 
 export default function NotFoundScreen() {
   return (
@@ -17,15 +17,7 @@ export default function NotFoundScreen() {
         backgroundColor="background"
       >
         <Box alignItems="center" marginBottom="xl">
-          <Image
-            source={require("@/assets/svg/undraw_page-not-found_6wni.svg")}
-            style={{
-              width: 280,
-              height: 200,
-              marginBottom: 24,
-            }}
-            resizeMode="contain"
-          />
+          <PageNotFoundSvg width={280} height={200} style={{ marginBottom: 24 }} />
         </Box>
 
         <Text variant="header" textAlign="center" marginBottom="s">
@@ -39,15 +31,11 @@ export default function NotFoundScreen() {
           lineHeight={24}
           marginBottom="xxl"
         >
-          We couldn't find the page you're looking for. It might have been moved
-          or deleted.
+          We couldn&apos;t find the page you&apos;re looking for. It might have been moved or
+          deleted.
         </Text>
 
-        <Button
-          label="Back to Home"
-          onPress={() => router.replace("/")}
-          block
-        />
+        <Button label="Back to Home" onPress={() => router.replace("/")} block />
       </Box>
     </>
   );

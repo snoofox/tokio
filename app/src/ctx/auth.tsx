@@ -12,6 +12,8 @@ import { jwtDecode } from "jwt-decode";
 import { router } from "expo-router";
 import http, { setLogoutEmitter } from "@/utils/http";
 
+export type { User, AuthResult } from "@/types/auth";
+
 export class LogoutEventEmitter {
   private listeners: (() => void)[] = [];
 
@@ -58,23 +60,20 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ children: ReactNode }> = ({
-  children,
-}) => {
+export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [accessToken, setAccessToken] = useState<string | null>(null);
 
   const save = useCallback(async (data: { access: string; refresh: string; user?: User }) => {
     const { access, refresh, user: userData } = data;
     await AsyncStorage.setItem("token", JSON.stringify({ access, refresh }));
-    
+
     let finalUser = userData;
     if (!finalUser) {
-        // Fallback to decode if user not provided, but we expect it now
-        const decoded = jwtDecode<any>(access);
-        finalUser = { ID: parseInt(decoded.uid, 10) } as User;
+      const decoded = jwtDecode<{ uid: string }>(access);
+      finalUser = { ID: parseInt(decoded.uid, 10) } as User;
     }
-    
+
     await AsyncStorage.setItem("user", JSON.stringify(finalUser));
     setUser(finalUser);
     setAccessToken(access);
@@ -99,9 +98,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
     }
   }, []);
 
-  const updateProfile = async (data: { Name?: string; Age?: number; Gender?: string }): Promise<AuthResult> => {
+  const updateProfile = async (data: {
+    Name?: string;
+    Age?: number;
+    Gender?: string;
+  }): Promise<AuthResult> => {
     try {
-      // API expects lowercase keys
       const payload = {
         name: data.Name,
         age: data.Age,
@@ -117,8 +119,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
         response?: { data?: { error?: string } };
         message?: string;
       };
-      const message =
-        err.response?.data?.error || err.message || "Update failed";
+      const message = err.response?.data?.error || err.message || "Update failed";
       return { ok: false, error: message };
     }
   };
@@ -128,22 +129,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
       try {
         const storedToken = await AsyncStorage.getItem("token");
         const storedUser = await AsyncStorage.getItem("user");
-        
+
         if (!storedToken) {
           setUser(null);
           return;
         }
-        
+
         const parsedToken: TokenPair = JSON.parse(storedToken);
         setAccessToken(parsedToken.access);
-        
+
         if (storedUser) {
           setUser(JSON.parse(storedUser));
         } else {
-           // If no stored user, try to fetch it
-           const decoded = jwtDecode<any>(parsedToken.access);
-           setUser({ ID: decoded.uid } as User);
-           // We'll let the app trigger a refresh if needed
+          const decoded = jwtDecode<{ uid: string }>(parsedToken.access);
+          setUser({ ID: parseInt(decoded.uid, 10) } as User);
         }
       } catch {
         setUser(null);
@@ -159,10 +158,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
     return unsubscribe;
   }, [handleLogout]);
 
-  const login = async ({
-    email,
-    password,
-  }: LoginParams): Promise<AuthResult> => {
+  const login = async ({ email, password }: LoginParams): Promise<AuthResult> => {
     try {
       const response = await http.post("/auth/login", { email, password });
       await save(response.data as TokenPair);
@@ -172,8 +168,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
         response?: { data?: { error?: string } };
         message?: string;
       };
-      const message =
-        err.response?.data?.error || err.message || "Login failed";
+      const message = err.response?.data?.error || err.message || "Login failed";
       return { ok: false, error: message };
     }
   };
@@ -213,8 +208,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
         response?: { data?: { error?: string } };
         message?: string;
       };
-      const message =
-        err.response?.data?.error || err.message || "Register failed";
+      const message = err.response?.data?.error || err.message || "Register failed";
       return { ok: false, error: message };
     }
   };

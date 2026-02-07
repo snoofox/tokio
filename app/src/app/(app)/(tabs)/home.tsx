@@ -30,15 +30,12 @@ export default function Home() {
     return `/feed?page=${pageIndex + 1}`;
   };
 
-  const { data, size, setSize, isLoading, isValidating } = useSWRInfinite<FeedResponse>(
-    getKey,
-    {
-      revalidateFirstPage: false,
-      revalidateAll: false,
-      persistSize: true,
-      parallel: false,
-    }
-  );
+  const { data, size, setSize, isLoading, isValidating } = useSWRInfinite<FeedResponse>(getKey, {
+    revalidateFirstPage: false,
+    revalidateAll: false,
+    persistSize: true,
+    parallel: false,
+  });
 
   const products = data ? data.flatMap((page) => page?.products ?? []) : [];
   const isEmpty = data?.[0]?.products?.length === 0;
@@ -68,13 +65,10 @@ export default function Home() {
         }}
         keyExtractor={(item) => item.ID.toString()}
         ListHeaderComponent={() => (
-          <Box
-            paddingTop="xl"
-            paddingBottom="m"
-            marginBottom="s"
-            marginHorizontal="s"
-          >
-            <Text variant="header" letterSpacing={-1}>Discover</Text>
+          <Box paddingTop="xl" paddingBottom="m" marginBottom="s" marginHorizontal="s">
+            <Text variant="header" letterSpacing={-1}>
+              Discover
+            </Text>
             <Box
               width={60}
               height={4}
@@ -96,12 +90,14 @@ export default function Home() {
         renderItem={({ item }) => (
           <Box padding="s">
             <TouchableOpacity
-              onPress={() => router.push({
-                pathname: `/product/[id]`,
-                params: {
-                  id: item.ID.toString()
-                }
-              })}
+              onPress={() =>
+                router.push({
+                  pathname: `/product/[id]`,
+                  params: {
+                    id: item.ID.toString(),
+                  },
+                })
+              }
               activeOpacity={0.8}
             >
               <Box
@@ -154,12 +150,7 @@ export default function Home() {
                   </Box>
 
                   <Box padding="m">
-                    <Text
-                      variant="body"
-                      fontWeight="700"
-                      marginBottom="xs"
-                      numberOfLines={2}
-                    >
+                    <Text variant="body" fontWeight="700" marginBottom="xs" numberOfLines={2}>
                       {item.Title}
                     </Text>
 

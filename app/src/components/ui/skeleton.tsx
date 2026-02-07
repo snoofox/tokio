@@ -1,6 +1,12 @@
-import React from "react";
-import { useEffect, useRef } from "react";
-import { Animated, DimensionValue } from "react-native";
+import React, { useEffect } from "react";
+import { DimensionValue } from "react-native";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 import { Box } from "./primitives";
 import { BoxProps } from "@shopify/restyle";
 import { Theme } from "@/theme";
@@ -11,32 +17,20 @@ interface SkeletonProps extends Omit<BoxProps<Theme>, "children"> {
   circle?: boolean;
 }
 
-export const Skeleton = ({
-  w = "100%",
-  h = 16,
-  circle = false,
-  ...rest
-}: SkeletonProps) => {
-  const opacity = useRef(new Animated.Value(0.3)).current;
+export const Skeleton = ({ w = "100%", h = 16, circle = false, ...rest }: SkeletonProps) => {
+  const opacity = useSharedValue(0.3);
 
   useEffect(() => {
-    const anim = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, {
-          toValue: 1,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacity, {
-          toValue: 0.3,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-      ]),
+    opacity.value = withRepeat(
+      withSequence(withTiming(1, { duration: 800 }), withTiming(0.3, { duration: 800 })),
+      -1,
+      true,
     );
-    anim.start();
-    return () => anim.stop();
   }, [opacity]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
 
   return (
     <Box
@@ -47,11 +41,13 @@ export const Skeleton = ({
       borderRadius={circle ? "full" : "s"}
     >
       <Animated.View
-        style={{
-          flex: 1,
-          backgroundColor: "rgba(255, 255, 255, 0.5)",
-          opacity,
-        }}
+        style={[
+          {
+            flex: 1,
+            backgroundColor: "rgba(255, 255, 255, 0.5)",
+          },
+          animatedStyle,
+        ]}
       />
     </Box>
   );

@@ -1,48 +1,53 @@
 import { Box } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import React, { memo, useEffect, useRef } from "react";
-import { Animated, Easing } from "react-native";
+import React, { memo, useEffect } from "react";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withSequence,
+  withTiming,
+  withDelay,
+  Easing,
+} from "react-native-reanimated";
 
-export const TypingDots = memo(({ theme }: { theme: Theme }) => {
-  const dot1 = useRef(new Animated.Value(0)).current;
-  const dot2 = useRef(new Animated.Value(0)).current;
-  const dot3 = useRef(new Animated.Value(0)).current;
+const Dot = ({ delay, color }: { delay: number; color: string }) => {
+  const opacity = useSharedValue(0);
 
   useEffect(() => {
-    const anim = (val: Animated.Value, delay: number) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.delay(delay),
-          Animated.timing(val, {
-            toValue: 1,
-            duration: 600,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-          Animated.timing(val, {
-            toValue: 0,
-            duration: 600,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-        ]),
-      );
+    opacity.value = withDelay(
+      delay,
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: 600, easing: Easing.inOut(Easing.ease) }),
+          withTiming(0, { duration: 600, easing: Easing.inOut(Easing.ease) }),
+        ),
+        -1,
+        false,
+      ),
+    );
+  }, [delay, opacity]);
 
-    const a1 = anim(dot1, 0);
-    const a2 = anim(dot2, 200);
-    const a3 = anim(dot3, 400);
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
 
-    a1.start();
-    a2.start();
-    a3.start();
+  return (
+    <Animated.View
+      style={[
+        {
+          width: 6,
+          height: 6,
+          borderRadius: 3,
+          backgroundColor: color,
+        },
+        animatedStyle,
+      ]}
+    />
+  );
+};
 
-    return () => {
-      a1.stop();
-      a2.stop();
-      a3.stop();
-    };
-  }, [dot1, dot2, dot3]);
-
+export const TypingDots = memo(({ theme }: { theme: Theme }) => {
   return (
     <Box marginVertical="s" paddingHorizontal="m">
       <Box
@@ -56,19 +61,12 @@ export const TypingDots = memo(({ theme }: { theme: Theme }) => {
         alignItems="center"
         gap="xs"
       >
-        {[dot1, dot2, dot3].map((dot, i) => (
-          <Animated.View
-            key={i}
-            style={{
-              width: 6,
-              height: 6,
-              borderRadius: 3,
-              backgroundColor: theme.colors.mutedForeground,
-              opacity: dot,
-            }}
-          />
-        ))}
+        <Dot delay={0} color={theme.colors.mutedForeground} />
+        <Dot delay={200} color={theme.colors.mutedForeground} />
+        <Dot delay={400} color={theme.colors.mutedForeground} />
       </Box>
     </Box>
   );
 });
+
+TypingDots.displayName = "TypingDots";

@@ -21,8 +21,7 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: theme.colors.card,
           borderTopColor: theme.colors.border,
-          paddingBottom:
-            Platform.OS === "ios" ? theme.spacing.m : theme.spacing.xs,
+          paddingBottom: Platform.OS === "ios" ? theme.spacing.m : theme.spacing.xs,
           paddingTop: theme.spacing.xs,
           height: Platform.OS === "ios" ? 70 : 60,
           ...(isDesktop && {
@@ -39,12 +38,12 @@ export default function TabLayout() {
         tabBarPosition: isDesktop ? "left" : "bottom",
         tabBarItemStyle: isDesktop
           ? {
-            borderRadius: theme.borderRadii.m,
-            marginHorizontal: 0,
-            marginVertical: theme.spacing.xs,
-            paddingHorizontal: theme.spacing.m,
-            height: 44,
-          }
+              borderRadius: theme.borderRadii.m,
+              marginHorizontal: 0,
+              marginVertical: theme.spacing.xs,
+              paddingHorizontal: theme.spacing.m,
+              height: 44,
+            }
           : {},
         tabBarLabelPosition: isDesktop ? "beside-icon" : "below-icon",
         tabBarLabelStyle: {
@@ -52,8 +51,7 @@ export default function TabLayout() {
           fontWeight: "600",
         },
         tabBarShowLabel: isDesktop,
-        tabBarActiveBackgroundColor:
-          Platform.OS === "web" ? theme.colors.accent : undefined,
+        tabBarActiveBackgroundColor: Platform.OS === "web" ? theme.colors.accent : undefined,
         tabBarIconStyle: {
           marginTop: isDesktop ? 0 : theme.spacing.xs,
         },
@@ -63,9 +61,7 @@ export default function TabLayout() {
         name="home"
         options={{
           title: "Home",
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="home" size={size} color={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <MaterialIcons name="home" size={size} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -95,18 +91,10 @@ export default function TabLayout() {
                 onPress={() => router.push("/spotlight")}
                 style={{ marginRight: 12 }}
               >
-                <MaterialIcons
-                  name="add"
-                  size={24}
-                  color={theme.colors.foreground}
-                />
+                <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
               </TouchableOpacity>
               <TouchableOpacity onPress={() => router.push("/(app)/history")}>
-                <MaterialIcons
-                  name="history"
-                  size={24}
-                  color={theme.colors.foreground}
-                />
+                <MaterialIcons name="history" size={24} color={theme.colors.foreground} />
               </TouchableOpacity>
             </Box>
           ),
@@ -140,13 +128,15 @@ export default function TabLayout() {
           headerShown: true,
           headerTitle: "",
           headerLeft: () => (
-            <TouchableOpacity onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace("/home");
-              }
-            }}>
+            <TouchableOpacity
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace("/home");
+                }
+              }}
+            >
               <MaterialIcons
                 name="arrow-back"
                 size={24}

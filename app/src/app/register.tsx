@@ -15,13 +15,15 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import http from "@/utils/http";
-import { BASE_URL } from "@/utils/cfg";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 
 const accountSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters").max(30, "Name must be at most 30 characters"),
+  name: z
+    .string()
+    .min(2, "Name must be at least 2 characters")
+    .max(30, "Name must be at most 30 characters"),
   email: z.email("Invalid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
@@ -74,7 +76,7 @@ export default function Register() {
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
+      mediaTypes: ["images"],
       allowsEditing: true,
       aspect: [3, 4],
       quality: 0.8,
@@ -107,7 +109,7 @@ export default function Register() {
           uri,
           name: filename,
           type: "image/jpeg",
-        } as any);
+        } as unknown as Blob);
       }
 
       const response = await http.post("/auth/upload", formData);
@@ -125,7 +127,7 @@ export default function Register() {
   const removeImage = (index: number) => {
     updateData(
       "pics",
-      data.pics.filter((_, i) => i !== index)
+      data.pics.filter((_, i) => i !== index),
     );
   };
 
@@ -193,7 +195,10 @@ export default function Register() {
 
       router.replace("/(tabs)/home");
     } catch (error) {
-      const err = error as { response?: { data?: { error?: string; errors?: Record<string, string> } }; message?: string };
+      const err = error as {
+        response?: { data?: { error?: string; errors?: Record<string, string> } };
+        message?: string;
+      };
 
       if (err.response?.data?.errors) {
         const errors = err.response.data.errors;
@@ -233,7 +238,7 @@ export default function Register() {
           Create an account
         </Text>
         <Text variant="body" color="mutedForeground">
-          Let's start with your basic information
+          Let&apos;s start with your basic information
         </Text>
       </Box>
 
@@ -314,11 +319,7 @@ export default function Register() {
         </Text>
         <Box flexDirection="row" gap="s">
           {(["male", "female", "other"] as const).map((g) => (
-            <Pressable
-              key={g}
-              onPress={() => updateData("gender", g)}
-              style={{ flex: 1 }}
-            >
+            <Pressable key={g} onPress={() => updateData("gender", g)} style={{ flex: 1 }}>
               <Box
                 borderWidth={3}
                 borderColor={data.gender === g ? "primary" : "border"}
@@ -441,10 +442,7 @@ export default function Register() {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
       >
-        <ScrollView
-          contentContainerStyle={{ flexGrow: 1 }}
-          showsVerticalScrollIndicator={false}
-        >
+        <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
           <Box
             width="100%"
             maxWidth={450}
@@ -470,12 +468,7 @@ export default function Register() {
             <Box flexDirection="row" gap="m">
               {step !== "account" && (
                 <Box style={{ flex: 1 }}>
-                  <Button
-                    label="Back"
-                    onPress={handleBack}
-                    variant="outline"
-                    block
-                  />
+                  <Button label="Back" onPress={handleBack} variant="outline" block />
                 </Box>
               )}
               <Box style={{ flex: 1 }}>
@@ -490,12 +483,7 @@ export default function Register() {
             </Box>
 
             {step === "account" && (
-              <Box
-                marginTop="xxl"
-                flexDirection="row"
-                justifyContent="center"
-                alignItems="center"
-              >
+              <Box marginTop="xxl" flexDirection="row" justifyContent="center" alignItems="center">
                 <Text variant="body" color="mutedForeground">
                   Already have an account?{" "}
                 </Text>

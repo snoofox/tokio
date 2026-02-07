@@ -1,12 +1,11 @@
-import React from "react";
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Animated,
-  Dimensions,
-} from "react-native";
-import { useEffect, useRef } from "react";
+import React, { useEffect, useState } from "react";
+import { Modal, Pressable, StyleSheet, Dimensions } from "react-native";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  runOnJS,
+} from "react-native-reanimated";
 import { Box, Text } from "./primitives";
 import { MaterialIcons } from "@expo/vector-icons";
 
@@ -23,51 +22,50 @@ interface DrawerProps {
   position?: DrawerPosition;
 }
 
-export const Drawer = ({
-  visible,
-  onClose,
-  title,
-  children,
-  position = "left",
-}: DrawerProps) => {
-  const translateX = useRef(
-    new Animated.Value(position === "left" ? -DRAWER_WIDTH : DRAWER_WIDTH),
-  ).current;
+export const Drawer = ({ visible, onClose, title, children, position = "left" }: DrawerProps) => {
+  const translateX = useSharedValue(position === "left" ? -DRAWER_WIDTH : DRAWER_WIDTH);
+  const [shouldRender, setShouldRender] = useState(visible);
+
+  if (visible && !shouldRender) {
+    setShouldRender(true);
+  }
 
   useEffect(() => {
-    Animated.timing(translateX, {
-      toValue: visible ? 0 : position === "left" ? -DRAWER_WIDTH : DRAWER_WIDTH,
-      duration: 300,
-      useNativeDriver: true,
-    }).start();
+    if (visible) {
+      translateX.value = withTiming(0, { duration: 300 });
+    } else {
+      translateX.value = withTiming(
+        position === "left" ? -DRAWER_WIDTH : DRAWER_WIDTH,
+        { duration: 300 },
+        (finished) => {
+          if (finished) {
+            runOnJS(setShouldRender)(false);
+          }
+        },
+      );
+    }
   }, [visible, translateX, position]);
 
-  if (!visible) return null;
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+
+  if (!shouldRender && !visible) return null;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="none"
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose}>
         <Pressable onPress={(e) => e.stopPropagation()}>
           <Animated.View
             style={[
               styles.drawer,
+              animatedStyle,
               {
-                transform: [{ translateX }],
                 [position]: 0,
               },
             ]}
           >
-            <Box
-              backgroundColor="card"
-              flex={1}
-              paddingTop="xl"
-              paddingHorizontal="l"
-            >
+            <Box backgroundColor="card" flex={1} paddingTop="xl" paddingHorizontal="l">
               {title && (
                 <Box
                   flexDirection="row"

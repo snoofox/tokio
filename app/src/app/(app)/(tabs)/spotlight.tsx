@@ -4,12 +4,17 @@ import {
   Platform,
   TextInput,
   StyleSheet,
-  Animated,
   Alert,
   Image,
   TouchableOpacity,
 } from "react-native";
-import { FlashList } from "@shopify/flash-list";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
+import { FlashList, FlashListRef } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
@@ -26,6 +31,7 @@ import { useAuth } from "@/ctx/auth";
 import { SharedProduct, Product, Message } from "@/types/chat";
 import { MessageBubble } from "@/components/spotlight/MessageBubble";
 import { TypingDots } from "@/components/spotlight/TypingDots";
+import CatSvg from "@/assets/svg/undraw_cat.svg";
 
 interface ApiMessage {
   id: string;
@@ -45,9 +51,7 @@ export default function Spotlight() {
   const navigation = useNavigation();
 
   const [messages, setMessages] = useState<Message[]>([]);
-  const [sharedProduct, setSharedProduct] = useState<SharedProduct | null>(
-    null,
-  );
+  const [sharedProduct, setSharedProduct] = useState<SharedProduct | null>(null);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
   const [inputHeight, setInputHeight] = useState(24);
@@ -55,8 +59,8 @@ export default function Spotlight() {
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const flashListRef = useRef<any>(null);
-  const productAnimation = useRef(new Animated.Value(0)).current;
+  const flashListRef = useRef<FlashListRef<Message> | null>(null);
+  const productAnimation = useSharedValue(0);
   const abortController = useRef<AbortController | null>(null);
 
   const generateThreadId = () => {
@@ -75,10 +79,8 @@ export default function Spotlight() {
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: false,
-    }
+    },
   );
-
-  const isLoadingHistory = shouldFetch && !historyData && !historyError;
 
   useEffect(() => {
     if (historyError) {
@@ -130,18 +132,11 @@ export default function Spotlight() {
       }
     } else if (params.sharedProduct) {
       try {
-        const product = JSON.parse(
-          params.sharedProduct as string,
-        ) as SharedProduct;
+        const product = JSON.parse(params.sharedProduct as string) as SharedProduct;
         setSharedProduct(product);
         setThreadId(null);
         setMessages([]);
-        Animated.spring(productAnimation, {
-          toValue: 1,
-          useNativeDriver: true,
-          tension: 100,
-          friction: 8,
-        }).start();
+        productAnimation.value = withSpring(1);
       } catch (err) {
         console.error("Failed to parse shared product:", err);
       }
@@ -152,6 +147,7 @@ export default function Spotlight() {
         setMessages([]);
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.sharedProduct, params.threadId, user?.ID, isTyping]);
 
   const scrollToBottom = useCallback(() => {
@@ -187,11 +183,7 @@ export default function Spotlight() {
 
     if (sharedProduct) {
       setSharedProduct(null);
-      Animated.timing(productAnimation, {
-        toValue: 0,
-        duration: 200,
-        useNativeDriver: true,
-      }).start();
+      productAnimation.value = withTiming(0, { duration: 200 });
     }
 
     abortController.current = new AbortController();
@@ -252,33 +244,28 @@ export default function Spotlight() {
             if (data.type === "text-delta" && data.payload?.text) {
               txt += data.payload.text;
               setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === assistantId ? { ...m, content: txt } : m,
-                ),
+                prev.map((m) => (m.id === assistantId ? { ...m, content: txt } : m)),
               );
             }
 
             if (data.type === "tool-result" && data.payload?.result) {
-              const toolName =
-                data.payload.toolName || data.payload.args?.toolName;
+              const toolName = data.payload.toolName || data.payload.args?.toolName;
 
-              if (
-                toolName === "searchTool"
-              ) {
+              if (toolName === "searchTool") {
                 const result = data.payload.result;
                 if (Array.isArray(result)) {
-                  const toolProds = result.filter(
-                    (r: any) => r && typeof r === "object" && "title" in r,
+                  const toolProds = (result as Product[]).filter(
+                    (r) => r && typeof r === "object" && "title" in r,
                   );
-                  
+
                   setMessages((prev) =>
                     prev.map((m) => {
                       if (m.id === assistantId) {
-                        const existingIds = new Set(m.products?.map(p => p.id) || []);
-                        const uniqueNewProds = toolProds.filter(p => !existingIds.has(p.id));
-                        return { 
-                          ...m, 
-                          products: [...(m.products || []), ...uniqueNewProds] 
+                        const existingIds = new Set(m.products?.map((p) => p.id) || []);
+                        const uniqueNewProds = toolProds.filter((p) => !existingIds.has(p.id));
+                        return {
+                          ...m,
+                          products: [...(m.products || []), ...uniqueNewProds],
                         };
                       }
                       return m;
@@ -287,40 +274,27 @@ export default function Spotlight() {
                 }
               }
             }
-          } catch (e) {
+          } catch {
             continue;
           }
         }
       }
-    } catch (err: any) {
-      if (err.name === "AbortError") return;
-      setError(err?.message || "Failed to send message");
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      setError(err instanceof Error ? err.message : "Failed to send message");
       setMessages((prev) => prev.filter((m) => m.id !== assistantId));
       setInput(userMsg.content);
       if (userMsg.images?.length) setPendingImage(userMsg.images[0]);
       if (userMsg.sharedProduct) {
         setSharedProduct(userMsg.sharedProduct);
-        Animated.spring(productAnimation, {
-          toValue: 1,
-          useNativeDriver: true,
-          tension: 100,
-          friction: 8,
-        }).start();
+        productAnimation.value = withSpring(1);
       }
     } finally {
       setIsTyping(false);
       abortController.current = null;
     }
-  }, [
-    input,
-    pendingImage,
-    messages,
-    threadId,
-    sharedProduct,
-    user?.ID,
-    accessToken,
-    productAnimation,
-  ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [input, pendingImage, threadId, sharedProduct, accessToken]);
 
   const handleStop = useCallback(() => {
     if (abortController.current) {
@@ -330,30 +304,34 @@ export default function Spotlight() {
   }, []);
 
   const handleRemoveProduct = useCallback(() => {
-    Animated.timing(productAnimation, {
-      toValue: 0,
-      duration: 200,
-      useNativeDriver: true,
-    }).start(() => {
-      setSharedProduct(null);
-      router.replace("/spotlight");
+    productAnimation.value = withTiming(0, { duration: 200 }, (finished) => {
+      if (finished) {
+        setSharedProduct(null);
+        router.replace("/spotlight");
+      }
     });
   }, [productAnimation]);
+
+  const animatedProductStyle = useAnimatedStyle(() => ({
+    opacity: productAnimation.value,
+    transform: [
+      {
+        translateY: (1 - productAnimation.value) * 20,
+      },
+    ],
+  }));
 
   const handleImageUpload = useCallback(async () => {
     if (isTyping) return;
 
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert(
-        "Permission needed",
-        "Please allow access to your photo library.",
-      );
+      Alert.alert("Permission needed", "Please allow access to your photo library.");
       return;
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsEditing: true,
       quality: 0.8,
       base64: true,
@@ -396,14 +374,7 @@ export default function Spotlight() {
               style={{ minHeight: 400 }}
             >
               <Box alignItems="center" marginBottom="xl">
-                <Image
-                  source={require("@/assets/svg/undraw_cat.svg")}
-                  style={{
-                    width: 200,
-                    height: 200,
-                  }}
-                  resizeMode="contain"
-                />
+                <CatSvg width={200} height={200} />
                 <Text
                   variant="header"
                   textAlign="center"
@@ -411,33 +382,20 @@ export default function Spotlight() {
                   color="foreground"
                   style={{ marginTop: -20 }}
                 >
-                  Hi! I'm Tokio
+                  Hi! I&apos;m Tokio
                 </Text>
-                <Text
-                  variant="body"
-                  textAlign="center"
-                  color="mutedForeground"
-                  lineHeight={24}
-                >
-                  Your AI fashion stylist. I can help you discover amazing
-                  fashion finds, style outfits, and find the perfect pieces for
-                  any occasion.
+                <Text variant="body" textAlign="center" color="mutedForeground" lineHeight={24}>
+                  Your AI fashion stylist. I can help you discover amazing fashion finds, style
+                  outfits, and find the perfect pieces for any occasion.
                 </Text>
               </Box>
 
               <Box width="100%" maxWidth={300}>
-                <Text
-                  variant="caption"
-                  color="mutedForeground"
-                  textAlign="center"
-                  marginBottom="s"
-                >
+                <Text variant="caption" color="mutedForeground" textAlign="center" marginBottom="s">
                   Try asking me:
                 </Text>
                 <Box gap="s">
-                  <TouchableOpacity
-                    onPress={() => setInput("Find me casual summer outfits")}
-                  >
+                  <TouchableOpacity onPress={() => setInput("Find me casual summer outfits")}>
                     <Box
                       backgroundColor="card"
                       padding="m"
@@ -446,13 +404,11 @@ export default function Spotlight() {
                       borderColor="border"
                     >
                       <Text variant="caption" color="foreground">
-                        "Find me casual summer outfits"
+                        &ldquo;Find me casual summer outfits&rdquo;
                       </Text>
                     </Box>
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => setInput("Show me formal wear under ₹3000")}
-                  >
+                  <TouchableOpacity onPress={() => setInput("Show me formal wear under ₹3000")}>
                     <Box
                       backgroundColor="card"
                       padding="m"
@@ -461,7 +417,7 @@ export default function Spotlight() {
                       borderColor="border"
                     >
                       <Text variant="caption" color="foreground">
-                        "Show me formal wear under ₹3000"
+                        &ldquo;Show me formal wear under ₹3000&rdquo;
                       </Text>
                     </Box>
                   </TouchableOpacity>
@@ -471,11 +427,7 @@ export default function Spotlight() {
           }
         />
 
-        <ErrorBanner
-          message={error || ""}
-          visible={!!error}
-          onDismiss={() => setError(null)}
-        />
+        <ErrorBanner message={error || ""} visible={!!error} onDismiss={() => setError(null)} />
 
         {isTyping && <TypingDots theme={theme} />}
 
@@ -488,25 +440,8 @@ export default function Spotlight() {
           style={{ paddingBottom: Math.max(insets.bottom, 12) }}
         >
           {sharedProduct && (
-            <Animated.View
-              style={{
-                marginBottom: 12,
-                opacity: productAnimation,
-                transform: [
-                  {
-                    translateY: productAnimation.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [20, 0],
-                    }),
-                  },
-                ],
-              }}
-            >
-              <Box
-                flexDirection="row"
-                alignItems="center"
-                justifyContent="space-between"
-              >
+            <Animated.View style={[{ marginBottom: 12 }, animatedProductStyle]}>
+              <Box flexDirection="row" alignItems="center" justifyContent="space-between">
                 <Box flexDirection="row" alignItems="center" flex={1}>
                   <Box
                     width={4}
@@ -540,21 +475,14 @@ export default function Spotlight() {
                       <Text variant="caption" color="primary" fontWeight="700">
                         Styling this item
                       </Text>
-                      <Text
-                        variant="caption"
-                        numberOfLines={1}
-                        color="mutedForeground"
-                      >
+                      <Text variant="caption" numberOfLines={1} color="mutedForeground">
                         {sharedProduct.title}
                       </Text>
                     </Box>
                   </Box>
                 </Box>
 
-                <TouchableOpacity
-                  onPress={handleRemoveProduct}
-                  style={{ marginLeft: 8 }}
-                >
+                <TouchableOpacity onPress={handleRemoveProduct} style={{ marginLeft: 8 }}>
                   <Box
                     width={24}
                     height={24}
@@ -563,11 +491,7 @@ export default function Spotlight() {
                     borderRadius="full"
                     backgroundColor="muted"
                   >
-                    <MaterialIcons
-                      name="close"
-                      size={14}
-                      color={theme.colors.mutedForeground}
-                    />
+                    <MaterialIcons name="close" size={14} color={theme.colors.mutedForeground} />
                   </Box>
                 </TouchableOpacity>
               </Box>
@@ -578,21 +502,12 @@ export default function Spotlight() {
             <Box marginBottom="s" flexDirection="row" alignItems="center">
               <Image
                 source={{
-                  uri: pendingImage.startsWith("http")
-                    ? pendingImage
-                    : pendingImage,
+                  uri: pendingImage.startsWith("http") ? pendingImage : pendingImage,
                 }}
                 style={{ width: 60, height: 60, borderRadius: 8 }}
               />
-              <TouchableOpacity
-                onPress={() => setPendingImage(null)}
-                style={{ marginLeft: 8 }}
-              >
-                <MaterialIcons
-                  name="close"
-                  size={20}
-                  color={theme.colors.mutedForeground}
-                />
+              <TouchableOpacity onPress={() => setPendingImage(null)} style={{ marginLeft: 8 }}>
+                <MaterialIcons name="close" size={20} color={theme.colors.mutedForeground} />
               </TouchableOpacity>
             </Box>
           )}
@@ -609,11 +524,7 @@ export default function Spotlight() {
                 alignItems="center"
                 backgroundColor="input"
               >
-                <MaterialIcons
-                  name="add"
-                  size={24}
-                  color={theme.colors.foreground}
-                />
+                <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
               </Box>
             </TouchableOpacity>
 
@@ -638,12 +549,8 @@ export default function Spotlight() {
                 ]}
                 value={input}
                 onChangeText={setInput}
-                onContentSizeChange={(e) =>
-                  setInputHeight(e.nativeEvent.contentSize.height)
-                }
-                placeholder={
-                  sharedProduct ? "Ask about styling..." : "Message Tokio..."
-                }
+                onContentSizeChange={(ev) => setInputHeight(ev.nativeEvent.contentSize.height)}
+                placeholder={sharedProduct ? "Ask about styling..." : "Message Tokio..."}
                 placeholderTextColor={theme.colors.mutedForeground}
                 multiline
                 maxLength={1000}
@@ -655,11 +562,7 @@ export default function Spotlight() {
                 disabled={!isTyping && !input.trim() && !pendingImage}
               >
                 <Box
-                  backgroundColor={
-                    input.trim() || pendingImage || isTyping
-                      ? "primary"
-                      : "muted"
-                  }
+                  backgroundColor={input.trim() || pendingImage || isTyping ? "primary" : "muted"}
                   borderRadius="m"
                   width={36}
                   height={36}

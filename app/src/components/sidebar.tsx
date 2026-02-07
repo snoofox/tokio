@@ -28,9 +28,7 @@ const routes: Route[] = [
   { name: "Wardrobe", path: "/wardrobe", icon: "checkroom" },
 ];
 
-const btmRoutes: Route[] = [
-  { name: "Profile", path: "/profile", icon: "person" },
-];
+const btmRoutes: Route[] = [{ name: "Profile", path: "/profile", icon: "person" }];
 
 export const Sidebar = () => {
   const theme = useTheme<Theme>();

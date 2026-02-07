@@ -36,9 +36,6 @@ const MenuItem = ({
   hideArrow,
 }: MenuItemProps) => {
   const theme = useTheme<Theme>();
-  const iconColor = isDestructive
-    ? theme.colors.destructive
-    : theme.colors.primary;
   const textColor = isDestructive ? "destructive" : "foreground";
 
   return (
@@ -75,11 +72,7 @@ const MenuItem = ({
             onValueChange={onSwitchChange}
           />
         ) : !hideArrow ? (
-          <MaterialIcons
-            name="chevron-right"
-            size={24}
-            color={theme.colors.mutedForeground}
-          />
+          <MaterialIcons name="chevron-right" size={24} color={theme.colors.mutedForeground} />
         ) : null}
       </Box>
     </TouchableOpacity>
@@ -104,7 +97,7 @@ export default function ProfileScreen() {
 
   React.useEffect(() => {
     refreshUser();
-  }, []);
+  }, [refreshUser]);
 
   const getInitials = (name: string) => {
     return name
@@ -145,12 +138,7 @@ export default function ProfileScreen() {
           contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
           showsVerticalScrollIndicator={false}
         >
-          <Box
-            alignItems="center"
-            paddingTop="xl"
-            paddingBottom="l"
-            paddingHorizontal="m"
-          >
+          <Box alignItems="center" paddingTop="xl" paddingBottom="l" paddingHorizontal="m">
             <Box
               width={100}
               height={100}
@@ -171,19 +159,14 @@ export default function ProfileScreen() {
               }}
             >
               {profilePic ? (
-                 <Image
-                   source={{ uri: `${IMAGE_CDN}${profilePic}` }}
-                   style={{ width: "100%", height: "100%" }}
-                   resizeMode="cover"
-                 />
+                <Image
+                  source={{ uri: `${IMAGE_CDN}${profilePic}` }}
+                  style={{ width: "100%", height: "100%" }}
+                  resizeMode="cover"
+                />
               ) : (
-                <Text
-                    variant="header"
-                    fontSize={32}
-                    color="foreground"
-                    fontWeight="900"
-                >
-                    {getInitials(user.Name || "User")}
+                <Text variant="header" fontSize={32} color="foreground" fontWeight="900">
+                  {getInitials(user.Name || "User")}
                 </Text>
               )}
             </Box>
@@ -245,11 +228,7 @@ export default function ProfileScreen() {
                     elevation: 3,
                   }}
                 >
-                  <MaterialIcons
-                    name="share"
-                    size={20}
-                    color={theme.colors.primary}
-                  />
+                  <MaterialIcons name="share" size={20} color={theme.colors.primary} />
                 </Box>
               </TouchableOpacity>
             </Box>
@@ -257,23 +236,11 @@ export default function ProfileScreen() {
 
           <Box paddingHorizontal="m" marginBottom="l">
             <Card variant="flat" padding="m" backgroundColor="card">
-              <Box
-                flexDirection="row"
-                justifyContent="space-between"
-                alignItems="center"
-              >
+              <Box flexDirection="row" justifyContent="space-between" alignItems="center">
                 <StatItem label="Orders" value="12" />
-                <Box
-                  width={2}
-                  height={30}
-                  backgroundColor="border"
-                />
+                <Box width={2} height={30} backgroundColor="border" />
                 <StatItem label="Wishlist" value="5" />
-                <Box
-                  width={2}
-                  height={30}
-                  backgroundColor="border"
-                />
+                <Box width={2} height={30} backgroundColor="border" />
                 <StatItem label="Reviews" value="4.8" />
               </Box>
             </Card>
@@ -284,12 +251,7 @@ export default function ProfileScreen() {
               Account
             </Text>
 
-            <Card
-              paddingHorizontal="m"
-              paddingVertical="xs"
-              backgroundColor="card"
-              variant="flat"
-            >
+            <Card paddingHorizontal="m" paddingVertical="xs" backgroundColor="card" variant="flat">
               <MenuItem
                 icon="person"
                 label="Personal Information"
@@ -298,11 +260,7 @@ export default function ProfileScreen() {
               <Separator />
               <MenuItem icon="credit-card" label="Payment Methods" />
               <Separator />
-              <MenuItem
-                icon="notifications"
-                label="Notifications"
-                hasSwitch
-              />
+              <MenuItem icon="notifications" label="Notifications" hasSwitch />
             </Card>
           </Box>
 
@@ -313,12 +271,7 @@ export default function ProfileScreen() {
               App Settings
             </Text>
 
-            <Card
-              paddingHorizontal="m"
-              paddingVertical="xs"
-              backgroundColor="card"
-              variant="flat"
-            >
+            <Card paddingHorizontal="m" paddingVertical="xs" backgroundColor="card" variant="flat">
               <MenuItem icon="language" label="Language" />
               <Separator />
               <MenuItem
@@ -334,23 +287,9 @@ export default function ProfileScreen() {
           <Box height={32} />
 
           <TouchableOpacity activeOpacity={0.7} onPress={handleLogout}>
-            <Box
-              flexDirection="row"
-              alignItems="center"
-              justifyContent="center"
-              padding="m"
-            >
-              <MaterialIcons
-                name="logout"
-                size={20}
-                color={theme.colors.mutedForeground}
-              />
-              <Text
-                variant="body"
-                color="mutedForeground"
-                marginLeft="s"
-                fontWeight="600"
-              >
+            <Box flexDirection="row" alignItems="center" justifyContent="center" padding="m">
+              <MaterialIcons name="logout" size={20} color={theme.colors.mutedForeground} />
+              <Text variant="body" color="mutedForeground" marginLeft="s" fontWeight="600">
                 Log Out
               </Text>
             </Box>

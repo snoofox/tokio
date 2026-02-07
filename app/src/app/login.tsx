@@ -1,10 +1,5 @@
 import React, { useState } from "react";
-import {
-  Platform,
-  KeyboardAvoidingView,
-  ScrollView,
-  Pressable,
-} from "react-native";
+import { Platform, KeyboardAvoidingView, ScrollView, Pressable } from "react-native";
 import { router } from "expo-router";
 import { z } from "zod";
 import { useAuth } from "@/ctx/auth";
@@ -65,10 +60,7 @@ export default function Login() {
             paddingHorizontal="l"
             paddingVertical="xl"
           >
-            <Box
-              marginBottom="xl"
-              padding="l"
-            >
+            <Box marginBottom="xl" padding="l">
               <Text variant="header" marginBottom="s">
                 Welcome back
               </Text>
@@ -147,14 +139,9 @@ export default function Login() {
               />
             </Box>
 
-            <Box
-              marginTop="xxl"
-              flexDirection="row"
-              justifyContent="center"
-              alignItems="center"
-            >
+            <Box marginTop="xxl" flexDirection="row" justifyContent="center" alignItems="center">
               <Text variant="body" color="mutedForeground">
-                Don't have an account?{" "}
+                Don&apos;t have an account?{" "}
               </Text>
               <Button
                 label="Sign Up"

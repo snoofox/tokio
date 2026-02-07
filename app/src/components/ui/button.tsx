@@ -16,9 +16,7 @@ import { Theme } from "@/theme";
 
 type ThemeColor = keyof Theme["colors"];
 
-type RestyleProps = SpacingProps<Theme> &
-  BorderProps<Theme> &
-  BackgroundColorProps<Theme>;
+type RestyleProps = SpacingProps<Theme> & BorderProps<Theme> & BackgroundColorProps<Theme>;
 
 const restyleFunctions = composeRestyleFunctions<Theme, RestyleProps>([
   spacing,
@@ -96,12 +94,7 @@ export const Button = ({
     }
   };
 
-  const {
-    backgroundColor: bg,
-    borderWidth,
-    borderColor,
-    textColor,
-  } = getVariantStyles();
+  const { backgroundColor: bg, borderWidth, borderColor, textColor } = getVariantStyles();
 
   return (
     <Pressable

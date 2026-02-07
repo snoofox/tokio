@@ -5,7 +5,7 @@ export interface SharedProduct {
   category: string;
   image?: string;
   fabric?: string;
-  details?: Record<string, any>;
+  details?: Record<string, unknown>;
 }
 
 export interface Product {
@@ -15,6 +15,7 @@ export interface Product {
   brand: string;
   price: number;
   currency: string;
+  category?: string;
   color?: string;
   fabric?: string;
   fit?: string;

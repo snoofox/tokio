@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/joho/godotenv"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/datatypes"
 	"gorm.io/driver/postgres"
@@ -30,10 +31,13 @@ func TestMain(m *testing.M) {
 	gin.SetMode(gin.TestMode)
 	os.Setenv("JWT_SECRET", "test-secret-key-for-testing")
 
+	godotenv.Load("../../.env")
+
 	var err error
-	dsn := os.Getenv("DATABASE_URL")
+	dsn := os.Getenv("TEST_DATABASE_URL")
+
 	if dsn == "" {
-		fmt.Println("DATABASE_URL environment variable is not set")
+		fmt.Println("TEST_DATABASE_URL environment variable is not set")
 		os.Exit(1)
 	}
 

@@ -32,8 +32,8 @@ func TestGetConversations(t *testing.T) {
 	chat := router.Group("/chat")
 	chat.GET("/conversations", routes.GetConversations)
 
-	testDB.Create(&routes.MastraThread{ID: "thread-1", UserID: userIDStr, Title: "Conv 1", UpdatedAt: time.Now()})
-	testDB.Create(&routes.MastraThread{ID: "thread-2", UserID: userIDStr, Title: "Conv 2", UpdatedAt: time.Now().Add(time.Minute)})
+	testDB.Create(&routes.MastraThread{ID: "thread-1", ResourceID: userIDStr, Title: "Conv 1", UpdatedAt: time.Now()})
+	testDB.Create(&routes.MastraThread{ID: "thread-2", ResourceID: userIDStr, Title: "Conv 2", UpdatedAt: time.Now().Add(time.Minute)})
 
 	req := httptest.NewRequest(http.MethodGet, "/chat/conversations", nil)
 	w := httptest.NewRecorder()
@@ -62,14 +62,14 @@ func TestGetChatHistory(t *testing.T) {
 	chat := router.Group("/chat")
 	chat.GET("/history", routes.GetChatHistory)
 
-	conv := routes.MastraThread{ID: "thread-history", UserID: userIDStr, Title: "History Conv", UpdatedAt: time.Now()}
+	conv := routes.MastraThread{ID: "thread-history", ResourceID: userIDStr, Title: "History Conv", UpdatedAt: time.Now()}
 	testDB.Create(&conv)
 
 	content1, _ := json.Marshal([]map[string]any{{"type": "text", "text": "Hello"}})
 	content2, _ := json.Marshal([]map[string]any{{"type": "text", "text": "Hi there"}})
 
-	msg1 := routes.MastraMessage{ID: "msg-1", ThreadID: conv.ID, Role: "user", Content: content1, CreatedAt: time.Now()}
-	msg2 := routes.MastraMessage{ID: "msg-2", ThreadID: conv.ID, Role: "assistant", Content: content2, CreatedAt: time.Now().Add(time.Second)}
+	msg1 := routes.MastraMessage{ID: "msg-1", ThreadID: conv.ID, Role: "user", Content: string(content1), CreatedAt: time.Now()}
+	msg2 := routes.MastraMessage{ID: "msg-2", ThreadID: conv.ID, Role: "assistant", Content: string(content2), CreatedAt: time.Now().Add(time.Second)}
 	testDB.Create(&msg1)
 	testDB.Create(&msg2)
 
@@ -84,7 +84,7 @@ func TestGetChatHistory(t *testing.T) {
 
 	messages := resp["messages"].([]any)
 	assert.Len(t, messages, 2)
-	assert.Equal(t, conv.ID, resp["conversationId"])
+	assert.Equal(t, conv.ID, resp["threadId"])
 }
 
 func TestDeleteConversation(t *testing.T) {
@@ -103,10 +103,10 @@ func TestDeleteConversation(t *testing.T) {
 	chat := router.Group("/chat")
 	chat.DELETE("/conversations/:id", routes.DeleteConversation)
 
-	conv := routes.MastraThread{ID: "delete-me", UserID: userIDStr, Title: "Delete Me"}
+	conv := routes.MastraThread{ID: "delete-me", ResourceID: userIDStr, Title: "Delete Me"}
 	testDB.Create(&conv)
 	content, _ := json.Marshal([]map[string]any{{"type": "text", "text": "bye"}})
-	testDB.Create(&routes.MastraMessage{ID: "msg-bye", ThreadID: conv.ID, Role: "user", Content: content})
+	testDB.Create(&routes.MastraMessage{ID: "msg-bye", ThreadID: conv.ID, Role: "user", Content: string(content)})
 
 	req := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/chat/conversations/%s", conv.ID), nil)
 	w := httptest.NewRecorder()
@@ -166,7 +166,8 @@ func TestChatEndpoint(t *testing.T) {
 	router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), "Hello World")
+	assert.Contains(t, w.Body.String(), "Hello ")
+	assert.Contains(t, w.Body.String(), "World")
 
 	var rateLimit models.RateLimit
 	testDB.Where("user_id = ?", user.ID).First(&rateLimit)
@@ -174,7 +175,7 @@ func TestChatEndpoint(t *testing.T) {
 }
 
 func TestChatRateLimit(t *testing.T) {
-	testDB.Exec("DELETE FROM conversations")
+	testDB.Exec("DELETE FROM mastra_threads")
 	testDB.Exec("DELETE FROM rate_limits")
 
 	user := createTestUser("ratelimit@example.com", "password123")

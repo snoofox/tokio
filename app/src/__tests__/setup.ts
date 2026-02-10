@@ -1,23 +1,25 @@
-import React from "react";
-import "@testing-library/react-native/extend-expect";
+require("@testing-library/react-native/extend-expect");
 
-jest.mock("expo-router", () => ({
-  router: {
-    push: jest.fn(),
-    replace: jest.fn(),
-    back: jest.fn(),
-  },
-  useLocalSearchParams: jest.fn(() => ({ id: "1" })),
-  SplashScreen: {
-    preventAutoHideAsync: jest.fn(() => Promise.resolve()),
-    hideAsync: jest.fn(() => Promise.resolve()),
-  },
-  Stack: Object.assign(({ children }: { children: React.ReactNode }) => children, {
-    Screen: () => null,
-    Protected: ({ children, guard }: { children: React.ReactNode; guard: boolean }) =>
-      guard ? children : null,
-  }),
-}));
+jest.mock("expo-router", () => {
+  const mockReact = require("react");
+  return {
+    router: {
+      push: jest.fn(),
+      replace: jest.fn(),
+      back: jest.fn(),
+    },
+    useLocalSearchParams: jest.fn(() => ({ id: "1" })),
+    SplashScreen: {
+      preventAutoHideAsync: jest.fn(() => Promise.resolve()),
+      hideAsync: jest.fn(() => Promise.resolve()),
+    },
+    Stack: Object.assign(({ children }: { children: typeof mockReact.ReactNode }) => children, {
+      Screen: () => null,
+      Protected: ({ children, guard }: { children: typeof mockReact.ReactNode; guard: boolean }) =>
+        guard ? children : null,
+    }),
+  };
+});
 
 jest.mock("@react-native-async-storage/async-storage", () => ({
   getItem: jest.fn(),
@@ -55,15 +57,19 @@ jest.mock("@expo-google-fonts/poppins", () => ({
   Poppins_900Black: "Poppins_900Black",
 }));
 
-jest.mock("react-native-safe-area-context", () => ({
-  SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
-  SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
-}));
+jest.mock("react-native-safe-area-context", () => {
+  const mockReact = require("react");
+  return {
+    SafeAreaProvider: ({ children }: { children: typeof mockReact.ReactNode }) => children,
+    SafeAreaView: ({ children }: { children: typeof mockReact.ReactNode }) => children,
+    useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  };
+});
 
 jest.mock("@shopify/restyle", () => {
+  const mockReact = require("react");
   return {
-    ThemeProvider: ({ children }: { children: React.ReactNode }) => children,
+    ThemeProvider: ({ children }: { children: typeof mockReact.ReactNode }) => children,
     createTheme: (t: object) => t,
     useTheme: () => ({
       colors: {
@@ -78,25 +84,55 @@ jest.mock("@shopify/restyle", () => {
       spacing: { xs: 4, s: 8, m: 16, l: 24, xl: 32 },
       textVariants: { body: { fontSize: 14 } },
     }),
-    createBox: () => (props: object) => React.createElement("View", props),
-    createText: () => (props: object) => React.createElement("Text", props),
+    createBox: () => (props: object) => mockReact.createElement("View", props),
+    createText: () => (props: object) => mockReact.createElement("Text", props),
   };
 });
 
-jest.mock("@shopify/flash-list", () => ({
-  FlashList: (props: { testID?: string; data?: unknown[] }) => {
-    return React.createElement(
-      "View",
-      {
-        testID: props.testID || "flash-list",
-        ...props,
-      },
-      React.createElement("FlatList", props as never),
-    );
-  },
-}));
+jest.mock("@shopify/flash-list", () => {
+  const mockReact = require("react");
+  return {
+    FlashList: (props: {
+      testID?: string;
+      data?: unknown[];
+      renderItem?: (info: { item: unknown; index: number }) => unknown;
+      ListHeaderComponent?: unknown;
+      ListFooterComponent?: unknown;
+      onEndReached?: () => void;
+      numColumns?: number;
+    }) => {
+      const element = mockReact.createElement(
+        "View",
+        {
+          testID: props.testID || "flash-list",
+          onEndReached: props.onEndReached,
+          numColumns: props.numColumns,
+        },
+        props.ListHeaderComponent &&
+          (typeof props.ListHeaderComponent === "function"
+            ? mockReact.createElement(props.ListHeaderComponent)
+            : props.ListHeaderComponent),
+        props.data?.map((item: unknown, index: number) =>
+          props.renderItem ? props.renderItem({ item, index }) : null,
+        ),
+        props.ListFooterComponent &&
+          (typeof props.ListFooterComponent === "function"
+            ? mockReact.createElement(props.ListFooterComponent)
+            : props.ListFooterComponent),
+      );
+      element.props = {
+        ...element.props,
+        onEndReached: props.onEndReached,
+        numColumns: props.numColumns,
+        ListFooterComponent: props.ListFooterComponent,
+      };
+      return element;
+    },
+  };
+});
 
 jest.mock("@expo/vector-icons", () => {
+  const mockReact = require("react");
   return {
     MaterialIcons: ({
       name,
@@ -106,7 +142,7 @@ jest.mock("@expo/vector-icons", () => {
       name: string;
       testID?: string;
       onPress?: () => void;
-    }) => React.createElement("Text", { testID: testID || name, onPress }, name),
+    }) => mockReact.createElement("Text", { testID: testID || name, onPress }, name),
     Ionicons: ({
       name,
       testID,
@@ -115,20 +151,23 @@ jest.mock("@expo/vector-icons", () => {
       name: string;
       testID?: string;
       onPress?: () => void;
-    }) => React.createElement("Text", { testID: testID || name, onPress }, name),
+    }) => mockReact.createElement("Text", { testID: testID || name, onPress }, name),
   };
 });
 
-jest.mock("swr", () => ({
-  __esModule: true,
-  default: jest.fn(() => ({
-    data: undefined,
-    error: undefined,
-    isLoading: false,
-    mutate: jest.fn(),
-  })),
-  SWRConfig: ({ children }: { children: React.ReactNode }) => children,
-}));
+jest.mock("swr", () => {
+  const mockReact = require("react");
+  return {
+    __esModule: true,
+    default: jest.fn(() => ({
+      data: undefined,
+      error: undefined,
+      isLoading: false,
+      mutate: jest.fn(),
+    })),
+    SWRConfig: ({ children }: { children: typeof mockReact.ReactNode }) => children,
+  };
+});
 
 jest.mock("swr/infinite", () => ({
   __esModule: true,
@@ -155,3 +194,18 @@ global.console = {
   warn: jest.fn(),
   error: jest.fn(),
 };
+
+jest.mock("@/utils/http", () => ({
+  __esModule: true,
+  default: {
+    get: jest.fn(),
+    post: jest.fn(),
+    put: jest.fn(),
+    delete: jest.fn(),
+  },
+  setLogoutEmitter: jest.fn(),
+}));
+
+jest.mock("@/assets/svg/undraw_not-found_6bgl.svg", () => "NotFoundSvg");
+jest.mock("@/assets/svg/undraw_void_wez2.svg", () => "VoidSvg");
+jest.mock("@/assets/svg/undraw_browsing_z5g5.svg", () => "BrowsingSvg");

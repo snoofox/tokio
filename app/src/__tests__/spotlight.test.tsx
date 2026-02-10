@@ -1,14 +1,14 @@
-import React from "react";
-import { render } from "@testing-library/react-native";
-import { MessageBubble } from "../components/spotlight/MessageBubble";
-import { ProductCarousel } from "../components/spotlight/ProductCarousel";
-import theme from "../theme";
-import { Message, Product } from "../types/chat";
+const { render } = require("@testing-library/react-native");
+const { MessageBubble } = require("../components/spotlight/MessageBubble");
+const { ProductCarousel } = require("../components/spotlight/ProductCarousel");
+const theme = require("../theme").default;
+const { Message, Product } = require("../types/chat");
 
 // Mock Markdown since it's a native component wrapper
 jest.mock("react-native-markdown-display", () => {
+  const mockReact = require("react");
   const MockMarkdown = ({ children }: { children: string }) => {
-    return React.createElement("Text", {}, children);
+    return mockReact.createElement("Text", {}, children);
   };
   MockMarkdown.displayName = "Markdown";
   return MockMarkdown;
@@ -17,7 +17,7 @@ jest.mock("react-native-markdown-display", () => {
 describe("Spotlight Components", () => {
   describe("MessageBubble", () => {
     it("renders user message correctly", () => {
-      const message: Message = {
+      const message = {
         id: "1",
         role: "user",
         content: "Hello World",
@@ -27,7 +27,7 @@ describe("Spotlight Components", () => {
     });
 
     it("renders assistant message correctly", () => {
-      const message: Message = {
+      const message = {
         id: "2",
         role: "assistant",
         content: "Hi there",
@@ -37,7 +37,7 @@ describe("Spotlight Components", () => {
     });
 
     it("renders images", () => {
-      const message: Message = {
+      const message = {
         id: "3",
         role: "user",
         content: "",
@@ -50,7 +50,7 @@ describe("Spotlight Components", () => {
 
   describe("ProductCarousel", () => {
     it("renders products correctly", () => {
-      const products: Product[] = [
+      const products = [
         {
           id: 1,
           url: "http://example.com/p1",

@@ -1,22 +1,15 @@
-import React from "react";
-import { render, waitFor, act } from "@testing-library/react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { router } from "expo-router";
-import { AuthProvider, useAuth, logoutEmitter, AuthResult } from "../ctx/auth";
-import http from "../utils/http";
+const React = require("react");
+const { render, waitFor, act } = require("@testing-library/react-native");
+const AsyncStorage = require("@react-native-async-storage/async-storage");
+const { router } = require("expo-router");
+const { AuthProvider, useAuth, logoutEmitter } = require("../ctx/auth");
+const http = require("@/utils/http").default;
 
-jest.mock("../utils/http", () => ({
-  __esModule: true,
-  default: {
-    post: jest.fn(),
-    get: jest.fn(),
-  },
-  setLogoutEmitter: jest.fn(),
-}));
+type AuthResult = { ok: true } | { ok: false; error: string };
 
+const mockAsyncStorage = AsyncStorage;
+const mockRouter = router;
 const mockHttp = http as jest.Mocked<typeof http>;
-const mockAsyncStorage = AsyncStorage as jest.Mocked<typeof AsyncStorage>;
-const mockRouter = router as jest.Mocked<typeof router>;
 
 const TestComponent = ({ onAuth }: { onAuth?: (auth: ReturnType<typeof useAuth>) => void }) => {
   const auth = useAuth();

@@ -67,6 +67,9 @@ export default [
     files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
     rules: {
       "@typescript-eslint/no-require-imports": "off",
+      "@typescript-eslint/no-var-requires": "off",
+      "no-undef": "off",
+      "@typescript-eslint/no-unused-vars": "off",
     },
   },
 ];

@@ -1,16 +1,15 @@
-import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
-import { useWindowDimensions } from "react-native";
-import useSWRInfinite from "swr/infinite";
-import { router } from "expo-router";
-import Home from "../app/(app)/(tabs)/home";
+const { render, fireEvent } = require("@testing-library/react-native");
+const { useWindowDimensions } = require("react-native");
+const useSWRInfinite = require("swr/infinite").default;
+const { router } = require("expo-router");
+const Home = require("../app/(app)/(tabs)/home").default;
 
 jest.mock("swr/infinite");
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions");
 
-const mockUseSWRInfinite = useSWRInfinite as jest.Mock;
-const mockUseWindowDimensions = useWindowDimensions as jest.Mock;
-const mockRouter = router as jest.Mocked<typeof router>;
+const mockUseSWRInfinite = useSWRInfinite;
+const mockUseWindowDimensions = useWindowDimensions;
+const mockRouter = router;
 
 const mockProducts = [
   { ID: 1, Title: "P1", Price: "10", Category: "C1" },
@@ -128,9 +127,7 @@ describe("Home Screen", () => {
     const { getByTestId } = render(<Home />);
     const flashList = getByTestId("flash-list");
 
-    // ActivityIndicator is rendered as an ActivityIndicator (which is not a standard role easily queryable in all mocks, but let's check structure)
-    // Actually we can just check if it returns null or not.
-    expect(flashList.props.ListFooterComponent()).not.toBeNull();
+    expect(flashList.props.ListFooterComponent).not.toBeNull();
   });
 
   it("hides loading indicator when list is empty or not validating", () => {
@@ -143,7 +140,7 @@ describe("Home Screen", () => {
       setSize: jest.fn(),
     });
     let { getByTestId } = render(<Home />);
-    expect(getByTestId("flash-list").props.ListFooterComponent()).toBeNull();
+    expect(getByTestId("flash-list").props.ListFooterComponent).toBeFalsy();
 
     // Not validating
     mockUseSWRInfinite.mockReturnValue({
@@ -154,7 +151,7 @@ describe("Home Screen", () => {
       setSize: jest.fn(),
     });
     const result = render(<Home />);
-    expect(result.getByTestId("flash-list").props.ListFooterComponent()).toBeNull();
+    expect(result.getByTestId("flash-list").props.ListFooterComponent).toBeFalsy();
   });
 
   it("adapts column count to screen width", () => {

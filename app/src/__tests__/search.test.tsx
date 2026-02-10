@@ -1,47 +1,6 @@
-import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
-import Search from "../app/(app)/(tabs)/search";
-import http from "../utils/http";
-
-jest.mock("../utils/http", () => ({
-  get: jest.fn(),
-}));
-
-// Mock router
-jest.mock("expo-router", () => ({
-  router: {
-    push: jest.fn(),
-  },
-}));
-
-// Mock other dependencies
-jest.mock("@shopify/flash-list", () => {
-  return {
-    FlashList: <T,>({
-      data,
-      renderItem,
-      ListFooterComponent,
-    }: {
-      data: T[];
-      renderItem: (info: { item: T; index: number }) => React.ReactNode;
-      ListFooterComponent?: React.ComponentType | React.ReactElement | null;
-    }) => {
-      return (
-        <React.Fragment>
-          {data.map((item: T, index: number) => (
-            <React.Fragment key={index}>{renderItem({ item, index })}</React.Fragment>
-          ))}
-          {ListFooterComponent &&
-            (React.isValidElement(ListFooterComponent) ? (
-              ListFooterComponent
-            ) : (
-              <ListFooterComponent />
-            ))}
-        </React.Fragment>
-      );
-    },
-  };
-});
+const { render, fireEvent, waitFor } = require("@testing-library/react-native");
+const Search = require("../app/(app)/(tabs)/search").default;
+const http = require("@/utils/http").default;
 
 const mockHttp = http as jest.Mocked<typeof http>;
 

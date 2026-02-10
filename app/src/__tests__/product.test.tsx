@@ -1,26 +1,21 @@
-import React from "react";
-import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
-import { useWindowDimensions, Share } from "react-native";
-import useSWR from "swr";
-import useSWRInfinite from "swr/infinite";
-import { router, useLocalSearchParams } from "expo-router";
-import * as Haptics from "expo-haptics";
-import ProductDetails from "../app/(app)/(tabs)/product/[id]";
-import http from "../utils/http";
+const { render, fireEvent, waitFor, act } = require("@testing-library/react-native");
+const { useWindowDimensions, Share } = require("react-native");
+const useSWR = require("swr").default;
+const useSWRInfinite = require("swr/infinite").default;
+const { router, useLocalSearchParams } = require("expo-router");
+const Haptics = require("expo-haptics");
+const ProductDetails = require("../app/(app)/(tabs)/product/[id]").default;
+const http = require("@/utils/http").default;
 
 jest.mock("swr");
 jest.mock("swr/infinite");
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions");
-jest.mock("../utils/http", () => ({
-  post: jest.fn(),
-  get: jest.fn(),
-}));
 
-const mockUseSWR = useSWR as jest.Mock;
-const mockUseSWRInfinite = useSWRInfinite as jest.Mock;
-const mockUseWindowDimensions = useWindowDimensions as jest.Mock;
-const mockRouter = router as jest.Mocked<typeof router>;
-const mockSearchParams = useLocalSearchParams as jest.Mock;
+const mockUseSWR = useSWR;
+const mockUseSWRInfinite = useSWRInfinite;
+const mockUseWindowDimensions = useWindowDimensions;
+const mockRouter = router;
+const mockSearchParams = useLocalSearchParams;
 const mockHttp = http as jest.Mocked<typeof http>;
 
 const mockProduct = {
@@ -200,7 +195,6 @@ describe("Product Details Screen", () => {
       expect(mockHttp.post).toHaveBeenCalled();
     });
 
-    // Should be rolled back to 'favorite'
     expect(getByText("favorite")).toBeTruthy();
   });
 

@@ -88,7 +88,7 @@ const ActionButtons = memo(
     const theme = useTheme<Theme>();
 
     return (
-      <Box paddingHorizontal="l" paddingVertical="l">
+      <Box paddingHorizontal="l" paddingVertical="l" testID="action-buttons">
         {/* Main Action Buttons Row */}
         <Box
           flexDirection="row"

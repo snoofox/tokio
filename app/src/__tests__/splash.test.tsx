@@ -1,15 +1,14 @@
-import React from "react";
-import { render } from "@testing-library/react-native";
-import { SplashScreen } from "expo-router";
-import SplashScreenController from "../app/splash";
-import { useAuth, User } from "../ctx/auth";
+const { render } = require("@testing-library/react-native");
+const { SplashScreen } = require("expo-router");
+const SplashScreenController = require("../app/splash").default;
+const { useAuth } = require("../ctx/auth");
 
 jest.mock("../ctx/auth");
 
-const mockUseAuth = useAuth as jest.MockedFunction<typeof useAuth>;
-const mockSplashScreen = SplashScreen as jest.Mocked<typeof SplashScreen>;
+const mockUseAuth = useAuth;
+const mockSplashScreen = SplashScreen;
 
-const mockUser: User = {
+const mockUser = {
   ID: 1,
 
   Name: "Test User",

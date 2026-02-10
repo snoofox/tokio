@@ -1,7 +1,6 @@
-import { getDefaultConfig } from "expo/metro-config";
+const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
-
 const { transformer, resolver } = config;
 
 if (transformer && resolver) {
@@ -11,9 +10,9 @@ if (transformer && resolver) {
   };
   config.resolver = {
     ...resolver,
-    assetExts: resolver.assetExts?.filter((ext: string) => ext !== "svg"),
+    assetExts: resolver.assetExts?.filter((ext) => ext !== "svg"),
     sourceExts: [...(resolver.sourceExts || []), "svg", "mjs"],
   };
 }
 
-export default config;
+module.exports = config;

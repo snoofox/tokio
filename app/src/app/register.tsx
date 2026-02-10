@@ -42,7 +42,8 @@ interface OnboardingData {
   age: string;
   gender: "male" | "female" | "other" | "";
   pics: string[];
-  pref: string;
+  likes: string[];
+  dislikes: string[];
 }
 
 export default function Register() {
@@ -61,7 +62,8 @@ export default function Register() {
     age: "",
     gender: "",
     pics: [],
-    pref: "",
+    likes: [],
+    dislikes: [],
   });
 
   const updateData = (key: keyof OnboardingData, value: string | string[]) => {
@@ -177,14 +179,20 @@ export default function Register() {
     setLoading(true);
 
     try {
+      const ageNum = parseInt(data.age);
+      const genderValue = data.gender === "" ? undefined : data.gender;
+
       const resp = await register({
         name: data.name,
         email: data.email,
         password: data.password,
-        age: parseInt(data.age),
-        gender: data.gender,
+        age: isNaN(ageNum) ? undefined : ageNum,
+        gender: genderValue,
         pics: data.pics,
-        pref: data.pref || "{}",
+        pref: JSON.stringify({
+          likes: data.likes,
+          dislikes: data.dislikes,
+        }),
       });
 
       if (!resp.ok) {
@@ -412,6 +420,86 @@ export default function Register() {
     </>
   );
 
+  const preferenceOptions = [
+    "Casual",
+    "Formal",
+    "Streetwear",
+    "Vintage",
+    "Minimalist",
+    "Sporty",
+    "Bohemian",
+    "Preppy",
+    "Punk",
+    "Classic",
+    "Trendy",
+    "Comfortable",
+    "Sustainable",
+    "Luxury",
+    "Affordable",
+  ];
+
+  const togglePreference = (type: "likes" | "dislikes", option: string) => {
+    setError(null);
+    setData((prev) => {
+      const current = prev[type];
+      const isSelected = current.includes(option);
+
+      if (isSelected) {
+        return { ...prev, [type]: current.filter((item) => item !== option) };
+      } else {
+        const otherType = type === "likes" ? "dislikes" : "likes";
+        const otherCurrent = prev[otherType];
+        if (otherCurrent.includes(option)) {
+          return {
+            ...prev,
+            [type]: [...current, option],
+            [otherType]: otherCurrent.filter((item) => item !== option),
+          };
+        }
+        return { ...prev, [type]: [...current, option] };
+      }
+    });
+  };
+
+  const renderChip = (option: string, type: "likes" | "dislikes") => {
+    const isSelected = data[type].includes(option);
+    const isInOther =
+      type === "likes" ? data.dislikes.includes(option) : data.likes.includes(option);
+
+    let backgroundColor: keyof Theme["colors"] = "muted";
+    let borderColor: keyof Theme["colors"] = "border";
+    let textColor: keyof Theme["colors"] = "foreground";
+
+    if (isSelected) {
+      backgroundColor = type === "likes" ? "primary" : "destructive";
+      borderColor = type === "likes" ? "primary" : "destructive";
+      textColor = "background";
+    } else if (isInOther) {
+      backgroundColor = "muted";
+      borderColor = "muted";
+      textColor = "mutedForeground";
+    }
+
+    return (
+      <Pressable key={option} onPress={() => togglePreference(type, option)}>
+        <Box
+          paddingHorizontal="m"
+          paddingVertical="s"
+          borderRadius="full"
+          borderWidth={2}
+          borderColor={borderColor}
+          backgroundColor={backgroundColor}
+          marginRight="s"
+          marginBottom="s"
+        >
+          <Text variant="body" color={textColor} fontWeight={isSelected ? "700" : "400"}>
+            {option}
+          </Text>
+        </Box>
+      </Pressable>
+    );
+  };
+
   const renderPreferencesStep = () => (
     <>
       <Box marginBottom="xl">
@@ -419,19 +507,26 @@ export default function Register() {
           Your style preferences
         </Text>
         <Text variant="body" color="mutedForeground">
-          Tell us about your fashion preferences (optional)
+          Tap to select what you like and dislike
         </Text>
       </Box>
 
       <Box marginBottom="l">
-        <Input
-          label="Preferences"
-          value={data.pref}
-          onChangeText={(text) => updateData("pref", text)}
-          placeholder="e.g., casual, streetwear, formal..."
-          multiline
-          numberOfLines={4}
-        />
+        <Text variant="body" marginBottom="s" fontWeight="700">
+          I Like
+        </Text>
+        <Box flexDirection="row" flexWrap="wrap">
+          {preferenceOptions.map((option) => renderChip(option, "likes"))}
+        </Box>
+      </Box>
+
+      <Box marginBottom="xxl">
+        <Text variant="body" marginBottom="s" fontWeight="700">
+          I Dislike
+        </Text>
+        <Box flexDirection="row" flexWrap="wrap">
+          {preferenceOptions.map((option) => renderChip(option, "dislikes"))}
+        </Box>
       </Box>
     </>
   );

@@ -1,7 +1,19 @@
-const { getDefaultConfig } = require("expo/metro-config");
+import { getDefaultConfig } from "expo/metro-config";
 
 const config = getDefaultConfig(__dirname);
 
-config.resolver.sourceExts.push("mjs");
+const { transformer, resolver } = config;
 
-module.exports = config;
+if (transformer && resolver) {
+  config.transformer = {
+    ...transformer,
+    babelTransformerPath: require.resolve("react-native-svg-transformer"),
+  };
+  config.resolver = {
+    ...resolver,
+    assetExts: resolver.assetExts?.filter((ext: string) => ext !== "svg"),
+    sourceExts: [...(resolver.sourceExts || []), "svg", "mjs"],
+  };
+}
+
+export default config;

@@ -57,6 +57,7 @@ func main() {
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
 		AllowCredentials: true,
 	}))
+	r.Use(middleware.RateLimitMiddleware())
 	r.Use(func(c *gin.Context) {
 		c.Set("db", database)
 		c.Next()

@@ -7,10 +7,13 @@ import useSWRInfinite from "swr/infinite";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 import { FeedResponse } from "@/types/api";
 import HomeSkeleton from "@/components/skeletons/home_skeleton";
+import ServerDownSvg from "@/assets/svg/undraw_server-down_lxs9.svg";
+import ConnectionLostSvg from "@/assets/svg/undraw_connection-lost_am29.svg";
 
 function getCols(w: number): number {
   if (w >= 1600) return 6;
@@ -30,25 +33,61 @@ export default function Home() {
     return `/feed?page=${pageIndex + 1}`;
   };
 
-  const { data, size, setSize, isLoading, isValidating } = useSWRInfinite<FeedResponse>(getKey, {
-    revalidateFirstPage: false,
-    revalidateAll: false,
-    persistSize: true,
-    parallel: false,
-  });
+  const { data, size, setSize, isLoading, isValidating, error, mutate } =
+    useSWRInfinite<FeedResponse>(getKey, {
+      revalidateFirstPage: false,
+      revalidateAll: false,
+      persistSize: true,
+      parallel: false,
+    });
 
   const products = data ? data.flatMap((page) => page?.products ?? []) : [];
   const isEmpty = data?.[0]?.products?.length === 0;
   const isEndReached = data && data[data.length - 1]?.next === false;
+  const hasError = !!error;
+  const isRateLimited = error?.response?.status === 429;
 
   const loadMore = useCallback(() => {
-    if (!isLoading && !isValidating && !isEndReached) {
+    if (!isLoading && !isValidating && !isEndReached && !hasError) {
       setSize(size + 1);
     }
-  }, [isLoading, isValidating, isEndReached, size, setSize]);
+  }, [isLoading, isValidating, isEndReached, hasError, size, setSize]);
 
   if (isLoading && !data) {
     return <HomeSkeleton />;
+  }
+
+  if (error && !data) {
+    return (
+      <Box
+        flex={1}
+        backgroundColor="background"
+        justifyContent="center"
+        alignItems="center"
+        padding="xl"
+      >
+        {isRateLimited ? (
+          <ConnectionLostSvg width={200} height={200} style={{ marginBottom: 24 }} />
+        ) : (
+          <ServerDownSvg width={200} height={200} style={{ marginBottom: 24 }} />
+        )}
+        <Text variant="header" marginTop="xl" textAlign="center">
+          {isRateLimited ? "Slow down there" : "Something went wrong"}
+        </Text>
+        <Text
+          variant="body"
+          color="mutedForeground"
+          marginTop="s"
+          textAlign="center"
+          paddingHorizontal="xl"
+        >
+          {isRateLimited
+            ? "Too many requests. Take a breather and try again in a moment."
+            : "We couldn't load the feed. Check your connection and try again."}
+        </Text>
+        <Button onPress={() => mutate()} label="Try again" marginTop="xl" block />
+      </Box>
+    );
   }
 
   return (
@@ -78,13 +117,25 @@ export default function Home() {
             />
           </Box>
         )}
-        ListFooterComponent={() =>
-          isValidating && !isEmpty ? (
+        ListFooterComponent={() => {
+          if (hasError && products.length > 0) {
+            return (
+              <Box padding="xl" alignItems="center">
+                <Text variant="body" color="mutedForeground" marginBottom="m" textAlign="center">
+                  {isRateLimited
+                    ? "Slow down! Wait a moment before loading more."
+                    : "Couldn't load more items"}
+                </Text>
+                <Button onPress={() => mutate()} label="Retry" variant="outline" block />
+              </Box>
+            );
+          }
+          return isValidating && !isEmpty ? (
             <Box padding="m" alignItems="center">
               <ActivityIndicator size="small" />
             </Box>
-          ) : null
-        }
+          ) : null;
+        }}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
         renderItem={({ item }) => (

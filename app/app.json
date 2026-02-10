@@ -10,7 +10,8 @@
           "project": "react-native",
           "organization": "tokio-51"
         }
-      ]
+      ],
+      "@sentry/react-native"
     ],
     "name": "tokio",
     "slug": "tokio"

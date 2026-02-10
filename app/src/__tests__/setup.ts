@@ -189,7 +189,7 @@ jest.mock("react-native/Libraries/Share/Share", () => ({
   },
 }));
 
-global.console = {
+globalThis.console = {
   ...console,
   warn: jest.fn(),
   error: jest.fn(),

@@ -23,7 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Theme } from "@/theme";
-import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
+import { IMAGE_CDN } from "@/utils/cfg";
 import useSWR from "swr";
 import http from "@/utils/http";
 import { useAuth } from "@/ctx/auth";
@@ -202,13 +202,9 @@ export default function Spotlight() {
     ]);
 
     try {
-      const res = await fetch(`${BASE_URL}/api/chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({
+      const res = await http.post(
+        "/api/chat",
+        {
           messages: [userMsg].map((m) => ({
             role: m.role,
             content: m.content,
@@ -216,13 +212,14 @@ export default function Spotlight() {
           })),
           threadId: currentThreadId,
           sharedProduct: userMsg.sharedProduct,
-        }),
-        signal: abortController.current.signal,
-      });
+        },
+        {
+          responseType: "stream",
+          signal: abortController.current.signal,
+        },
+      );
 
-      if (!res.ok || !res.body) throw new Error("Stream failed");
-
-      const reader = res.body.getReader();
+      const reader = res.data.getReader();
       const decoder = new TextDecoder();
       let buf = "";
 

@@ -12,11 +12,19 @@ type User struct {
 	Name         string            `gorm:"not null"`
 	Email        string            `gorm:"uniqueIndex;not null"`
 	Password     string            `gorm:"not null" json:"-"`
+	Region       string            `gorm:"default:'USD'"`
 	Pics         datatypes.JSON    `gorm:"type:jsonb"`
 	Age          uint8
 	Gender       string
 	Pref         datatypes.JSON    `gorm:"type:jsonb"`
 	Subscription *UserSubscription `gorm:"foreignKey:UserID"`
+}
+
+type Region struct {
+	gorm.Model
+	Code        string `gorm:"uniqueIndex;not null"` // e.g., "INR", "USD"
+	Name        string `gorm:"not null"`            // e.g., "India", "United States"
+	CountryCode string `gorm:"index;not null"`      // e.g., "IN", "US"
 }
 
 type Event struct {

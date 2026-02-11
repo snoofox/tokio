@@ -54,6 +54,7 @@ func Register(c *gin.Context) {
 		Password string   `json:"password" binding:"required,min=8"`
 		Age      uint8    `json:"age" binding:"required,min=13,max=120"`
 		Gender   string   `json:"gender" binding:"required,oneof=male female other"`
+		Region   string   `json:"region" binding:"required"`
 		Pics     []string `json:"pics" binding:"required,min=1,max=5"`
 		Pref     string   `json:"pref"`
 	}
@@ -104,6 +105,7 @@ func Register(c *gin.Context) {
 		Password: string(hash),
 		Age:      in.Age,
 		Gender:   in.Gender,
+		Region:   in.Region,
 		Pics:     datatypes.JSON(picsJSON),
 		Pref:     prefJSON,
 	}
@@ -185,6 +187,7 @@ func UpdateMe(c *gin.Context) {
 		Name   string `json:"name"`
 		Age    uint8  `json:"age"`
 		Gender string `json:"gender"`
+		Region string `json:"region"`
 	}
 
 	if err := c.ShouldBindJSON(&in); err != nil {
@@ -200,6 +203,9 @@ func UpdateMe(c *gin.Context) {
 	}
 	if in.Gender != "" {
 		user.Gender = in.Gender
+	}
+	if in.Region != "" {
+		user.Region = in.Region
 	}
 
 	if err := db.Save(&user).Error; err != nil {

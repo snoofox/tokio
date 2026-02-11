@@ -24,6 +24,7 @@ func GetDB() *gorm.DB {
 
 	db.AutoMigrate(
 		&models.User{},
+		&models.Region{},
 		&models.Product{},
 		&models.Event{},
 		&models.Bookmark{},

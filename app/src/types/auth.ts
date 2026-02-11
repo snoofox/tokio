@@ -5,6 +5,7 @@ export interface User {
   Pics: string[] | string;
   Age: number;
   Gender: string;
+  Region: string;
   Pref: string[];
 }
 

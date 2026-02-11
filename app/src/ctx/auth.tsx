@@ -44,6 +44,7 @@ export interface RegisterParams {
   password: string;
   age?: number;
   gender?: string;
+  region?: string;
   pics?: string[];
   pref?: string;
 }
@@ -55,7 +56,12 @@ interface AuthContextType {
   register: (p: RegisterParams) => Promise<AuthResult>;
   handleLogout: () => void;
   refreshUser: () => Promise<void>;
-  updateProfile: (data: { Name?: string; Age?: number; Gender?: string }) => Promise<AuthResult>;
+  updateProfile: (data: {
+    Name?: string;
+    Age?: number;
+    Gender?: string;
+    Region?: string;
+  }) => Promise<AuthResult>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -102,12 +108,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     Name?: string;
     Age?: number;
     Gender?: string;
+    Region?: string;
   }): Promise<AuthResult> => {
     try {
       const payload = {
         name: data.Name,
         age: data.Age,
         gender: data.Gender,
+        region: data.Region,
       };
       const response = await http.put("/auth/me", payload);
       const userData = response.data as User;
@@ -179,6 +187,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     password,
     age,
     gender,
+    region,
     pics,
     pref,
   }: RegisterParams): Promise<AuthResult> => {
@@ -189,6 +198,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         password: string;
         age?: number;
         gender?: string;
+        region?: string;
         pics?: string[];
         pref?: string;
       }
@@ -197,6 +207,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
       if (age !== undefined) payload.age = age;
       if (gender) payload.gender = gender;
+      if (region) payload.region = region;
       if (pics) payload.pics = pics;
       if (pref) payload.pref = pref;
 

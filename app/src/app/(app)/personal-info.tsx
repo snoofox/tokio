@@ -5,8 +5,10 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { Theme } from "@/theme";
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
 import { useAuth } from "@/ctx/auth";
 import { router } from "expo-router";
+import { useRegions } from "@/hooks/use-regions";
 
 export default function PersonalInfoScreen() {
   const theme = useTheme<Theme>();
@@ -15,6 +17,8 @@ export default function PersonalInfoScreen() {
   const [name, setName] = useState(user?.Name || "");
   const [age, setAge] = useState(user?.Age?.toString() || "");
   const [gender, setGender] = useState(user?.Gender || "");
+  const [region, setRegion] = useState(user?.Region || "");
+  const { regions } = useRegions();
   const [loading, setLoading] = useState(false);
 
   const handleUpdate = async () => {
@@ -28,6 +32,7 @@ export default function PersonalInfoScreen() {
       Name: name,
       Age: parseInt(age, 10) || 0,
       Gender: gender,
+      Region: region,
     });
     setLoading(false);
 
@@ -106,7 +111,7 @@ export default function PersonalInfoScreen() {
             />
           </Box>
 
-          <Box marginBottom="l">
+          <Box marginBottom="m">
             <Text variant="caption" marginBottom="xs">
               Gender
             </Text>
@@ -139,6 +144,15 @@ export default function PersonalInfoScreen() {
               ))}
             </Box>
           </Box>
+
+          <Select
+            label="Region"
+            value={region}
+            onValueChange={setRegion}
+            options={regions.map((r) => ({ label: r.Code, value: r.Code }))}
+            placeholder="Select your region"
+            marginBottom="l"
+          />
 
           <TouchableOpacity onPress={handleUpdate} disabled={loading}>
             <Box

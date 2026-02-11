@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Platform,
   KeyboardAvoidingView,
@@ -9,16 +9,19 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import * as Localization from "expo-localization";
 import { z } from "zod";
 import { useAuth } from "@/ctx/auth";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FeatureDisabled } from "@/components/ui/feature-disabled";
+import { UnsupportedRegion } from "@/components/ui/unsupported-region";
 import http from "@/utils/http";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
+import { useRegions } from "@/hooks/use-regions";
 
 const accountSchema = z.object({
   name: z
@@ -50,10 +53,32 @@ interface OnboardingData {
 export default function Register() {
   const theme = useTheme<Theme>();
   const { register } = useAuth();
+  const { regions } = useRegions();
   const [step, setStep] = useState<Step>("account");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isFeatureDisabled, setIsFeatureDisabled] = useState(false);
+  const [isRegionUnsupported, setIsRegionUnsupported] = useState(false);
+  const [detectedRegion, setDetectedRegion] = useState<string | undefined>();
+
+  useEffect(() => {
+    if (regions.length > 0) {
+      const locales = Localization.getLocales();
+      const firstLocale = locales[0];
+      const regionCode = firstLocale?.regionCode;
+      const currencyCode = firstLocale?.currencyCode;
+
+      const matched = regions.find((r) => r.Code === currencyCode || r.CountryCode === regionCode);
+
+      if (matched) {
+        setDetectedRegion(matched.Code);
+      } else {
+        setDetectedRegion(currencyCode || regionCode || "Unknown");
+        setIsRegionUnsupported(true);
+      }
+    }
+  }, [regions]);
+
   const [secureTextEntry, setSecureTextEntry] = useState(true);
   const [uploadingImage, setUploadingImage] = useState(false);
 
@@ -181,6 +206,12 @@ export default function Register() {
     setLoading(true);
 
     try {
+      if (!detectedRegion || isRegionUnsupported) {
+        setError("Your region is not supported");
+        setLoading(false);
+        return;
+      }
+
       const ageNum = parseInt(data.age);
       const genderValue = data.gender === "" ? undefined : data.gender;
 
@@ -190,6 +221,7 @@ export default function Register() {
         password: data.password,
         age: isNaN(ageNum) ? undefined : ageNum,
         gender: genderValue,
+        region: detectedRegion,
         pics: data.pics,
         pref: JSON.stringify({
           likes: data.likes,
@@ -336,7 +368,7 @@ export default function Register() {
         <Text variant="body" marginBottom="s" fontWeight="700">
           Gender
         </Text>
-        <Box flexDirection="row" gap="s">
+        <Box flexDirection="row" gap="s" marginBottom="l">
           {(["male", "female", "other"] as const).map((g) => (
             <Pressable key={g} onPress={() => updateData("gender", g)} style={{ flex: 1 }}>
               <Box
@@ -548,6 +580,23 @@ export default function Register() {
         featureName="Registration"
         onBack={() => {
           setIsFeatureDisabled(false);
+          router.back();
+        }}
+      />
+    );
+  }
+
+  if (isRegionUnsupported) {
+    return (
+      <UnsupportedRegion
+        detectedRegion={detectedRegion}
+        regions={regions}
+        onRegionSelect={(code) => {
+          setDetectedRegion(code);
+          setIsRegionUnsupported(false);
+        }}
+        onBack={() => {
+          setIsRegionUnsupported(false);
           router.back();
         }}
       />

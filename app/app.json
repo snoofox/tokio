@@ -11,7 +11,8 @@
           "organization": "tokio-51"
         }
       ],
-      "@sentry/react-native"
+      "@sentry/react-native",
+      "expo-localization"
     ],
     "name": "tokio",
     "slug": "tokio"

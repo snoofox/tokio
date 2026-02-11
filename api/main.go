@@ -72,6 +72,7 @@ func main() {
 		auth.GET("/me", middleware.AuthMiddleware, routes.Me)
 		auth.PUT("/me", middleware.AuthMiddleware, routes.UpdateMe)
 	}
+	r.GET("/regions", routes.GetRegions)
 	protected := r.Group("/")
 	protected.Use(middleware.AuthMiddleware)
 	{

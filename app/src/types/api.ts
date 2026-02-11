@@ -76,3 +76,10 @@ export interface WardrobeItem {
   Category: string;
   CreatedAt: string;
 }
+
+export interface Region {
+  ID: number;
+  Code: string;
+  Name: string;
+  CountryCode: string;
+}

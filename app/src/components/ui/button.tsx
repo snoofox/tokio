@@ -1,13 +1,15 @@
 import React from "react";
-import { Pressable, ActivityIndicator } from "react-native";
+import { Pressable, ActivityIndicator, StyleProp, ViewStyle } from "react-native";
 import {
   useRestyle,
   spacing,
   border,
   backgroundColor,
+  layout,
   SpacingProps,
   BorderProps,
   BackgroundColorProps,
+  LayoutProps,
   useTheme,
   composeRestyleFunctions,
 } from "@shopify/restyle";
@@ -16,12 +18,16 @@ import { Theme } from "@/theme";
 
 type ThemeColor = keyof Theme["colors"];
 
-type RestyleProps = SpacingProps<Theme> & BorderProps<Theme> & BackgroundColorProps<Theme>;
+type RestyleProps = SpacingProps<Theme> &
+  BorderProps<Theme> &
+  BackgroundColorProps<Theme> &
+  LayoutProps<Theme>;
 
 const restyleFunctions = composeRestyleFunctions<Theme, RestyleProps>([
   spacing,
   border,
   backgroundColor,
+  layout,
 ]);
 
 type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "unstyled";
@@ -33,6 +39,7 @@ interface ButtonProps extends RestyleProps {
   isLoading?: boolean;
   disabled?: boolean;
   block?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
 export const Button = ({
@@ -42,6 +49,7 @@ export const Button = ({
   isLoading = false,
   disabled = false,
   block = false,
+  style,
   ...rest
 }: ButtonProps) => {
   const theme = useTheme<Theme>();
@@ -100,14 +108,17 @@ export const Button = ({
     <Pressable
       onPress={onPress}
       disabled={disabled || isLoading}
-      style={({ pressed }) => ({
-        opacity: pressed || disabled ? 0.6 : 1,
-        alignSelf: block ? "stretch" : "flex-start",
-        transform:
-          pressed && !disabled && variant !== "unstyled"
-            ? [{ translateY: 2 }, { translateX: 2 }]
-            : [],
-      })}
+      style={({ pressed }) => [
+        {
+          opacity: pressed || disabled ? 0.6 : 1,
+          alignSelf: block ? "stretch" : "flex-start",
+          transform:
+            pressed && !disabled && variant !== "unstyled"
+              ? [{ translateY: 2 }, { translateX: 2 }]
+              : [],
+        },
+        style,
+      ]}
     >
       <Box
         {...props}

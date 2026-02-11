@@ -14,6 +14,7 @@ import { useAuth } from "@/ctx/auth";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FeatureDisabled } from "@/components/ui/feature-disabled";
 import http from "@/utils/http";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
@@ -52,6 +53,7 @@ export default function Register() {
   const [step, setStep] = useState<Step>("account");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isFeatureDisabled, setIsFeatureDisabled] = useState(false);
   const [secureTextEntry, setSecureTextEntry] = useState(true);
   const [uploadingImage, setUploadingImage] = useState(false);
 
@@ -196,6 +198,10 @@ export default function Register() {
       });
 
       if (!resp.ok) {
+        if (resp.status === 503) {
+          setIsFeatureDisabled(true);
+          return;
+        }
         setError(resp.error || "Registration failed");
         setLoading(false);
         return;
@@ -204,9 +210,14 @@ export default function Register() {
       router.replace("/(tabs)/home");
     } catch (error) {
       const err = error as {
-        response?: { data?: { error?: string; errors?: Record<string, string> } };
+        response?: { status?: number; data?: { error?: string; errors?: Record<string, string> } };
         message?: string;
       };
+
+      if (err.response?.status === 503) {
+        setIsFeatureDisabled(true);
+        return;
+      }
 
       if (err.response?.data?.errors) {
         const errors = err.response.data.errors;
@@ -530,6 +541,18 @@ export default function Register() {
       </Box>
     </>
   );
+
+  if (isFeatureDisabled) {
+    return (
+      <FeatureDisabled
+        featureName="Registration"
+        onBack={() => {
+          setIsFeatureDisabled(false);
+          router.back();
+        }}
+      />
+    );
+  }
 
   return (
     <Box flex={1} backgroundColor="background">

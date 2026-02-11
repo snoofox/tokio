@@ -8,6 +8,7 @@ import useSWRInfinite from "swr/infinite";
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { FeatureDisabled } from "@/components/ui/feature-disabled";
 import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 import { FeedResponse } from "@/types/api";
@@ -46,6 +47,7 @@ export default function Home() {
   const isEndReached = data && data[data.length - 1]?.next === false;
   const hasError = !!error;
   const isRateLimited = error?.response?.status === 429;
+  const isFeatureDisabled = error?.response?.status === 503;
 
   const loadMore = useCallback(() => {
     if (!isLoading && !isValidating && !isEndReached && !hasError) {
@@ -58,6 +60,15 @@ export default function Home() {
   }
 
   if (error && !data) {
+    if (isFeatureDisabled) {
+      return (
+        <FeatureDisabled
+          featureName="Discovery Feed"
+          onBack={() => mutate()}
+          message="The discovery feed is currently disabled. Tap below to try again."
+        />
+      );
+    }
     return (
       <Box
         flex={1}

@@ -22,6 +22,7 @@ import { useLocalSearchParams, router, useNavigation } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { FeatureDisabled } from "@/components/ui/feature-disabled";
 import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 import useSWR from "swr";
@@ -58,6 +59,7 @@ export default function Spotlight() {
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [isFeatureDisabled, setIsFeatureDisabled] = useState(false);
 
   const flashListRef = useRef<FlashListRef<Message> | null>(null);
   const productAnimation = useSharedValue(0);
@@ -84,7 +86,11 @@ export default function Spotlight() {
 
   useEffect(() => {
     if (historyError) {
-      setError("Failed to load conversation history. Please try refreshing.");
+      if (historyError.response?.status === 503) {
+        setIsFeatureDisabled(true);
+      } else {
+        setError("Failed to load conversation history. Please try refreshing.");
+      }
     }
   }, [historyError]);
 
@@ -278,6 +284,14 @@ export default function Spotlight() {
       }
     } catch (err: unknown) {
       if (err instanceof Error && err.name === "AbortError") return;
+
+      const axiosErr = err as { response?: { status?: number } };
+      if (axiosErr.response?.status === 503) {
+        setIsFeatureDisabled(true);
+        setMessages((prev) => prev.filter((m) => m.id !== assistantId));
+        return;
+      }
+
       setError(err instanceof Error ? err.message : "Failed to send message");
       setMessages((prev) => prev.filter((m) => m.id !== assistantId));
       setInput(userMsg.content);
@@ -343,6 +357,18 @@ export default function Spotlight() {
       }
     }
   }, [isTyping]);
+
+  if (isFeatureDisabled) {
+    return (
+      <FeatureDisabled
+        featureName="Spotlight"
+        onBack={() => {
+          setIsFeatureDisabled(false);
+          router.back();
+        }}
+      />
+    );
+  }
 
   return (
     <Box flex={1} backgroundColor="background">

@@ -116,11 +116,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return { ok: true };
     } catch (error) {
       const err = error as {
-        response?: { data?: { error?: string } };
+        response?: { status?: number; data?: { error?: string } };
         message?: string;
       };
       const message = err.response?.data?.error || err.message || "Update failed";
-      return { ok: false, error: message };
+      return { ok: false, error: message, status: err.response?.status };
     }
   };
 
@@ -165,11 +165,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return { ok: true };
     } catch (error) {
       const err = error as {
-        response?: { data?: { error?: string } };
+        response?: { status?: number; data?: { error?: string } };
         message?: string;
       };
       const message = err.response?.data?.error || err.message || "Login failed";
-      return { ok: false, error: message };
+      return { ok: false, error: message, status: err.response?.status };
     }
   };
 
@@ -205,11 +205,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return { ok: true };
     } catch (error) {
       const err = error as {
-        response?: { data?: { error?: string } };
+        response?: { status?: number; data?: { error?: string } };
         message?: string;
       };
       const message = err.response?.data?.error || err.message || "Register failed";
-      return { ok: false, error: message };
+      return { ok: false, error: message, status: err.response?.status };
     }
   };
 

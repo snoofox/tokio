@@ -97,6 +97,11 @@ func main() {
 		protected.GET("/wardrobe", routes.GetWardrobeItems)
 		protected.POST("/wardrobe", routes.AddWardrobeItem)
 		protected.DELETE("/wardrobe/:id", routes.DeleteWardrobeItem)
+
+		// Subscription routes
+		protected.GET("/plans", routes.GetSubscriptionPlans)
+		protected.GET("/subscription", routes.GetUserSubscription)
+		protected.POST("/subscription/verify", routes.VerifyAndRecordSubscription)
 	}
 	r.Run(":8787")
 }

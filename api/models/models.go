@@ -9,13 +9,14 @@ import (
 
 type User struct {
 	gorm.Model
-	Name     string         `gorm:"not null"`
-	Email    string         `gorm:"uniqueIndex;not null"`
-	Password string         `gorm:"not null" json:"-"`
-	Pics     datatypes.JSON `gorm:"type:jsonb"`
-	Age      uint8
-	Gender   string
-	Pref     datatypes.JSON `gorm:"type:jsonb"`
+	Name         string            `gorm:"not null"`
+	Email        string            `gorm:"uniqueIndex;not null"`
+	Password     string            `gorm:"not null" json:"-"`
+	Pics         datatypes.JSON    `gorm:"type:jsonb"`
+	Age          uint8
+	Gender       string
+	Pref         datatypes.JSON    `gorm:"type:jsonb"`
+	Subscription *UserSubscription `gorm:"foreignKey:UserID"`
 }
 
 type Event struct {
@@ -82,3 +83,42 @@ type RateLimit struct {
 	Count     int       `gorm:"not null;default:0"`
 	ResetDate time.Time `gorm:"not null"`
 }
+
+type SubscriptionPlan struct {
+	gorm.Model
+	Name        string  `gorm:"not null;uniqueIndex"`
+	AppleID     string  `gorm:"uniqueIndex"` // Store Kit ID
+	GoogleID    string  `gorm:"uniqueIndex"` // Play Store ID
+	Price       float64 `gorm:"type:real;not null"`
+	Currency    string  `gorm:"not null;default:'USD'"`
+	Interval    string  `gorm:"not null"` // e.g., "monthly", "yearly"
+	Description string  `gorm:"type:text"`
+	Active      bool    `gorm:"not null;default:true"`
+}
+
+type UserSubscription struct {
+	gorm.Model
+	UserID         uint             `gorm:"not null;uniqueIndex"`
+	User           User             `gorm:"foreignKey:UserID"`
+	PlanID         uint             `gorm:"not null"`
+	Plan           SubscriptionPlan `gorm:"foreignKey:PlanID"`
+	Status         string           `gorm:"not null;index"` // e.g., "active", "cancelled", "expired", "past_due"
+	ExternalID     string           `gorm:"index"`         // ID from Apple/Google
+	CurrentPeriodEnd time.Time      `gorm:"not null"`
+	CancelAtPeriodEnd bool          `gorm:"not null;default:false"`
+}
+
+type PaymentHistory struct {
+	gorm.Model
+	UserID        uint             `gorm:"not null;index"`
+	User          User             `gorm:"foreignKey:UserID"`
+	PlanID        uint             `gorm:"not null"`
+	Plan          SubscriptionPlan `gorm:"foreignKey:PlanID"`
+	Amount        float64          `gorm:"type:real;not null"`
+	Currency      string           `gorm:"not null"`
+	Status        string           `gorm:"not null"` // e.g., "succeeded", "failed", "refunded"
+	Platform      string           `gorm:"not null"` // "apple" or "google"
+	TransactionID string           `gorm:"uniqueIndex"`
+	RawData       datatypes.JSON   `gorm:"type:jsonb"` // Full response for audit/debugging
+}
+

@@ -11,7 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
-import ProfileSkeleton from "@/components/skeletons/profile_skeleton";
+import ProfileSkeleton from "@/components/skeletons/profile-skeleton";
 
 import { router } from "expo-router";
 

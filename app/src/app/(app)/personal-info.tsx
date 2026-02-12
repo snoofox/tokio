@@ -11,7 +11,7 @@ import { Select } from "@/components/ui/select";
 import { useAuth, User, AuthResult } from "@/ctx/auth";
 import { router } from "expo-router";
 import { useRegions } from "@/hooks/use-regions";
-import PersonalInfoSkeleton from "@/components/skeletons/personal_info_skeleton";
+import PersonalInfoSkeleton from "@/components/skeletons/personal-skeleton";
 import { Region } from "@/types/api";
 
 interface PersonalInfoFormProps {

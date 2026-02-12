@@ -22,7 +22,8 @@ import { Theme } from "@/theme";
 import http from "@/utils/http";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import BrowsingSvg from "@/assets/svg/undraw_browsing_z5g5.svg";
-import SearchSkeleton from "@/components/skeletons/search_skeleton";
+import SearchSkeleton from "@/components/skeletons/search-skeleton";
+import { ErrorHandler } from "@/components/errors";
 
 const CATEGORIES = [
   "All",
@@ -119,9 +120,11 @@ export default function Search() {
   const [isFilterModalVisible, setFilterModalVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
+  const [error, setError] = useState<unknown>(null);
 
   const fetchProducts = useCallback(async () => {
     setIsLoading(true);
+    setError(null);
     try {
       const params: Record<string, string | number> = {
         q: activeQuery,
@@ -140,8 +143,9 @@ export default function Search() {
 
       const { data } = await http.get("/search", { params });
       setProducts(data.products || []);
-    } catch (error) {
-      console.error("Search failed", error);
+    } catch (err) {
+      console.error("Search failed", err);
+      setError(err);
     } finally {
       setIsLoading(false);
     }
@@ -542,6 +546,8 @@ export default function Search() {
 
         {!hasSearched && !activeQuery && selectedCategory === "All" ? (
           <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{renderEmptyState()}</ScrollView>
+        ) : error && isEmpty ? (
+          <ErrorHandler error={error} onRetry={fetchProducts} />
         ) : (
           <Box flex={1}>
             {isLoading && isEmpty ? (

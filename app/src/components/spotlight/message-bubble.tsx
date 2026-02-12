@@ -5,7 +5,7 @@ import { IMAGE_CDN } from "@/utils/cfg";
 import React, { memo, useMemo } from "react";
 import { Image, ViewStyle } from "react-native";
 import Markdown from "react-native-markdown-display";
-import { ProductCarousel } from "./ProductCarousel";
+import { ProductCarousel } from "./product-carousel";
 
 export const MessageBubble = memo(({ item, theme }: { item: Message; theme: Theme }) => {
   const isUser = item.role === "user";

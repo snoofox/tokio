@@ -22,17 +22,17 @@ import { useLocalSearchParams, router, useNavigation } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { FeatureDisabled } from "@/components/ui/feature-disabled";
 import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 import useSWR from "swr";
 import http from "@/utils/http";
 import { useAuth } from "@/ctx/auth";
+import { ErrorHandler, parseApiError } from "@/components/errors";
 
 import { SharedProduct, Product, Message } from "@/types/chat";
-import { MessageBubble } from "@/components/spotlight/MessageBubble";
-import { TypingDots } from "@/components/spotlight/TypingDots";
-import ChatSkeleton from "@/components/skeletons/chat_skeleton";
+import { MessageBubble } from "@/components/spotlight/message-bubble";
+import { TypingDots } from "@/components/spotlight/typing-dots";
+import ChatSkeleton from "@/components/skeletons/chat-skeleton";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 
 interface ApiMessage {
@@ -60,7 +60,6 @@ export default function Spotlight() {
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [isFeatureDisabled, setIsFeatureDisabled] = useState(false);
 
   const flashListRef = useRef<FlashListRef<Message> | null>(null);
   const productAnimation = useSharedValue(0);
@@ -76,6 +75,7 @@ export default function Spotlight() {
     data: historyData,
     error: historyError,
     isLoading: historyLoading,
+    mutate,
   } = useSWR<{
     messages: ApiMessage[];
     title?: string;
@@ -88,16 +88,6 @@ export default function Spotlight() {
       revalidateOnReconnect: false,
     },
   );
-
-  useEffect(() => {
-    if (historyError) {
-      if (historyError.response?.status === 503) {
-        setIsFeatureDisabled(true);
-      } else {
-        setError("Failed to load conversation history. Please try refreshing.");
-      }
-    }
-  }, [historyError]);
 
   useEffect(() => {
     if (threadId) {
@@ -290,14 +280,7 @@ export default function Spotlight() {
     } catch (err: unknown) {
       if (err instanceof Error && err.name === "AbortError") return;
 
-      const axiosErr = err as { response?: { status?: number } };
-      if (axiosErr.response?.status === 503) {
-        setIsFeatureDisabled(true);
-        setMessages((prev) => prev.filter((m) => m.id !== assistantId));
-        return;
-      }
-
-      setError(err instanceof Error ? err.message : "Failed to send message");
+      setError(parseApiError(err).message);
       setMessages((prev) => prev.filter((m) => m.id !== assistantId));
       setInput(userMsg.content);
       if (userMsg.images?.length) setPendingImage(userMsg.images[0]);
@@ -363,20 +346,12 @@ export default function Spotlight() {
     }
   }, [isTyping]);
 
-  if (isFeatureDisabled) {
-    return (
-      <FeatureDisabled
-        featureName="Spotlight"
-        onBack={() => {
-          setIsFeatureDisabled(false);
-          router.back();
-        }}
-      />
-    );
-  }
-
   if (historyLoading && !messages.length) {
     return <ChatSkeleton />;
+  }
+
+  if (historyError && !messages.length) {
+    return <ErrorHandler error={historyError} onRetry={() => mutate()} />;
   }
 
   return (

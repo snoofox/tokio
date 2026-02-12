@@ -6,8 +6,9 @@ import http from "@/utils/http";
 import { router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
-import useSWR, { useSWRConfig } from "swr";
-import HistorySkeleton from "@/components/skeletons/history_skeleton";
+import useSWR from "swr";
+import HistorySkeleton from "@/components/skeletons/history-skeleton";
+import { ErrorHandler } from "@/components/errors";
 
 interface Conversation {
   id: number;
@@ -17,18 +18,20 @@ interface Conversation {
 
 export default function HistoryScreen() {
   const theme = useTheme<Theme>();
-  const { mutate } = useSWRConfig();
 
-  const { data: conversations, isLoading } = useSWR<Conversation[]>(
-    "/api/conversations",
-    (url: string) => http.get(url).then((res) => res.data),
+  const {
+    data: conversations,
+    isLoading,
+    error,
+    mutate,
+  } = useSWR<Conversation[]>("/api/conversations", (url: string) =>
+    http.get(url).then((res) => res.data),
   );
 
   const handleDelete = async (id: number) => {
     try {
       await http.delete(`/api/conversations/${id}`);
       mutate(
-        "/api/conversations",
         conversations?.filter((c) => c.id !== id),
         false,
       );
@@ -100,6 +103,10 @@ export default function HistoryScreen() {
 
   if (isLoading) {
     return <HistorySkeleton />;
+  }
+
+  if (error) {
+    return <ErrorHandler error={error} onRetry={() => mutate()} />;
   }
 
   return (

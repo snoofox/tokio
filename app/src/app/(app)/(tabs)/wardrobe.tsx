@@ -23,7 +23,8 @@ import { IMAGE_CDN } from "@/utils/cfg";
 import http from "@/utils/http";
 import { WardrobeItem } from "@/types/api";
 import EmptySvg from "@/assets/svg/undraw_empty_4zx0.svg";
-import WardrobeSkeleton from "@/components/skeletons/wardrobe_skeleton";
+import WardrobeSkeleton from "@/components/skeletons/wardrobe-skeleton";
+import { ErrorHandler } from "@/components/errors";
 
 const FASHION_CATEGORIES = [
   "Tops",
@@ -46,7 +47,7 @@ export default function Wardrobe() {
   const { width } = useWindowDimensions();
   const cols = getCols(width);
 
-  const { data: items, isLoading, mutate } = useSWR<WardrobeItem[]>("/wardrobe");
+  const { data: items, isLoading, error, mutate } = useSWR<WardrobeItem[]>("/wardrobe");
 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -210,6 +211,8 @@ export default function Wardrobe() {
 
       {isLoading ? (
         <WardrobeSkeleton />
+      ) : error ? (
+        <ErrorHandler error={error} onRetry={() => mutate()} />
       ) : (
         <FlashList
           data={items}

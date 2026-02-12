@@ -22,10 +22,10 @@ import { Theme } from "@/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 import http from "@/utils/http";
 import { ProductDetailsResponse, CommentsResponse, Comment, Product } from "@/types/api";
-import ProductSkeleton from "@/components/skeletons/product_skeleton";
+import ProductSkeleton from "@/components/skeletons/product-skeleton";
 import CommentItem from "@/components/comment-item";
 import RenderHtml from "@/components/render-html";
-import NotFoundSvg from "@/assets/svg/undraw_not-found_6bgl.svg";
+import { ErrorHandler } from "@/components/errors";
 
 const ProductCarousel = memo(
   ({
@@ -568,23 +568,7 @@ export default function ProductDetails() {
   );
 
   if (error) {
-    return (
-      <Box
-        flex={1}
-        justifyContent="center"
-        alignItems="center"
-        backgroundColor="background"
-        paddingHorizontal="xl"
-      >
-        <NotFoundSvg width={200} height={150} style={{ marginBottom: 24 }} />
-        <Text variant="header" textAlign="center" marginBottom="s">
-          Product Not Found
-        </Text>
-        <Text variant="body" color="mutedForeground" textAlign="center">
-          This product might have been removed or the link is incorrect.
-        </Text>
-      </Box>
-    );
+    return <ErrorHandler error={error} onBack={() => router.back()} />;
   }
 
   if (isLoading && !data) return <ProductSkeleton />;

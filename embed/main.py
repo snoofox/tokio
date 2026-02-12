@@ -169,13 +169,16 @@ def vectorize_split(title: str, img: Image.Image) -> tuple[list[float], list[flo
 def process_product(pid: int, conn: Any) -> None:
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT title, images FROM products WHERE id = %s", [pid])
+            cur.execute(
+                "SELECT title, images, category, gender, available, currency, price FROM products WHERE id = %s",
+                [pid],
+            )
             row = cur.fetchone()
             if not row:
                 log_fail(pid, "not found in db")
                 return
 
-            title, imgs_json = row
+            title, imgs_json, category, gender, available, currency, price = row
             imgs = (
                 imgs_json
                 if isinstance(imgs_json, list)
@@ -199,7 +202,13 @@ def process_product(pid: int, conn: Any) -> None:
                     PointStruct(
                         id=pid,
                         vector={"img": img_vec, "txt": txt_vec},
-                        payload={},
+                        payload={
+                            "category": category,
+                            "gender": gender,
+                            "available": available,
+                            "currency": currency,
+                            "price": float(price),
+                        },
                     )
                 ],
             )

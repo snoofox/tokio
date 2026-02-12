@@ -229,6 +229,25 @@ func UpdateMe(c *gin.Context) {
 	c.JSON(200, user)
 }
 
+func DeleteMe(c *gin.Context) {
+	db := util.GetDB(c)
+	uid, ok := c.Get("uid")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	// We use Unscoped to hard delete the user, which will trigger cascades
+	// except for PaymentHistory which doesn't have CASCADE constraint.
+	if err := db.Unscoped().Delete(&models.User{}, uid).Error; err != nil {
+		slog.Error("Account deletion failed", "error", err, "uid", uid)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete account"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "account deleted successfully"})
+}
+
 func normalizeGender(g string) string {
 	switch strings.ToLower(g) {
 	case "male", "men":

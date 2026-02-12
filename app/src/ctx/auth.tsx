@@ -62,6 +62,7 @@ interface AuthContextType {
     Gender?: string;
     Region?: string;
   }) => Promise<AuthResult>;
+  deleteAccount: () => Promise<AuthResult>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -128,6 +129,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         message?: string;
       };
       const message = err.response?.data?.error || err.message || "Update failed";
+      return { ok: false, error: message, status: err.response?.status };
+    }
+  };
+
+  const deleteAccount = async (): Promise<AuthResult> => {
+    try {
+      await http.delete("/auth/me");
+      await handleLogout();
+      return { ok: true };
+    } catch (error) {
+      const err = error as {
+        response?: { status?: number; data?: { error?: string } };
+        message?: string;
+      };
+      const message = err.response?.data?.error || err.message || "Delete account failed";
       return { ok: false, error: message, status: err.response?.status };
     }
   };
@@ -226,7 +242,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   return (
     <AuthContext.Provider
-      value={{ user, accessToken, login, register, handleLogout, refreshUser, updateProfile }}
+      value={{
+        user,
+        accessToken,
+        login,
+        register,
+        handleLogout,
+        refreshUser,
+        updateProfile,
+        deleteAccount,
+      }}
     >
       {children}
     </AuthContext.Provider>

@@ -37,7 +37,7 @@ type Region struct {
 type Event struct {
 	gorm.Model
 	UserID    uint   `gorm:"not null;index:idx_user_product"`
-	User      User   `gorm:"foreignKey:UserID"`
+	User      User   `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	ProductID uint   `gorm:"not null;index:idx_user_product"`
 	Action    string `gorm:"not null"`
 }
@@ -45,7 +45,7 @@ type Event struct {
 type Bookmark struct {
 	gorm.Model
 	UserID    uint    `gorm:"not null;index:idx_user_bookmark"`
-	User      User    `gorm:"foreignKey:UserID"`
+	User      User    `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	ProductID uint    `gorm:"not null;index:idx_user_bookmark"`
 	Product   Product `gorm:"foreignKey:ProductID"`
 }
@@ -53,7 +53,7 @@ type Bookmark struct {
 type WardrobeItem struct {
 	gorm.Model
 	UserID   uint   `gorm:"not null;index"`
-	User     User   `gorm:"foreignKey:UserID"`
+	User     User   `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	Image    string `gorm:"not null"`
 	Title    string `gorm:"not null"`
 	Category string `gorm:"index"`
@@ -62,7 +62,7 @@ type WardrobeItem struct {
 type Comment struct {
 	gorm.Model
 	UserID    uint      `gorm:"not null;index:idx_product_comments"`
-	User      User      `gorm:"foreignKey:UserID"`
+	User      User      `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	ProductID uint      `gorm:"not null;index:idx_product_comments"`
 	Product   Product   `gorm:"foreignKey:ProductID"`
 	Text      string    `gorm:"not null;type:text"`
@@ -94,7 +94,7 @@ type Product struct {
 type RateLimit struct {
 	gorm.Model
 	UserID    uint      `gorm:"not null;uniqueIndex"`
-	User      User      `gorm:"foreignKey:UserID"`
+	User      User      `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	Count     int       `gorm:"not null;default:0"`
 	ResetDate time.Time `gorm:"not null"`
 }
@@ -114,7 +114,7 @@ type SubscriptionPlan struct {
 type UserSubscription struct {
 	gorm.Model
 	UserID         uint             `gorm:"not null;uniqueIndex"`
-	User           User             `gorm:"foreignKey:UserID"`
+	User           User             `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	PlanID         uint             `gorm:"not null"`
 	Plan           SubscriptionPlan `gorm:"foreignKey:PlanID"`
 	Status         string           `gorm:"not null;index"` // e.g., "active", "cancelled", "expired", "past_due"

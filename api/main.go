@@ -71,6 +71,7 @@ func main() {
 		auth.POST("/upload", routes.Upload)
 		auth.GET("/me", middleware.AuthMiddleware, routes.Me)
 		auth.PUT("/me", middleware.AuthMiddleware, routes.UpdateMe)
+		auth.DELETE("/me", middleware.AuthMiddleware, routes.DeleteMe)
 	}
 	r.GET("/regions", routes.GetRegions)
 	protected := r.Group("/")

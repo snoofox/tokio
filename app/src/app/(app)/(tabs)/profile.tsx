@@ -97,17 +97,21 @@ const StatItem = ({ label, value }: { label: string; value: string }) => (
 );
 
 export default function ProfileScreen() {
-  const { user, handleLogout, refreshUser } = useAuth();
+  const { user, handleLogout, refreshUser, deleteAccount } = useAuth();
   const theme = useTheme<Theme>();
   const { theme: currentTheme, toggle: toggleTheme } = useCustomTheme();
 
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
 
-  const handleDeleteAccount = () => {
+  const handleDeleteAccount = async () => {
     if (deleteConfirmationText.toLowerCase() === "delete my account") {
-      setDeleteModalVisible(false);
-      handleLogout();
+      const result = await deleteAccount();
+      if (result.ok) {
+        setDeleteModalVisible(false);
+      } else {
+        Alert.alert("Error", result.error || "Failed to delete account");
+      }
     } else {
       Alert.alert("Error", "Confirmation text did not match.");
     }

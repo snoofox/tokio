@@ -30,12 +30,10 @@ func Login(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
-
 	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(in.Password)); err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
-
 	access, refresh, err := util.GetJwt(strconv.FormatInt(int64(user.ID), 10))
 	if err != nil {
 		slog.Error("Token generation failed", "error", err)
@@ -47,18 +45,16 @@ func Login(c *gin.Context) {
 
 func Register(c *gin.Context) {
 	db := util.GetDB(c)
-
 	var in struct {
 		Name     string   `json:"name" binding:"required,min=2,max=30"`
 		Email    string   `json:"email" binding:"required,email"`
 		Password string   `json:"password" binding:"required,min=8"`
 		Age      uint8    `json:"age" binding:"required,min=13,max=120"`
-		Gender   string   `json:"gender" binding:"required,oneof=male female other"`
+		Gender   string   `json:"gender" binding:"required"`
 		Region   string   `json:"region" binding:"required"`
 		Pics     []string `json:"pics" binding:"required,min=1,max=5"`
 		Pref     string   `json:"pref"`
 	}
-
 	if err := c.ShouldBindJSON(&in); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok {
 			out := make(map[string]string, len(errs))
@@ -71,21 +67,23 @@ func Register(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
 	}
-
+	gender := normalizeGender(in.Gender)
+	if gender == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid gender value"})
+		return
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
 	if err != nil {
 		slog.Error("Password hash failed", "error", err)
 		c.JSON(500, gin.H{"error": "hash failed"})
 		return
 	}
-
 	picsJSON, err := json.Marshal(in.Pics)
 	if err != nil {
 		slog.Error("Pics marshaling failed", "error", err)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pics format"})
 		return
 	}
-
 	var prefJSON datatypes.JSON
 	if in.Pref != "" {
 		prefData, err := json.Marshal(map[string]string{"preferences": in.Pref})
@@ -98,18 +96,16 @@ func Register(c *gin.Context) {
 	} else {
 		prefJSON = datatypes.JSON("{}")
 	}
-
 	user := &models.User{
 		Name:     in.Name,
 		Email:    in.Email,
 		Password: string(hash),
 		Age:      in.Age,
-		Gender:   in.Gender,
+		Gender:   gender,
 		Region:   in.Region,
 		Pics:     datatypes.JSON(picsJSON),
 		Pref:     prefJSON,
 	}
-
 	result := db.Create(user)
 	if result.Error != nil {
 		if strings.Contains(result.Error.Error(), "UNIQUE constraint") || strings.Contains(result.Error.Error(), "duplicate key value") {
@@ -120,7 +116,6 @@ func Register(c *gin.Context) {
 		c.JSON(500, gin.H{"error": "db failed"})
 		return
 	}
-
 	access, refresh, err := util.GetJwt(strconv.FormatInt(int64(user.ID), 10))
 	if err != nil {
 		slog.Error("Token generation failed during register", "error", err)
@@ -159,22 +154,33 @@ func Me(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
-
 	var user models.User
 	if err := db.First(&user, uid).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 		return
 	}
-
-	// Calculate stats
 	var stats models.UserStats
 	db.Model(&models.Event{}).Where("user_id = ? AND action = ?", user.ID, "like").Count(&stats.Likes)
 	db.Model(&models.Comment{}).Where("user_id = ?", user.ID).Count(&stats.Comments)
 	db.Model(&models.Bookmark{}).Where("user_id = ?", user.ID).Count(&stats.Saved)
-
 	user.Stats = &stats
 
-	c.JSON(200, user)
+	// Convert gender back to display format
+	displayGender := denormalizeGender(user.Gender)
+
+	c.JSON(200, gin.H{
+		"id":       user.ID,
+		"name":     user.Name,
+		"email":    user.Email,
+		"age":      user.Age,
+		"gender":   displayGender,
+		"region":   user.Region,
+		"pics":     user.Pics,
+		"pref":     user.Pref,
+		"stats":    user.Stats,
+		"created_at": user.CreatedAt,
+		"updated_at": user.UpdatedAt,
+	})
 }
 
 func UpdateMe(c *gin.Context) {
@@ -184,25 +190,21 @@ func UpdateMe(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
-
 	var user models.User
 	if err := db.First(&user, uid).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 		return
 	}
-
 	var in struct {
 		Name   string `json:"name"`
 		Age    uint8  `json:"age"`
 		Gender string `json:"gender"`
 		Region string `json:"region"`
 	}
-
 	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
 	}
-
 	if in.Name != "" {
 		user.Name = in.Name
 	}
@@ -210,16 +212,45 @@ func UpdateMe(c *gin.Context) {
 		user.Age = in.Age
 	}
 	if in.Gender != "" {
-		user.Gender = in.Gender
+		gender := normalizeGender(in.Gender)
+		if gender == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid gender value"})
+			return
+		}
+		user.Gender = gender
 	}
 	if in.Region != "" {
 		user.Region = in.Region
 	}
-
 	if err := db.Save(&user).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update profile"})
 		return
 	}
-
 	c.JSON(200, user)
+}
+
+func normalizeGender(g string) string {
+	switch strings.ToLower(g) {
+	case "male", "men":
+		return "men"
+	case "female", "women":
+		return "women"
+	case "other", "unisex":
+		return "unisex"
+	default:
+		return ""
+	}
+}
+
+func denormalizeGender(g string) string {
+	switch g {
+	case "men":
+		return "male"
+	case "women":
+		return "female"
+	case "unisex":
+		return "other"
+	default:
+		return g
+	}
 }

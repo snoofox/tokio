@@ -110,11 +110,33 @@ func Feed(c *gin.Context) {
 		return
 	}
 
+	var user models.User
+	if err := db.First(&user, uid).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"message": "user not found"})
+		return
+	}
+
 	limit := uint64(10)
 	offset := uint64((page - 1) * 10)
 	ctx := c.Request.Context()
 
 	slog.Info("feed request started", "uid", uid, "page", page)
+
+	slog.Info("user filter values", "uid", user.ID, "region", user.Region, "gender", user.Gender)
+
+	// Hard filters: currency must match region, available must be true
+	// Soft filters: gender should match user gender or be unisex
+	filter := &qdrant.Filter{
+		Must: []*qdrant.Condition{
+			qdrant.NewMatchBool("available", true),
+			qdrant.NewMatchKeyword("currency", user.Region),
+		},
+		Should: []*qdrant.Condition{
+			qdrant.NewMatchKeywords("gender", user.Gender, "unisex"),
+		},
+	}
+
+	slog.Info("constructed filter", "filter", filter)
 
 	var pts []*qdrant.ScoredPoint
 
@@ -149,6 +171,7 @@ func Feed(c *gin.Context) {
 						qdrant.NewVectorInputDense(denseVec.Data),
 					),
 					Using:  qdrant.PtrOf("img"), // or "txt"
+					Filter: filter,
 					Limit:  &limit,
 					Offset: &offset,
 				})
@@ -169,6 +192,7 @@ func Feed(c *gin.Context) {
 		pts, err = q.Query(ctx, &qdrant.QueryPoints{
 			CollectionName: "products",
 			Query:          qdrant.NewQuerySample(qdrant.Sample_Random),
+			Filter:         filter,
 			Limit:          &limit,
 			Offset:         &offset,
 		})

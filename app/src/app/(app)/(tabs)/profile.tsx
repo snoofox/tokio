@@ -272,8 +272,6 @@ export default function ProfileScreen() {
             </Text>
 
             <Card paddingHorizontal="m" paddingVertical="xs" backgroundColor="card" variant="flat">
-              <MenuItem icon="language" label="Language" />
-              <Separator />
               <MenuItem
                 icon="dark-mode"
                 label="Dark Mode"

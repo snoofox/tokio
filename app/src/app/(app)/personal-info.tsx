@@ -1,10 +1,12 @@
 import React, { useState } from "react";
-import { ScrollView, TextInput, TouchableOpacity, Alert, ActivityIndicator } from "react-native";
+import { ScrollView, TouchableOpacity, Alert } from "react-native";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Theme } from "@/theme";
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { useAuth } from "@/ctx/auth";
 import { router } from "expo-router";
@@ -47,99 +49,113 @@ export default function PersonalInfoScreen() {
   return (
     <Box flex={1} backgroundColor="background">
       <ScrollView contentContainerStyle={{ padding: theme.spacing.m }}>
-        <Text variant="subheader" marginBottom="m">
-          Update your information
-        </Text>
+        <Box alignItems="center" marginBottom="l">
+          <Box
+            width={100}
+            height={100}
+            borderRadius="full"
+            backgroundColor="accent"
+            alignItems="center"
+            justifyContent="center"
+            style={{
+              shadowColor: theme.colors.shadow,
+              shadowOffset: { width: 4, height: 4 },
+              shadowOpacity: 1,
+              shadowRadius: 0,
+              elevation: 4,
+            }}
+          >
+            <MaterialIcons name="person" size={48} color={theme.colors.primary} />
+          </Box>
+          <Text variant="subheader" marginTop="m" fontWeight="700">
+            {user?.Name || "Your Profile"}
+          </Text>
+          <Text variant="caption" color="mutedForeground" marginTop="xs">
+            {user?.Email}
+          </Text>
+        </Box>
 
-        <Card padding="m" variant="flat" backgroundColor="card">
+        <Card padding="l" variant="flat" backgroundColor="card">
+          <Text variant="body" fontWeight="700" marginBottom="m">
+            Personal Information
+          </Text>
+
+          <Input
+            label="Full Name"
+            value={name}
+            onChangeText={setName}
+            placeholder="Your Name"
+            marginBottom="m"
+          />
+
           <Box marginBottom="m">
-            <Text variant="caption" marginBottom="xs">
-              Full Name
+            <Text variant="body" marginBottom="s" fontWeight="700">
+              Email
             </Text>
-            <TextInput
+            <Box
+              borderWidth={3}
+              borderColor="border"
+              borderRadius="s"
+              backgroundColor="muted"
+              paddingHorizontal="m"
+              height={52}
+              justifyContent="center"
               style={{
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-                borderRadius: 8,
-                padding: 12,
-                color: theme.colors.foreground,
-                backgroundColor: theme.colors.input,
+                shadowColor: theme.colors.shadow,
+                shadowOffset: { width: 3, height: 3 },
+                shadowOpacity: 1,
+                shadowRadius: 0,
+                elevation: 1,
               }}
-              value={name}
-              onChangeText={setName}
-              placeholder="Your Name"
-              placeholderTextColor={theme.colors.mutedForeground}
-            />
+            >
+              <Text color="mutedForeground" fontWeight="500">
+                {user?.Email}
+              </Text>
+            </Box>
+            <Text variant="caption" color="mutedForeground" marginTop="xs">
+              Email cannot be changed
+            </Text>
           </Box>
 
-          <Box marginBottom="m">
-            <Text variant="caption" marginBottom="xs">
-              Email (Cannot be changed)
-            </Text>
-            <TextInput
-              style={{
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-                borderRadius: 8,
-                padding: 12,
-                color: theme.colors.mutedForeground,
-                backgroundColor: theme.colors.muted,
-              }}
-              value={user?.Email}
-              editable={false}
-            />
-          </Box>
+          <Input
+            label="Age"
+            value={age}
+            onChangeText={setAge}
+            keyboardType="numeric"
+            placeholder="Your Age"
+            marginBottom="m"
+          />
 
           <Box marginBottom="m">
-            <Text variant="caption" marginBottom="xs">
-              Age
-            </Text>
-            <TextInput
-              style={{
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-                borderRadius: 8,
-                padding: 12,
-                color: theme.colors.foreground,
-                backgroundColor: theme.colors.input,
-              }}
-              value={age}
-              onChangeText={setAge}
-              keyboardType="numeric"
-              placeholder="Your Age"
-              placeholderTextColor={theme.colors.mutedForeground}
-            />
-          </Box>
-
-          <Box marginBottom="m">
-            <Text variant="caption" marginBottom="xs">
+            <Text variant="body" marginBottom="s" fontWeight="700">
               Gender
             </Text>
             <Box flexDirection="row" gap="s">
               {["male", "female", "other"].map((g) => (
-                <TouchableOpacity
-                  key={g}
-                  onPress={() => setGender(g)}
-                  style={{
-                    flex: 1,
-                    padding: 10,
-                    borderRadius: 8,
-                    borderWidth: 2,
-                    borderColor: gender === g ? theme.colors.primary : theme.colors.border,
-                    backgroundColor: gender === g ? theme.colors.primary : "transparent",
-                    alignItems: "center",
-                  }}
-                >
-                  <Text
+                <TouchableOpacity key={g} onPress={() => setGender(g)} style={{ flex: 1 }}>
+                  <Box
+                    padding="m"
+                    borderRadius="s"
+                    borderWidth={3}
+                    borderColor={gender === g ? "ring" : "border"}
+                    backgroundColor={gender === g ? "primary" : "input"}
+                    alignItems="center"
                     style={{
-                      color:
-                        gender === g ? theme.colors.primaryForeground : theme.colors.foreground,
-                      fontWeight: "700",
-                      textTransform: "capitalize",
+                      shadowColor: theme.colors.shadow,
+                      shadowOffset: { width: 3, height: 3 },
+                      shadowOpacity: 1,
+                      shadowRadius: 0,
+                      elevation: gender === g ? 3 : 1,
                     }}
                   >
-                    {g}
-                  </Text>
+                    <Text
+                      color={gender === g ? "primaryForeground" : "foreground"}
+                      fontWeight="700"
+                      style={{ textTransform: "capitalize" }}
+                    >
+                      {g}
+                    </Text>
+                  </Box>
                 </TouchableOpacity>
               ))}
             </Box>
@@ -154,39 +170,13 @@ export default function PersonalInfoScreen() {
             marginBottom="l"
           />
 
-          <TouchableOpacity onPress={handleUpdate} disabled={loading}>
-            <Box
-              backgroundColor="primary"
-              padding="m"
-              borderRadius="m"
-              alignItems="center"
-              justifyContent="center"
-              flexDirection="row"
-              style={{
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.2,
-                shadowRadius: 4,
-                elevation: 4,
-              }}
-            >
-              {loading ? (
-                <ActivityIndicator color={theme.colors.primaryForeground} />
-              ) : (
-                <>
-                  <MaterialIcons
-                    name="save"
-                    size={20}
-                    color={theme.colors.primaryForeground}
-                    style={{ marginRight: 8 }}
-                  />
-                  <Text variant="buttonLabel" color="primaryForeground" fontWeight="800">
-                    Save Changes
-                  </Text>
-                </>
-              )}
-            </Box>
-          </TouchableOpacity>
+          <Button
+            label="Save Changes"
+            onPress={handleUpdate}
+            isLoading={loading}
+            disabled={loading}
+            block
+          />
         </Card>
       </ScrollView>
     </Box>

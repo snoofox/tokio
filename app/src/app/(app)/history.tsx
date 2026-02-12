@@ -7,6 +7,7 @@ import { router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import useSWR, { useSWRConfig } from "swr";
+import HistorySkeleton from "@/components/skeletons/history_skeleton";
 
 interface Conversation {
   id: number;
@@ -96,6 +97,10 @@ export default function HistoryScreen() {
       </Box>
     </TouchableOpacity>
   );
+
+  if (isLoading) {
+    return <HistorySkeleton />;
+  }
 
   return (
     <Box flex={1} backgroundColor="background">

@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import {
   useWindowDimensions,
   Image,
-  ActivityIndicator,
   TouchableOpacity,
   Modal,
   ScrollView,
@@ -24,6 +23,7 @@ import { IMAGE_CDN } from "@/utils/cfg";
 import http from "@/utils/http";
 import { WardrobeItem } from "@/types/api";
 import EmptySvg from "@/assets/svg/undraw_empty_4zx0.svg";
+import WardrobeSkeleton from "@/components/skeletons/wardrobe_skeleton";
 
 const FASHION_CATEGORIES = [
   "Tops",
@@ -209,9 +209,7 @@ export default function Wardrobe() {
       </Box>
 
       {isLoading ? (
-        <Box flex={1} justifyContent="center" alignItems="center">
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-        </Box>
+        <WardrobeSkeleton />
       ) : (
         <FlashList
           data={items}

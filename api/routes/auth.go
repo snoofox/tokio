@@ -166,6 +166,14 @@ func Me(c *gin.Context) {
 		return
 	}
 
+	// Calculate stats
+	var stats models.UserStats
+	db.Model(&models.Event{}).Where("user_id = ? AND action = ?", user.ID, "like").Count(&stats.Likes)
+	db.Model(&models.Comment{}).Where("user_id = ?", user.ID).Count(&stats.Comments)
+	db.Model(&models.Bookmark{}).Where("user_id = ?", user.ID).Count(&stats.Saved)
+
+	user.Stats = &stats
+
 	c.JSON(200, user)
 }
 

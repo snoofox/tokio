@@ -7,6 +7,12 @@ import (
 	"gorm.io/gorm"
 )
 
+type UserStats struct {
+	Likes    int64 `json:"likes"`
+	Comments int64 `json:"comments"`
+	Saved    int64 `json:"saved"`
+}
+
 type User struct {
 	gorm.Model
 	Name         string            `gorm:"not null"`
@@ -18,6 +24,7 @@ type User struct {
 	Gender       string
 	Pref         datatypes.JSON    `gorm:"type:jsonb"`
 	Subscription *UserSubscription `gorm:"foreignKey:UserID"`
+	Stats        *UserStats        `json:"stats,omitempty" gorm:"-"`
 }
 
 type Region struct {

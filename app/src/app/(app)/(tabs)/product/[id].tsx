@@ -421,6 +421,7 @@ export default function ProductDetails() {
   const {
     data,
     error,
+    isLoading,
     mutate: mutateProduct,
   } = useSWR<ProductDetailsResponse>(id ? `/product/${id}` : null);
 
@@ -586,7 +587,7 @@ export default function ProductDetails() {
     );
   }
 
-  if (!data) return <ProductSkeleton />;
+  if (isLoading && !data) return <ProductSkeleton />;
 
   const isDesktop = windowWidth > 768;
   const comments = commentPages?.flatMap((p) => p?.comments ?? []) ?? [];

@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
+import ProfileSkeleton from "@/components/skeletons/profile_skeleton";
 
 import { router } from "expo-router";
 
@@ -122,11 +123,7 @@ export default function ProfileScreen() {
   };
 
   if (!user) {
-    return (
-      <Box flex={1} backgroundColor="background" justifyContent="center" alignItems="center">
-        <Text>Loading profile...</Text>
-      </Box>
-    );
+    return <ProfileSkeleton />;
   }
 
   const profilePic = getProfilePic();
@@ -237,11 +234,11 @@ export default function ProfileScreen() {
           <Box paddingHorizontal="m" marginBottom="l">
             <Card variant="flat" padding="m" backgroundColor="card">
               <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-                <StatItem label="Orders" value="12" />
+                <StatItem label="Likes" value={user.stats?.likes?.toString() || "0"} />
                 <Box width={2} height={30} backgroundColor="border" />
-                <StatItem label="Wishlist" value="5" />
+                <StatItem label="Comments" value={user.stats?.comments?.toString() || "0"} />
                 <Box width={2} height={30} backgroundColor="border" />
-                <StatItem label="Reviews" value="4.8" />
+                <StatItem label="Saved" value={user.stats?.saved?.toString() || "0"} />
               </Box>
             </Card>
           </Box>

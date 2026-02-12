@@ -22,6 +22,7 @@ import { Theme } from "@/theme";
 import http from "@/utils/http";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import BrowsingSvg from "@/assets/svg/undraw_browsing_z5g5.svg";
+import SearchSkeleton from "@/components/skeletons/search_skeleton";
 
 const CATEGORIES = [
   "All",
@@ -543,7 +544,9 @@ export default function Search() {
           <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{renderEmptyState()}</ScrollView>
         ) : (
           <Box flex={1}>
-            {isEmpty && !isLoading ? (
+            {isLoading && isEmpty ? (
+              <SearchSkeleton />
+            ) : isEmpty ? (
               renderEmptyState()
             ) : (
               <FlashList

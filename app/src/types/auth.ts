@@ -7,6 +7,11 @@ export interface User {
   Gender: string;
   Region: string;
   Pref: string[];
+  stats?: {
+    likes: number;
+    comments: number;
+    saved: number;
+  };
 }
 
 export interface JwtPayload {

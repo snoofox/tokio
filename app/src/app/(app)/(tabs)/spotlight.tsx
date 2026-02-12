@@ -32,6 +32,7 @@ import { useAuth } from "@/ctx/auth";
 import { SharedProduct, Product, Message } from "@/types/chat";
 import { MessageBubble } from "@/components/spotlight/MessageBubble";
 import { TypingDots } from "@/components/spotlight/TypingDots";
+import ChatSkeleton from "@/components/skeletons/chat_skeleton";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 
 interface ApiMessage {
@@ -71,7 +72,11 @@ export default function Spotlight() {
 
   const shouldFetch = threadId && messages.length === 0 && !isTyping;
 
-  const { data: historyData, error: historyError } = useSWR<{
+  const {
+    data: historyData,
+    error: historyError,
+    isLoading: historyLoading,
+  } = useSWR<{
     messages: ApiMessage[];
     title?: string;
     threadId?: string;
@@ -368,6 +373,10 @@ export default function Spotlight() {
         }}
       />
     );
+  }
+
+  if (historyLoading && !messages.length) {
+    return <ChatSkeleton />;
   }
 
   return (

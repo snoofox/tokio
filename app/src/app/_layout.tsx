@@ -23,6 +23,8 @@ import { useNavigationContainerRef } from "expo-router";
 import { isRunningInExpoGo } from "expo";
 import * as Sentry from "@sentry/react-native";
 
+import "@/styles/global.css";
+
 import { SWRConfig } from "swr";
 import { ReactNode } from "react";
 

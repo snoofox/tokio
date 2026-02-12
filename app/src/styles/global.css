@@ -1,0 +1,28 @@
+/* Custom Scrollbar for Web - Lightsaber Look */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #FF006E;
+  border-radius: 10px;
+  /* Lightsaber glow effect */
+  box-shadow: 0 0 10px #FF006E, 0 0 5px #FF006E inset;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #FF4D94;
+  box-shadow: 0 0 15px #FF4D94, 0 0 8px #FF4D94 inset;
+}
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #FF006E transparent;
+}

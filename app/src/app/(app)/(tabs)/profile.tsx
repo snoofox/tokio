@@ -1,19 +1,24 @@
-import React from "react";
-import { ScrollView, Switch, TouchableOpacity, Image } from "react-native";
+import React, { useState } from "react";
+import { ScrollView, Switch, TouchableOpacity, Image, Alert, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
-import { MaterialIcons } from "@expo/vector-icons";
+import { MaterialIcons, FontAwesome } from "@expo/vector-icons";
 import { Theme } from "@/theme";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { useAuth } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 import ProfileSkeleton from "@/components/skeletons/profile-skeleton";
 
 import { router } from "expo-router";
+
+type SocialIcon = keyof typeof FontAwesome.glyphMap;
 
 type MenuItemProps = {
   icon: keyof typeof MaterialIcons.glyphMap;
@@ -95,6 +100,18 @@ export default function ProfileScreen() {
   const { user, handleLogout, refreshUser } = useAuth();
   const theme = useTheme<Theme>();
   const { theme: currentTheme, toggle: toggleTheme } = useCustomTheme();
+
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
+
+  const handleDeleteAccount = () => {
+    if (deleteConfirmationText.toLowerCase() === "delete my account") {
+      setDeleteModalVisible(false);
+      handleLogout();
+    } else {
+      Alert.alert("Error", "Confirmation text did not match.");
+    }
+  };
 
   React.useEffect(() => {
     refreshUser();
@@ -182,7 +199,7 @@ export default function ProfileScreen() {
             </Text>
 
             <Box flexDirection="row" alignItems="center">
-              <TouchableOpacity activeOpacity={0.8}>
+              <TouchableOpacity activeOpacity={0.8} onPress={() => router.push("/personal-info")}>
                 <Box
                   backgroundColor="primary"
                   paddingVertical="s"
@@ -249,15 +266,14 @@ export default function ProfileScreen() {
             </Text>
 
             <Card paddingHorizontal="m" paddingVertical="xs" backgroundColor="card" variant="flat">
-              <MenuItem
-                icon="person"
-                label="Personal Information"
-                onPress={() => router.push("/personal-info")}
-              />
-              <Separator />
-              <MenuItem icon="credit-card" label="Payment Methods" />
-              <Separator />
               <MenuItem icon="notifications" label="Notifications" hasSwitch />
+              <Separator />
+              <MenuItem
+                icon="delete-forever"
+                label="Delete My Account"
+                isDestructive
+                onPress={() => setDeleteModalVisible(true)}
+              />
             </Card>
           </Box>
 
@@ -276,10 +292,54 @@ export default function ProfileScreen() {
                 switchValue={currentTheme === "dark"}
                 onSwitchChange={(value) => toggleTheme(value ? "dark" : "light")}
               />
+              <Separator />
+              <MenuItem
+                icon="security"
+                label="Privacy Policy"
+                onPress={() => Linking.openURL("https://trytokio.in/privacy-policy")}
+              />
+              <Separator />
+              <MenuItem
+                icon="description"
+                label="Terms of Service"
+                onPress={() => Linking.openURL("https://trytokio.in/tos")}
+              />
             </Card>
           </Box>
 
           <Box height={32} />
+
+          <Box flexDirection="row" justifyContent="center" gap="l" marginBottom="xl">
+            {[
+              { id: "instagram" as SocialIcon, url: "https://instagram.com/trytokio" },
+              { id: "twitter" as SocialIcon, url: "https://twitter.com/trytokio" },
+              { id: "youtube" as SocialIcon, url: "https://youtube.com/@trytokio" },
+              { id: "pinterest" as SocialIcon, url: "https://pinterest.com/trytokio" },
+            ].map((social) => (
+              <TouchableOpacity
+                key={social.id}
+                activeOpacity={0.7}
+                onPress={() => Linking.openURL(social.url)}
+              >
+                <Box
+                  backgroundColor="card"
+                  padding="m"
+                  borderRadius="s"
+                  borderWidth={3}
+                  borderColor="border"
+                  style={{
+                    shadowColor: "#000",
+                    shadowOffset: { width: 3, height: 3 },
+                    shadowOpacity: 1,
+                    shadowRadius: 0,
+                    elevation: 3,
+                  }}
+                >
+                  <FontAwesome name={social.id} size={20} color={theme.colors.foreground} />
+                </Box>
+              </TouchableOpacity>
+            ))}
+          </Box>
 
           <TouchableOpacity activeOpacity={0.7} onPress={handleLogout}>
             <Box flexDirection="row" alignItems="center" justifyContent="center" padding="m">
@@ -296,6 +356,50 @@ export default function ProfileScreen() {
             </Text>
           </Box>
         </ScrollView>
+
+        <Dialog
+          visible={deleteModalVisible}
+          onClose={() => {
+            setDeleteModalVisible(false);
+            setDeleteConfirmationText("");
+          }}
+          title="Delete Account"
+        >
+          <Box>
+            <Text variant="body" marginBottom="m">
+              This action is permanent and cannot be undone. Please type{" "}
+              <Text fontWeight="800" color="destructive">
+                delete my account
+              </Text>{" "}
+              to confirm.
+            </Text>
+            <Input
+              placeholder="Type here..."
+              value={deleteConfirmationText}
+              onChangeText={setDeleteConfirmationText}
+              autoCapitalize="none"
+              marginBottom="l"
+            />
+            <Box flexDirection="row" gap="m">
+              <Button
+                label="Cancel"
+                variant="outline"
+                flex={1}
+                onPress={() => {
+                  setDeleteModalVisible(false);
+                  setDeleteConfirmationText("");
+                }}
+              />
+              <Button
+                label="Delete"
+                variant="primary"
+                flex={1}
+                onPress={handleDeleteAccount}
+                disabled={deleteConfirmationText.toLowerCase() !== "delete my account"}
+              />
+            </Box>
+          </Box>
+        </Dialog>
       </SafeAreaView>
     </Box>
   );

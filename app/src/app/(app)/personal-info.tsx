@@ -57,7 +57,13 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: theme.spacing.m }}>
+    <ScrollView
+      contentContainerStyle={{
+        padding: theme.spacing.l,
+        paddingTop: theme.spacing.xl,
+        paddingBottom: theme.spacing.xxl,
+      }}
+    >
       <Box alignItems="center" marginBottom="l">
         <Box
           width={100}
@@ -84,7 +90,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
         </Text>
       </Box>
 
-      <Card padding="l" variant="flat" backgroundColor="card">
+      <Card padding="l" variant="elevated" backgroundColor="card">
         <Text variant="body" fontWeight="700" marginBottom="m">
           Personal Information
         </Text>
@@ -202,13 +208,15 @@ export default function PersonalInfoScreen() {
 
   return (
     <Box flex={1} backgroundColor="background">
-      <PersonalInfoForm
-        user={user}
-        regions={regions}
-        updateProfile={updateProfile}
-        theme={theme}
-        key={user.ID}
-      />
+      <Box flex={1} width="100%" maxWidth={600} alignSelf="center">
+        <PersonalInfoForm
+          user={user}
+          regions={regions}
+          updateProfile={updateProfile}
+          theme={theme}
+          key={user.ID}
+        />
+      </Box>
     </Box>
   );
 }

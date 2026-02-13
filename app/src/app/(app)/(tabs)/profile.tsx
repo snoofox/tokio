@@ -371,7 +371,11 @@ export default function ProfileScreen() {
         >
           <Box>
             <Text variant="body" marginBottom="m">
-              This action is permanent and cannot be undone. Please type{" "}
+              This action is permanent and cannot be undone. You will also lose access to all
+              premium features if you have purchased any.
+            </Text>
+            <Text variant="body" marginBottom="m">
+              Please type{" "}
               <Text fontWeight="800" color="destructive">
                 delete my account
               </Text>{" "}

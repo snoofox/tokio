@@ -125,8 +125,8 @@ type UserSubscription struct {
 
 type PaymentHistory struct {
 	gorm.Model
-	UserID        uint             `gorm:"not null;index"`
-	User          User             `gorm:"foreignKey:UserID"`
+	UserID        *uint            `gorm:"index"`
+	User          User             `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"`
 	PlanID        uint             `gorm:"not null"`
 	Plan          SubscriptionPlan `gorm:"foreignKey:PlanID"`
 	Amount        float64          `gorm:"type:real;not null"`

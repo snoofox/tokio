@@ -71,7 +71,10 @@ func main() {
 		auth.POST("/upload", routes.Upload)
 		auth.GET("/me", middleware.AuthMiddleware, routes.Me)
 		auth.PUT("/me", middleware.AuthMiddleware, routes.UpdateMe)
-		auth.DELETE("/me", middleware.AuthMiddleware, routes.DeleteMe)
+		auth.DELETE("/me", middleware.AuthMiddleware, func(c *gin.Context) {
+			c.Set("vector", client)
+			routes.DeleteMe(c)
+		})
 	}
 	r.GET("/regions", routes.GetRegions)
 	protected := r.Group("/")

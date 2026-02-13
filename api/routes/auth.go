@@ -11,8 +11,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
+	"github.com/qdrant/go-client/qdrant"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/datatypes"
+	"gorm.io/gorm"
 )
 
 func Login(c *gin.Context) {
@@ -169,15 +171,15 @@ func Me(c *gin.Context) {
 	displayGender := denormalizeGender(user.Gender)
 
 	c.JSON(200, gin.H{
-		"id":       user.ID,
-		"name":     user.Name,
-		"email":    user.Email,
-		"age":      user.Age,
-		"gender":   displayGender,
-		"region":   user.Region,
-		"pics":     user.Pics,
-		"pref":     user.Pref,
-		"stats":    user.Stats,
+		"id":         user.ID,
+		"name":       user.Name,
+		"email":      user.Email,
+		"age":        user.Age,
+		"gender":     displayGender,
+		"region":     user.Region,
+		"pics":       user.Pics,
+		"pref":       user.Pref,
+		"stats":      user.Stats,
 		"created_at": user.CreatedAt,
 		"updated_at": user.UpdatedAt,
 	})
@@ -237,9 +239,42 @@ func DeleteMe(c *gin.Context) {
 		return
 	}
 
-	// We use Unscoped to hard delete the user, which will trigger cascades
-	// except for PaymentHistory which doesn't have CASCADE constraint.
-	if err := db.Unscoped().Delete(&models.User{}, uid).Error; err != nil {
+	uidStr := uid.(string)
+	uidInt, err := strconv.ParseUint(uidStr, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+		return
+	}
+
+	if v, ok := c.Get("vector"); ok {
+		if q, ok := v.(*qdrant.Client); ok {
+			ctx := c.Request.Context()
+			_, err := q.Delete(ctx, &qdrant.DeletePoints{
+				CollectionName: "users",
+				Points:         qdrant.NewPointsSelector(qdrant.NewIDNum(uidInt)),
+				Wait:           qdrant.PtrOf(true),
+			})
+			if err != nil {
+				slog.Error("Failed to delete user point from Qdrant", "error", err, "uid", uidInt)
+			}
+		}
+	}
+
+	err = db.Transaction(func(tx *gorm.DB) error {
+		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.Event{})
+		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.Bookmark{})
+		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.WardrobeItem{})
+		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.Comment{})
+		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.RateLimit{})
+		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.UserSubscription{})
+
+		if err := tx.Unscoped().Delete(&models.User{}, uidInt).Error; err != nil {
+			return err
+		}
+		return nil
+	})
+
+	if err != nil {
 		slog.Error("Account deletion failed", "error", err, "uid", uid)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete account"})
 		return

@@ -70,7 +70,7 @@ export default function Index() {
           <Text color="primary">.</Text>
         </Text>
 
-        <Box marginTop="l" backgroundColor="secondary" paddingHorizontal="m" paddingVertical="xs">
+        <Box marginTop="l" backgroundColor="primary" paddingHorizontal="m" paddingVertical="xs">
           <Text
             variant="buttonLabel"
             color="black"

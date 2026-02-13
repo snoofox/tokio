@@ -130,13 +130,6 @@ export default function Login() {
                 variant="primary"
                 marginBottom="m"
               />
-
-              <Button
-                label="Forgot Password?"
-                onPress={() => router.push("/forgot-password")}
-                variant="unstyled"
-                block
-              />
             </Box>
 
             <Box marginTop="xxl" flexDirection="row" justifyContent="center" alignItems="center">

@@ -12,7 +12,7 @@ import (
 func RateLimitMiddleware() gin.HandlerFunc {
 	rate := limiter.Rate{
 		Period: 1 * time.Minute,
-		Limit:  5,
+		Limit:  200,
 	}
 	store := memory.NewStore()
 	instance := limiter.New(store, rate)

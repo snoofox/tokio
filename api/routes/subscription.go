@@ -141,8 +141,9 @@ func VerifyAndRecordSubscription(c *gin.Context) {
 		}
 
 		// 2. Record Payment History
+		u := uint(uid)
 		history := models.PaymentHistory{
-			UserID:        uint(uid),
+			UserID:        &u,
 			PlanID:        plan.ID,
 			Amount:        plan.Price,
 			Currency:      plan.Currency,

@@ -1,5 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as storage from "./storage";
 import { jwtDecode } from "jwt-decode";
 import { BASE_URL } from "./cfg";
 import { TokenPair, JwtPayload } from "@/types/auth";
@@ -29,7 +29,7 @@ const processQueue = (error: Error | null, token: string | null = null) => {
 };
 const getStoredTokens = async (): Promise<TokenPair | null> => {
   try {
-    const stored = await AsyncStorage.getItem("token");
+    const stored = await storage.getItem("token");
     return stored ? JSON.parse(stored) : null;
   } catch {
     return null;
@@ -37,7 +37,7 @@ const getStoredTokens = async (): Promise<TokenPair | null> => {
 };
 
 const saveTokens = async (tokens: TokenPair): Promise<void> => {
-  await AsyncStorage.setItem("token", JSON.stringify(tokens));
+  await storage.setItem("token", JSON.stringify(tokens));
 };
 
 const isTokenExpired = (token: string, bufferSeconds = 10): boolean => {

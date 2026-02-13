@@ -6,7 +6,7 @@ import React, {
   useState,
   useCallback,
 } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as storage from "@/utils/storage";
 import { User, AuthResult, TokenPair } from "@/types/auth";
 import { jwtDecode } from "jwt-decode";
 import { router } from "expo-router";
@@ -73,7 +73,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const save = useCallback(async (data: { access: string; refresh: string; user?: User }) => {
     const { access, refresh, user: userData } = data;
-    await AsyncStorage.setItem("token", JSON.stringify({ access, refresh }));
+    await storage.setItem("token", JSON.stringify({ access, refresh }));
 
     let finalUser = userData;
     if (!finalUser) {
@@ -81,7 +81,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       finalUser = { ID: parseInt(decoded.uid, 10) } as User;
     }
 
-    await AsyncStorage.setItem("user", JSON.stringify(finalUser));
+    await storage.setItem("user", JSON.stringify(finalUser));
     setUser(finalUser);
     setAccessToken(access);
   }, []);
@@ -89,8 +89,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const handleLogout = useCallback(async () => {
     setUser(null);
     setAccessToken(null);
-    await AsyncStorage.removeItem("token");
-    await AsyncStorage.removeItem("user");
+    await storage.deleteItem("token");
+    await storage.deleteItem("user");
     router.replace("/login");
   }, []);
 
@@ -98,7 +98,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       const response = await http.get("/auth/me");
       const userData = response.data as User;
-      await AsyncStorage.setItem("user", JSON.stringify(userData));
+      await storage.setItem("user", JSON.stringify(userData));
       setUser(userData);
     } catch (error) {
       console.error("Failed to refresh user", error);
@@ -120,7 +120,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       };
       const response = await http.put("/auth/me", payload);
       const userData = response.data as User;
-      await AsyncStorage.setItem("user", JSON.stringify(userData));
+      await storage.setItem("user", JSON.stringify(userData));
       setUser(userData);
       return { ok: true };
     } catch (error) {
@@ -151,8 +151,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useEffect(() => {
     const getUser = async () => {
       try {
-        const storedToken = await AsyncStorage.getItem("token");
-        const storedUser = await AsyncStorage.getItem("user");
+        const storedToken = await storage.getItem("token");
+        const storedUser = await storage.getItem("user");
 
         if (!storedToken) {
           setUser(null);

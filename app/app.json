@@ -12,7 +12,8 @@
         }
       ],
       "@sentry/react-native",
-      "expo-localization"
+      "expo-localization",
+      "expo-secure-store"
     ],
     "name": "tokio",
     "slug": "tokio"

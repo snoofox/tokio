@@ -6,6 +6,7 @@ import {
   Pressable,
   Image,
   ActivityIndicator,
+  Linking,
 } from "react-native";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
@@ -32,7 +33,10 @@ const accountSchema = z.object({
 });
 
 const profileSchema = z.object({
-  age: z.number().min(13, "Must be at least 13").max(120, "Invalid age"),
+  age: z
+    .number({ message: "Age is required" })
+    .min(13, "You must be at least 13 years old to create an account")
+    .max(120, "Please enter a valid age"),
   gender: z.enum(["male", "female", "other"], { message: "Gender is required" }),
 });
 
@@ -175,7 +179,7 @@ export default function Register() {
     } else if (step === "profile") {
       const ageNum = parseInt(data.age);
       const result = profileSchema.safeParse({
-        age: ageNum,
+        age: isNaN(ageNum) ? undefined : ageNum,
         gender: data.gender,
       });
       if (!result.success) {
@@ -211,6 +215,11 @@ export default function Register() {
       }
 
       const ageNum = parseInt(data.age);
+      if (isNaN(ageNum) || ageNum < 13) {
+        setError("You must be at least 13 years old to create an account");
+        setLoading(false);
+        return;
+      }
       const genderValue = data.gender === "" ? undefined : data.gender;
 
       const resp = await register({
@@ -627,7 +636,32 @@ export default function Register() {
             </Box>
 
             {step === "account" && (
-              <Box marginTop="xxl" flexDirection="row" justifyContent="center" alignItems="center">
+              <Box marginTop="l" paddingHorizontal="m">
+                <Text variant="caption" color="mutedForeground" textAlign="center" lineHeight={18}>
+                  By signing up, you agree to our{" "}
+                  <Text
+                    variant="caption"
+                    color="primary"
+                    fontWeight="700"
+                    onPress={() => Linking.openURL("https://trytokio.in/tos")}
+                  >
+                    Terms
+                  </Text>
+                  {" and "}
+                  <Text
+                    variant="caption"
+                    color="primary"
+                    fontWeight="700"
+                    onPress={() => Linking.openURL("https://trytokio.in/privacy-policy")}
+                  >
+                    Privacy Policy
+                  </Text>
+                </Text>
+              </Box>
+            )}
+
+            {step === "account" && (
+              <Box marginTop="xl" flexDirection="row" justifyContent="center" alignItems="center">
                 <Text variant="body" color="mutedForeground">
                   Already have an account?{" "}
                 </Text>

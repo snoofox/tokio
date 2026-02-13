@@ -39,10 +39,16 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
       return;
     }
 
+    const ageNum = parseInt(age, 10);
+    if (isNaN(ageNum) || ageNum < 13) {
+      Alert.alert("Error", "You must be at least 13 years old");
+      return;
+    }
+
     setLoading(true);
     const result = await updateProfile({
       Name: name,
-      Age: parseInt(age, 10) || 0,
+      Age: ageNum,
       Gender: gender,
       Region: region,
     });

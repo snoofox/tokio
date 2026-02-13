@@ -171,17 +171,17 @@ func Me(c *gin.Context) {
 	displayGender := denormalizeGender(user.Gender)
 
 	c.JSON(200, gin.H{
-		"id":         user.ID,
-		"name":       user.Name,
-		"email":      user.Email,
-		"age":        user.Age,
-		"gender":     displayGender,
-		"region":     user.Region,
-		"pics":       user.Pics,
-		"pref":       user.Pref,
-		"stats":      user.Stats,
-		"created_at": user.CreatedAt,
-		"updated_at": user.UpdatedAt,
+		"ID":         user.ID,
+		"Name":       user.Name,
+		"Email":      user.Email,
+		"Age":        user.Age,
+		"Gender":     displayGender,
+		"Region":     user.Region,
+		"Pics":       user.Pics,
+		"Pref":       user.Pref,
+		"Stats":      user.Stats,
+		"CreatedAt": user.CreatedAt,
+		"UpdatedAt": user.UpdatedAt,
 	})
 }
 

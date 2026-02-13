@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Platform,
   KeyboardAvoidingView,
@@ -56,30 +56,37 @@ interface OnboardingData {
 export default function Register() {
   const theme = useTheme<Theme>();
   const { register } = useAuth();
-  const { regions } = useRegions();
+  const { regions, isLoading: regionsLoading } = useRegions();
   const [step, setStep] = useState<Step>("account");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isRegionUnsupported, setIsRegionUnsupported] = useState(false);
-  const [detectedRegion, setDetectedRegion] = useState<string | undefined>();
 
-  useEffect(() => {
-    if (regions.length > 0) {
-      const locales = Localization.getLocales();
-      const firstLocale = locales[0];
-      const regionCode = firstLocale?.regionCode;
-      const currencyCode = firstLocale?.currencyCode;
+  const regionInfo = React.useMemo(() => {
+    if (regions.length === 0) return null;
 
-      const matched = regions.find((r) => r.Code === currencyCode || r.CountryCode === regionCode);
+    const locales = Localization.getLocales();
+    const firstLocale = locales[0];
+    const regionCode = firstLocale?.regionCode;
+    const currencyCode = firstLocale?.currencyCode;
 
-      if (matched) {
-        setDetectedRegion(matched.Code);
-      } else {
-        setDetectedRegion(currencyCode || regionCode || "Unknown");
-        setIsRegionUnsupported(true);
-      }
-    }
+    const matched = regions.find((r) => r.Code === currencyCode || r.CountryCode === regionCode);
+
+    return {
+      detectedRegion: matched?.Code || currencyCode || regionCode || "Unknown",
+      isRegionUnsupported: !matched,
+    };
   }, [regions]);
+
+  const [detectedRegionOverride, setDetectedRegionOverride] = useState<string | undefined>();
+  const [isRegionUnsupportedOverride, setIsRegionUnsupportedOverride] = useState<boolean | null>(
+    null,
+  );
+
+  const currentDetectedRegion = detectedRegionOverride || regionInfo?.detectedRegion;
+  const currentIsRegionUnsupported =
+    isRegionUnsupportedOverride !== null
+      ? isRegionUnsupportedOverride
+      : (regionInfo?.isRegionUnsupported ?? false);
 
   const [secureTextEntry, setSecureTextEntry] = useState(true);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -208,7 +215,7 @@ export default function Register() {
     setLoading(true);
 
     try {
-      if (!detectedRegion || isRegionUnsupported) {
+      if (!currentDetectedRegion || currentIsRegionUnsupported) {
         setError("Your region is not supported");
         setLoading(false);
         return;
@@ -228,7 +235,7 @@ export default function Register() {
         password: data.password,
         age: isNaN(ageNum) ? undefined : ageNum,
         gender: genderValue,
-        region: detectedRegion,
+        region: currentDetectedRegion,
         pics: data.pics,
         pref: JSON.stringify({
           likes: data.likes,
@@ -572,20 +579,30 @@ export default function Register() {
     </>
   );
 
-  if (isRegionUnsupported) {
+  if (currentIsRegionUnsupported) {
     return (
       <UnsupportedRegion
-        detectedRegion={detectedRegion}
+        detectedRegion={currentDetectedRegion}
         regions={regions}
         onRegionSelect={(code) => {
-          setDetectedRegion(code);
-          setIsRegionUnsupported(false);
+          setDetectedRegionOverride(code);
+          setIsRegionUnsupportedOverride(false);
         }}
         onBack={() => {
-          setIsRegionUnsupported(false);
+          setIsRegionUnsupportedOverride(false);
           router.back();
         }}
       />
+    );
+  }
+
+  // If regions are still loading and we don't have them in cache yet,
+  // show a simple loading state to avoid UI jump
+  if (regionsLoading && regions.length === 0) {
+    return (
+      <Box flex={1} backgroundColor="background" alignItems="center" justifyContent="center">
+        <ActivityIndicator color={theme.colors.primary} />
+      </Box>
     );
   }
 

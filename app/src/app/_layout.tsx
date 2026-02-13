@@ -22,6 +22,7 @@ import { ThemeProvider, useTheme } from "@/ctx/theme";
 import { useNavigationContainerRef } from "expo-router";
 import { isRunningInExpoGo } from "expo";
 import * as Sentry from "@sentry/react-native";
+import { useRegions } from "@/hooks/use-regions";
 
 import "@/styles/global.css";
 
@@ -100,6 +101,7 @@ function RootSWR({ children }: { children: ReactNode }) {
 function RootNavigator() {
   const { user } = useAuth();
   const ref = useNavigationContainerRef();
+  useRegions(); // Pre-fetch regions
 
   useEffect(() => {
     if (ref) {

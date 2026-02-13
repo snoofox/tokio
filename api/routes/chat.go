@@ -356,6 +356,9 @@ func Chat(c *gin.Context) {
 		if user.Gender != "" {
 			requestContext["userGender"] = user.Gender
 		}
+		if user.Region != "" {
+			requestContext["userCurrency"] = user.Region
+		}
 		if user.Pref != nil {
 			requestContext["userPreferences"] = string(user.Pref)
 		}

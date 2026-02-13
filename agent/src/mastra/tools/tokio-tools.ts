@@ -20,9 +20,9 @@ export const searchTool = createTool({
     "Search products using keywords and optional filters like gender and price range.",
   inputSchema: z.object({
     keyword: z.string().describe("Semantic search term for finding products"),
+    currency: z.string().describe("User currency code (e.g., USD, INR)"),
     gender: z
-      .enum(["men", "women", "kids", "unisex"])
-      .optional()
+      .enum(["men", "women", "unisex"])
       .describe("Product gender category"),
     minPrice: z.number().int().optional(),
     maxPrice: z.number().int().optional(),
@@ -43,7 +43,7 @@ export const searchTool = createTool({
       images: z.any().optional(),
     }),
   ),
-  execute: async ({ keyword, gender, minPrice, maxPrice }) => {
+  execute: async ({ keyword, currency, gender, minPrice, maxPrice }) => {
     try {
       const embedRes = await fetch("http://localhost:8000/embed", {
         method: "POST",
@@ -54,10 +54,29 @@ export const searchTool = createTool({
       const embedData = (await embedRes.json()) as { text: number[] | null };
       if (!embedData.text) return [];
 
+      const filters: any[] = [
+        { key: "available", match: { value: true } },
+        { key: "currency", match: { value: currency } },
+      ];
+      if (gender) {
+        filters.push({ key: "gender", match: { value: gender } });
+      }
+      if (minPrice !== undefined || maxPrice !== undefined) {
+        filters.push({
+          key: "price",
+          range: {
+            gte: minPrice,
+            lte: maxPrice,
+          },
+        });
+      }
+
       const searchResult = await qd.search("products", {
         vector: { name: "txt", vector: embedData.text },
-        limit: 100,
+        filter: { must: filters },
+        limit: 5,
       });
+
       if (!searchResult.length) return [];
 
       const ids = searchResult.map((r) => r.id);
@@ -66,12 +85,7 @@ export const searchTool = createTool({
         SELECT p.*
         FROM unnest(${ids}::bigint[]) WITH ORDINALITY AS t(id, ord)
         JOIN products p ON p.id = t.id
-        WHERE p.available = true
-        ${gender ? sql`AND p.gender = ${gender}` : sql``}
-        ${minPrice !== undefined ? sql`AND p.price >= ${minPrice}` : sql``}
-        ${maxPrice !== undefined ? sql`AND p.price <= ${maxPrice}` : sql``}
         ORDER BY t.ord
-        LIMIT 5
       `;
 
       return res.map((r) => ({
@@ -103,7 +117,7 @@ export const bookmarkProductTool = createTool({
   id: "bookmarkProduct",
   description: "Bookmark a product for a user or remove if already bookmarked.",
   inputSchema: z.object({
-    userId: z.number().describe("User ID"),
+    userId: z.coerce.number().describe("User ID"),
     productId: z.number().describe("Product ID to bookmark"),
   }),
   outputSchema: z.object({
@@ -141,7 +155,7 @@ export const likeProductTool = createTool({
   description:
     "Record a user interaction with a product (like, view, etc.). Default is 'like'.",
   inputSchema: z.object({
-    userId: z.number().describe("User ID"),
+    userId: z.coerce.number().describe("User ID"),
     productId: z.number().describe("Product ID"),
     action: z
       .enum(["like", "dislike", "view", "comment"])
@@ -180,7 +194,7 @@ export const getWardrobeTool = createTool({
   id: "getWardrobe",
   description: "Get the user's wardrobe items to see what they already own.",
   inputSchema: z.object({
-    userId: z.number().describe("User ID"),
+    userId: z.coerce.number().describe("User ID"),
     category: z
       .enum(fashionCategories)
       .optional()

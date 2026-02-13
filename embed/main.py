@@ -19,7 +19,7 @@ from fastapi import FastAPI, HTTPException
 from PIL import Image
 from pydantic import BaseModel
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, PointStruct, VectorParams
+from qdrant_client.models import Distance, PayloadSchemaType, PointStruct, VectorParams
 
 # Load .env from project root
 root_env = os.path.join(os.path.dirname(__file__), "..", ".env")
@@ -108,6 +108,13 @@ def ensure_collections() -> None:
             },
         )
         log.info(f"Created named-vector collection: {PRODUCT_COLL}")
+
+        qd.create_payload_index(PRODUCT_COLL, "available", PayloadSchemaType.BOOL)
+        qd.create_payload_index(PRODUCT_COLL, "currency", PayloadSchemaType.KEYWORD)
+        qd.create_payload_index(PRODUCT_COLL, "gender", PayloadSchemaType.KEYWORD)
+        qd.create_payload_index(PRODUCT_COLL, "category", PayloadSchemaType.KEYWORD)
+        qd.create_payload_index(PRODUCT_COLL, "price", PayloadSchemaType.FLOAT)
+        log.info(f"Created payload indexes for {PRODUCT_COLL}")
 
     try:
         qd.get_collection(USER_COLL)

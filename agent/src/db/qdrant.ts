@@ -17,7 +17,9 @@ const qdrantPort = process.env.QDRANT_PORT;
 const qdrantHttps = process.env.QDRANT_HTTPS;
 
 if (!qdrantHost || !qdrantApiKey || !qdrantPort || !qdrantHttps) {
-  console.error("QDRANT environment variables are not set (URL, API_KEY, PORT, HTTPS)");
+  console.error(
+    "QDRANT environment variables are not set (URL, API_KEY, PORT, HTTPS)",
+  );
   process.exit(1);
 }
 
@@ -26,4 +28,5 @@ export const qd = new QdrantClient({
   apiKey: qdrantApiKey,
   port: parseInt(qdrantPort),
   https: qdrantHttps === "true",
+  checkCompatibility: false,
 });

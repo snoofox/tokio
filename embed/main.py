@@ -82,6 +82,7 @@ qd = QdrantClient(
     port=int(QD_PORT),
     https=True if QD_HTTPS == "true" else False,
     api_key=QD_API_KEY,
+    prefer_grpc=False,
 )
 
 model, _, preprocess = open_clip.create_model_and_transforms(CLIP_MODEL)

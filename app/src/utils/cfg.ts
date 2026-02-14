@@ -1,2 +1,2 @@
-export const BASE_URL = "http://localhost:8787";
+export const BASE_URL = "https://api.trytokio.in";
 export const IMAGE_CDN = "https://external-content.duckduckgo.com/iu/?u=";

@@ -28,10 +28,12 @@ func s3() *minio.Client {
 			os.Exit(1)
 		}
 
+		secure := os.Getenv("S3_SECURE") != "false"
+
 		var err error
 		cli, err = minio.New(ep, &minio.Options{
 			Creds:  credentials.NewStaticV4(ak, sk, ""),
-			Secure: true,
+			Secure: secure,
 		})
 		if err != nil {
 			slog.Error("S3 init failed", "err", err)
@@ -48,8 +50,9 @@ func Put(ctx context.Context, key string, r io.Reader, n int64, typ string) (str
 	}
 
 	bk := os.Getenv("S3_BUCKET")
-	if bk == "" {
-		slog.Error("S3_BUCKET missing")
+	pub := os.Getenv("S3_PUBLIC_URL")
+	if bk == "" || pub == "" {
+		slog.Error("S3_BUCKET or S3_PUBLIC_URL missing")
 		os.Exit(1)
 	}
 
@@ -58,6 +61,5 @@ func Put(ctx context.Context, key string, r io.Reader, n int64, typ string) (str
 		return "", err
 	}
 
-	ep := os.Getenv("S3_ENDPOINT")
-	return fmt.Sprintf("https://%s.%s/%s", bk, ep, key), nil
+	return fmt.Sprintf("%s/%s", pub, key), nil
 }

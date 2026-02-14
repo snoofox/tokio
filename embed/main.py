@@ -78,7 +78,7 @@ log = logging.getLogger(__name__)
 # --- Resources ---
 r = redis.from_url(REDIS_ADDR, decode_responses=True)
 qd = QdrantClient(
-    host=QD_URL,
+    url=QD_URL,
     api_key=QD_API_KEY,
 )
 

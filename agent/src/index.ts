@@ -13,11 +13,10 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-if (process.env.APP_ENV !== "production") {
-  dotenv.config({ path: join(__dirname, "../../../.env") });
+if (process.env.APP_ENV === "production") {
   dotenv.config();
 } else {
-  console.log("Running in production mode, skipping .env loading");
+  dotenv.config({ path: join(__dirname, "../../../.env") });
 }
 
 import { cors } from "hono/cors";

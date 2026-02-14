@@ -1,8 +1,15 @@
 import { QdrantClient } from "@qdrant/js-client-rest";
 import dotenv from "dotenv";
+import { join, dirname } from "path";
+import { fileURLToPath } from "url";
 
-if (process.env.APP_ENV !== "production") {
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+if (process.env.APP_ENV === "production") {
   dotenv.config();
+} else {
+  dotenv.config({ path: join(__dirname, "../../../.env") });
 }
 
 const qdrantHost = process.env.QDRANT_URL;

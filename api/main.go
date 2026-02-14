@@ -18,17 +18,12 @@ func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
 
-	if os.Getenv("APP_ENV") != "production" {
-		err := godotenv.Load("../.env")
-		if err != nil {
-			slog.Info("Root .env not found, trying local .env")
-			err = godotenv.Load()
-			if err != nil {
-				slog.Info(".env file not found, using system environment variables")
-			}
-		}
+	if os.Getenv("APP_ENV") == "production" {
+		slog.Info("Production mode: attempting to load local .env")
+		godotenv.Load() // Loads ./.env
 	} else {
-		slog.Info("Running in production mode, skipping .env loading")
+		slog.Info("Development mode: attempting to load root .env")
+		godotenv.Load("../.env")
 	}
 
 	r := gin.Default()

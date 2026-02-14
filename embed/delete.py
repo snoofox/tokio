@@ -4,13 +4,12 @@ import sys
 from dotenv import load_dotenv
 from qdrant_client import QdrantClient
 
-# Load .env from project root
-if os.getenv("APP_ENV") != "production":
+# Load .env
+if os.getenv("APP_ENV") == "production":
+    load_dotenv()
+else:
     root_env = os.path.join(os.path.dirname(__file__), "..", ".env")
-    if os.path.exists(root_env):
-        load_dotenv(root_env)
-    else:
-        load_dotenv()
+    load_dotenv(root_env)
 
 QD_URL = os.getenv("QDRANT_URL")
 QD_API_KEY = os.getenv("QDRANT_API_KEY")

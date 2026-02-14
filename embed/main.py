@@ -21,15 +21,12 @@ from pydantic import BaseModel
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PayloadSchemaType, PointStruct, VectorParams
 
-# Load .env from project root
-if os.getenv("APP_ENV") != "production":
-    root_env = os.path.join(os.path.dirname(__file__), "..", ".env")
-    if os.path.exists(root_env):
-        load_dotenv(root_env)
-    else:
-        load_dotenv()
+# Load .env
+if os.getenv("APP_ENV") == "production":
+    load_dotenv()  # Loads .env from current directory
 else:
-    print("Running in production mode, skipping .env loading")
+    root_env = os.path.join(os.path.dirname(__file__), "..", ".env")
+    load_dotenv(root_env)
 
 # --- Configuration ---
 PRODUCT_QUEUE: str = "queue"

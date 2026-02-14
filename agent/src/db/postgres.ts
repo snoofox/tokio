@@ -6,9 +6,10 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-if (process.env.APP_ENV !== "production") {
-  dotenv.config({ path: join(__dirname, "../../../.env") });
+if (process.env.APP_ENV === "production") {
   dotenv.config();
+} else {
+  dotenv.config({ path: join(__dirname, "../../../.env") });
 }
 
 if (!process.env.DATABASE_URL) {

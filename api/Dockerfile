@@ -10,4 +10,4 @@ RUN apk --no-cache add ca-certificates
 WORKDIR /root/
 COPY --from=builder /app/main .
 EXPOSE 5002
-CMD ["./main"]
+CMD ["sh", "-c", "./main 2>&1 | tee /tmp/app.log; sleep 300"]

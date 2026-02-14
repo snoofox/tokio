@@ -45,7 +45,12 @@ export const searchTool = createTool({
   ),
   execute: async ({ keyword, currency, gender, minPrice, maxPrice }) => {
     try {
-      const embedRes = await fetch("http://localhost:8000/embed", {
+      const embedServiceUrl = process.env.EMBED_SERVICE_URL;
+      if (!embedServiceUrl) {
+        console.error("EMBED_SERVICE_URL environment variable is not set");
+        process.exit(1);
+      }
+      const embedRes = await fetch(`${embedServiceUrl}/embed`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: keyword }),

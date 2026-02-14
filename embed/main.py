@@ -31,13 +31,14 @@ else:
 # --- Configuration ---
 PRODUCT_QUEUE: str = "queue"
 USER_PREF_QUEUE: str = "user_queue"
-DATABASE_URL = os.getenv("DATABASE_URL")
-QD_URL = os.getenv("QDRANT_URL")
-QD_API_KEY = os.getenv("QDRANT_API_KEY")
-QD_PORT = os.getenv("QDRANT_PORT") or "443"
+DATABASE_URL: str = os.getenv("DATABASE_URL")  # type: ignore
+QD_URL: str = os.getenv("QDRANT_URL")  # type: ignore
+QD_API_KEY: str = os.getenv("QDRANT_API_KEY")  # type: ignore
+QD_PORT: str = os.getenv("QDRANT_PORT")  # type: ignore
+PORT: str = os.getenv("PORT")  # type: ignore
 
-if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT]):
-    print("Error: Missing required environment variables")
+if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT, PORT]):
+    print("Error: Missing required environment variables (DATABASE_URL, QDRANT_URL, QDRANT_API_KEY, QDRANT_PORT, PORT)")
     sys.exit(1)
 
 PRODUCT_COLL: str = "products"
@@ -290,7 +291,7 @@ def process_user_pref(uid: int, conn: Any) -> None:
 
 
 def consumer_loop() -> None:
-    conn = psycopg2.connect(DATABASE_URL)
+    conn = psycopg2.connect(cast(str, DATABASE_URL))
     conn.autocommit = True
     while True:
         timeout = 0 if not prio_q.empty() else 1
@@ -376,4 +377,4 @@ def embed(req: EmbedReq) -> dict[str, list[float] | None]:
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=int(cast(str, PORT)))

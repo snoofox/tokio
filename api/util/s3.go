@@ -24,8 +24,8 @@ func s3() *minio.Client {
 		sk := os.Getenv("S3_SECRET_KEY")
 
 		if ep == "" || ak == "" || sk == "" {
-			slog.Warn("S3 env missing (S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY)")
-			return
+			slog.Error("S3 env missing (S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY)")
+			os.Exit(1)
 		}
 
 		var err error
@@ -49,7 +49,8 @@ func Put(ctx context.Context, key string, r io.Reader, n int64, typ string) (str
 
 	bk := os.Getenv("S3_BUCKET")
 	if bk == "" {
-		return "", fmt.Errorf("S3_BUCKET missing")
+		slog.Error("S3_BUCKET missing")
+		os.Exit(1)
 	}
 
 	_, err := c.PutObject(ctx, bk, key, r, n, minio.PutObjectOptions{ContentType: typ})

@@ -16,7 +16,7 @@ var (
 func getSecret() []byte {
 	s := os.Getenv("JWT_SECRET")
 	if s == "" {
-		return []byte("default-secret-do-not-use-in-prod")
+		os.Exit(1)
 	}
 	return []byte(s)
 }

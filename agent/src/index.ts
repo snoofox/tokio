@@ -34,10 +34,17 @@ app.get("/", (c) => {
   return c.text("Hello Hono!");
 });
 
+if (!process.env.PORT) {
+  console.error("PORT environment variable is not set");
+  process.exit(1);
+}
+
+const port = parseInt(process.env.PORT);
+
 serve(
   {
     fetch: app.fetch,
-    port: 3003,
+    port: port,
   },
   (info) => {
     console.log(`Server is running on http://localhost:${info.port}`);

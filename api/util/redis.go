@@ -15,7 +15,7 @@ func getRedis() *redis.Client {
 	if rdb == nil {
 		addr := os.Getenv("REDIS_ADDR")
 		if addr == "" {
-			addr = "localhost:6379"
+			os.Exit(1)
 		}
 		rdb = redis.NewClient(&redis.Options{
 			Addr: addr,

@@ -19,11 +19,10 @@ func main() {
 	slog.SetDefault(logger)
 	err := godotenv.Load("../.env")
 	if err != nil {
-		slog.Warn("Could not load root .env, trying local .env")
+		slog.Info("Root .env not found, trying local .env")
 		err = godotenv.Load()
 		if err != nil {
-			slog.Error("Error loading .env file", "error", err)
-			os.Exit(1)
+			slog.Info(".env file not found, using system environment variables")
 		}
 	}
 	r := gin.Default()
@@ -33,6 +32,12 @@ func main() {
 	qdrantUri := os.Getenv("QDRANT_URL")
 	qdrantKey := os.Getenv("QDRANT_API_KEY")
 	portStr := os.Getenv("QDRANT_PORT")
+
+	if qdrantUri == "" || qdrantKey == "" || portStr == "" {
+		slog.Error("Missing Qdrant environment variables")
+		os.Exit(1)
+	}
+
 	port, err := strconv.Atoi(portStr)
 
 	if err != nil {
@@ -103,10 +108,16 @@ func main() {
 		protected.POST("/wardrobe", routes.AddWardrobeItem)
 		protected.DELETE("/wardrobe/:id", routes.DeleteWardrobeItem)
 
-		// Subscription routes
+	// Subscription routes
 		protected.GET("/plans", routes.GetSubscriptionPlans)
 		protected.GET("/subscription", routes.GetUserSubscription)
 		protected.POST("/subscription/verify", routes.VerifyAndRecordSubscription)
 	}
-	r.Run(":8787")
+
+	portRun := os.Getenv("PORT")
+	if portRun == "" {
+		slog.Error("PORT environment variable is not set")
+		os.Exit(1)
+	}
+	r.Run(":" + portRun)
 }

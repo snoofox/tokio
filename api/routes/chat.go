@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"time"
@@ -21,7 +22,7 @@ var AgentURL = getAgentURL()
 func getAgentURL() string {
 	url := os.Getenv("AGENT_URL")
 	if url == "" {
-		return "http://localhost:3003/api/agents/tokio-agent/stream"
+		os.Exit(1)
 	}
 	return url
 }
@@ -115,14 +116,14 @@ func GetChatHistory(c *gin.Context) {
 	}
 
 	type MessageResp struct {
-		ID              string          `json:"id"`
-		Role            string          `json:"role"`
-		Content         string          `json:"content"`
-		Products        []Product       `json:"products,omitempty"`
-		SharedProduct   any             `json:"sharedProduct,omitempty"`
-		Images          []string        `json:"images,omitempty"`
-		SharedProductId *uint           `json:"sharedProductId,omitempty"`
-		CreatedAt       time.Time       `json:"createdAt"`
+		ID              string    `json:"id"`
+		Role            string    `json:"role"`
+		Content         string    `json:"content"`
+		Products        []Product `json:"products,omitempty"`
+		SharedProduct   any       `json:"sharedProduct,omitempty"`
+		Images          []string  `json:"images,omitempty"`
+		SharedProductId *uint     `json:"sharedProductId,omitempty"`
+		CreatedAt       time.Time `json:"createdAt"`
 	}
 
 	resp := make([]MessageResp, len(msgs))
@@ -397,9 +398,7 @@ func Chat(c *gin.Context) {
 	transformedMessages := make([]map[string]any, len(req.Messages))
 	for i, m := range req.Messages {
 		transformedMsg := make(map[string]any)
-		for k, v := range m {
-			transformedMsg[k] = v
-		}
+		maps.Copy(transformedMsg, m)
 
 		if images, ok := m["images"].([]any); ok && len(images) > 0 {
 			contentParts := []map[string]any{}
@@ -416,7 +415,7 @@ func Chat(c *gin.Context) {
 			for _, img := range images {
 				if imgStr, ok := img.(string); ok {
 					contentParts = append(contentParts, map[string]any{
-						"type": "image",
+						"type":  "image",
 						"image": imgStr,
 					})
 				}

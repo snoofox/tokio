@@ -13,10 +13,11 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-if (process.env.APP_ENV === "production") {
+if (process.env.APP_ENV === "dev") {
+  dotenv.config({ path: join(__dirname, "../../../.env") });
   dotenv.config();
 } else {
-  dotenv.config({ path: join(__dirname, "../../../.env") });
+  console.log("Non-dev mode: skipping .env loading");
 }
 
 import { cors } from "hono/cors";

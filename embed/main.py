@@ -35,10 +35,11 @@ DATABASE_URL: str = os.getenv("DATABASE_URL")  # type: ignore
 QD_URL: str = os.getenv("QDRANT_URL")  # type: ignore
 QD_API_KEY: str = os.getenv("QDRANT_API_KEY")  # type: ignore
 QD_PORT: str = os.getenv("QDRANT_PORT")  # type: ignore
+QD_HTTPS: str = os.getenv("QDRANT_HTTPS")  # type: ignore
 PORT: str = os.getenv("PORT")  # type: ignore
 
-if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT, PORT]):
-    print("Error: Missing required environment variables (DATABASE_URL, QDRANT_URL, QDRANT_API_KEY, QDRANT_PORT, PORT)")
+if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT, QD_HTTPS, PORT]):
+    print("Error: Missing required environment variables (DATABASE_URL, QDRANT_URL, QDRANT_API_KEY, QDRANT_PORT, QDRANT_HTTPS, PORT)")
     sys.exit(1)
 
 PRODUCT_COLL: str = "products"
@@ -74,7 +75,7 @@ qd = QdrantClient(
     host=QD_URL,
     grpc_port=int(QD_PORT),
     api_key=QD_API_KEY,
-    https=True,
+    https=QD_HTTPS.lower() == "true",
     prefer_grpc=True,
 )
 

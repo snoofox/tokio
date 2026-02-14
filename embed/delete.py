@@ -13,10 +13,11 @@ else:
 
 QD_URL = os.getenv("QDRANT_URL")
 QD_API_KEY = os.getenv("QDRANT_API_KEY")
-QD_PORT = os.getenv("QDRANT_PORT") or "443"
+QD_PORT = os.getenv("QDRANT_PORT")
+QD_HTTPS = os.getenv("QDRANT_HTTPS")
 
-if not all([QD_URL, QD_API_KEY, QD_PORT]):
-    print("Error: Missing required environment variables")
+if not all([QD_URL, QD_API_KEY, QD_PORT, QD_HTTPS]):
+    print("Error: Missing required environment variables (QDRANT_URL, QDRANT_API_KEY, QDRANT_PORT, QDRANT_HTTPS)")
     sys.exit(1)
 
 collection_name = "products"
@@ -25,7 +26,7 @@ qd = QdrantClient(
     host=QD_URL,
     grpc_port=int(QD_PORT),
     api_key=QD_API_KEY,
-    https=True,
+    https=QD_HTTPS.lower() == "true",
     prefer_grpc=True,
 )
 

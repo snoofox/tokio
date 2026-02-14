@@ -32,14 +32,20 @@ func main() {
 	qdrantUri := os.Getenv("QDRANT_URL")
 	qdrantKey := os.Getenv("QDRANT_API_KEY")
 	portStr := os.Getenv("QDRANT_PORT")
+	httpsStr := os.Getenv("QDRANT_HTTPS")
 
-	if qdrantUri == "" || qdrantKey == "" || portStr == "" {
-		slog.Error("Missing Qdrant environment variables")
+	if qdrantUri == "" || qdrantKey == "" || portStr == "" || httpsStr == "" {
+		slog.Error("Missing Qdrant environment variables (URL, API_KEY, PORT, HTTPS)")
+		os.Exit(1)
+	}
+
+	useTLS, err := strconv.ParseBool(httpsStr)
+	if err != nil {
+		slog.Error("Invalid QDRANT_HTTPS value", "error", err)
 		os.Exit(1)
 	}
 
 	port, err := strconv.Atoi(portStr)
-
 	if err != nil {
 		slog.Error("Invalid QDRANT_PORT", "error", err)
 		os.Exit(1)
@@ -49,7 +55,7 @@ func main() {
 		Host:                   qdrantUri,
 		Port:                   port,
 		APIKey:                 qdrantKey,
-		UseTLS:                 true,
+		UseTLS:                 useTLS,
 		SkipCompatibilityCheck: true,
 	})
 	if err != nil {

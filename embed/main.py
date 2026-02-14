@@ -22,11 +22,14 @@ from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PayloadSchemaType, PointStruct, VectorParams
 
 # Load .env from project root
-root_env = os.path.join(os.path.dirname(__file__), "..", ".env")
-if os.path.exists(root_env):
-    load_dotenv(root_env)
+if os.getenv("APP_ENV") != "production":
+    root_env = os.path.join(os.path.dirname(__file__), "..", ".env")
+    if os.path.exists(root_env):
+        load_dotenv(root_env)
+    else:
+        load_dotenv()
 else:
-    load_dotenv()
+    print("Running in production mode, skipping .env loading")
 
 # --- Configuration ---
 PRODUCT_QUEUE: str = "queue"

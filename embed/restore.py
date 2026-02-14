@@ -4,7 +4,8 @@ import requests
 from dotenv import load_dotenv
 from qdrant_client import QdrantClient
 
-load_dotenv()
+if os.getenv("APP_ENV") != "production":
+    load_dotenv()
 API_KEY = os.getenv("API_KEY", "")
 
 qd = QdrantClient(

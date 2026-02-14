@@ -17,14 +17,20 @@ import (
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
-	err := godotenv.Load("../.env")
-	if err != nil {
-		slog.Info("Root .env not found, trying local .env")
-		err = godotenv.Load()
+
+	if os.Getenv("APP_ENV") != "production" {
+		err := godotenv.Load("../.env")
 		if err != nil {
-			slog.Info(".env file not found, using system environment variables")
+			slog.Info("Root .env not found, trying local .env")
+			err = godotenv.Load()
+			if err != nil {
+				slog.Info(".env file not found, using system environment variables")
+			}
 		}
+	} else {
+		slog.Info("Running in production mode, skipping .env loading")
 	}
+
 	r := gin.Default()
 
 	database := db.GetDB()

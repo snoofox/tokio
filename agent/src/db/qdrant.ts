@@ -1,5 +1,9 @@
 import { QdrantClient } from "@qdrant/js-client-rest";
-import "dotenv/config";
+import dotenv from "dotenv";
+
+if (process.env.APP_ENV !== "production") {
+  dotenv.config();
+}
 
 const qdrantHost = process.env.QDRANT_URL;
 const qdrantApiKey = process.env.QDRANT_API_KEY;

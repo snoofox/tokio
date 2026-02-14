@@ -13,8 +13,13 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-dotenv.config({ path: join(__dirname, "../../../.env") });
-dotenv.config();
+if (process.env.APP_ENV !== "production") {
+  dotenv.config({ path: join(__dirname, "../../../.env") });
+  dotenv.config();
+} else {
+  console.log("Running in production mode, skipping .env loading");
+}
+
 import { cors } from "hono/cors";
 
 const app = new Hono<{ Bindings: HonoBindings; Variables: HonoVariables }>();

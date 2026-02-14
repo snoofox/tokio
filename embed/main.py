@@ -40,9 +40,12 @@ QD_API_KEY: str = os.getenv("QDRANT_API_KEY")  # type: ignore
 QD_PORT: str = os.getenv("QDRANT_PORT")  # type: ignore
 QD_HTTPS: str = os.getenv("QDRANT_HTTPS")  # type: ignore
 PORT: str = os.getenv("PORT")  # type: ignore
+REDIS_ADDR: str = os.getenv("REDIS_ADDR")  # type: ignore
 
-if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT, QD_HTTPS, PORT]):
-    print("Error: Missing required environment variables (DATABASE_URL, QDRANT_URL, QDRANT_API_KEY, QDRANT_PORT, QDRANT_HTTPS, PORT)")
+if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT, QD_HTTPS, PORT, REDIS_ADDR]):
+    print(
+        "Error: Missing required environment variables (DATABASE_URL, QDRANT_URL, QDRANT_API_KEY, QDRANT_PORT, QDRANT_HTTPS, PORT, REDIS_ADDR)"
+    )
     sys.exit(1)
 
 PRODUCT_COLL: str = "products"
@@ -73,13 +76,10 @@ logging.basicConfig(level=logging.INFO, handlers=[handler])
 log = logging.getLogger(__name__)
 
 # --- Resources ---
-r: redis.Redis = redis.Redis(decode_responses=True)
+r = redis.from_url(REDIS_ADDR, decode_responses=True)
 qd = QdrantClient(
     host=QD_URL,
-    grpc_port=int(QD_PORT),
     api_key=QD_API_KEY,
-    https=QD_HTTPS.lower() == "true",
-    prefer_grpc=True,
 )
 
 model, _, preprocess = open_clip.create_model_and_transforms(CLIP_MODEL)

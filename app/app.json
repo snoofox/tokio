@@ -8,7 +8,8 @@
         {
           "url": "https://sentry.io/",
           "project": "react-native",
-          "organization": "tokio-51"
+          "organization": "tokio-51",
+          "uploadSourceMaps": false
         }
       ],
       "@sentry/react-native",

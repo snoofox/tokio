@@ -21,24 +21,9 @@ import lightTheme, { darkTheme } from "@/theme";
 import { ThemeProvider, useTheme } from "@/ctx/theme";
 import { useNavigationContainerRef } from "expo-router";
 import { isRunningInExpoGo } from "expo";
-import * as Sentry from "@sentry/react-native";
 import { useRegions } from "@/hooks/use-regions";
 
 import "@/styles/global.css";
-
-import { SWRConfig } from "swr";
-import { ReactNode } from "react";
-
-const navigationIntegration = Sentry.reactNavigationIntegration({
-  enableTimeToInitialDisplay: !isRunningInExpoGo(),
-});
-
-Sentry.init({
-  dsn: "https://e96f6ac5c7d02e2d97516a0dd698ca3e@o4510861323796480.ingest.us.sentry.io/4510861333495808",
-  tracesSampleRate: 1.0,
-  integrations: [navigationIntegration],
-  enableNativeFramesTracking: !isRunningInExpoGo(),
-});
 
 export default function Layout() {
   const [fontsLoaded] = useFonts({
@@ -102,12 +87,6 @@ function RootNavigator() {
   const { user } = useAuth();
   const ref = useNavigationContainerRef();
   useRegions(); // Pre-fetch regions
-
-  useEffect(() => {
-    if (ref) {
-      navigationIntegration.registerNavigationContainer(ref);
-    }
-  }, [ref]);
 
   if (user === undefined) {
     return null; // Auth still loading

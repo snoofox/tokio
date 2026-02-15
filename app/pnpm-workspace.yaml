@@ -1,2 +1,1 @@
-ignoredBuiltDependencies:
-  - '@sentry/cli'
+ignoredBuiltDependencies: []

@@ -22,6 +22,9 @@
       "eas": {
         "projectId": "13090a77-4934-40d8-ab0d-6bd23b7014e6"
       }
+    },
+    "android": {
+      "package": "com.shoto_dx.tokio"
     }
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { ReactNode } from "react";
 import { Stack } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
@@ -20,8 +20,8 @@ import { ThemeProvider as RestyleThemeProvider } from "@shopify/restyle";
 import lightTheme, { darkTheme } from "@/theme";
 import { ThemeProvider, useTheme } from "@/ctx/theme";
 import { useNavigationContainerRef } from "expo-router";
-import { isRunningInExpoGo } from "expo";
 import { useRegions } from "@/hooks/use-regions";
+import { SWRConfig } from "swr";
 
 import "@/styles/global.css";
 

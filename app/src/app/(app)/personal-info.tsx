@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ScrollView, TouchableOpacity, Alert } from "react-native";
+import { ScrollView, TouchableOpacity, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Theme } from "@/theme";
@@ -13,6 +13,7 @@ import { router } from "expo-router";
 import { useRegions } from "@/hooks/use-regions";
 import PersonalInfoSkeleton from "@/components/skeletons/personal-skeleton";
 import { Region } from "@/types/api";
+import { ShadowBox } from "@/components/ui/shadow-box";
 
 interface PersonalInfoFormProps {
   user: User;
@@ -63,143 +64,153 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
   };
 
   return (
-    <ScrollView
-      contentContainerStyle={{
-        padding: theme.spacing.l,
-        paddingTop: theme.spacing.xl,
-        paddingBottom: theme.spacing.xxl,
-      }}
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "padding"}
+      style={{ flex: 1 }}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
     >
-      <Box alignItems="center" marginBottom="l">
-        <Box
-          width={100}
-          height={100}
-          borderRadius="full"
-          backgroundColor="accent"
-          alignItems="center"
-          justifyContent="center"
-          style={{
-            shadowColor: theme.colors.shadow,
-            shadowOffset: { width: 4, height: 4 },
-            shadowOpacity: 1,
-            shadowRadius: 0,
-            elevation: 4,
-          }}
-        >
-          <MaterialIcons name="person" size={48} color={theme.colors.primary} />
-        </Box>
-        <Text variant="subheader" marginTop="m" fontWeight="700">
-          {user.Name || "Your Profile"}
-        </Text>
-        <Text variant="caption" color="mutedForeground" marginTop="xs">
-          {user.Email}
-        </Text>
-      </Box>
-
-      <Card padding="l" variant="elevated" backgroundColor="card">
-        <Text variant="body" fontWeight="700" marginBottom="m">
-          Personal Information
-        </Text>
-
-        <Input
-          label="Full Name"
-          value={name}
-          onChangeText={setName}
-          placeholder="Your Name"
-          marginBottom="m"
-        />
-
-        <Box marginBottom="m">
-          <Text variant="body" marginBottom="s" fontWeight="700">
-            Email
+      <ScrollView
+        contentContainerStyle={{
+          padding: theme.spacing.l,
+          paddingTop: theme.spacing.xl,
+          paddingBottom: theme.spacing.xxl,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Box alignItems="center" marginBottom="l">
+          <ShadowBox borderRadius="full" padding="none" offset={4}>
+            <Box
+              width={100}
+              height={100}
+              borderRadius="full"
+              backgroundColor="accent"
+              alignItems="center"
+              justifyContent="center"
+            >
+              <MaterialIcons name="person" size={48} color={theme.colors.primary} />
+            </Box>
+          </ShadowBox>
+          <Text variant="subheader" marginTop="m" fontWeight="700">
+            {user.Name || "Your Profile"}
           </Text>
-          <Box
-            borderWidth={3}
-            borderColor="border"
-            borderRadius="s"
-            backgroundColor="muted"
-            paddingHorizontal="m"
-            height={52}
-            justifyContent="center"
-            style={{
-              shadowColor: theme.colors.shadow,
-              shadowOffset: { width: 3, height: 3 },
-              shadowOpacity: 1,
-              shadowRadius: 0,
-              elevation: 1,
-            }}
-          >
-            <Text color="mutedForeground" fontWeight="500">
-              {user.Email}
+          <Text variant="caption" color="mutedForeground" marginTop="xs">
+            {user.Email}
+          </Text>
+        </Box>
+
+        <Card padding="l" variant="elevated" backgroundColor="card">
+          <Text variant="body" fontWeight="700" marginBottom="m">
+            Personal Information
+          </Text>
+
+          <Input
+            label="Full Name"
+            value={name}
+            onChangeText={setName}
+            placeholder="Your Name"
+            marginBottom="m"
+          />
+
+          <Box marginBottom="m">
+            <Text variant="body" marginBottom="s" fontWeight="700">
+              Email
+            </Text>
+            <Box position="relative" marginBottom="s" marginRight="s">
+              <Box
+                position="absolute"
+                top={3}
+                left={3}
+                right={-3}
+                bottom={-3}
+                backgroundColor="shadow"
+                borderRadius="s"
+              />
+              <Box
+                borderWidth={3}
+                borderColor="border"
+                borderRadius="s"
+                backgroundColor="muted"
+                paddingHorizontal="m"
+                height={52}
+                justifyContent="center"
+              >
+                <Text color="mutedForeground" fontWeight="500">
+                  {user.Email}
+                </Text>
+              </Box>
+            </Box>
+            <Text variant="caption" color="mutedForeground">
+              Email cannot be changed
             </Text>
           </Box>
-          <Text variant="caption" color="mutedForeground" marginTop="xs">
-            Email cannot be changed
-          </Text>
-        </Box>
 
-        <Input
-          label="Age"
-          value={age}
-          onChangeText={setAge}
-          keyboardType="numeric"
-          placeholder="Your Age"
-          marginBottom="m"
-        />
+          <Input
+            label="Age"
+            value={age}
+            onChangeText={setAge}
+            keyboardType="numeric"
+            placeholder="Your Age"
+            marginBottom="m"
+          />
 
-        <Box marginBottom="m">
-          <Text variant="body" marginBottom="s" fontWeight="700">
-            Gender
-          </Text>
-          <Box flexDirection="row" gap="s">
-            {["male", "female", "other"].map((g) => (
-              <TouchableOpacity key={g} onPress={() => setGender(g)} style={{ flex: 1 }}>
-                <Box
-                  padding="m"
-                  borderRadius="s"
-                  borderWidth={3}
-                  borderColor={gender === g ? "ring" : "border"}
-                  backgroundColor={gender === g ? "primary" : "input"}
-                  alignItems="center"
-                  style={{
-                    shadowColor: theme.colors.shadow,
-                    shadowOffset: { width: 3, height: 3 },
-                    shadowOpacity: 1,
-                    shadowRadius: 0,
-                    elevation: gender === g ? 3 : 1,
-                  }}
-                >
-                  <Text
-                    color={gender === g ? "primaryForeground" : "foreground"}
-                    fontWeight="700"
-                    style={{ textTransform: "capitalize" }}
-                  >
-                    {g}
-                  </Text>
-                </Box>
-              </TouchableOpacity>
-            ))}
+          <Box marginBottom="m">
+            <Text variant="body" marginBottom="s" fontWeight="700">
+              Gender
+            </Text>
+            <Box flexDirection="row" gap="s">
+              {["male", "female", "other"].map((g) => (
+                <TouchableOpacity key={g} onPress={() => setGender(g)} style={{ flex: 1 }}>
+                  <Box position="relative" marginBottom="s" marginRight="s">
+                    <Box
+                      position="absolute"
+                      top={3}
+                      left={3}
+                      right={-3}
+                      bottom={-3}
+                      backgroundColor={gender === g ? "ring" : "shadow"}
+                      borderRadius="s"
+                    />
+                    <Box
+                      padding="m"
+                      borderRadius="s"
+                      borderWidth={3}
+                      borderColor={gender === g ? "ring" : "border"}
+                      backgroundColor={gender === g ? "primary" : "input"}
+                      alignItems="center"
+                    >
+                      <Text
+                        color={gender === g ? "primaryForeground" : "foreground"}
+                        fontWeight="700"
+                        style={{ textTransform: "capitalize" }}
+                      >
+                        {g}
+                      </Text>
+                    </Box>
+                  </Box>
+                </TouchableOpacity>
+              ))}
+            </Box>
           </Box>
-        </Box>
 
-        <Select
-          label="Region"
-          value={region}
-          onValueChange={setRegion}
-          options={regions.map((r) => ({ label: r.Code, value: r.Code }))}
-          placeholder="Select your region"
-          marginBottom="l"
-        />
+          <Select
+            label="Region"
+            value={region}
+            onValueChange={setRegion}
+            options={regions.map((r) => ({ label: r.Code, value: r.Code }))}
+            placeholder="Select your region"
+            marginBottom="l"
+          />
 
-        <Button
-          label="Save Changes"
-          onPress={handleUpdate}
-          isLoading={loading}
-          disabled={loading}
-          block
-        />
-      </Card>
-    </ScrollView>
+          <Button
+            label="Save Changes"
+            onPress={handleUpdate}
+            isLoading={loading}
+            disabled={loading}
+            block
+          />
+        </Card>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

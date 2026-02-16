@@ -52,11 +52,24 @@ export default function Layout() {
   );
 }
 
+import { StatusBar } from "expo-status-bar";
+import * as NavigationBar from "expo-navigation-bar";
+import { useEffect } from "react";
+import { Platform } from "react-native";
+
 function ThemedApp({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { theme } = useTheme();
 
+  useEffect(() => {
+    if (Platform.OS === "android") {
+      NavigationBar.setBackgroundColorAsync(theme === "dark" ? "#0A0A0A" : "#FAFAFA");
+      NavigationBar.setButtonStyleAsync(theme === "dark" ? "light" : "dark");
+    }
+  }, [theme]);
+
   return (
     <RestyleThemeProvider theme={theme === "dark" ? darkTheme : lightTheme}>
+      <StatusBar style={theme === "dark" ? "light" : "dark"} />
       <SplashScreenController fontsLoaded={fontsLoaded} />
       <RootSWR>
         <RootNavigator />

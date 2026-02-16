@@ -46,7 +46,7 @@ export default function Login() {
   return (
     <Box flex={1} backgroundColor="background">
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior={Platform.OS === "ios" ? "padding" : "padding"}
         style={{ flex: 1 }}
       >
         <ScrollView
@@ -82,6 +82,8 @@ export default function Login() {
                 autoCapitalize="none"
                 marginBottom="m"
                 returnKeyType="next"
+                textContentType="emailAddress"
+                importantForAutofill="yes"
               />
 
               <Box position="relative">
@@ -97,6 +99,8 @@ export default function Login() {
                   marginBottom="l"
                   returnKeyType="done"
                   onSubmitEditing={onLogin}
+                  textContentType="password"
+                  importantForAutofill="yes"
                 />
                 <Pressable
                   onPress={() => setSecureTextEntry(!secureTextEntry)}

@@ -1,6 +1,5 @@
 import React, { useState, useCallback, memo } from "react";
 import {
-  Image,
   TouchableOpacity,
   TextInput,
   ScrollView,
@@ -8,7 +7,9 @@ import {
   Share,
   Platform,
   Linking,
+  KeyboardAvoidingView,
 } from "react-native";
+import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams, router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
@@ -26,6 +27,7 @@ import ProductSkeleton from "@/components/skeletons/product-skeleton";
 import CommentItem from "@/components/comment-item";
 import RenderHtml from "@/components/render-html";
 import { ErrorHandler } from "@/components/errors";
+import { ShadowBox } from "@/components/ui/shadow-box";
 
 const ProductCarousel = memo(
   ({
@@ -52,9 +54,10 @@ const ProductCarousel = memo(
           {images.map((img, i) => (
             <Box key={i} width={width} height="100%" backgroundColor="card">
               <Image
-                source={{ uri: `${IMAGE_CDN}${img}` }}
+                source={`${IMAGE_CDN}${img}`}
                 style={{ width: "100%", height: "100%" }}
-                resizeMode="contain"
+                contentFit="contain"
+                transition={200}
               />
             </Box>
           ))}
@@ -175,45 +178,38 @@ const ActionButtons = memo(
 
         {/* AI Chat Button - Redesigned */}
         <TouchableOpacity onPress={onAIChat}>
-          <Box
-            backgroundColor="card"
-            borderWidth={1}
-            borderColor="border"
-            paddingVertical="m"
-            paddingHorizontal="l"
-            borderRadius="xl"
-            flexDirection="row"
-            alignItems="center"
-            justifyContent="center"
-            style={{
-              shadowColor: "#000",
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.05,
-              shadowRadius: 4,
-              elevation: 2,
-            }}
-          >
+          <ShadowBox padding="none" offset={3}>
             <Box
-              backgroundColor="primary"
-              width={32}
-              height={32}
-              borderRadius="full"
-              justifyContent="center"
+              backgroundColor="card"
+              paddingVertical="m"
+              paddingHorizontal="l"
+              borderRadius="xl"
+              flexDirection="row"
               alignItems="center"
-              marginRight="m"
+              justifyContent="center"
             >
-              <MaterialIcons name="auto-awesome" size={18} color="white" />
+              <Box
+                backgroundColor="primary"
+                width={32}
+                height={32}
+                borderRadius="full"
+                justifyContent="center"
+                alignItems="center"
+                marginRight="m"
+              >
+                <MaterialIcons name="auto-awesome" size={18} color="white" />
+              </Box>
+              <Box flex={1}>
+                <Text variant="body" fontWeight="700" color="foreground">
+                  Ask AI about this product
+                </Text>
+                <Text variant="caption" color="mutedForeground" marginTop="xs">
+                  Get styling tips, size advice & more
+                </Text>
+              </Box>
+              <MaterialIcons name="arrow-forward" size={20} color={theme.colors.primary} />
             </Box>
-            <Box flex={1}>
-              <Text variant="body" fontWeight="700" color="foreground">
-                Ask AI about this product
-              </Text>
-              <Text variant="caption" color="mutedForeground" marginTop="xs">
-                Get styling tips, size advice & more
-              </Text>
-            </Box>
-            <MaterialIcons name="arrow-forward" size={20} color={theme.colors.primary} />
-          </Box>
+          </ShadowBox>
         </TouchableOpacity>
       </Box>
     );
@@ -334,7 +330,7 @@ const CommentInputArea = memo(
             backgroundColor="accent"
             borderRadius="s"
             mb="s"
-            borderWidth={2}
+            borderWidth={3}
             borderColor="border"
           >
             <Text variant="caption" color="primary" fontWeight="700">
@@ -346,41 +342,52 @@ const CommentInputArea = memo(
           </Box>
         )}
         <Box flexDirection="row" alignItems="flex-end" gap="s">
-          <Box
-            flex={1}
-            backgroundColor="input"
-            borderRadius="s"
-            borderWidth={2}
-            borderColor={isFocused ? "primary" : "border"}
-            style={{
-              minHeight: 48,
-              justifyContent: "center",
-            }}
-          >
-            <TextInput
-              value={txt}
-              onChangeText={setTxt}
-              multiline
-              onFocus={() => setIsFocused(true)}
-              onBlur={() => setIsFocused(false)}
-              onContentSizeChange={(e) =>
-                setH(Math.max(48, Math.min(120, e.nativeEvent.contentSize.height + 20)))
-              }
-              placeholder="Add a comment..."
-              placeholderTextColor={theme.colors.mutedForeground}
-              style={[
-                {
-                  color: theme.colors.foreground,
-                  fontSize: 16,
-                  paddingHorizontal: 16,
-                  paddingVertical: 12,
-                  height: h,
-                },
-                Platform.select({
-                  web: { outlineStyle: "none" } as never,
-                }),
-              ]}
+          <Box flex={1} position="relative" marginBottom="s" marginRight="s">
+            <Box
+              position="absolute"
+              top={3}
+              left={3}
+              right={-3}
+              bottom={-3}
+              backgroundColor={isFocused ? "primary" : "shadow"}
+              borderRadius="s"
             />
+            <Box
+              backgroundColor="input"
+              borderRadius="s"
+              borderWidth={3}
+              borderColor={isFocused ? "primary" : "border"}
+              style={{
+                minHeight: 48,
+                justifyContent: "center",
+              }}
+            >
+              <TextInput
+                value={txt}
+                onChangeText={setTxt}
+                multiline
+                onFocus={() => setIsFocused(true)}
+                onBlur={() => setIsFocused(false)}
+                onContentSizeChange={(e) =>
+                  setH(Math.max(48, Math.min(120, e.nativeEvent.contentSize.height + 20)))
+                }
+                placeholder="Add a comment..."
+                placeholderTextColor={theme.colors.mutedForeground}
+                style={[
+                  {
+                    color: theme.colors.foreground,
+                    fontSize: 16,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
+                    height: h,
+                    fontFamily: "Poppins_500Medium",
+                  },
+                  Platform.select({
+                    web: { outlineStyle: "none" } as never,
+                  }),
+                ]}
+              />
+            </Box>
           </Box>
           <TouchableOpacity
             onPress={() => {
@@ -389,22 +396,20 @@ const CommentInputArea = memo(
             }}
             disabled={!txt.trim()}
           >
-            <Box
+            <ShadowBox
+              padding="none"
+              offset={txt.trim() ? 3 : 0}
               backgroundColor={txt.trim() ? "primary" : "muted"}
-              width={48}
-              height={48}
-              borderRadius="s"
-              borderWidth={2}
               borderColor="border"
-              justifyContent="center"
-              alignItems="center"
             >
-              <MaterialIcons
-                name="arrow-upward"
-                size={24}
-                color={txt.trim() ? "white" : theme.colors.foreground}
-              />
-            </Box>
+              <Box width={48} height={48} justifyContent="center" alignItems="center">
+                <MaterialIcons
+                  name="arrow-upward"
+                  size={24}
+                  color={txt.trim() ? "white" : theme.colors.foreground}
+                />
+              </Box>
+            </ShadowBox>
           </TouchableOpacity>
         </Box>
       </Box>
@@ -504,7 +509,7 @@ export default function ProductDetails() {
   const handleShare = useCallback(async () => {
     if (!data?.product) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     const shareUrl = `https://web.trytokio.in/product/${data.product.ID}`;
     const shareContent = {
@@ -535,7 +540,7 @@ export default function ProductDetails() {
   const handleAIChat = useCallback(() => {
     if (!data?.product) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push({
       pathname: "/spotlight",
       params: {
@@ -578,45 +583,52 @@ export default function ProductDetails() {
 
   return (
     <Box flex={1} backgroundColor="background">
-      <FlashList
-        data={comments}
-        keyExtractor={(item) => item.ID.toString()}
-        onEndReached={() => !isValidating && commentPages?.[size - 1]?.next && setSize(size + 1)}
-        renderItem={({ item }) => (
-          <Box width="100%" alignItems="center">
-            <Box width="100%" style={{ maxWidth: 800 }}>
-              {renderComment(item)}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "padding"}
+        style={{ flex: 1 }}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+      >
+        <FlashList
+          data={comments}
+          keyExtractor={(item) => item.ID.toString()}
+          keyboardDismissMode="on-drag"
+          onEndReached={() => !isValidating && commentPages?.[size - 1]?.next && setSize(size + 1)}
+          renderItem={({ item }) => (
+            <Box width="100%" alignItems="center">
+              <Box width="100%" style={{ maxWidth: 800 }}>
+                {renderComment(item)}
+              </Box>
             </Box>
-          </Box>
-        )}
-        ListHeaderComponent={
-          <Box alignItems="center" width="100%">
-            <ProductCarousel
-              images={data?.product?.Images}
-              width={isDesktop ? 500 : windowWidth}
-              height={isDesktop ? 650 : (isDesktop ? 500 : windowWidth) * 1.35}
-              isDesktop={isDesktop}
-            />
-            <Box width="100%" style={{ maxWidth: 800 }}>
-              <ActionButtons
-                actions={actions}
-                onAction={handleAction}
-                onShare={handleShare}
-                onAIChat={handleAIChat}
+          )}
+          ListHeaderComponent={
+            <Box alignItems="center" width="100%">
+              <ProductCarousel
+                images={data?.product?.Images}
+                width={isDesktop ? 500 : windowWidth}
+                height={isDesktop ? 650 : (isDesktop ? 500 : windowWidth) * 1.35}
+                isDesktop={isDesktop}
               />
-              <ProductInfo p={data?.product} />
-              <Text variant="subheader" px="l" mb="m">
-                Comments ({commentPages?.[0]?.total || 0})
-              </Text>
-              <CommentInputArea
-                onSend={handleCommentSubmit}
-                replyTo={replyTo}
-                onCancelReply={() => setReplyTo(null)}
-              />
+              <Box width="100%" style={{ maxWidth: 800 }}>
+                <ActionButtons
+                  actions={actions}
+                  onAction={handleAction}
+                  onShare={handleShare}
+                  onAIChat={handleAIChat}
+                />
+                <ProductInfo p={data?.product} />
+                <Text variant="subheader" px="l" mb="m">
+                  Comments ({commentPages?.[0]?.total || 0})
+                </Text>
+                <CommentInputArea
+                  onSend={handleCommentSubmit}
+                  replyTo={replyTo}
+                  onCancelReply={() => setReplyTo(null)}
+                />
+              </Box>
             </Box>
-          </Box>
-        }
-      />
+          }
+        />
+      </KeyboardAvoidingView>
     </Box>
   );
 }

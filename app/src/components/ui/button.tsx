@@ -108,49 +108,65 @@ export const Button = ({
     <Pressable
       onPress={onPress}
       disabled={disabled || isLoading}
-      style={({ pressed }) => [
+      android_ripple={
+        variant === "unstyled"
+          ? null
+          : {
+              color: theme.colors.muted,
+              borderless: false,
+            }
+      }
+      style={() => [
         {
-          opacity: pressed || disabled ? 0.6 : 1,
           alignSelf: block ? "stretch" : "flex-start",
-          transform:
-            pressed && !disabled && variant !== "unstyled"
-              ? [{ translateY: 2 }, { translateX: 2 }]
-              : [],
+          marginBottom: variant === "unstyled" ? 0 : 4,
+          marginRight: variant === "unstyled" ? 0 : 4,
         },
         style,
       ]}
     >
-      <Box
-        {...props}
-        backgroundColor={bg}
-        borderWidth={borderWidth}
-        borderColor={borderColor}
-        borderRadius="s"
-        paddingVertical="m"
-        paddingHorizontal="xl"
-        justifyContent="center"
-        alignItems="center"
-        flexDirection="row"
-        style={
-          variant === "unstyled"
-            ? {}
-            : {
-                shadowColor: theme.colors.shadow,
-                shadowOffset: { width: 4, height: 4 },
-                shadowOpacity: 1,
-                shadowRadius: 0,
-                elevation: 4,
-              }
-        }
-      >
-        {isLoading ? (
-          <ActivityIndicator color={theme.colors[textColor]} />
-        ) : (
-          <Text variant="buttonLabel" color={textColor}>
-            {label}
-          </Text>
-        )}
-      </Box>
+      {({ pressed }) => (
+        <Box position="relative">
+          {variant !== "unstyled" && (
+            <Box
+              position="absolute"
+              top={4}
+              left={4}
+              right={-4}
+              bottom={-4}
+              backgroundColor="shadow"
+              borderRadius="s"
+            />
+          )}
+          <Box
+            {...props}
+            backgroundColor={bg}
+            borderWidth={borderWidth}
+            borderColor={borderColor}
+            borderRadius="s"
+            paddingVertical="m"
+            paddingHorizontal="xl"
+            justifyContent="center"
+            alignItems="center"
+            flexDirection="row"
+            style={{
+              transform:
+                pressed && !disabled && variant !== "unstyled"
+                  ? [{ translateY: 2 }, { translateX: 2 }]
+                  : [],
+              opacity: disabled ? 0.6 : 1,
+            }}
+          >
+            {isLoading ? (
+              <ActivityIndicator color={theme.colors[textColor]} />
+            ) : (
+              <Text variant="buttonLabel" color={textColor}>
+                {label}
+              </Text>
+            )}
+          </Box>
+        </Box>
+      )}
     </Pressable>
   );
 };

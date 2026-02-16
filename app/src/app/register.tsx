@@ -22,6 +22,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useRegions } from "@/hooks/use-regions";
+import { ShadowBox } from "@/components/ui/shadow-box";
 
 const accountSchema = z.object({
   name: z
@@ -306,6 +307,8 @@ export default function Register() {
         autoCapitalize="words"
         marginBottom="m"
         returnKeyType="next"
+        textContentType="name"
+        importantForAutofill="yes"
       />
 
       <Input
@@ -317,6 +320,8 @@ export default function Register() {
         autoCapitalize="none"
         marginBottom="m"
         returnKeyType="next"
+        textContentType="emailAddress"
+        importantForAutofill="yes"
       />
 
       <Box position="relative">
@@ -329,6 +334,8 @@ export default function Register() {
           marginBottom="l"
           returnKeyType="done"
           onSubmitEditing={handleNext}
+          textContentType="newPassword"
+          importantForAutofill="yes"
         />
         <Pressable
           onPress={() => setSecureTextEntry(!secureTextEntry)}
@@ -376,29 +383,24 @@ export default function Register() {
         <Box flexDirection="row" gap="s" marginBottom="l">
           {(["male", "female", "other"] as const).map((g) => (
             <Pressable key={g} onPress={() => updateData("gender", g)} style={{ flex: 1 }}>
-              <Box
-                borderWidth={3}
-                borderColor={data.gender === g ? "primary" : "border"}
-                borderRadius="s"
+              <ShadowBox
+                padding="none"
+                offset={3}
                 backgroundColor={data.gender === g ? "primary" : "card"}
-                paddingVertical="m"
-                alignItems="center"
-                style={{
-                  shadowColor: data.gender === g ? theme.colors.primary : theme.colors.shadow,
-                  shadowOffset: { width: 3, height: 3 },
-                  shadowOpacity: 1,
-                  shadowRadius: 0,
-                }}
+                borderColor={data.gender === g ? "primary" : "border"}
+                shadowColor={data.gender === g ? "primary" : "shadow"}
               >
-                <Text
-                  variant="body"
-                  fontWeight="700"
-                  color={data.gender === g ? "background" : "foreground"}
-                  style={{ textTransform: "capitalize" }}
-                >
-                  {g}
-                </Text>
-              </Box>
+                <Box paddingVertical="m" alignItems="center">
+                  <Text
+                    variant="body"
+                    fontWeight="700"
+                    color={data.gender === g ? "background" : "foreground"}
+                    style={{ textTransform: "capitalize" }}
+                  >
+                    {g}
+                  </Text>
+                </Box>
+              </ShadowBox>
             </Pressable>
           ))}
         </Box>
@@ -609,7 +611,7 @@ export default function Register() {
   return (
     <Box flex={1} backgroundColor="background">
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior={Platform.OS === "ios" ? "padding" : "padding"}
         style={{ flex: 1 }}
       >
         <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>

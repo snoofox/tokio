@@ -9,6 +9,7 @@ import { Theme } from "@/theme";
 import useSWR from "swr";
 import HistorySkeleton from "@/components/skeletons/history-skeleton";
 import { ErrorHandler } from "@/components/errors";
+import { ShadowBox } from "@/components/ui/shadow-box";
 
 interface Conversation {
   id: number;
@@ -45,58 +46,47 @@ export default function HistoryScreen() {
       activeOpacity={0.7}
       onPress={() => router.push(`/spotlight?threadId=${item.id}`)}
     >
-      <Box
-        backgroundColor="card"
-        marginHorizontal="m"
-        marginVertical="xs"
-        padding="m"
-        borderRadius="m"
-        flexDirection="row"
-        alignItems="center"
-        borderWidth={1}
-        borderColor="border"
-        style={{
-          shadowColor: theme.colors.shadow,
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.05,
-          shadowRadius: 4,
-          elevation: 2,
-        }}
-      >
-        <Box
-          width={40}
-          height={40}
-          borderRadius="full"
-          backgroundColor="accent"
-          alignItems="center"
-          justifyContent="center"
-          marginRight="m"
-        >
-          <MaterialIcons name="chat-bubble-outline" size={20} color={theme.colors.primary} />
-        </Box>
+      <Box marginHorizontal="m" marginVertical="s">
+        <ShadowBox padding="none" offset={3}>
+          <Box backgroundColor="card" padding="m" flexDirection="row" alignItems="center">
+            <Box
+              width={40}
+              height={40}
+              borderRadius="full"
+              backgroundColor="accent"
+              alignItems="center"
+              justifyContent="center"
+              marginRight="m"
+              borderWidth={2}
+              borderColor="border"
+            >
+              <MaterialIcons name="chat-bubble-outline" size={20} color={theme.colors.primary} />
+            </Box>
 
-        <Box flex={1}>
-          <Text variant="body" fontWeight="700" numberOfLines={1}>
-            {item.title || `Conversation #${item.id}`}
-          </Text>
-          <Text variant="caption" color="mutedForeground" marginTop="xs">
-            {new Date(item.createdAt).toLocaleDateString(undefined, {
-              month: "short",
-              day: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </Text>
-        </Box>
+            <Box flex={1}>
+              <Text variant="body" fontWeight="700" numberOfLines={1}>
+                {item.title || `Conversation #${item.id}`}
+              </Text>
+              <Text variant="caption" color="mutedForeground" marginTop="xs">
+                {new Date(item.createdAt).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </Text>
+            </Box>
 
-        <TouchableOpacity
-          onPress={() => handleDelete(item.id)}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Box padding="s">
-            <MaterialIcons name="delete-outline" size={22} color={theme.colors.destructive} />
+            <TouchableOpacity
+              onPress={() => handleDelete(item.id)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Box padding="s">
+                <MaterialIcons name="delete-outline" size={22} color={theme.colors.destructive} />
+              </Box>
+            </TouchableOpacity>
           </Box>
-        </TouchableOpacity>
+        </ShadowBox>
       </Box>
     </TouchableOpacity>
   );

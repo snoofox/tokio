@@ -34,6 +34,7 @@ import { MessageBubble } from "@/components/spotlight/message-bubble";
 import { TypingDots } from "@/components/spotlight/typing-dots";
 import ChatSkeleton from "@/components/skeletons/chat-skeleton";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
+import { ShadowBox } from "@/components/ui/shadow-box";
 
 interface ApiMessage {
   id: string;
@@ -358,7 +359,7 @@ export default function Spotlight() {
     <Box flex={1} backgroundColor="background">
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "padding"}
         keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
       >
         <FlashList
@@ -366,6 +367,7 @@ export default function Spotlight() {
           data={messages}
           renderItem={({ item }) => <MessageBubble item={item} theme={theme} />}
           keyExtractor={(item) => item.id}
+          overScrollMode="never"
           contentContainerStyle={{
             paddingBottom: 20,
             paddingTop: 60,
@@ -521,72 +523,85 @@ export default function Spotlight() {
 
           <Box flexDirection="row" alignItems="center" gap="s">
             <TouchableOpacity onPress={handleImageUpload} disabled={isTyping}>
-              <Box
-                width={48}
-                height={48}
-                borderRadius="m"
-                borderWidth={1.5}
-                borderColor="border"
-                justifyContent="center"
-                alignItems="center"
-                backgroundColor="input"
-              >
-                <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
-              </Box>
-            </TouchableOpacity>
-
-            <Box
-              flex={1}
-              flexDirection="row"
-              alignItems="center"
-              backgroundColor="input"
-              borderRadius="l"
-              borderWidth={1.5}
-              borderColor="border"
-              paddingHorizontal="m"
-              minHeight={50}
-            >
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    color: theme.colors.foreground,
-                    height: Math.max(24, Math.min(inputHeight, 100)),
-                  },
-                ]}
-                value={input}
-                onChangeText={setInput}
-                onContentSizeChange={(ev) => setInputHeight(ev.nativeEvent.contentSize.height)}
-                placeholder={sharedProduct ? "Ask about styling..." : "Message Tokio..."}
-                placeholderTextColor={theme.colors.mutedForeground}
-                multiline
-                maxLength={1000}
-                editable={!isTyping}
-              />
-
-              <TouchableOpacity
-                onPress={isTyping ? handleStop : handleSend}
-                disabled={!isTyping && !input.trim() && !pendingImage}
-              >
+              <ShadowBox padding="none" offset={3}>
                 <Box
-                  backgroundColor={input.trim() || pendingImage || isTyping ? "primary" : "muted"}
+                  width={48}
+                  height={48}
                   borderRadius="m"
-                  width={36}
-                  height={36}
                   justifyContent="center"
                   alignItems="center"
+                  backgroundColor="input"
                 >
-                  <MaterialIcons
-                    name={isTyping ? "stop" : "arrow-upward"}
-                    size={20}
-                    color={
-                      input.trim() || pendingImage || isTyping
-                        ? theme.colors.primaryForeground
-                        : theme.colors.mutedForeground
-                    }
-                  />
+                  <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
                 </Box>
-              </TouchableOpacity>
+              </ShadowBox>
+            </TouchableOpacity>
+
+            <Box flex={1} position="relative" marginRight="s" marginBottom="s">
+              <Box
+                position="absolute"
+                top={3}
+                left={3}
+                right={-3}
+                bottom={-3}
+                backgroundColor="shadow"
+                borderRadius="l"
+              />
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                backgroundColor="input"
+                borderRadius="l"
+                borderWidth={3}
+                borderColor="border"
+                paddingHorizontal="m"
+                minHeight={50}
+              >
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      color: theme.colors.foreground,
+                      height: Math.max(24, Math.min(inputHeight, 100)),
+                      fontFamily: "Poppins_500Medium",
+                    },
+                  ]}
+                  value={input}
+                  onChangeText={setInput}
+                  onContentSizeChange={(ev) => setInputHeight(ev.nativeEvent.contentSize.height)}
+                  placeholder={sharedProduct ? "Ask about styling..." : "Message Tokio..."}
+                  placeholderTextColor={theme.colors.mutedForeground}
+                  cursorColor={theme.colors.primary}
+                  selectionColor={theme.colors.primary}
+                  multiline
+                  maxLength={1000}
+                  editable={!isTyping}
+                />
+
+                <TouchableOpacity
+                  onPress={isTyping ? handleStop : handleSend}
+                  disabled={!isTyping && !input.trim() && !pendingImage}
+                >
+                  <Box
+                    backgroundColor={input.trim() || pendingImage || isTyping ? "primary" : "muted"}
+                    borderRadius="m"
+                    width={36}
+                    height={36}
+                    justifyContent="center"
+                    alignItems="center"
+                  >
+                    <MaterialIcons
+                      name={isTyping ? "stop" : "arrow-upward"}
+                      size={20}
+                      color={
+                        input.trim() || pendingImage || isTyping
+                          ? theme.colors.primaryForeground
+                          : theme.colors.mutedForeground
+                      }
+                    />
+                  </Box>
+                </TouchableOpacity>
+              </Box>
             </Box>
           </Box>
         </Box>

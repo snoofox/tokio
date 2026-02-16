@@ -1,17 +1,17 @@
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { usePathname, useRouter } from "expo-router";
+import { Box, Text } from "./ui/primitives";
 
 const Logo = () => {
-  const theme = useTheme<Theme>();
   return (
-    <View style={s.logo}>
-      <Text style={[s.logoText, { color: theme.colors.foreground }]}>
-        Tokio<Text style={[s.dot, { color: theme.colors.primary }]}>.</Text>
+    <Box paddingHorizontal="m" paddingVertical="xl">
+      <Text variant="header">
+        Tokio<Text color="primary">.</Text>
       </Text>
-    </View>
+    </Box>
   );
 };
 
@@ -37,90 +37,64 @@ export const Sidebar = () => {
 
   const renderItem = (r: Route) => {
     const active = path === r.path;
-    const color = active ? theme.colors.primary : theme.colors.mutedForeground;
+    const color = active ? "primary" : "mutedForeground";
 
     return (
       <Pressable
         key={r.path}
         onPress={() => router.push(r.path)}
+        android_ripple={{ color: theme.colors.muted }}
         style={({ pressed }) => [
           s.item,
           active && {
             backgroundColor: theme.colors.accent,
+            borderWidth: 3,
+            borderColor: theme.colors.border,
           },
           pressed && s.pressed,
         ]}
       >
-        <View style={s.iconWrap}>
-          <MaterialIcons name={r.icon} size={24} color={color} />
-        </View>
-        <Text style={[s.label, { color }]}>{r.name}</Text>
+        <Box width={24} alignItems="center">
+          <MaterialIcons name={r.icon} size={24} color={theme.colors[color]} />
+        </Box>
+        <Text variant="body" marginLeft="m" color={color} fontWeight="700">
+          {r.name}
+        </Text>
       </Pressable>
     );
   };
 
   return (
-    <View
-      style={[
-        s.wrap,
-        {
-          backgroundColor: theme.colors.card,
-        },
-      ]}
+    <Box
+      width={260}
+      height="100%"
+      paddingBottom="l"
+      paddingHorizontal="s"
+      backgroundColor="card"
+      borderRightWidth={3}
+      borderRightColor="border"
     >
       <Logo />
-      <View style={s.flex}>{routes.map(renderItem)}</View>
-      <View style={[s.btm, { borderTopColor: theme.colors.border }]}>
+      <Box flex={1}>{routes.map(renderItem)}</Box>
+      <Box borderTopWidth={3} borderTopColor="border" paddingTop="m" marginTop="s">
         {btmRoutes.map(renderItem)}
-      </View>
-    </View>
+      </Box>
+    </Box>
   );
 };
 
 const s = StyleSheet.create({
-  wrap: {
-    width: 260,
-    height: "100%",
-    paddingTop: 8,
-    paddingBottom: 20,
-    paddingHorizontal: 12,
-  },
-  logo: {
-    paddingHorizontal: 12,
-    paddingVertical: 24,
-  },
-  logoText: {
-    fontSize: 28,
-    fontWeight: "700",
-    letterSpacing: -0.5,
-  },
-  dot: {},
-  flex: {
-    flex: 1,
-  },
   item: {
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 12,
     paddingHorizontal: 14,
-    borderRadius: 10,
-    marginBottom: 2,
+    borderRadius: 8,
+    marginBottom: 4,
+    borderWidth: 3,
+    borderColor: "transparent",
   },
   pressed: {
     opacity: 0.6,
-  },
-  iconWrap: {
-    width: 24,
-    alignItems: "center",
-  },
-  label: {
-    marginLeft: 12,
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  btm: {
-    borderTopWidth: 1,
-    paddingTop: 12,
-    marginTop: 8,
   },
 });

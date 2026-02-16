@@ -44,26 +44,31 @@ export const Select = ({
       )}
       <DropdownMenu
         trigger={
-          <Box
-            flexDirection="row"
-            alignItems="center"
-            justifyContent="space-between"
-            borderWidth={3}
-            borderColor="border"
-            borderRadius="s"
-            backgroundColor="card"
-            padding="m"
-            style={{
-              shadowColor: theme.colors.shadow,
-              shadowOffset: { width: 3, height: 3 },
-              shadowOpacity: 1,
-              shadowRadius: 0,
-            }}
-          >
-            <Text variant="body" color={selectedOption ? "foreground" : "mutedForeground"}>
-              {selectedOption ? selectedOption.label : placeholder}
-            </Text>
-            <Ionicons name="chevron-down" size={20} color={theme.colors.mutedForeground} />
+          <Box position="relative" marginBottom="s" marginRight="s">
+            <Box
+              position="absolute"
+              top={3}
+              left={3}
+              right={-3}
+              bottom={-3}
+              backgroundColor="shadow"
+              borderRadius="s"
+            />
+            <Box
+              flexDirection="row"
+              alignItems="center"
+              justifyContent="space-between"
+              borderWidth={3}
+              borderColor="border"
+              borderRadius="s"
+              backgroundColor="card"
+              padding="m"
+            >
+              <Text variant="body" color={selectedOption ? "foreground" : "mutedForeground"}>
+                {selectedOption ? selectedOption.label : placeholder}
+              </Text>
+              <Ionicons name="chevron-down" size={20} color={theme.colors.mutedForeground} />
+            </Box>
           </Box>
         }
         items={dropdownItems}

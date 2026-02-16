@@ -43,39 +43,50 @@ export const Input = ({ label, error, onFocus, onBlur, ...rest }: InputProps) =>
       )}
 
       {/* Input Container */}
-      <Box
-        borderWidth={3}
-        borderColor={getBorderColor()}
-        borderRadius="s"
-        backgroundColor="input"
-        paddingHorizontal="m"
-        height={52}
-        justifyContent="center"
-        style={{
-          shadowColor: error
-            ? theme.colors.destructive
-            : isFocused
-              ? theme.colors.ring
-              : theme.colors.shadow,
-          shadowOffset: { width: 3, height: 3 },
-          shadowOpacity: 1,
-          shadowRadius: 0,
-          elevation: isFocused ? 3 : 1,
-        }}
-      >
-        <TextInput
-          {...rest}
-          placeholderTextColor={theme.colors.mutedForeground}
-          style={[styles.input, { color: theme.colors.foreground, fontWeight: "500" }]}
-          onFocus={(e) => {
-            setIsFocused(true);
-            onFocus?.(e);
-          }}
-          onBlur={(e) => {
-            setIsFocused(false);
-            onBlur?.(e);
-          }}
+      <Box position="relative" marginBottom="s" marginRight="s">
+        {/* Shadow */}
+        <Box
+          position="absolute"
+          top={3}
+          left={3}
+          right={-3}
+          bottom={-3}
+          backgroundColor={error ? "destructive" : isFocused ? "ring" : "shadow"}
+          borderRadius="s"
         />
+        <Box
+          borderWidth={3}
+          borderColor={getBorderColor()}
+          borderRadius="s"
+          backgroundColor="input"
+          paddingHorizontal="m"
+          height={52}
+          justifyContent="center"
+        >
+          <TextInput
+            {...rest}
+            placeholderTextColor={theme.colors.mutedForeground}
+            cursorColor={theme.colors.primary}
+            selectionColor={theme.colors.primary}
+            selectionHandleColor={theme.colors.primary}
+            style={[
+              styles.input,
+              {
+                color: theme.colors.foreground,
+                fontWeight: "500",
+                fontFamily: "Poppins_500Medium",
+              },
+            ]}
+            onFocus={(e) => {
+              setIsFocused(true);
+              onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              setIsFocused(false);
+              onBlur?.(e);
+            }}
+          />
+        </Box>
       </Box>
 
       {error && (

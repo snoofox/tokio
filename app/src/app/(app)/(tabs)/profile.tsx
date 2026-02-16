@@ -15,6 +15,7 @@ import { useAuth } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
 import { IMAGE_CDN } from "@/utils/cfg";
 import ProfileSkeleton from "@/components/skeletons/profile-skeleton";
+import { ShadowBox } from "@/components/ui/shadow-box";
 
 import { router } from "expo-router";
 
@@ -157,39 +158,31 @@ export default function ProfileScreen() {
           showsVerticalScrollIndicator={false}
         >
           <Box alignItems="center" paddingTop="xl" paddingBottom="l" paddingHorizontal="m">
-            <Box
-              width={100}
-              height={100}
-              borderRadius="l"
-              backgroundColor="muted"
-              borderWidth={3}
-              borderColor="border"
-              alignItems="center"
-              justifyContent="center"
-              marginBottom="m"
-              overflow="hidden"
-              style={{
-                shadowColor: "#000",
-                shadowOffset: { width: 3, height: 3 },
-                shadowOpacity: 1,
-                shadowRadius: 0,
-                elevation: 3,
-              }}
-            >
-              {profilePic ? (
-                <Image
-                  source={{ uri: `${IMAGE_CDN}${profilePic}` }}
-                  style={{ width: "100%", height: "100%" }}
-                  resizeMode="cover"
-                />
-              ) : (
-                <Text variant="header" fontSize={32} color="foreground" fontWeight="900">
-                  {getInitials(user.Name || "User")}
-                </Text>
-              )}
-            </Box>
+            <ShadowBox borderRadius="l" padding="none" offset={4}>
+              <Box
+                width={100}
+                height={100}
+                borderRadius="l"
+                backgroundColor="muted"
+                alignItems="center"
+                justifyContent="center"
+                overflow="hidden"
+              >
+                {profilePic ? (
+                  <Image
+                    source={{ uri: `${IMAGE_CDN}${profilePic}` }}
+                    style={{ width: "100%", height: "100%" }}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Text variant="header" fontSize={32} color="foreground" fontWeight="900">
+                    {getInitials(user.Name || "User")}
+                  </Text>
+                )}
+              </Box>
+            </ShadowBox>
 
-            <Text variant="header" fontSize={28} fontWeight="900">
+            <Text variant="header" fontSize={28} fontWeight="900" marginTop="m">
               {user.Name || "Anonymous"}
             </Text>
             <Text
@@ -204,50 +197,35 @@ export default function ProfileScreen() {
 
             <Box flexDirection="row" alignItems="center">
               <TouchableOpacity activeOpacity={0.8} onPress={() => router.push("/personal-info")}>
-                <Box
-                  backgroundColor="primary"
-                  paddingVertical="s"
-                  paddingHorizontal="xl"
-                  borderRadius="s"
-                  borderWidth={3}
-                  borderColor="border"
-                  style={{
-                    shadowColor: "#000",
-                    shadowOffset: { width: 3, height: 3 },
-                    shadowOpacity: 1,
-                    shadowRadius: 0,
-                    elevation: 3,
-                  }}
-                >
-                  <Text variant="buttonLabel" color="primaryForeground" fontWeight="800">
-                    Edit Profile
-                  </Text>
-                </Box>
+                <ShadowBox padding="none" offset={3}>
+                  <Box
+                    backgroundColor="primary"
+                    paddingVertical="s"
+                    paddingHorizontal="xl"
+                    borderRadius="s"
+                  >
+                    <Text variant="buttonLabel" color="primaryForeground" fontWeight="800">
+                      Edit Profile
+                    </Text>
+                  </Box>
+                </ShadowBox>
               </TouchableOpacity>
 
               <Box width={theme.spacing.m} />
 
               <TouchableOpacity activeOpacity={0.8}>
-                <Box
-                  borderColor="border"
-                  borderWidth={3}
-                  padding="s"
-                  borderRadius="s"
-                  width={42}
-                  height={42}
-                  alignItems="center"
-                  justifyContent="center"
-                  backgroundColor="card"
-                  style={{
-                    shadowColor: "#000",
-                    shadowOffset: { width: 3, height: 3 },
-                    shadowOpacity: 1,
-                    shadowRadius: 0,
-                    elevation: 3,
-                  }}
-                >
-                  <MaterialIcons name="share" size={20} color={theme.colors.primary} />
-                </Box>
+                <ShadowBox padding="none" offset={3}>
+                  <Box
+                    width={42}
+                    height={42}
+                    alignItems="center"
+                    justifyContent="center"
+                    backgroundColor="card"
+                    borderRadius="s"
+                  >
+                    <MaterialIcons name="share" size={20} color={theme.colors.primary} />
+                  </Box>
+                </ShadowBox>
               </TouchableOpacity>
             </Box>
           </Box>
@@ -325,22 +303,17 @@ export default function ProfileScreen() {
                 activeOpacity={0.7}
                 onPress={() => Linking.openURL(social.url)}
               >
-                <Box
-                  backgroundColor="card"
-                  padding="m"
-                  borderRadius="s"
-                  borderWidth={3}
-                  borderColor="border"
-                  style={{
-                    shadowColor: "#000",
-                    shadowOffset: { width: 3, height: 3 },
-                    shadowOpacity: 1,
-                    shadowRadius: 0,
-                    elevation: 3,
-                  }}
-                >
-                  <FontAwesome name={social.id} size={20} color={theme.colors.foreground} />
-                </Box>
+                <ShadowBox padding="none" offset={3}>
+                  <Box
+                    backgroundColor="card"
+                    padding="m"
+                    borderRadius="s"
+                    alignItems="center"
+                    justifyContent="center"
+                  >
+                    <FontAwesome name={social.id} size={20} color={theme.colors.foreground} />
+                  </Box>
+                </ShadowBox>
               </TouchableOpacity>
             ))}
           </Box>

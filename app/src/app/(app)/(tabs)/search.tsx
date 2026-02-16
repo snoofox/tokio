@@ -24,6 +24,7 @@ import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import BrowsingSvg from "@/assets/svg/undraw_browsing_z5g5.svg";
 import SearchSkeleton from "@/components/skeletons/search-skeleton";
 import { ErrorHandler } from "@/components/errors";
+import { ShadowBox } from "@/components/ui/shadow-box";
 
 const CATEGORIES = [
   "All",
@@ -78,30 +79,20 @@ const FilterChip = ({
 }) => {
   return (
     <Pressable onPress={onPress}>
-      <Box
+      <ShadowBox
+        padding="none"
+        offset={selected ? 3 : 0}
         backgroundColor={selected ? "foreground" : "card"}
-        borderWidth={2}
         borderColor={selected ? "foreground" : "border"}
         borderRadius="s"
-        paddingHorizontal="m"
-        paddingVertical="s"
-        marginRight="s"
-        style={
-          selected
-            ? {
-                shadowColor: "#000",
-                shadowOffset: { width: 2, height: 2 },
-                shadowOpacity: 1,
-                shadowRadius: 0,
-                elevation: 2,
-              }
-            : undefined
-        }
+        borderWidth={3}
       >
-        <Text variant="caption" fontWeight="700" color={selected ? "background" : "foreground"}>
-          {label}
-        </Text>
-      </Box>
+        <Box paddingHorizontal="m" paddingVertical="s">
+          <Text variant="caption" fontWeight="700" color={selected ? "background" : "foreground"}>
+            {label}
+          </Text>
+        </Box>
+      </ShadowBox>
     </Pressable>
   );
 };
@@ -204,13 +195,6 @@ export default function Search() {
           borderWidth={3}
           borderColor="border"
           borderBottomWidth={0}
-          style={{
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: -4 },
-            shadowOpacity: 1,
-            shadowRadius: 0,
-            elevation: 10,
-          }}
         >
           <Box
             flexDirection="row"
@@ -260,7 +244,7 @@ export default function Search() {
                 alignItems="center"
                 padding="m"
                 borderRadius="s"
-                borderWidth={2}
+                borderWidth={3}
                 borderColor="border"
                 backgroundColor="card"
               >
@@ -273,25 +257,18 @@ export default function Search() {
               }}
               style={{ flex: 1 }}
             >
-              <Box
-                alignItems="center"
+              <ShadowBox
+                padding="none"
+                offset={3}
                 backgroundColor="foreground"
-                padding="m"
-                borderRadius="s"
-                borderWidth={2}
                 borderColor="border"
-                style={{
-                  shadowColor: "#000",
-                  shadowOffset: { width: 3, height: 3 },
-                  shadowOpacity: 1,
-                  shadowRadius: 0,
-                  elevation: 3,
-                }}
               >
-                <Text color="background" fontWeight="800">
-                  Apply
-                </Text>
-              </Box>
+                <Box alignItems="center" padding="m">
+                  <Text color="background" fontWeight="800">
+                    Apply
+                  </Text>
+                </Box>
+              </ShadowBox>
             </TouchableOpacity>
           </Box>
         </Box>
@@ -304,66 +281,77 @@ export default function Search() {
       {/* Search Input Area */}
       <Box paddingHorizontal="m" paddingTop={Platform.OS === "android" ? "xl" : "s"}>
         <Box flexDirection="row" gap="s" alignItems="center" marginBottom="m">
-          <Box
-            flex={1}
-            flexDirection="row"
-            alignItems="center"
-            backgroundColor="card"
-            borderWidth={2}
-            borderColor="border"
-            borderRadius="s"
-            height={48}
-            paddingHorizontal="m"
-          >
-            <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
-            <TextInput
-              ref={searchInputRef}
-              style={{
-                flex: 1,
-                marginLeft: 10,
-                fontSize: 16,
-                color: theme.colors.foreground,
-                height: "100%",
-              }}
-              placeholder="What are you looking for?"
-              placeholderTextColor={theme.colors.mutedForeground}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              onSubmitEditing={handleSearch}
-              returnKeyType="search"
+          <Box flex={1} position="relative" marginRight="s" marginBottom="s">
+            <Box
+              position="absolute"
+              top={3}
+              left={3}
+              right={-3}
+              bottom={-3}
+              backgroundColor="shadow"
+              borderRadius="s"
             />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery("")}>
-                <MaterialIcons name="cancel" size={18} color={theme.colors.mutedForeground} />
-              </TouchableOpacity>
-            )}
+            <Box
+              flexDirection="row"
+              alignItems="center"
+              backgroundColor="card"
+              borderWidth={3}
+              borderColor="border"
+              borderRadius="s"
+              height={48}
+              paddingHorizontal="m"
+            >
+              <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
+              <TextInput
+                ref={searchInputRef}
+                style={{
+                  flex: 1,
+                  marginLeft: 10,
+                  fontSize: 16,
+                  color: theme.colors.foreground,
+                  height: "100%",
+                  fontFamily: "Poppins_500Medium",
+                }}
+                placeholder="What are you looking for?"
+                placeholderTextColor={theme.colors.mutedForeground}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                onSubmitEditing={handleSearch}
+                returnKeyType="search"
+              />
+              {searchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setSearchQuery("")}>
+                  <MaterialIcons name="cancel" size={18} color={theme.colors.mutedForeground} />
+                </TouchableOpacity>
+              )}
+            </Box>
           </Box>
 
           {/* Filter Button */}
           <TouchableOpacity onPress={() => setFilterModalVisible(true)}>
-            <Box
-              width={48}
-              height={48}
-              borderRadius="s"
-              backgroundColor="card"
-              borderWidth={2}
-              borderColor="border"
-              alignItems="center"
-              justifyContent="center"
-            >
-              <MaterialIcons name="tune" size={22} color={theme.colors.foreground} />
-              {(selectedPriceRange.min > 0 || selectedSort.value !== "relevance") && (
-                <Box
-                  position="absolute"
-                  top={8}
-                  right={8}
-                  width={8}
-                  height={8}
-                  borderRadius="full"
-                  backgroundColor="primary"
-                />
-              )}
-            </Box>
+            <ShadowBox padding="none" offset={3}>
+              <Box
+                width={48}
+                height={48}
+                borderRadius="s"
+                backgroundColor="card"
+                alignItems="center"
+                justifyContent="center"
+              >
+                <MaterialIcons name="tune" size={22} color={theme.colors.foreground} />
+                {(selectedPriceRange.min > 0 || selectedSort.value !== "relevance") && (
+                  <Box
+                    position="absolute"
+                    top={8}
+                    right={8}
+                    width={8}
+                    height={8}
+                    borderRadius="full"
+                    backgroundColor="primary"
+                  />
+                )}
+              </Box>
+            </ShadowBox>
           </TouchableOpacity>
         </Box>
 
@@ -377,32 +365,23 @@ export default function Search() {
             const isSelected = selectedCategory === category;
             return (
               <Pressable key={category} onPress={() => handleCategoryChange(category)}>
-                <Box
-                  marginRight="s"
-                  paddingHorizontal="l"
-                  paddingVertical="s"
-                  borderRadius="s"
-                  backgroundColor={isSelected ? "foreground" : "transparent"}
-                  borderWidth={2}
-                  borderColor={isSelected ? "foreground" : "border"}
-                  style={
-                    isSelected
-                      ? {
-                          shadowColor: "#000",
-                          shadowOffset: { width: 2, height: 2 },
-                          shadowOpacity: 1,
-                          shadowRadius: 0,
-                          elevation: 2,
-                        }
-                      : undefined
-                  }
-                >
-                  <Text
-                    fontWeight={isSelected ? "800" : "600"}
-                    color={isSelected ? "background" : "mutedForeground"}
+                <Box marginRight="s" marginBottom="s">
+                  <ShadowBox
+                    padding="none"
+                    offset={isSelected ? 3 : 0}
+                    backgroundColor={isSelected ? "foreground" : "card"}
+                    borderColor="border"
+                    borderRadius="s"
                   >
-                    {category}
-                  </Text>
+                    <Box paddingHorizontal="l" paddingVertical="s">
+                      <Text
+                        fontWeight={isSelected ? "800" : "600"}
+                        color={isSelected ? "background" : "mutedForeground"}
+                      >
+                        {category}
+                      </Text>
+                    </Box>
+                  </ShadowBox>
                 </Box>
               </Pressable>
             );
@@ -427,12 +406,23 @@ export default function Search() {
           marginBottom: 20,
         }}
       >
-        <Box position="relative" marginBottom="s">
+        <Box position="relative" marginBottom="m" marginRight="s">
+          <Box
+            position="absolute"
+            top={4}
+            left={4}
+            right={-4}
+            bottom={-4}
+            backgroundColor="shadow"
+            borderRadius="m"
+          />
           <Box
             width="100%"
             style={{ aspectRatio: 0.75 }}
             backgroundColor="muted"
             borderRadius="m"
+            borderWidth={3}
+            borderColor="border"
             alignItems="center"
             justifyContent="center"
             overflow="hidden"
@@ -456,10 +446,8 @@ export default function Search() {
             paddingHorizontal="s"
             paddingVertical="xs"
             borderRadius="m"
-            shadowColor="background"
-            shadowOpacity={0.1}
-            shadowRadius={4}
-            elevation={2}
+            borderWidth={2}
+            borderColor="border"
           >
             <Text variant="caption" fontWeight="bold">
               {item.Price}
@@ -468,7 +456,7 @@ export default function Search() {
         </Box>
 
         <Box paddingHorizontal="xs">
-          <Text variant="body" fontWeight="600" numberOfLines={1}>
+          <Text variant="body" fontWeight="700" numberOfLines={1}>
             {item.Brand || "Brand Name"}
           </Text>
           <Text variant="caption" color="mutedForeground" numberOfLines={1} marginTop="xs">
@@ -521,16 +509,13 @@ export default function Search() {
                 setActiveQuery(tag);
               }}
             >
-              <Box
-                paddingHorizontal="m"
-                paddingVertical="s"
-                backgroundColor="card"
-                borderRadius="m"
-                borderWidth={1}
-                borderColor="border"
-              >
-                <Text color="primary">{tag}</Text>
-              </Box>
+              <ShadowBox padding="none" offset={3} backgroundColor="card">
+                <Box paddingHorizontal="m" paddingVertical="s">
+                  <Text color="primary" fontWeight="700">
+                    {tag}
+                  </Text>
+                </Box>
+              </ShadowBox>
             </TouchableOpacity>
           ))}
         </Box>
@@ -558,6 +543,8 @@ export default function Search() {
               <FlashList
                 data={products}
                 numColumns={cols}
+                keyboardDismissMode="on-drag"
+                overScrollMode="never"
                 contentContainerStyle={{
                   paddingHorizontal: 8,
                   paddingTop: 16,

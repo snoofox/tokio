@@ -29,35 +29,47 @@ export const Dialog = ({
     >
       <Pressable style={styles.overlay} onPress={dismissable ? onClose : undefined}>
         <Pressable onPress={(e) => e.stopPropagation()}>
-          <Box
-            backgroundColor="popover"
-            borderRadius="l"
-            padding="l"
-            margin="m"
-            maxWidth={400}
-            width="90%"
-          >
-            {title && (
-              <Box
-                flexDirection="row"
-                justifyContent="space-between"
-                alignItems="center"
-                marginBottom="m"
-              >
-                <Text variant="subheader">{title}</Text>
-                {dismissable && (
-                  <Pressable onPress={onClose} hitSlop={10}>
-                    <MaterialIcons name="close" size={20} color="#6B7280" />
-                  </Pressable>
-                )}
-              </Box>
-            )}
-            <Box marginBottom={actions ? "l" : "none"}>{children}</Box>
-            {actions && (
-              <Box flexDirection="row" justifyContent="flex-end" gap="m">
-                {actions}
-              </Box>
-            )}
+          <Box position="relative" margin="m">
+            <Box
+              position="absolute"
+              top={6}
+              left={6}
+              right={-6}
+              bottom={-6}
+              backgroundColor="shadow"
+              borderRadius="l"
+            />
+            <Box
+              backgroundColor="popover"
+              borderWidth={3}
+              borderColor="border"
+              borderRadius="l"
+              padding="l"
+              maxWidth={400}
+              width="90%"
+            >
+              {title && (
+                <Box
+                  flexDirection="row"
+                  justifyContent="space-between"
+                  alignItems="center"
+                  marginBottom="m"
+                >
+                  <Text variant="subheader">{title}</Text>
+                  {dismissable && (
+                    <Pressable onPress={onClose} hitSlop={10}>
+                      <MaterialIcons name="close" size={20} color="#6B7280" />
+                    </Pressable>
+                  )}
+                </Box>
+              )}
+              <Box marginBottom={actions ? "l" : "none"}>{children}</Box>
+              {actions && (
+                <Box flexDirection="row" justifyContent="flex-end" gap="m">
+                  {actions}
+                </Box>
+              )}
+            </Box>
           </Box>
         </Pressable>
       </Pressable>

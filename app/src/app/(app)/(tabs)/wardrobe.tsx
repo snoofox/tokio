@@ -1,13 +1,14 @@
 import React, { useState } from "react";
 import {
   useWindowDimensions,
-  Image,
   TouchableOpacity,
   Modal,
   ScrollView,
   Platform,
   Alert,
+  KeyboardAvoidingView,
 } from "react-native";
+import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -19,6 +20,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Theme } from "@/theme";
+import { ShadowBox } from "@/components/ui/shadow-box";
 import { IMAGE_CDN } from "@/utils/cfg";
 import http from "@/utils/http";
 import { WardrobeItem } from "@/types/api";
@@ -144,11 +146,10 @@ export default function Wardrobe() {
       <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">
         <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
           <Image
-            source={{
-              uri: item.Image.startsWith("http") ? item.Image : `${IMAGE_CDN}${item.Image}`,
-            }}
+            source={item.Image.startsWith("http") ? item.Image : `${IMAGE_CDN}${item.Image}`}
             style={{ width: "100%", height: "100%" }}
-            resizeMode="cover"
+            contentFit="cover"
+            transition={200}
           />
           <TouchableOpacity
             style={{ position: "absolute", top: 8, right: 8 }}
@@ -187,25 +188,11 @@ export default function Wardrobe() {
           <Text variant="caption">Manage your personal items</Text>
         </Box>
         <TouchableOpacity onPress={() => setIsModalVisible(true)}>
-          <Box
-            backgroundColor="primary"
-            width={48}
-            height={48}
-            borderRadius="s"
-            justifyContent="center"
-            alignItems="center"
-            borderWidth={3}
-            borderColor="border"
-            style={{
-              shadowColor: "#000",
-              shadowOffset: { width: 3, height: 3 },
-              shadowOpacity: 1,
-              shadowRadius: 0,
-              elevation: 3,
-            }}
-          >
-            <MaterialIcons name="add" size={32} color="white" />
-          </Box>
+          <ShadowBox padding="none" offset={4} backgroundColor="primary" borderColor="border">
+            <Box width={48} height={48} justifyContent="center" alignItems="center">
+              <MaterialIcons name="add" size={32} color="white" />
+            </Box>
+          </ShadowBox>
         </TouchableOpacity>
       </Box>
 
@@ -218,6 +205,7 @@ export default function Wardrobe() {
           data={items}
           renderItem={renderItem}
           numColumns={cols}
+          overScrollMode="never"
           keyExtractor={(item) => item.ID.toString()}
           contentContainerStyle={{
             padding: theme.spacing.s,
@@ -241,114 +229,138 @@ export default function Wardrobe() {
       )}
 
       {/* Add Item Modal */}
-      <Modal visible={isModalVisible} animationType="slide" transparent={false}>
-        <Box flex={1} backgroundColor="background">
-          <Box
-            flexDirection="row"
-            justifyContent="space-between"
-            alignItems="center"
-            padding="m"
-            borderBottomWidth={1}
-            borderBottomColor="border"
-          >
-            <TouchableOpacity onPress={() => setIsModalVisible(false)}>
-              <MaterialIcons name="close" size={28} color={theme.colors.foreground} />
-            </TouchableOpacity>
-            <Text variant="subheader">Add Item</Text>
-            <Box width={28} />
-          </Box>
-
-          <ScrollView
-            contentContainerStyle={{
-              padding: theme.spacing.m,
-              alignItems: "center",
-            }}
-          >
-            <Box width="100%" maxWidth={400}>
-              <TouchableOpacity onPress={pickImage}>
-                <Box
-                  width="100%"
-                  style={{ aspectRatio: 1 }}
-                  backgroundColor="muted"
-                  borderRadius="m"
-                  borderWidth={selectedImage ? 3 : 3}
-                  borderStyle={selectedImage ? "solid" : "dashed"}
-                  borderColor="border"
-                  justifyContent="center"
-                  alignItems="center"
-                  overflow="hidden"
-                  marginBottom="m"
-                >
-                  {selectedImage ? (
-                    <Image
-                      source={{ uri: selectedImage }}
-                      style={{ width: "100%", height: "100%" }}
-                    />
-                  ) : (
-                    <Box alignItems="center">
-                      <MaterialIcons
-                        name="add-a-photo"
-                        size={48}
-                        color={theme.colors.mutedForeground}
-                      />
-                      <Text variant="caption" marginTop="s">
-                        Tap to upload photo
-                      </Text>
-                    </Box>
-                  )}
-                </Box>
+      <Modal
+        visible={isModalVisible}
+        animationType="slide"
+        transparent={false}
+        onRequestClose={() => setIsModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "padding"}
+          style={{ flex: 1 }}
+        >
+          <Box flex={1} backgroundColor="background">
+            <Box
+              flexDirection="row"
+              justifyContent="space-between"
+              alignItems="center"
+              padding="m"
+              borderBottomWidth={3}
+              borderBottomColor="border"
+            >
+              <TouchableOpacity onPress={() => setIsModalVisible(false)}>
+                <MaterialIcons name="close" size={28} color={theme.colors.foreground} />
               </TouchableOpacity>
-
-              <Input
-                label="Title"
-                placeholder="e.g. Vintage Denim Jacket"
-                value={newTitle}
-                onChangeText={setNewTitle}
-                marginBottom="m"
-              />
-
-              <Box width="100%" marginBottom="xl">
-                <Text variant="body" fontWeight="700" marginBottom="s">
-                  Category
-                </Text>
-                <Box flexDirection="row" flexWrap="wrap">
-                  {FASHION_CATEGORIES.map((cat) => (
-                    <TouchableOpacity
-                      key={cat}
-                      onPress={() => setNewCategory(cat)}
-                      style={{
-                        paddingHorizontal: 12,
-                        paddingVertical: 8,
-                        borderRadius: 20,
-                        backgroundColor:
-                          newCategory === cat ? theme.colors.primary : theme.colors.muted,
-                        marginRight: 8,
-                        marginBottom: 8,
-                        borderWidth: 2,
-                        borderColor:
-                          newCategory === cat ? theme.colors.primary : theme.colors.border,
-                      }}
-                    >
-                      <Text
-                        color={newCategory === cat ? "white" : "foreground"}
-                        fontWeight={newCategory === cat ? "bold" : "normal"}
-                      >
-                        {cat}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </Box>
-              </Box>
-
-              <Button
-                label={isUploading ? "Adding..." : "Add to Wardrobe"}
-                onPress={handleAddItem}
-                isLoading={isUploading}
-                block
-              />
+              <Text variant="subheader">Add Item</Text>
+              <Box width={28} />
             </Box>
-          </ScrollView>
-        </Box>
+
+            <ScrollView
+              contentContainerStyle={{
+                padding: theme.spacing.m,
+                alignItems: "center",
+              }}
+              showsVerticalScrollIndicator={false}
+            >
+              <Box width="100%" maxWidth={400}>
+                <TouchableOpacity onPress={pickImage}>
+                  <Box position="relative" marginBottom="m" marginRight="s">
+                    <Box
+                      position="absolute"
+                      top={4}
+                      left={4}
+                      right={-4}
+                      bottom={-4}
+                      backgroundColor="shadow"
+                      borderRadius="m"
+                    />
+                    <Box
+                      width="100%"
+                      style={{ aspectRatio: 1 }}
+                      backgroundColor="muted"
+                      borderRadius="m"
+                      borderWidth={3}
+                      borderStyle={selectedImage ? "solid" : "dashed"}
+                      borderColor="border"
+                      justifyContent="center"
+                      alignItems="center"
+                      overflow="hidden"
+                    >
+                      {selectedImage ? (
+                        <Image
+                          source={selectedImage}
+                          style={{ width: "100%", height: "100%" }}
+                          contentFit="cover"
+                        />
+                      ) : (
+                        <Box alignItems="center">
+                          <MaterialIcons
+                            name="add-a-photo"
+                            size={48}
+                            color={theme.colors.mutedForeground}
+                          />
+                          <Text variant="caption" marginTop="s">
+                            Tap to upload photo
+                          </Text>
+                        </Box>
+                      )}
+                    </Box>
+                  </Box>
+                </TouchableOpacity>
+
+                <Input
+                  label="Title"
+                  placeholder="e.g. Vintage Denim Jacket"
+                  value={newTitle}
+                  onChangeText={setNewTitle}
+                  marginBottom="m"
+                />
+
+                <Box width="100%" marginBottom="xl">
+                  <Text variant="body" fontWeight="700" marginBottom="s">
+                    Category
+                  </Text>
+                  <Box flexDirection="row" flexWrap="wrap">
+                    {FASHION_CATEGORIES.map((cat) => (
+                      <TouchableOpacity
+                        key={cat}
+                        onPress={() => setNewCategory(cat)}
+                        style={{
+                          marginRight: 8,
+                          marginBottom: 8,
+                        }}
+                      >
+                        <ShadowBox
+                          padding="none"
+                          offset={newCategory === cat ? 3 : 0}
+                          backgroundColor={newCategory === cat ? "primary" : "muted"}
+                          borderColor="border"
+                          borderRadius="full"
+                        >
+                          <Box paddingHorizontal="l" paddingVertical="s">
+                            <Text
+                              color={newCategory === cat ? "white" : "foreground"}
+                              fontWeight={newCategory === cat ? "bold" : "normal"}
+                            >
+                              {cat}
+                            </Text>
+                          </Box>
+                        </ShadowBox>
+                      </TouchableOpacity>
+                    ))}
+                  </Box>
+                </Box>
+
+                <Button
+                  label={isUploading ? "Adding..." : "Add to Wardrobe"}
+                  onPress={handleAddItem}
+                  isLoading={isUploading}
+                  block
+                />
+              </Box>
+            </ScrollView>
+          </Box>
+        </KeyboardAvoidingView>
       </Modal>
     </Box>
   );

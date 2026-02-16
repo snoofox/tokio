@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Platform, KeyboardAvoidingView, ScrollView, Pressable } from "react-native";
+import { Platform, ScrollView, Pressable } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router } from "expo-router";
 import { z } from "zod";
 import { useAuth } from "@/ctx/auth";

@@ -4,7 +4,8 @@
     "plugins": [
       "expo-router",
       "expo-localization",
-      "expo-secure-store"
+      "expo-secure-store",
+      "react-native-keyboard-controller"
     ],
     "name": "tokio",
     "slug": "tokio",
@@ -15,7 +16,8 @@
       }
     },
     "android": {
-      "package": "com.shoto_dx.tokio"
+      "package": "com.shoto_dx.tokio",
+      "softwareKeyboardLayoutMode": "adjustResize"
     }
   }
 }

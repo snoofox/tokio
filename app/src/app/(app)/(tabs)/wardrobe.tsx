@@ -6,8 +6,8 @@ import {
   ScrollView,
   Platform,
   Alert,
-  KeyboardAvoidingView,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";

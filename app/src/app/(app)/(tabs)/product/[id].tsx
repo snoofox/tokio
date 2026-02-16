@@ -7,8 +7,8 @@ import {
   Share,
   Platform,
   Linking,
-  KeyboardAvoidingView,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import PagerView from "react-native-pager-view";
 import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";

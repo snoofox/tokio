@@ -22,6 +22,7 @@ import { ThemeProvider, useTheme } from "@/ctx/theme";
 import { useNavigationContainerRef } from "expo-router";
 import { useRegions } from "@/hooks/use-regions";
 import { SWRConfig } from "swr";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import "@/styles/global.css";
 
@@ -43,11 +44,13 @@ export default function Layout() {
 
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <ThemeProvider>
-          <ThemedApp fontsLoaded={fontsLoaded} />
-        </ThemeProvider>
-      </AuthProvider>
+      <KeyboardProvider>
+        <AuthProvider>
+          <ThemeProvider>
+            <ThemedApp fontsLoaded={fontsLoaded} />
+          </ThemeProvider>
+        </AuthProvider>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }

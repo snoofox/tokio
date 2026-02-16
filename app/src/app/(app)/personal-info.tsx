@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { ScrollView, TouchableOpacity, Alert, KeyboardAvoidingView, Platform } from "react-native";
+import { ScrollView, TouchableOpacity, Alert, Platform } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Theme } from "@/theme";

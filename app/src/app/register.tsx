@@ -1,13 +1,6 @@
 import React, { useState } from "react";
-import {
-  Platform,
-  KeyboardAvoidingView,
-  ScrollView,
-  Pressable,
-  Image,
-  ActivityIndicator,
-  Linking,
-} from "react-native";
+import { Platform, ScrollView, Pressable, Image, ActivityIndicator, Linking } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import * as Localization from "expo-localization";

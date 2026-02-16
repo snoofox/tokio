@@ -1,13 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  TextInput,
-  StyleSheet,
-  Alert,
-  Image,
-  TouchableOpacity,
-} from "react-native";
+import { Platform, TextInput, StyleSheet, Alert, Image, TouchableOpacity } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -368,6 +361,7 @@ export default function Spotlight() {
           renderItem={({ item }) => <MessageBubble item={item} theme={theme} />}
           keyExtractor={(item) => item.id}
           overScrollMode="never"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={{
             paddingBottom: 20,
             paddingTop: 60,

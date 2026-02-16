@@ -2,6 +2,7 @@ import React, { useState, useCallback, memo } from "react";
 import {
   TouchableOpacity,
   TextInput,
+  ScrollView,
   useWindowDimensions,
   Share,
   Platform,
@@ -53,22 +54,46 @@ const ProductCarousel = memo(
         overflow="hidden"
         position="relative"
       >
-        <PagerView
-          style={{ flex: 1 }}
-          initialPage={0}
-          onPageSelected={(e) => setActiveIndex(e.nativeEvent.position)}
-        >
-          {images.map((img, i) => (
-            <Box key={i} width={width} height="100%" backgroundColor="card">
-              <Image
-                source={`${IMAGE_CDN}${img}`}
-                style={{ width: "100%", height: "100%" }}
-                contentFit="contain"
-                transition={200}
-              />
-            </Box>
-          ))}
-        </PagerView>
+        {Platform.OS === "web" ? (
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onScroll={(e) => {
+              const offset = e.nativeEvent.contentOffset.x;
+              setActiveIndex(Math.round(offset / width));
+            }}
+            scrollEventThrottle={16}
+          >
+            {images.map((img, i) => (
+              <Box key={i} width={width} height="100%" backgroundColor="card">
+                <Image
+                  source={`${IMAGE_CDN}${img}`}
+                  style={{ width: "100%", height: "100%" }}
+                  contentFit="contain"
+                  transition={200}
+                />
+              </Box>
+            ))}
+          </ScrollView>
+        ) : (
+          <PagerView
+            style={{ flex: 1 }}
+            initialPage={0}
+            onPageSelected={(e) => setActiveIndex(e.nativeEvent.position)}
+          >
+            {images.map((img, i) => (
+              <Box key={i} width={width} height="100%" backgroundColor="card">
+                <Image
+                  source={`${IMAGE_CDN}${img}`}
+                  style={{ width: "100%", height: "100%" }}
+                  contentFit="contain"
+                  transition={200}
+                />
+              </Box>
+            ))}
+          </PagerView>
+        )}
 
         {/* Dot Indicator */}
         {images.length > 1 && (

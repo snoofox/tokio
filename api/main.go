@@ -4,7 +4,7 @@ import (
 	"api/db"
 	"api/middleware"
 	"api/routes"
-	"log/slog"
+	"fmt"
 	"os"
 	"strconv"
 
@@ -15,49 +15,73 @@ import (
 )
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	slog.SetDefault(logger)
+	fmt.Fprintln(os.Stderr, "=== Starting application ===")
 
 	if os.Getenv("APP_ENV") == "dev" {
-		slog.Info("Development mode: loading .env files")
+		fmt.Fprintln(os.Stderr, "Development mode: loading .env files")
 		err := godotenv.Load("../.env")
 		if err != nil {
-			slog.Info("Root .env not found, trying local .env")
+			fmt.Fprintln(os.Stderr, "Root .env not found, trying local .env")
 			err = godotenv.Load()
 			if err != nil {
-				slog.Info(".env file not found, using system environment variables")
+				fmt.Fprintln(os.Stderr, ".env file not found, using system environment variables")
 			}
 		}
 	} else {
-		slog.Info("Non-dev mode: skipping .env loading")
+		fmt.Fprintln(os.Stderr, "Non-dev mode: skipping .env loading")
 	}
-
-	r := gin.Default()
-
-	database := db.GetDB()
 
 	qdrantUri := os.Getenv("QDRANT_URL")
 	qdrantKey := os.Getenv("QDRANT_API_KEY")
 	portStr := os.Getenv("QDRANT_PORT")
 	httpsStr := os.Getenv("QDRANT_HTTPS")
+	apiPort := os.Getenv("PORT")
 
-	if qdrantUri == "" || qdrantKey == "" || portStr == "" || httpsStr == "" {
-		slog.Error("Missing Qdrant environment variables (URL, API_KEY, PORT, HTTPS)")
+	var missing []string
+	if qdrantUri == "" {
+		missing = append(missing, "QDRANT_URL")
+	}
+	if qdrantKey == "" {
+		missing = append(missing, "QDRANT_API_KEY")
+	}
+	if portStr == "" {
+		missing = append(missing, "QDRANT_PORT")
+	}
+	if httpsStr == "" {
+		missing = append(missing, "QDRANT_HTTPS")
+	}
+	if apiPort == "" {
+		missing = append(missing, "PORT")
+	}
+
+	if len(missing) > 0 {
+		fmt.Fprintf(os.Stderr, "ERROR: Missing required environment variables: %v\n", missing)
 		os.Exit(1)
 	}
 
+	fmt.Fprintf(os.Stderr, "Environment variables loaded:\n")
+	fmt.Fprintf(os.Stderr, "  QDRANT_URL: %s\n", qdrantUri)
+	fmt.Fprintf(os.Stderr, "  QDRANT_PORT: %s\n", portStr)
+	fmt.Fprintf(os.Stderr, "  QDRANT_HTTPS: %s\n", httpsStr)
+	fmt.Fprintf(os.Stderr, "  PORT: %s\n", apiPort)
+
 	useTLS, err := strconv.ParseBool(httpsStr)
 	if err != nil {
-		slog.Error("Invalid QDRANT_HTTPS value", "error", err)
+		fmt.Fprintf(os.Stderr, "ERROR: Invalid QDRANT_HTTPS value '%s' (must be true/false): %v\n", httpsStr, err)
 		os.Exit(1)
 	}
 
 	port, err := strconv.Atoi(portStr)
 	if err != nil {
-		slog.Error("Invalid QDRANT_PORT", "error", err)
+		fmt.Fprintf(os.Stderr, "ERROR: Invalid QDRANT_PORT value '%s' (must be integer): %v\n", portStr, err)
 		os.Exit(1)
 	}
 
+	fmt.Fprintln(os.Stderr, "Connecting to database...")
+	database := db.GetDB()
+	fmt.Fprintln(os.Stderr, "Database connected")
+
+	fmt.Fprintln(os.Stderr, "Initializing Qdrant client...")
 	client, err := qdrant.NewClient(&qdrant.Config{
 		Host:                   qdrantUri,
 		Port:                   port,
@@ -66,21 +90,28 @@ func main() {
 		SkipCompatibilityCheck: true,
 	})
 	if err != nil {
-		slog.Error("Failed to initialize Qdrant client", "error", err)
+		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize Qdrant client: %v\n", err)
 		os.Exit(1)
 	}
+	fmt.Fprintln(os.Stderr, "Qdrant client initialized")
+
+	r := gin.Default()
+
 	r.Use(cors.New(cors.Config{
 		AllowOrigins:     []string{"*"},
 		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
 		AllowCredentials: true,
 	}))
+
 	r.Use(middleware.RateLimitMiddleware())
 	r.Use(func(c *gin.Context) {
 		c.Set("db", database)
 		c.Next()
 	})
+
 	r.Static("/uploads", "./uploads")
+
 	auth := r.Group("/auth")
 	{
 		auth.POST("/login", routes.Login)
@@ -94,7 +125,9 @@ func main() {
 			routes.DeleteMe(c)
 		})
 	}
+
 	r.GET("/regions", routes.GetRegions)
+
 	protected := r.Group("/")
 	protected.Use(middleware.AuthMiddleware)
 	{
@@ -120,17 +153,11 @@ func main() {
 		protected.GET("/wardrobe", routes.GetWardrobeItems)
 		protected.POST("/wardrobe", routes.AddWardrobeItem)
 		protected.DELETE("/wardrobe/:id", routes.DeleteWardrobeItem)
-
-	// Subscription routes
 		protected.GET("/plans", routes.GetSubscriptionPlans)
 		protected.GET("/subscription", routes.GetUserSubscription)
 		protected.POST("/subscription/verify", routes.VerifyAndRecordSubscription)
 	}
 
-	portRun := os.Getenv("PORT")
-	if portRun == "" {
-		slog.Error("PORT environment variable is not set")
-		os.Exit(1)
-	}
-	r.Run(":" + portRun)
+	fmt.Fprintf(os.Stderr, "Starting server on port %s...\n", apiPort)
+	r.Run(":" + apiPort)
 }

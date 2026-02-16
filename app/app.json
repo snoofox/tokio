@@ -1,12 +1,7 @@
 {
   "expo": {
     "scheme": "acme",
-    "plugins": [
-      "expo-router",
-      "expo-localization",
-      "expo-secure-store",
-      "react-native-keyboard-controller"
-    ],
+    "plugins": ["expo-router", "expo-localization", "expo-secure-store"],
     "name": "tokio",
     "slug": "tokio",
     "extra": {

@@ -2,6 +2,7 @@ import React from "react";
 import { ScrollView } from "react-native";
 
 import { Box } from "@/components/ui/primitives";
+import { Shimmer } from "@/components/ui/shimmer";
 
 export default function ChatSkeleton() {
   return (
@@ -21,13 +22,7 @@ export default function ChatSkeleton() {
                 opacity={0.3}
                 style={{ borderBottomRightRadius: 4 }}
               >
-                <Box
-                  height={16}
-                  width={120}
-                  backgroundColor="white"
-                  opacity={0.6}
-                  borderRadius="s"
-                />
+                <Shimmer height={16} width={120} borderRadius={4} />
               </Box>
             </Box>
 
@@ -41,21 +36,8 @@ export default function ChatSkeleton() {
                 borderColor="border"
                 style={{ borderBottomLeftRadius: 4 }}
               >
-                <Box
-                  height={16}
-                  width={200}
-                  backgroundColor="muted"
-                  opacity={0.6}
-                  borderRadius="s"
-                  marginBottom="s"
-                />
-                <Box
-                  height={16}
-                  width={150}
-                  backgroundColor="muted"
-                  opacity={0.4}
-                  borderRadius="s"
-                />
+                <Shimmer height={16} width={200} borderRadius={4} style={{ marginBottom: 8 }} />
+                <Shimmer height={16} width={150} borderRadius={4} />
               </Box>
             </Box>
           </Box>

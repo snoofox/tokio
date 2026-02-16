@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Box } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
+import { Shimmer } from "@/components/ui/shimmer";
 
 export default function ProfileSkeleton() {
   return (
@@ -12,30 +13,15 @@ export default function ProfileSkeleton() {
         <ScrollView showsVerticalScrollIndicator={false}>
           {/* Header Skeleton */}
           <Box alignItems="center" paddingTop="xl" paddingBottom="l" paddingHorizontal="m">
-            <Box
-              width={100}
-              height={100}
-              borderRadius="l"
-              backgroundColor="muted"
-              opacity={0.6}
-              marginBottom="m"
-            />
+            <Shimmer width={100} height={100} borderRadius={12} style={{ marginBottom: 16 }} />
 
-            <Box height={28} width={180} backgroundColor="muted" opacity={0.6} borderRadius="s" />
-            <Box
-              height={16}
-              width={140}
-              backgroundColor="muted"
-              opacity={0.4}
-              borderRadius="s"
-              marginTop="s"
-              marginBottom="l"
-            />
+            <Shimmer height={28} width={180} />
+            <Shimmer height={16} width={140} style={{ marginTop: 8, marginBottom: 24 }} />
 
             <Box flexDirection="row" alignItems="center">
-              <Box height={42} width={120} backgroundColor="muted" opacity={0.6} borderRadius="s" />
+              <Shimmer height={42} width={120} />
               <Box width={16} />
-              <Box height={42} width={42} backgroundColor="muted" opacity={0.6} borderRadius="s" />
+              <Shimmer height={42} width={42} />
             </Box>
           </Box>
 
@@ -45,21 +31,8 @@ export default function ProfileSkeleton() {
               <Box flexDirection="row" justifyContent="space-between" alignItems="center">
                 {[1, 2, 3].map((i) => (
                   <Box key={i} alignItems="center" flex={1}>
-                    <Box
-                      height={24}
-                      width={40}
-                      backgroundColor="muted"
-                      opacity={0.6}
-                      borderRadius="s"
-                    />
-                    <Box
-                      height={12}
-                      width={50}
-                      backgroundColor="muted"
-                      opacity={0.4}
-                      borderRadius="s"
-                      marginTop="xs"
-                    />
+                    <Shimmer height={24} width={40} style={{ marginBottom: 4 }} />
+                    <Shimmer height={12} width={50} />
                   </Box>
                 ))}
               </Box>
@@ -69,14 +42,7 @@ export default function ProfileSkeleton() {
           {/* Menu Sections Skeleton */}
           {[1, 2].map((section) => (
             <Box key={section} paddingHorizontal="m" marginBottom="l">
-              <Box
-                height={18}
-                width={100}
-                backgroundColor="muted"
-                opacity={0.6}
-                borderRadius="s"
-                marginBottom="s"
-              />
+              <Shimmer height={18} width={100} style={{ marginBottom: 12 }} />
 
               <Card
                 paddingHorizontal="m"
@@ -93,29 +59,10 @@ export default function ProfileSkeleton() {
                     justifyContent="space-between"
                   >
                     <Box flexDirection="row" alignItems="center">
-                      <Box
-                        height={32}
-                        width={32}
-                        backgroundColor="muted"
-                        opacity={0.6}
-                        borderRadius="s"
-                        marginRight="m"
-                      />
-                      <Box
-                        height={16}
-                        width={120}
-                        backgroundColor="muted"
-                        opacity={0.4}
-                        borderRadius="s"
-                      />
+                      <Shimmer height={32} width={32} style={{ marginRight: 16 }} />
+                      <Shimmer height={16} width={120} />
                     </Box>
-                    <Box
-                      height={24}
-                      width={24}
-                      backgroundColor="muted"
-                      opacity={0.4}
-                      borderRadius="full"
-                    />
+                    <Shimmer height={24} width={24} borderRadius={12} />
                   </Box>
                 ))}
               </Card>

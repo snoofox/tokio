@@ -4,6 +4,7 @@ import { useTheme } from "@shopify/restyle";
 
 import { Box } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
+import { Shimmer } from "@/components/ui/shimmer";
 
 export default function HistorySkeleton() {
   const theme = useTheme<Theme>();
@@ -27,28 +28,14 @@ export default function HistorySkeleton() {
             borderWidth={1}
             borderColor="border"
           >
-            <Box
-              width={40}
-              height={40}
-              borderRadius="full"
-              backgroundColor="muted"
-              opacity={0.6}
-              marginRight="m"
-            />
+            <Shimmer width={40} height={40} borderRadius={20} style={{ marginRight: 16 }} />
 
             <Box flex={1}>
-              <Box
-                height={16}
-                width="60%"
-                backgroundColor="muted"
-                opacity={0.6}
-                borderRadius="s"
-                marginBottom="xs"
-              />
-              <Box height={12} width="40%" backgroundColor="muted" opacity={0.4} borderRadius="s" />
+              <Shimmer height={16} width="60%" style={{ marginBottom: 8 }} />
+              <Shimmer height={12} width="40%" />
             </Box>
 
-            <Box width={22} height={22} backgroundColor="muted" opacity={0.4} borderRadius="s" />
+            <Shimmer width={22} height={22} borderRadius={4} />
           </Box>
         ))}
       </ScrollView>

@@ -4,6 +4,7 @@ import { FlashList } from "@shopify/flash-list";
 
 import { Box } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
+import { Shimmer } from "@/components/ui/shimmer";
 
 function getCols(w: number): number {
   if (w >= 1024) return 4;
@@ -14,17 +15,10 @@ function getCols(w: number): number {
 const SkeletonItem = () => (
   <Box padding="s">
     <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">
-      <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted" opacity={0.6} />
+      <Shimmer width="100%" style={{ aspectRatio: 0.75 }} borderRadius={0} />
       <Box padding="m">
-        <Box
-          height={16}
-          width="70%"
-          backgroundColor="muted"
-          borderRadius="s"
-          opacity={0.6}
-          marginBottom="xs"
-        />
-        <Box height={12} width="50%" backgroundColor="muted" borderRadius="s" opacity={0.4} />
+        <Shimmer height={16} width="70%" style={{ marginBottom: 8 }} />
+        <Shimmer height={12} width="50%" />
       </Box>
     </Card>
   </Box>

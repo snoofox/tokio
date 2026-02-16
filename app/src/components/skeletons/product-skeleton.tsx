@@ -2,6 +2,7 @@ import React from "react";
 import { ScrollView, Dimensions } from "react-native";
 
 import { Box } from "@/components/ui/primitives";
+import { Shimmer } from "@/components/ui/shimmer";
 
 const { width: w } = Dimensions.get("window");
 
@@ -10,7 +11,7 @@ export default function ProductSkeleton() {
     <Box flex={1} backgroundColor="background" testID="product-skeleton">
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Image skeleton */}
-        <Box width={w} style={{ aspectRatio: 0.8 }} backgroundColor="muted" opacity={0.6} />
+        <Shimmer width={w} style={{ aspectRatio: 0.8 }} />
 
         {/* Action buttons skeleton */}
         <Box
@@ -21,75 +22,28 @@ export default function ProductSkeleton() {
           gap="l"
         >
           {[1, 2, 3, 4].map((i) => (
-            <Box
-              key={i}
-              width={60}
-              height={60}
-              borderRadius="full"
-              backgroundColor="muted"
-              opacity={0.6}
-            />
+            <Shimmer key={i} width={60} height={60} borderRadius={30} />
           ))}
         </Box>
 
         {/* Product info skeleton */}
         <Box paddingHorizontal="l" paddingVertical="l">
-          <Box
-            height={24}
-            backgroundColor="muted"
-            borderRadius="s"
-            marginBottom="s"
-            opacity={0.6}
-          />
+          <Shimmer height={24} width="90%" style={{ marginBottom: 12 }} />
 
           <Box flexDirection="row" alignItems="center" marginBottom="m">
-            <Box
-              height={28}
-              width={80}
-              backgroundColor="muted"
-              borderRadius="s"
-              marginRight="m"
-              opacity={0.6}
-            />
-            <Box height={20} width={60} backgroundColor="muted" borderRadius="m" opacity={0.4} />
+            <Shimmer height={28} width={80} style={{ marginRight: 16 }} />
+            <Shimmer height={20} width={60} borderRadius={10} />
           </Box>
 
-          <Box
-            height={16}
-            width="50%"
-            backgroundColor="muted"
-            borderRadius="s"
-            marginBottom="m"
-            opacity={0.4}
-          />
+          <Shimmer height={16} width="50%" style={{ marginBottom: 24 }} />
 
           {/* Details skeleton */}
           <Box marginTop="m">
-            <Box
-              height={18}
-              width={60}
-              backgroundColor="muted"
-              borderRadius="s"
-              marginBottom="s"
-              opacity={0.6}
-            />
+            <Shimmer height={18} width={60} style={{ marginBottom: 12 }} />
             {[1, 2, 3].map((i) => (
               <Box key={i} flexDirection="row" marginBottom="xs">
-                <Box
-                  height={16}
-                  width={80}
-                  backgroundColor="muted"
-                  borderRadius="s"
-                  opacity={0.4}
-                />
-                <Box
-                  height={16}
-                  width={120}
-                  backgroundColor="muted"
-                  borderRadius="s"
-                  marginLeft="m"
-                  opacity={0.4}
-                />
+                <Shimmer height={16} width={80} />
+                <Shimmer height={16} width={120} style={{ marginLeft: 16 }} />
               </Box>
             ))}
           </Box>
@@ -100,38 +54,13 @@ export default function ProductSkeleton() {
 
         {/* Similar products skeleton */}
         <Box paddingHorizontal="l" paddingBottom="l">
-          <Box
-            height={18}
-            width={100}
-            backgroundColor="muted"
-            borderRadius="s"
-            marginBottom="m"
-            opacity={0.6}
-          />
+          <Shimmer height={18} width={100} style={{ marginBottom: 16 }} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             {[1, 2, 3, 4, 5].map((i) => (
               <Box key={i} width={140} marginRight="m">
-                <Box
-                  backgroundColor="muted"
-                  borderRadius="m"
-                  style={{ aspectRatio: 0.75 }}
-                  marginBottom="s"
-                  opacity={0.6}
-                />
-                <Box
-                  height={12}
-                  backgroundColor="muted"
-                  borderRadius="s"
-                  marginBottom="xs"
-                  opacity={0.4}
-                />
-                <Box
-                  height={12}
-                  width={60}
-                  backgroundColor="muted"
-                  borderRadius="s"
-                  opacity={0.4}
-                />
+                <Shimmer borderRadius={12} style={{ aspectRatio: 0.75 }} />
+                <Shimmer height={12} width="100%" style={{ marginTop: 8, marginBottom: 4 }} />
+                <Shimmer height={12} width={60} />
               </Box>
             ))}
           </ScrollView>
@@ -142,42 +71,22 @@ export default function ProductSkeleton() {
 
         {/* Comments skeleton */}
         <Box paddingHorizontal="l" paddingBottom="xl">
-          <Box
-            height={18}
-            width={80}
-            backgroundColor="muted"
-            borderRadius="s"
-            marginBottom="m"
-            opacity={0.6}
-          />
+          <Shimmer height={18} width={80} style={{ marginBottom: 16 }} />
 
           {/* Comment input skeleton */}
           <Box flexDirection="row" alignItems="center" marginBottom="l" gap="s">
-            <Box flex={1} height={40} backgroundColor="muted" borderRadius="m" opacity={0.4} />
-            <Box width={40} height={40} borderRadius="full" backgroundColor="muted" opacity={0.6} />
+            <Shimmer height={40} style={{ flex: 1 }} borderRadius={20} />
+            <Shimmer width={40} height={40} borderRadius={20} />
           </Box>
 
           {/* Comment items skeleton */}
           {[1, 2].map((i) => (
             <Box key={i} marginBottom="m">
               <Box flexDirection="row" alignItems="center" marginBottom="xs">
-                <Box
-                  height={16}
-                  width={60}
-                  backgroundColor="muted"
-                  borderRadius="s"
-                  marginRight="s"
-                  opacity={0.6}
-                />
-                <Box
-                  height={12}
-                  width={40}
-                  backgroundColor="muted"
-                  borderRadius="s"
-                  opacity={0.4}
-                />
+                <Shimmer height={16} width={60} style={{ marginRight: 8 }} />
+                <Shimmer height={12} width={40} />
               </Box>
-              <Box height={16} width="80%" backgroundColor="muted" borderRadius="s" opacity={0.4} />
+              <Shimmer height={16} width="80%" />
             </Box>
           ))}
         </Box>

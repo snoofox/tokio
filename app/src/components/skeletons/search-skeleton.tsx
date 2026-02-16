@@ -3,6 +3,7 @@ import { useWindowDimensions } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 
 import { Box } from "@/components/ui/primitives";
+import { Shimmer } from "@/components/ui/shimmer";
 
 function getCols(w: number): number {
   if (w >= 1024) return 4;
@@ -12,24 +13,10 @@ function getCols(w: number): number {
 
 const SkeletonItem = () => (
   <Box flex={1} margin="xs" marginBottom="l">
-    <Box
-      width="100%"
-      style={{ aspectRatio: 0.75 }}
-      backgroundColor="muted"
-      borderRadius="m"
-      opacity={0.6}
-      marginBottom="s"
-    />
-    <Box paddingHorizontal="xs">
-      <Box
-        height={14}
-        width="60%"
-        backgroundColor="muted"
-        borderRadius="s"
-        opacity={0.6}
-        marginBottom="xs"
-      />
-      <Box height={12} width="80%" backgroundColor="muted" borderRadius="s" opacity={0.4} />
+    <Shimmer width="100%" style={{ aspectRatio: 0.75 }} borderRadius={12} />
+    <Box paddingHorizontal="xs" marginTop="s">
+      <Shimmer height={14} width="60%" style={{ marginBottom: 8 }} />
+      <Shimmer height={12} width="80%" />
     </Box>
   </Box>
 );

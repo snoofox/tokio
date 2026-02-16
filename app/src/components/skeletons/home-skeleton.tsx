@@ -6,6 +6,7 @@ import { useTheme } from "@shopify/restyle";
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
 import { Theme } from "@/theme";
+import { Shimmer } from "@/components/ui/shimmer";
 
 function getCols(w: number): number {
   if (w >= 1600) return 6;
@@ -18,10 +19,10 @@ function getCols(w: number): number {
 const SkeletonItem = () => (
   <Box padding="s">
     <Card variant="flat" padding="none" overflow="hidden" borderWidth={0} backgroundColor="card">
-      <Box width="100%" backgroundColor="muted" style={{ aspectRatio: 0.75 }} opacity={0.6} />
+      <Shimmer width="100%" height={200} style={{ aspectRatio: 0.75 }} />
       <Box padding="m">
-        <Box height={16} backgroundColor="muted" borderRadius="s" marginBottom="xs" opacity={0.6} />
-        <Box height={12} backgroundColor="muted" borderRadius="s" width="70%" opacity={0.4} />
+        <Shimmer height={16} width="90%" style={{ marginBottom: 8 }} />
+        <Shimmer height={12} width="60%" />
       </Box>
     </Card>
   </Box>

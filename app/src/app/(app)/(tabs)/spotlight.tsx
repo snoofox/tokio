@@ -172,6 +172,7 @@ export default function Spotlight() {
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
+    setInputHeight(24);
     setPendingImage(null);
     setIsTyping(true);
 
@@ -524,7 +525,7 @@ export default function Spotlight() {
                 </ShadowBox>
               </TouchableOpacity>
 
-              <Box flex={1} position="relative" marginRight="s" marginBottom="s">
+              <Box flex={1} position="relative" marginRight="s">
                 <Box
                   position="absolute"
                   top={3}
@@ -536,26 +537,27 @@ export default function Spotlight() {
                 />
                 <Box
                   flexDirection="row"
-                  alignItems="center"
+                  alignItems="flex-end"
                   backgroundColor="input"
                   borderRadius="l"
                   borderWidth={3}
                   borderColor="border"
                   paddingHorizontal="m"
-                  minHeight={50}
+                  paddingVertical="s"
+                  minHeight={52}
                 >
                   <TextInput
                     style={[
                       styles.input,
                       {
                         color: theme.colors.foreground,
-                        height: Math.max(24, Math.min(inputHeight, 100)),
                         fontFamily: "Poppins_500Medium",
+                        height: Math.max(24, Math.min(inputHeight, 300)),
                       },
                     ]}
                     value={input}
                     onChangeText={setInput}
-                    onContentSizeChange={(ev) => setInputHeight(ev.nativeEvent.contentSize.height)}
+                    onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
                     placeholder={sharedProduct ? "Ask about styling..." : "Message Tokio..."}
                     placeholderTextColor={theme.colors.mutedForeground}
                     cursorColor={theme.colors.primary}
@@ -568,6 +570,7 @@ export default function Spotlight() {
                   <TouchableOpacity
                     onPress={isTyping ? handleStop : handleSend}
                     disabled={!isTyping && !input.trim() && !pendingImage}
+                    style={{ marginLeft: 8, marginBottom: 2 }}
                   >
                     <Box
                       backgroundColor={
@@ -606,7 +609,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 22,
     paddingRight: 8,
-    textAlignVertical: "center",
-    maxHeight: 100,
+    textAlignVertical: "top",
+    maxHeight: 200,
+    minHeight: 24,
   },
 });

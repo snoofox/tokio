@@ -67,7 +67,9 @@ export default function Index() {
           }}
         >
           tokio
-          <Text color="primary">.</Text>
+          <Text color="primary" style={{ fontSize: 80, lineHeight: 80 }}>
+            .
+          </Text>
         </Text>
 
         <Box marginTop="l" backgroundColor="secondary" paddingHorizontal="m" paddingVertical="xs">
@@ -86,7 +88,7 @@ export default function Index() {
       </Animated.View>
 
       <Box position="absolute" bottom={40}>
-        <Box width={40} height={4} backgroundColor="secondary" />
+        <Box width={40} height={4} backgroundColor="primary" />
       </Box>
     </Box>
   );

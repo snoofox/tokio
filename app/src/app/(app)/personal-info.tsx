@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ScrollView, TouchableOpacity, Alert, Platform } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -225,16 +226,18 @@ export default function PersonalInfoScreen() {
   }
 
   return (
-    <Box flex={1} backgroundColor="background">
-      <Box flex={1} width="100%" maxWidth={600} alignSelf="center">
-        <PersonalInfoForm
-          user={user}
-          regions={regions}
-          updateProfile={updateProfile}
-          theme={theme}
-          key={user.ID}
-        />
+    <SafeAreaView style={{ flex: 1 }} edges={["left", "right", "bottom"]}>
+      <Box flex={1} backgroundColor="background">
+        <Box flex={1} width="100%" maxWidth={600} alignSelf="center">
+          <PersonalInfoForm
+            user={user}
+            regions={regions}
+            updateProfile={updateProfile}
+            theme={theme}
+            key={user.ID}
+          />
+        </Box>
       </Box>
-    </Box>
+    </SafeAreaView>
   );
 }

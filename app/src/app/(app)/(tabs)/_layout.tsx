@@ -34,6 +34,19 @@ export default function TabLayout() {
             height: "100%",
           }),
         },
+        headerStyle: {
+          backgroundColor: theme.colors.card,
+          borderBottomWidth: 2,
+          borderBottomColor: theme.colors.border,
+        },
+        headerTintColor: theme.colors.foreground,
+        headerShadowVisible: false,
+        headerTitleStyle: {
+          fontFamily: "Poppins_900Black",
+          fontSize: 28,
+          letterSpacing: -1,
+        },
+        headerTitleAlign: "left",
         headerShown: false,
         tabBarPosition: isDesktop ? "left" : "bottom",
         tabBarItemStyle: isDesktop
@@ -61,6 +74,8 @@ export default function TabLayout() {
         name="home"
         options={{
           title: "Home",
+          headerTitle: "Discover",
+          headerShown: true,
           tabBarIcon: ({ color, size }) => <MaterialIcons name="home" size={size} color={color} />,
         }}
       />
@@ -68,6 +83,7 @@ export default function TabLayout() {
         name="search"
         options={{
           title: "Search",
+          headerShown: false,
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="search" size={size} color={color} />
           ),
@@ -78,13 +94,6 @@ export default function TabLayout() {
         options={{
           title: "Spotlight",
           headerShown: true,
-          headerStyle: {
-            backgroundColor: theme.colors.card,
-          },
-          headerShadowVisible: false,
-          headerTitleStyle: {
-            color: theme.colors.foreground,
-          },
           headerRight: () => (
             <Box flexDirection="row" alignItems="center" marginRight="m">
               <TouchableOpacity
@@ -107,6 +116,7 @@ export default function TabLayout() {
         name="wardrobe"
         options={{
           title: "Wardrobe",
+          headerShown: true,
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="checkroom" size={size} color={color} />
           ),
@@ -116,6 +126,8 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: "Profile",
+          headerTitle: "Settings",
+          headerShown: true,
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="person" size={size} color={color} />
           ),
@@ -145,10 +157,6 @@ export default function TabLayout() {
               />
             </TouchableOpacity>
           ),
-          headerStyle: {
-            backgroundColor: theme.colors.card,
-          },
-          headerShadowVisible: false,
         }}
       />
     </Tabs>

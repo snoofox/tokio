@@ -1,5 +1,6 @@
 import React from "react";
 import { FlatList, TouchableOpacity, Alert } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Box, Text } from "@/components/ui/primitives";
 import http from "@/utils/http";
@@ -100,27 +101,29 @@ export default function HistoryScreen() {
   }
 
   return (
-    <Box flex={1} backgroundColor="background">
-      <Box paddingHorizontal="m" paddingTop="l" paddingBottom="m">
-        <Text variant="caption">Manage your past spotlight sessions</Text>
-      </Box>
+    <SafeAreaView style={{ flex: 1 }} edges={["left", "right", "bottom"]}>
+      <Box flex={1} backgroundColor="background">
+        <Box paddingHorizontal="m" paddingTop="l" paddingBottom="m">
+          <Text variant="caption">Manage your past spotlight sessions</Text>
+        </Box>
 
-      <FlatList
-        data={conversations}
-        keyExtractor={(item) => item.id.toString()}
-        renderItem={renderItem}
-        contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
-        ListEmptyComponent={
-          !isLoading ? (
-            <Box paddingVertical="xxl" alignItems="center">
-              <MaterialIcons name="history" size={48} color={theme.colors.muted} />
-              <Text variant="body" color="mutedForeground" marginTop="m">
-                No conversations yet.
-              </Text>
-            </Box>
-          ) : null
-        }
-      />
-    </Box>
+        <FlatList
+          data={conversations}
+          keyExtractor={(item) => item.id.toString()}
+          renderItem={renderItem}
+          contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
+          ListEmptyComponent={
+            !isLoading ? (
+              <Box paddingVertical="xxl" alignItems="center">
+                <MaterialIcons name="history" size={48} color={theme.colors.muted} />
+                <Text variant="body" color="mutedForeground" marginTop="m">
+                  No conversations yet.
+                </Text>
+              </Box>
+            ) : null
+          }
+        />
+      </Box>
+    </SafeAreaView>
   );
 }

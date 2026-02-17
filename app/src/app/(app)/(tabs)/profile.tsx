@@ -152,7 +152,7 @@ export default function ProfileScreen() {
 
   return (
     <Box flex={1} backgroundColor="background">
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView style={{ flex: 1 }} edges={["left", "right", "bottom"]}>
         <ScrollView
           contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
           showsVerticalScrollIndicator={false}

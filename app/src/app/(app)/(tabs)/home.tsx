@@ -1,5 +1,6 @@
 import React, { useCallback } from "react";
 import { useWindowDimensions, ActivityIndicator, TouchableOpacity } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
@@ -62,120 +63,108 @@ export default function Home() {
   }
 
   return (
-    <Box flex={1} backgroundColor="background">
-      <FlashList
-        data={products}
-        numColumns={cols}
-        key={cols}
-        masonry={true}
-        showsVerticalScrollIndicator={false}
-        keyboardDismissMode="on-drag"
-        overScrollMode="never"
-        contentContainerStyle={{
-          paddingHorizontal: theme.spacing.s,
-          paddingBottom: theme.spacing.xl,
-        }}
-        keyExtractor={(item) => item.ID.toString()}
-        ListHeaderComponent={() => (
-          <Box paddingTop="xl" paddingBottom="m" marginBottom="s" marginHorizontal="s">
-            <Text variant="header" letterSpacing={-1}>
-              Discover
-            </Text>
-            <Box
-              width={60}
-              height={4}
-              backgroundColor="primary"
-              marginTop="s"
-              borderRadius="full"
-            />
-          </Box>
-        )}
-        ListFooterComponent={() => {
-          if (hasError && products.length > 0) {
-            return (
-              <Box padding="xl" alignItems="center">
-                <Text variant="body" color="mutedForeground" marginBottom="m" textAlign="center">
-                  {errorType === "rate_limit"
-                    ? "Slow down! Wait a moment before loading more."
-                    : "Couldn't load more items"}
-                </Text>
-                <Button onPress={() => mutate()} label="Retry" variant="outline" block />
+    <SafeAreaView style={{ flex: 1 }} edges={["left", "right", "bottom"]}>
+      <Box flex={1} backgroundColor="background">
+        <FlashList
+          data={products}
+          numColumns={cols}
+          key={cols}
+          masonry={true}
+          showsVerticalScrollIndicator={false}
+          keyboardDismissMode="on-drag"
+          overScrollMode="never"
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing.s,
+            paddingBottom: theme.spacing.xl,
+          }}
+          keyExtractor={(item) => item.ID.toString()}
+          ListFooterComponent={() => {
+            if (hasError && products.length > 0) {
+              return (
+                <Box padding="xl" alignItems="center">
+                  <Text variant="body" color="mutedForeground" marginBottom="m" textAlign="center">
+                    {errorType === "rate_limit"
+                      ? "Slow down! Wait a moment before loading more."
+                      : "Couldn't load more items"}
+                  </Text>
+                  <Button onPress={() => mutate()} label="Retry" variant="outline" block />
+                </Box>
+              );
+            }
+            return isValidating && !isEmpty ? (
+              <Box padding="m" alignItems="center">
+                <ActivityIndicator size="small" />
               </Box>
-            );
-          }
-          return isValidating && !isEmpty ? (
-            <Box padding="m" alignItems="center">
-              <ActivityIndicator size="small" />
-            </Box>
-          ) : null;
-        }}
-        onEndReached={loadMore}
-        onEndReachedThreshold={0.5}
-        renderItem={({ item }) => (
-          <Box padding="s">
-            <TouchableOpacity
-              onPress={() =>
-                router.push({
-                  pathname: `/product/[id]`,
-                  params: {
-                    id: item.ID.toString(),
-                  },
-                })
-              }
-              activeOpacity={0.8}
-            >
-              <Card variant="elevated" padding="none" overflow="hidden" backgroundColor="card">
-                <Box
-                  width="100%"
-                  backgroundColor="muted"
-                  position="relative"
-                  style={{ aspectRatio: 0.75 }}
-                >
-                  {item.Image && (
-                    <Image
-                      source={`${IMAGE_CDN}${item.Image}`}
-                      style={{ width: "100%", height: "100%" }}
-                      contentFit="cover"
-                      transition={200}
-                    />
-                  )}
-
+            ) : null;
+          }}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
+          renderItem={({ item }) => (
+            <Box padding="s">
+              <TouchableOpacity
+                onPress={() =>
+                  router.push({
+                    pathname: `/product/[id]`,
+                    params: {
+                      id: item.ID.toString(),
+                    },
+                  })
+                }
+                activeOpacity={0.8}
+              >
+                <Card variant="elevated" padding="none" overflow="hidden" backgroundColor="card">
                   <Box
-                    position="absolute"
-                    bottom={8}
-                    right={8}
-                    backgroundColor="background"
-                    paddingHorizontal="s"
-                    paddingVertical="xs"
-                    borderRadius="s"
-                    borderWidth={2}
-                    borderColor="border"
+                    width="100%"
+                    backgroundColor="muted"
+                    position="relative"
+                    style={{ aspectRatio: 0.75 }}
                   >
-                    <Text variant="caption" fontWeight="800">
-                      {item.Price}
+                    {item.Image && (
+                      <Image
+                        source={`${IMAGE_CDN}${item.Image}`}
+                        style={{ width: "100%", height: "100%" }}
+                        contentFit="cover"
+                        transition={200}
+                      />
+                    )}
+
+                    <Box
+                      position="absolute"
+                      bottom={8}
+                      right={8}
+                      backgroundColor="background"
+                      paddingHorizontal="s"
+                      paddingVertical="xs"
+                      borderRadius="s"
+                      borderWidth={2}
+                      borderColor="border"
+                    >
+                      <Text variant="caption" fontWeight="800">
+                        {item.Price}
+                      </Text>
+                    </Box>
+                  </Box>
+
+                  <Box padding="m">
+                    <Text variant="body" fontWeight="700" marginBottom="xs" numberOfLines={2}>
+                      {item.Title}
+                    </Text>
+
+                    <Text
+                      variant="caption"
+                      color="mutedForeground"
+                      textTransform="capitalize"
+                      fontWeight="600"
+                    >
+                      {item.Category} {item.Fabric ? `• ${item.Fabric}` : ""}
                     </Text>
                   </Box>
-                </Box>
-
-                <Box padding="m">
-                  <Text variant="body" fontWeight="700" marginBottom="xs" numberOfLines={2}>
-                    {item.Title}
-                  </Text>
-
-                  <Text
-                    variant="caption"
-                    color="mutedForeground"
-                    textTransform="capitalize"
-                    fontWeight="600"
-                  >
-                    {item.Category} {item.Fabric ? `• ${item.Fabric}` : ""}
-                  </Text>
-                </Box>
-              </Card>
-            </TouchableOpacity>
-          </Box>
-        )}
-      />
-    </Box>
+                </Card>
+              </TouchableOpacity>
+            </Box>
+          )}
+        />
+      </Box>
+    </SafeAreaView>
   );
 }

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Platform, ScrollView, Pressable, Image, ActivityIndicator, Linking } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
@@ -602,93 +603,100 @@ export default function Register() {
   }
 
   return (
-    <Box flex={1} backgroundColor="background">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "padding"}
-        style={{ flex: 1 }}
-      >
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
-          <Box
-            width="100%"
-            maxWidth={450}
-            alignSelf="center"
-            paddingHorizontal="l"
-            paddingVertical="xl"
-          >
-            {renderStepIndicator()}
+    <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom", "left", "right"]}>
+      <Box flex={1} backgroundColor="background">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "padding"}
+          style={{ flex: 1 }}
+        >
+          <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
+            <Box
+              width="100%"
+              maxWidth={450}
+              alignSelf="center"
+              paddingHorizontal="l"
+              paddingVertical="xl"
+            >
+              {renderStepIndicator()}
 
-            {step === "account" && renderAccountStep()}
-            {step === "profile" && renderProfileStep()}
-            {step === "photos" && renderPhotosStep()}
-            {step === "preferences" && renderPreferencesStep()}
+              {step === "account" && renderAccountStep()}
+              {step === "profile" && renderProfileStep()}
+              {step === "photos" && renderPhotosStep()}
+              {step === "preferences" && renderPreferencesStep()}
 
-            {error && (
-              <Box marginBottom="m">
-                <Text variant="caption" color="destructive" textAlign="center">
-                  {error}
-                </Text>
-              </Box>
-            )}
-
-            <Box flexDirection="row" gap="m">
-              {step !== "account" && (
-                <Box style={{ flex: 1 }}>
-                  <Button label="Back" onPress={handleBack} variant="outline" block />
+              {error && (
+                <Box marginBottom="m">
+                  <Text variant="caption" color="destructive" textAlign="center">
+                    {error}
+                  </Text>
                 </Box>
               )}
-              <Box style={{ flex: 1 }}>
-                <Button
-                  label={step === "preferences" ? "Complete" : "Next"}
-                  onPress={step === "preferences" ? handleSubmit : handleNext}
-                  isLoading={loading}
-                  variant="primary"
-                  block
-                />
+
+              <Box flexDirection="row" gap="m">
+                {step !== "account" && (
+                  <Box style={{ flex: 1 }}>
+                    <Button label="Back" onPress={handleBack} variant="outline" block />
+                  </Box>
+                )}
+                <Box style={{ flex: 1 }}>
+                  <Button
+                    label={step === "preferences" ? "Complete" : "Next"}
+                    onPress={step === "preferences" ? handleSubmit : handleNext}
+                    isLoading={loading}
+                    variant="primary"
+                    block
+                  />
+                </Box>
               </Box>
+
+              {step === "account" && (
+                <Box marginTop="l" paddingHorizontal="m">
+                  <Text
+                    variant="caption"
+                    color="mutedForeground"
+                    textAlign="center"
+                    lineHeight={18}
+                  >
+                    By signing up, you agree to our{" "}
+                    <Text
+                      variant="caption"
+                      color="primary"
+                      fontWeight="700"
+                      onPress={() => Linking.openURL("https://trytokio.in/tos")}
+                    >
+                      Terms
+                    </Text>
+                    {" and "}
+                    <Text
+                      variant="caption"
+                      color="primary"
+                      fontWeight="700"
+                      onPress={() => Linking.openURL("https://trytokio.in/privacy-policy")}
+                    >
+                      Privacy Policy
+                    </Text>
+                  </Text>
+                </Box>
+              )}
+
+              {step === "account" && (
+                <Box marginTop="xl" flexDirection="row" justifyContent="center" alignItems="center">
+                  <Text variant="body" color="mutedForeground">
+                    Already have an account?{" "}
+                  </Text>
+                  <Button
+                    label="Sign In"
+                    variant="ghost"
+                    onPress={() => router.push("/login")}
+                    paddingHorizontal="none"
+                    paddingVertical="none"
+                  />
+                </Box>
+              )}
             </Box>
-
-            {step === "account" && (
-              <Box marginTop="l" paddingHorizontal="m">
-                <Text variant="caption" color="mutedForeground" textAlign="center" lineHeight={18}>
-                  By signing up, you agree to our{" "}
-                  <Text
-                    variant="caption"
-                    color="primary"
-                    fontWeight="700"
-                    onPress={() => Linking.openURL("https://trytokio.in/tos")}
-                  >
-                    Terms
-                  </Text>
-                  {" and "}
-                  <Text
-                    variant="caption"
-                    color="primary"
-                    fontWeight="700"
-                    onPress={() => Linking.openURL("https://trytokio.in/privacy-policy")}
-                  >
-                    Privacy Policy
-                  </Text>
-                </Text>
-              </Box>
-            )}
-
-            {step === "account" && (
-              <Box marginTop="xl" flexDirection="row" justifyContent="center" alignItems="center">
-                <Text variant="body" color="mutedForeground">
-                  Already have an account?{" "}
-                </Text>
-                <Button
-                  label="Sign In"
-                  variant="ghost"
-                  onPress={() => router.push("/login")}
-                  paddingHorizontal="none"
-                  paddingVertical="none"
-                />
-              </Box>
-            )}
-          </Box>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </Box>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Box>
+    </SafeAreaView>
   );
 }

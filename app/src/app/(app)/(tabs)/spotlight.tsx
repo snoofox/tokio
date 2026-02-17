@@ -12,7 +12,7 @@ import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, router, useNavigation } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Theme } from "@/theme";
@@ -42,7 +42,6 @@ interface ApiMessage {
 export default function Spotlight() {
   const { user, accessToken } = useAuth();
   const theme = useTheme<Theme>();
-  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
   const navigation = useNavigation();
 
@@ -349,258 +348,267 @@ export default function Spotlight() {
   }
 
   return (
-    <Box flex={1} backgroundColor="background">
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "padding"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
-      >
-        <FlashList
-          ref={flashListRef}
-          data={messages}
-          renderItem={({ item }) => <MessageBubble item={item} theme={theme} />}
-          keyExtractor={(item) => item.id}
-          overScrollMode="never"
-          keyboardDismissMode="on-drag"
-          contentContainerStyle={{
-            paddingBottom: 20,
-            paddingTop: 60,
-          }}
-          showsVerticalScrollIndicator={false}
-          onContentSizeChange={scrollToBottom}
-          ListEmptyComponent={
-            <Box
-              flex={1}
-              justifyContent="center"
-              alignItems="center"
-              paddingHorizontal="xl"
-              style={{ minHeight: 400 }}
-            >
-              <Box alignItems="center" marginBottom="xl">
-                <CatSvg width={200} height={200} />
-                <Text
-                  variant="header"
-                  textAlign="center"
-                  marginBottom="m"
-                  color="foreground"
-                  style={{ marginTop: -20 }}
-                >
-                  Hi! I&apos;m Tokio
-                </Text>
-                <Text variant="body" textAlign="center" color="mutedForeground" lineHeight={24}>
-                  Your AI fashion stylist. I can help you discover amazing fashion finds, style
-                  outfits, and find the perfect pieces for any occasion.
-                </Text>
-              </Box>
-
-              <Box width="100%" maxWidth={300}>
-                <Text variant="caption" color="mutedForeground" textAlign="center" marginBottom="s">
-                  Try asking me:
-                </Text>
-                <Box gap="s">
-                  <TouchableOpacity onPress={() => setInput("Find me casual summer outfits")}>
-                    <Box
-                      backgroundColor="card"
-                      padding="m"
-                      borderRadius="l"
-                      borderWidth={1}
-                      borderColor="border"
-                    >
-                      <Text variant="caption" color="foreground">
-                        &ldquo;Find me casual summer outfits&rdquo;
-                      </Text>
-                    </Box>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setInput("Show me formal wear under ₹3000")}>
-                    <Box
-                      backgroundColor="card"
-                      padding="m"
-                      borderRadius="l"
-                      borderWidth={1}
-                      borderColor="border"
-                    >
-                      <Text variant="caption" color="foreground">
-                        &ldquo;Show me formal wear under ₹3000&rdquo;
-                      </Text>
-                    </Box>
-                  </TouchableOpacity>
-                </Box>
-              </Box>
-            </Box>
-          }
-        />
-
-        <ErrorBanner message={error || ""} visible={!!error} onDismiss={() => setError(null)} />
-
-        {isTyping && <TypingDots theme={theme} />}
-
-        <Box
-          backgroundColor="background"
-          borderTopWidth={1}
-          borderTopColor="border"
-          paddingHorizontal="m"
-          paddingTop="m"
-          style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+    <SafeAreaView style={{ flex: 1 }} edges={["left", "right", "bottom"]}>
+      <Box flex={1} backgroundColor="background">
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : "padding"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
         >
-          {sharedProduct && (
-            <Animated.View style={[{ marginBottom: 12 }, animatedProductStyle]}>
-              <Box flexDirection="row" alignItems="center" justifyContent="space-between">
-                <Box flexDirection="row" alignItems="center" flex={1}>
-                  <Box
-                    width={4}
-                    height={38}
-                    backgroundColor="primary"
-                    borderRadius="full"
-                    marginRight="s"
-                  />
-
-                  <Box
-                    flexDirection="row"
-                    backgroundColor="card"
-                    borderRadius="l"
-                    padding="s"
-                    flex={1}
-                    alignItems="center"
+          <FlashList
+            ref={flashListRef}
+            data={messages}
+            renderItem={({ item }) => <MessageBubble item={item} theme={theme} />}
+            keyExtractor={(item) => item.id}
+            overScrollMode="never"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={{
+              paddingBottom: 20,
+              paddingTop: 60,
+            }}
+            showsVerticalScrollIndicator={false}
+            onContentSizeChange={scrollToBottom}
+            ListEmptyComponent={
+              <Box
+                flex={1}
+                justifyContent="center"
+                alignItems="center"
+                paddingHorizontal="xl"
+                style={{ minHeight: 400 }}
+              >
+                <Box alignItems="center" marginBottom="xl">
+                  <CatSvg width={200} height={200} />
+                  <Text
+                    variant="header"
+                    textAlign="center"
+                    marginBottom="m"
+                    color="foreground"
+                    style={{ marginTop: -20 }}
                   >
-                    {sharedProduct.image && (
-                      <Image
-                        source={{ uri: `${IMAGE_CDN}${sharedProduct.image}` }}
-                        style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 8,
-                          marginRight: 10,
-                        }}
-                        resizeMode="cover"
-                      />
-                    )}
-                    <Box flex={1} justifyContent="center">
-                      <Text variant="caption" color="primary" fontWeight="700">
-                        Styling this item
-                      </Text>
-                      <Text variant="caption" numberOfLines={1} color="mutedForeground">
-                        {sharedProduct.title}
-                      </Text>
-                    </Box>
-                  </Box>
+                    Hi! I&apos;m Tokio
+                  </Text>
+                  <Text variant="body" textAlign="center" color="mutedForeground" lineHeight={24}>
+                    Your AI fashion stylist. I can help you discover amazing fashion finds, style
+                    outfits, and find the perfect pieces for any occasion.
+                  </Text>
                 </Box>
 
-                <TouchableOpacity onPress={handleRemoveProduct} style={{ marginLeft: 8 }}>
-                  <Box
-                    width={24}
-                    height={24}
-                    alignItems="center"
-                    justifyContent="center"
-                    borderRadius="full"
-                    backgroundColor="muted"
+                <Box width="100%" maxWidth={300}>
+                  <Text
+                    variant="caption"
+                    color="mutedForeground"
+                    textAlign="center"
+                    marginBottom="s"
                   >
-                    <MaterialIcons name="close" size={14} color={theme.colors.mutedForeground} />
+                    Try asking me:
+                  </Text>
+                  <Box gap="s">
+                    <TouchableOpacity onPress={() => setInput("Find me casual summer outfits")}>
+                      <Box
+                        backgroundColor="card"
+                        padding="m"
+                        borderRadius="l"
+                        borderWidth={1}
+                        borderColor="border"
+                      >
+                        <Text variant="caption" color="foreground">
+                          &ldquo;Find me casual summer outfits&rdquo;
+                        </Text>
+                      </Box>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => setInput("Show me formal wear under ₹3000")}>
+                      <Box
+                        backgroundColor="card"
+                        padding="m"
+                        borderRadius="l"
+                        borderWidth={1}
+                        borderColor="border"
+                      >
+                        <Text variant="caption" color="foreground">
+                          &ldquo;Show me formal wear under ₹3000&rdquo;
+                        </Text>
+                      </Box>
+                    </TouchableOpacity>
                   </Box>
+                </Box>
+              </Box>
+            }
+          />
+
+          <ErrorBanner message={error || ""} visible={!!error} onDismiss={() => setError(null)} />
+
+          {isTyping && <TypingDots theme={theme} />}
+
+          <Box
+            backgroundColor="background"
+            borderTopWidth={1}
+            borderTopColor="border"
+            paddingHorizontal="m"
+            paddingTop="m"
+            style={{ paddingBottom: 12 }}
+          >
+            {sharedProduct && (
+              <Animated.View style={[{ marginBottom: 12 }, animatedProductStyle]}>
+                <Box flexDirection="row" alignItems="center" justifyContent="space-between">
+                  <Box flexDirection="row" alignItems="center" flex={1}>
+                    <Box
+                      width={4}
+                      height={38}
+                      backgroundColor="primary"
+                      borderRadius="full"
+                      marginRight="s"
+                    />
+
+                    <Box
+                      flexDirection="row"
+                      backgroundColor="card"
+                      borderRadius="l"
+                      padding="s"
+                      flex={1}
+                      alignItems="center"
+                    >
+                      {sharedProduct.image && (
+                        <Image
+                          source={{ uri: `${IMAGE_CDN}${sharedProduct.image}` }}
+                          style={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: 8,
+                            marginRight: 10,
+                          }}
+                          resizeMode="cover"
+                        />
+                      )}
+                      <Box flex={1} justifyContent="center">
+                        <Text variant="caption" color="primary" fontWeight="700">
+                          Styling this item
+                        </Text>
+                        <Text variant="caption" numberOfLines={1} color="mutedForeground">
+                          {sharedProduct.title}
+                        </Text>
+                      </Box>
+                    </Box>
+                  </Box>
+
+                  <TouchableOpacity onPress={handleRemoveProduct} style={{ marginLeft: 8 }}>
+                    <Box
+                      width={24}
+                      height={24}
+                      alignItems="center"
+                      justifyContent="center"
+                      borderRadius="full"
+                      backgroundColor="muted"
+                    >
+                      <MaterialIcons name="close" size={14} color={theme.colors.mutedForeground} />
+                    </Box>
+                  </TouchableOpacity>
+                </Box>
+              </Animated.View>
+            )}
+
+            {pendingImage && (
+              <Box marginBottom="s" flexDirection="row" alignItems="center">
+                <Image
+                  source={{
+                    uri: pendingImage.startsWith("http") ? pendingImage : pendingImage,
+                  }}
+                  style={{ width: 60, height: 60, borderRadius: 8 }}
+                />
+                <TouchableOpacity onPress={() => setPendingImage(null)} style={{ marginLeft: 8 }}>
+                  <MaterialIcons name="close" size={20} color={theme.colors.mutedForeground} />
                 </TouchableOpacity>
               </Box>
-            </Animated.View>
-          )}
+            )}
 
-          {pendingImage && (
-            <Box marginBottom="s" flexDirection="row" alignItems="center">
-              <Image
-                source={{
-                  uri: pendingImage.startsWith("http") ? pendingImage : pendingImage,
-                }}
-                style={{ width: 60, height: 60, borderRadius: 8 }}
-              />
-              <TouchableOpacity onPress={() => setPendingImage(null)} style={{ marginLeft: 8 }}>
-                <MaterialIcons name="close" size={20} color={theme.colors.mutedForeground} />
+            <Box flexDirection="row" alignItems="center" gap="s">
+              <TouchableOpacity onPress={handleImageUpload} disabled={isTyping}>
+                <ShadowBox padding="none" offset={3}>
+                  <Box
+                    width={48}
+                    height={48}
+                    borderRadius="m"
+                    justifyContent="center"
+                    alignItems="center"
+                    backgroundColor="input"
+                  >
+                    <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
+                  </Box>
+                </ShadowBox>
               </TouchableOpacity>
-            </Box>
-          )}
 
-          <Box flexDirection="row" alignItems="center" gap="s">
-            <TouchableOpacity onPress={handleImageUpload} disabled={isTyping}>
-              <ShadowBox padding="none" offset={3}>
+              <Box flex={1} position="relative" marginRight="s" marginBottom="s">
                 <Box
-                  width={48}
-                  height={48}
-                  borderRadius="m"
-                  justifyContent="center"
+                  position="absolute"
+                  top={3}
+                  left={3}
+                  right={-3}
+                  bottom={-3}
+                  backgroundColor="shadow"
+                  borderRadius="l"
+                />
+                <Box
+                  flexDirection="row"
                   alignItems="center"
                   backgroundColor="input"
+                  borderRadius="l"
+                  borderWidth={3}
+                  borderColor="border"
+                  paddingHorizontal="m"
+                  minHeight={50}
                 >
-                  <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
-                </Box>
-              </ShadowBox>
-            </TouchableOpacity>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        color: theme.colors.foreground,
+                        height: Math.max(24, Math.min(inputHeight, 100)),
+                        fontFamily: "Poppins_500Medium",
+                      },
+                    ]}
+                    value={input}
+                    onChangeText={setInput}
+                    onContentSizeChange={(ev) => setInputHeight(ev.nativeEvent.contentSize.height)}
+                    placeholder={sharedProduct ? "Ask about styling..." : "Message Tokio..."}
+                    placeholderTextColor={theme.colors.mutedForeground}
+                    cursorColor={theme.colors.primary}
+                    selectionColor={theme.colors.primary}
+                    multiline
+                    maxLength={1000}
+                    editable={!isTyping}
+                  />
 
-            <Box flex={1} position="relative" marginRight="s" marginBottom="s">
-              <Box
-                position="absolute"
-                top={3}
-                left={3}
-                right={-3}
-                bottom={-3}
-                backgroundColor="shadow"
-                borderRadius="l"
-              />
-              <Box
-                flexDirection="row"
-                alignItems="center"
-                backgroundColor="input"
-                borderRadius="l"
-                borderWidth={3}
-                borderColor="border"
-                paddingHorizontal="m"
-                minHeight={50}
-              >
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      color: theme.colors.foreground,
-                      height: Math.max(24, Math.min(inputHeight, 100)),
-                      fontFamily: "Poppins_500Medium",
-                    },
-                  ]}
-                  value={input}
-                  onChangeText={setInput}
-                  onContentSizeChange={(ev) => setInputHeight(ev.nativeEvent.contentSize.height)}
-                  placeholder={sharedProduct ? "Ask about styling..." : "Message Tokio..."}
-                  placeholderTextColor={theme.colors.mutedForeground}
-                  cursorColor={theme.colors.primary}
-                  selectionColor={theme.colors.primary}
-                  multiline
-                  maxLength={1000}
-                  editable={!isTyping}
-                />
-
-                <TouchableOpacity
-                  onPress={isTyping ? handleStop : handleSend}
-                  disabled={!isTyping && !input.trim() && !pendingImage}
-                >
-                  <Box
-                    backgroundColor={input.trim() || pendingImage || isTyping ? "primary" : "muted"}
-                    borderRadius="m"
-                    width={36}
-                    height={36}
-                    justifyContent="center"
-                    alignItems="center"
+                  <TouchableOpacity
+                    onPress={isTyping ? handleStop : handleSend}
+                    disabled={!isTyping && !input.trim() && !pendingImage}
                   >
-                    <MaterialIcons
-                      name={isTyping ? "stop" : "arrow-upward"}
-                      size={20}
-                      color={
-                        input.trim() || pendingImage || isTyping
-                          ? theme.colors.primaryForeground
-                          : theme.colors.mutedForeground
+                    <Box
+                      backgroundColor={
+                        input.trim() || pendingImage || isTyping ? "primary" : "muted"
                       }
-                    />
-                  </Box>
-                </TouchableOpacity>
+                      borderRadius="m"
+                      width={36}
+                      height={36}
+                      justifyContent="center"
+                      alignItems="center"
+                    >
+                      <MaterialIcons
+                        name={isTyping ? "stop" : "arrow-upward"}
+                        size={20}
+                        color={
+                          input.trim() || pendingImage || isTyping
+                            ? theme.colors.primaryForeground
+                            : theme.colors.mutedForeground
+                        }
+                      />
+                    </Box>
+                  </TouchableOpacity>
+                </Box>
               </Box>
             </Box>
           </Box>
-        </Box>
-      </KeyboardAvoidingView>
-    </Box>
+        </KeyboardAvoidingView>
+      </Box>
+    </SafeAreaView>
   );
 }
 

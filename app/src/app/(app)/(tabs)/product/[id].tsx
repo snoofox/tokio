@@ -7,6 +7,7 @@ import {
   Platform,
   Linking,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams, router } from "expo-router";
@@ -541,53 +542,57 @@ export default function ProductDetails() {
   const comments = commentPages?.flatMap((p) => p?.comments ?? []) ?? [];
 
   return (
-    <Box flex={1} backgroundColor="background">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "padding"}
-        style={{ flex: 1 }}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
-      >
-        <FlashList
-          data={comments}
-          keyExtractor={(item) => item.ID.toString()}
-          keyboardDismissMode="on-drag"
-          onEndReached={() => !isValidating && commentPages?.[size - 1]?.next && setSize(size + 1)}
-          renderItem={({ item }) => (
-            <Box width="100%" alignItems="center">
-              <Box width="100%" style={{ maxWidth: 800 }}>
-                {renderComment(item)}
+    <SafeAreaView style={{ flex: 1 }} edges={["left", "right", "bottom"]}>
+      <Box flex={1} backgroundColor="background">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "padding"}
+          style={{ flex: 1 }}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+        >
+          <FlashList
+            data={comments}
+            keyExtractor={(item) => item.ID.toString()}
+            keyboardDismissMode="on-drag"
+            onEndReached={() =>
+              !isValidating && commentPages?.[size - 1]?.next && setSize(size + 1)
+            }
+            renderItem={({ item }) => (
+              <Box width="100%" alignItems="center">
+                <Box width="100%" style={{ maxWidth: 800 }}>
+                  {renderComment(item)}
+                </Box>
               </Box>
-            </Box>
-          )}
-          ListHeaderComponent={
-            <Box alignItems="center" width="100%">
-              <ProductCarousel
-                images={data?.product?.Images}
-                width={isDesktop ? 500 : windowWidth}
-                height={isDesktop ? 650 : (isDesktop ? 500 : windowWidth) * 1.35}
-                isDesktop={isDesktop}
-              />
-              <Box width="100%" style={{ maxWidth: 800 }}>
-                <ActionButtons
-                  actions={actions}
-                  onAction={handleAction}
-                  onShare={handleShare}
-                  onAIChat={handleAIChat}
+            )}
+            ListHeaderComponent={
+              <Box alignItems="center" width="100%">
+                <ProductCarousel
+                  images={data?.product?.Images}
+                  width={isDesktop ? 500 : windowWidth}
+                  height={isDesktop ? 650 : (isDesktop ? 500 : windowWidth) * 1.35}
+                  isDesktop={isDesktop}
                 />
-                <ProductInfo p={data?.product} />
-                <Text variant="subheader" px="l" mb="m">
-                  Comments ({commentPages?.[0]?.total || 0})
-                </Text>
-                <CommentInputArea
-                  onSend={handleCommentSubmit}
-                  replyTo={replyTo}
-                  onCancelReply={() => setReplyTo(null)}
-                />
+                <Box width="100%" style={{ maxWidth: 800 }}>
+                  <ActionButtons
+                    actions={actions}
+                    onAction={handleAction}
+                    onShare={handleShare}
+                    onAIChat={handleAIChat}
+                  />
+                  <ProductInfo p={data?.product} />
+                  <Text variant="subheader" px="l" mb="m">
+                    Comments ({commentPages?.[0]?.total || 0})
+                  </Text>
+                  <CommentInputArea
+                    onSend={handleCommentSubmit}
+                    replyTo={replyTo}
+                    onCancelReply={() => setReplyTo(null)}
+                  />
+                </Box>
               </Box>
-            </Box>
-          }
-        />
-      </KeyboardAvoidingView>
-    </Box>
+            }
+          />
+        </KeyboardAvoidingView>
+      </Box>
+    </SafeAreaView>
   );
 }

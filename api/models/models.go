@@ -15,11 +15,12 @@ type UserStats struct {
 
 type User struct {
 	gorm.Model
-	Name         string            `gorm:"not null"`
-	Email        string            `gorm:"uniqueIndex;not null"`
-	Password     string            `gorm:"not null" json:"-"`
-	Region       string            `gorm:"default:'USD'"`
-	Pics         datatypes.JSON    `gorm:"type:jsonb"`
+	Name         string         `gorm:"not null"`
+	Email        string         `gorm:"uniqueIndex;not null"`
+	Password     string         `gorm:"not null" json:"-"`
+	Role         string         `gorm:"default:'user'"`
+	Region       string         `gorm:"default:'USD'"`
+	Pics         datatypes.JSON `gorm:"type:jsonb"`
 	Age          uint8
 	Gender       string
 	Pref         datatypes.JSON    `gorm:"type:jsonb"`
@@ -30,8 +31,8 @@ type User struct {
 type Region struct {
 	gorm.Model
 	Code        string `gorm:"uniqueIndex;not null"` // e.g., "INR", "USD"
-	Name        string `gorm:"not null"`            // e.g., "India", "United States"
-	CountryCode string `gorm:"index;not null"`      // e.g., "IN", "US"
+	Name        string `gorm:"not null"`             // e.g., "India", "United States"
+	CountryCode string `gorm:"index;not null"`       // e.g., "IN", "US"
 }
 
 type Event struct {
@@ -91,36 +92,57 @@ type Product struct {
 	FetchAt   time.Time      `gorm:"not null"`
 }
 
-type RateLimit struct {
+type Feature struct {
 	gorm.Model
-	UserID    uint      `gorm:"not null;uniqueIndex"`
+	Key           string `gorm:"not null;uniqueIndex"`
+	Name          string `gorm:"not null"`
+	Description   string `gorm:"type:text"`
+	ResetInterval string `gorm:"not null;default:'daily'"`
+	Active        bool   `gorm:"not null;default:true"`
+}
+
+type PlanFeatureLimit struct {
+	gorm.Model
+	PlanID    uint             `gorm:"not null;uniqueIndex:idx_plan_feature"`
+	Plan      SubscriptionPlan `gorm:"foreignKey:PlanID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	FeatureID uint             `gorm:"not null;uniqueIndex:idx_plan_feature"`
+	Feature   Feature          `gorm:"foreignKey:FeatureID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	Limit     int              `gorm:"not null"`
+}
+
+type UserFeatureUsage struct {
+	gorm.Model
+	UserID    uint      `gorm:"not null;index:idx_user_feature_usage"`
 	User      User      `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	FeatureID uint      `gorm:"not null;index:idx_user_feature_usage"`
+	Feature   Feature   `gorm:"foreignKey:FeatureID"`
 	Count     int       `gorm:"not null;default:0"`
-	ResetDate time.Time `gorm:"not null"`
+	ResetAt   time.Time `gorm:"not null;index"`
 }
 
 type SubscriptionPlan struct {
 	gorm.Model
 	Name        string  `gorm:"not null;uniqueIndex"`
-	AppleID     string  `gorm:"uniqueIndex"` // Store Kit ID
-	GoogleID    string  `gorm:"uniqueIndex"` // Play Store ID
+	AppleID     string  `gorm:"uniqueIndex"`
+	GoogleID    string  `gorm:"uniqueIndex"`
 	Price       float64 `gorm:"type:real;not null"`
 	Currency    string  `gorm:"not null;default:'USD'"`
-	Interval    string  `gorm:"not null"` // e.g., "monthly", "yearly"
+	Interval    string  `gorm:"not null"`
 	Description string  `gorm:"type:text"`
+	IsDefault   bool    `gorm:"not null;default:false"`
 	Active      bool    `gorm:"not null;default:true"`
 }
 
 type UserSubscription struct {
 	gorm.Model
-	UserID         uint             `gorm:"not null;uniqueIndex"`
-	User           User             `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	PlanID         uint             `gorm:"not null"`
-	Plan           SubscriptionPlan `gorm:"foreignKey:PlanID"`
-	Status         string           `gorm:"not null;index"` // e.g., "active", "cancelled", "expired", "past_due"
-	ExternalID     string           `gorm:"index"`         // ID from Apple/Google
-	CurrentPeriodEnd time.Time      `gorm:"not null"`
-	CancelAtPeriodEnd bool          `gorm:"not null;default:false"`
+	UserID            uint             `gorm:"not null;uniqueIndex"`
+	User              User             `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	PlanID            uint             `gorm:"not null"`
+	Plan              SubscriptionPlan `gorm:"foreignKey:PlanID"`
+	Status            string           `gorm:"not null;index"` // e.g., "active", "cancelled", "expired", "past_due"
+	ExternalID        string           `gorm:"index"`          // ID from Apple/Google
+	CurrentPeriodEnd  time.Time        `gorm:"not null"`
+	CancelAtPeriodEnd bool             `gorm:"not null;default:false"`
 }
 
 type PaymentHistory struct {
@@ -136,4 +158,3 @@ type PaymentHistory struct {
 	TransactionID string           `gorm:"uniqueIndex"`
 	RawData       datatypes.JSON   `gorm:"type:jsonb"` // Full response for audit/debugging
 }
-

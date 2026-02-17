@@ -3,8 +3,10 @@ package middleware
 import (
 	"api/util"
 	"log/slog"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 func AuthMiddleware(c *gin.Context) {
@@ -27,5 +29,34 @@ func AuthMiddleware(c *gin.Context) {
 		return
 	}
 	c.Set("uid", claims.UserID)
+	c.Next()
+}
+
+func AdminMiddleware(c *gin.Context) {
+	uid, exists := c.Get("uid")
+	if !exists {
+		c.AbortWithStatusJSON(401, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	d, ok := c.Get("db")
+	if !ok {
+		c.AbortWithStatusJSON(500, gin.H{"error": "db not in context"})
+		return
+	}
+	db := d.(*gorm.DB)
+
+	var role string
+	err := db.Table("users").Select("role").Where("id = ?", uid).Scan(&role).Error
+	if err != nil {
+		c.AbortWithStatusJSON(500, gin.H{"error": "failed to check user role"})
+		return
+	}
+
+	if role != "admin" {
+		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "admin access required"})
+		return
+	}
+
 	c.Next()
 }

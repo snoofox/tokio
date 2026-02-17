@@ -171,15 +171,15 @@ func Me(c *gin.Context) {
 	displayGender := denormalizeGender(user.Gender)
 
 	c.JSON(200, gin.H{
-		"ID":         user.ID,
-		"Name":       user.Name,
-		"Email":      user.Email,
-		"Age":        user.Age,
-		"Gender":     displayGender,
-		"Region":     user.Region,
-		"Pics":       user.Pics,
-		"Pref":       user.Pref,
-		"Stats":      user.Stats,
+		"ID":        user.ID,
+		"Name":      user.Name,
+		"Email":     user.Email,
+		"Age":       user.Age,
+		"Gender":    displayGender,
+		"Region":    user.Region,
+		"Pics":      user.Pics,
+		"Pref":      user.Pref,
+		"Stats":     user.Stats,
 		"CreatedAt": user.CreatedAt,
 		"UpdatedAt": user.UpdatedAt,
 	})
@@ -265,7 +265,7 @@ func DeleteMe(c *gin.Context) {
 		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.Bookmark{})
 		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.WardrobeItem{})
 		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.Comment{})
-		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.RateLimit{})
+		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.UserFeatureUsage{})
 		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.UserSubscription{})
 
 		if err := tx.Unscoped().Delete(&models.User{}, uidInt).Error; err != nil {

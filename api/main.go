@@ -5,18 +5,9 @@ import (
 	"api/db"
 	"api/middleware"
 	"api/routes"
-	"api/tables"
 	"fmt"
-	"net/url"
 	"os"
-	"time"
 
-	_ "github.com/GoAdminGroup/go-admin/adapter/gin"
-	"github.com/GoAdminGroup/go-admin/engine"
-	goadminconfig "github.com/GoAdminGroup/go-admin/modules/config"
-	_ "github.com/GoAdminGroup/go-admin/modules/db/drivers/postgres"
-	"github.com/GoAdminGroup/go-admin/modules/language"
-	"github.com/GoAdminGroup/themes/adminlte"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
@@ -45,12 +36,6 @@ func main() {
 		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
 		return
 	}
-
-	fmt.Fprintf(os.Stderr, "Environment variables loaded:\n")
-	fmt.Fprintf(os.Stderr, "  QDRANT_URL: %s\n", cfg.QdrantURL)
-	fmt.Fprintf(os.Stderr, "  QDRANT_PORT: %d\n", cfg.QdrantPort)
-	fmt.Fprintf(os.Stderr, "  QDRANT_HTTPS: %v\n", cfg.QdrantHTTPS)
-	fmt.Fprintf(os.Stderr, "  PORT: %s\n", cfg.Port)
 
 	fmt.Fprintln(os.Stderr, "Connecting to database...")
 	database := db.GetDB()
@@ -141,62 +126,6 @@ func main() {
 		adminAPI.PATCH("/products/:id", routes.UpdateProduct)
 		adminAPI.DELETE("/products/:id", routes.DeleteProduct)
 	}
-
-	eng := engine.Default()
-
-	parsedURL, err := url.Parse(cfg.DatabaseURL)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "ERROR: Failed to parse DATABASE_URL: %v\n", err)
-	}
-
-	dbHost := parsedURL.Hostname()
-	dbPort := parsedURL.Port()
-	if dbPort == "" {
-		dbPort = "5432"
-	}
-	dbUser := parsedURL.User.Username()
-	dbPass, _ := parsedURL.User.Password()
-	dbName := parsedURL.Path[1:]
-
-	goadminCfg := goadminconfig.Config{
-		Env: "prod",
-		Databases: goadminconfig.DatabaseList{
-			"default": {
-				Host:            dbHost,
-				Port:            dbPort,
-				User:            dbUser,
-				Pwd:             dbPass,
-				Name:            dbName,
-				MaxIdleConns:    10,
-				MaxOpenConns:    50,
-				ConnMaxLifetime: time.Hour,
-				Driver:          goadminconfig.DriverPostgresql,
-			},
-		},
-		UrlPrefix: "goadmin",
-		Store: goadminconfig.Store{
-			Path:   "./uploads",
-			Prefix: "uploads",
-		},
-		Language:           language.EN,
-		IndexUrl:           "/",
-		Debug:              cfg.IsDev(),
-		AccessAssetsLogOff: true,
-		ColorScheme:        adminlte.ColorschemeSkinBlack,
-	}
-
-	if err := eng.AddConfig(&goadminCfg).
-		AddGenerator("products", tables.GetProductTable).
-		AddGenerator("users", tables.GetUserTable).
-		AddGenerator("comments", tables.GetCommentTable).
-		AddGenerator("features", tables.GetFeatureTable).
-		AddGenerator("plans", tables.GetSubscriptionPlanTable).
-		AddGenerator("plan_limits", tables.GetPlanFeatureLimitTable).
-		Use(r); err != nil {
-		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize goAdmin: %v\n", err)
-	}
-
-	fmt.Fprintln(os.Stderr, "goAdmin initialized at /goadmin")
 
 	fmt.Fprintf(os.Stderr, "Starting server on port %s...\n", cfg.Port)
 	r.Run(":" + cfg.Port)

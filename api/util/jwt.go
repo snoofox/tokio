@@ -1,7 +1,7 @@
 package util
 
 import (
-	"os"
+	"api/config"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -14,11 +14,7 @@ var (
 )
 
 func getSecret() []byte {
-	s := os.Getenv("JWT_SECRET")
-	if s == "" {
-		os.Exit(1)
-	}
-	return []byte(s)
+	return []byte(config.Get().JWTSecret)
 }
 
 type Claims struct {

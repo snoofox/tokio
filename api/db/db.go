@@ -1,25 +1,23 @@
 package db
 
 import (
+	"api/config"
 	"api/models"
 	"log/slog"
-	"os"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
 func GetDB() *gorm.DB {
-	dsn := os.Getenv("DATABASE_URL")
-	if dsn == "" {
+	cfg := config.Get()
+	if cfg.DatabaseURL == "" {
 		slog.Error("DATABASE_URL environment variable is not set")
-		os.Exit(1)
 	}
 
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	db, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{})
 	if err != nil {
 		slog.Error("gorm.Open failed", "error", err)
-		os.Exit(1)
 	}
 
 	db.AutoMigrate(
@@ -29,7 +27,9 @@ func GetDB() *gorm.DB {
 		&models.Event{},
 		&models.Bookmark{},
 		&models.Comment{},
-		&models.RateLimit{},
+		&models.Feature{},
+		&models.PlanFeatureLimit{},
+		&models.UserFeatureUsage{},
 		&models.WardrobeItem{},
 		&models.SubscriptionPlan{},
 		&models.UserSubscription{},

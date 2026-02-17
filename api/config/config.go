@@ -1,0 +1,153 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+)
+
+type Config struct {
+	AppEnv          string
+	Port            string
+	DatabaseURL     string
+	TestDatabaseURL string
+	JWTSecret       string
+	RedisAddr       string
+	S3Endpoint      string
+	S3AccessKey     string
+	S3SecretKey     string
+	S3Secure        bool
+	S3Bucket        string
+	S3PublicURL     string
+	AgentURL        string
+	QdrantURL       string
+	QdrantAPIKey    string
+	QdrantPort      int
+	QdrantHTTPS     bool
+}
+
+var cfg *Config
+
+func Load() (*Config, error) {
+	cfg = &Config{
+		AppEnv:          getEnv("APP_ENV", "prod"),
+		Port:            getEnv("PORT", "8080"),
+		DatabaseURL:     os.Getenv("DATABASE_URL"),
+		TestDatabaseURL: os.Getenv("TEST_DATABASE_URL"),
+		JWTSecret:       os.Getenv("JWT_SECRET"),
+		RedisAddr:       os.Getenv("REDIS_ADDR"),
+		S3Endpoint:      os.Getenv("S3_ENDPOINT"),
+		S3AccessKey:     os.Getenv("S3_ACCESS_KEY"),
+		S3SecretKey:     os.Getenv("S3_SECRET_KEY"),
+		S3Secure:        getEnvBool("S3_SECURE", true),
+		S3Bucket:        os.Getenv("S3_BUCKET"),
+		S3PublicURL:     os.Getenv("S3_PUBLIC_URL"),
+		AgentURL:        os.Getenv("AGENT_URL"),
+		QdrantURL:       os.Getenv("QDRANT_URL"),
+		QdrantAPIKey:    os.Getenv("QDRANT_API_KEY"),
+		QdrantPort:      getEnvInt("QDRANT_PORT", 6333),
+		QdrantHTTPS:     getEnvBool("QDRANT_HTTPS", true),
+	}
+
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+
+	return cfg, nil
+}
+
+func Get() *Config {
+	if cfg == nil {
+		panic("config not initialized, call Load() first")
+	}
+	return cfg
+}
+
+func (c *Config) Validate() error {
+	var missing []string
+
+	if c.DatabaseURL == "" {
+		missing = append(missing, "DATABASE_URL")
+	}
+	if c.JWTSecret == "" {
+		missing = append(missing, "JWT_SECRET")
+	}
+	if c.RedisAddr == "" {
+		missing = append(missing, "REDIS_ADDR")
+	}
+	if c.S3Endpoint == "" {
+		missing = append(missing, "S3_ENDPOINT")
+	}
+	if c.S3AccessKey == "" {
+		missing = append(missing, "S3_ACCESS_KEY")
+	}
+	if c.S3SecretKey == "" {
+		missing = append(missing, "S3_SECRET_KEY")
+	}
+	if c.S3Bucket == "" {
+		missing = append(missing, "S3_BUCKET")
+	}
+	if c.S3PublicURL == "" {
+		missing = append(missing, "S3_PUBLIC_URL")
+	}
+	if c.AgentURL == "" {
+		missing = append(missing, "AGENT_URL")
+	}
+	if c.QdrantURL == "" {
+		missing = append(missing, "QDRANT_URL")
+	}
+	if c.QdrantAPIKey == "" {
+		missing = append(missing, "QDRANT_API_KEY")
+	}
+
+	if len(missing) > 0 {
+		return fmt.Errorf("missing required environment variables: %v", missing)
+	}
+
+	return nil
+}
+
+func (c *Config) IsDev() bool {
+	return c.AppEnv == "dev"
+}
+
+func IsDevEnv() bool {
+	return os.Getenv("APP_ENV") == "dev"
+}
+
+func SetAgentURL(url string) {
+	if cfg != nil {
+		cfg.AgentURL = url
+	}
+}
+
+func getEnv(key, defaultValue string) string {
+	if val := os.Getenv(key); val != "" {
+		return val
+	}
+	return defaultValue
+}
+
+func getEnvBool(key string, defaultValue bool) bool {
+	val := os.Getenv(key)
+	if val == "" {
+		return defaultValue
+	}
+	b, err := strconv.ParseBool(val)
+	if err != nil {
+		return defaultValue
+	}
+	return b
+}
+
+func getEnvInt(key string, defaultValue int) int {
+	val := os.Getenv(key)
+	if val == "" {
+		return defaultValue
+	}
+	i, err := strconv.Atoi(val)
+	if err != nil {
+		return defaultValue
+	}
+	return i
+}

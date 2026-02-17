@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"api/config"
 	"api/models"
 	"api/util"
 	"bufio"
@@ -10,22 +11,11 @@ import (
 	"io"
 	"maps"
 	"net/http"
-	"os"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
-
-var AgentURL = getAgentURL()
-
-func getAgentURL() string {
-	url := os.Getenv("AGENT_URL")
-	if url == "" {
-		os.Exit(1)
-	}
-	return url
-}
 
 type MastraThread struct {
 	ID         string    `json:"id" gorm:"primaryKey;column:id"`
@@ -310,21 +300,14 @@ func Chat(c *gin.Context) {
 	}
 	userIDStr := fmt.Sprintf("%d", userIDUint)
 
-	var rateLimit models.RateLimit
-	now := time.Now()
-	if err := db.Where("user_id = ?", userIDUint).First(&rateLimit).Error; err != nil {
-		rateLimit = models.RateLimit{UserID: userIDUint, Count: 0, ResetDate: now.Add(24 * time.Hour)}
-		db.Create(&rateLimit)
+	limiter := util.NewFeatureLimiter(db)
+	usageResult, err := limiter.CheckAndIncrement(userIDUint, "chat")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to check usage limit"})
+		return
 	}
-
-	if now.After(rateLimit.ResetDate) {
-		rateLimit.Count = 0
-		rateLimit.ResetDate = now.Add(24 * time.Hour)
-		db.Save(&rateLimit)
-	}
-
-	if rateLimit.Count >= 50 {
-		c.JSON(http.StatusTooManyRequests, gin.H{"error": "Rate limit exceeded"})
+	if !usageResult.Allowed {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "Daily chat limit exceeded", "remaining": 0})
 		return
 	}
 
@@ -439,7 +422,7 @@ func Chat(c *gin.Context) {
 
 	jsonData, _ := json.Marshal(agentReqBody)
 
-	proxyReq, err := http.NewRequest("POST", AgentURL, bytes.NewBuffer(jsonData))
+	proxyReq, err := http.NewRequest("POST", config.Get().AgentURL, bytes.NewBuffer(jsonData))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create proxy request"})
 		return
@@ -485,8 +468,6 @@ func Chat(c *gin.Context) {
 		fmt.Fprint(c.Writer, line)
 		flusher.Flush()
 	}
-
-	db.Model(&rateLimit).Update("count", rateLimit.Count+1)
 }
 
 func convertUserID(userID any) (uint, error) {

@@ -1,10 +1,10 @@
 package util
 
 import (
+	"api/config"
 	"context"
 	"fmt"
 	"log/slog"
-	"os"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -13,12 +13,8 @@ var rdb *redis.Client
 
 func getRedis() *redis.Client {
 	if rdb == nil {
-		addr := os.Getenv("REDIS_ADDR")
-		if addr == "" {
-			os.Exit(1)
-		}
 		rdb = redis.NewClient(&redis.Options{
-			Addr: addr,
+			Addr: config.Get().RedisAddr,
 		})
 	}
 	return rdb

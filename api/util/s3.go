@@ -1,11 +1,11 @@
 package util
 
 import (
+	"api/config"
 	"context"
 	"fmt"
 	"io"
 	"log/slog"
-	"os"
 	"sync"
 
 	"github.com/minio/minio-go/v7"
@@ -19,21 +19,15 @@ var (
 
 func s3() *minio.Client {
 	once.Do(func() {
-		ep := os.Getenv("S3_ENDPOINT")
-		ak := os.Getenv("S3_ACCESS_KEY")
-		sk := os.Getenv("S3_SECRET_KEY")
-
-		if ep == "" || ak == "" || sk == "" {
+		cfg := config.Get()
+		if cfg.S3Endpoint == "" || cfg.S3AccessKey == "" || cfg.S3SecretKey == "" {
 			slog.Error("S3 env missing (S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY)")
-			os.Exit(1)
 		}
 
-		secure := os.Getenv("S3_SECURE") != "false"
-
 		var err error
-		cli, err = minio.New(ep, &minio.Options{
-			Creds:  credentials.NewStaticV4(ak, sk, ""),
-			Secure: secure,
+		cli, err = minio.New(cfg.S3Endpoint, &minio.Options{
+			Creds:  credentials.NewStaticV4(cfg.S3AccessKey, cfg.S3SecretKey, ""),
+			Secure: cfg.S3Secure,
 		})
 		if err != nil {
 			slog.Error("S3 init failed", "err", err)
@@ -49,17 +43,15 @@ func Put(ctx context.Context, key string, r io.Reader, n int64, typ string) (str
 		return "", fmt.Errorf("S3 not init")
 	}
 
-	bk := os.Getenv("S3_BUCKET")
-	pub := os.Getenv("S3_PUBLIC_URL")
-	if bk == "" || pub == "" {
+	cfg := config.Get()
+	if cfg.S3Bucket == "" || cfg.S3PublicURL == "" {
 		slog.Error("S3_BUCKET or S3_PUBLIC_URL missing")
-		os.Exit(1)
 	}
 
-	_, err := c.PutObject(ctx, bk, key, r, n, minio.PutObjectOptions{ContentType: typ})
+	_, err := c.PutObject(ctx, cfg.S3Bucket, key, r, n, minio.PutObjectOptions{ContentType: typ})
 	if err != nil {
 		return "", err
 	}
 
-	return fmt.Sprintf("%s/%s", pub, key), nil
+	return fmt.Sprintf("%s/%s", cfg.S3PublicURL, key), nil
 }

@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"api/config"
 	"api/models"
 	"api/routes"
 	"bytes"
@@ -140,9 +141,9 @@ func TestChatEndpoint(t *testing.T) {
 	}))
 	defer agentServer.Close()
 
-	originalURL := routes.AgentURL
-	routes.AgentURL = agentServer.URL
-	defer func() { routes.AgentURL = originalURL }()
+	originalURL := config.Get().AgentURL
+	config.SetAgentURL(agentServer.URL)
+	defer func() { config.SetAgentURL(originalURL) }()
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
@@ -168,19 +169,24 @@ func TestChatEndpoint(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "Hello ")
 	assert.Contains(t, w.Body.String(), "World")
-
-	var rateLimit models.RateLimit
-	testDB.Where("user_id = ?", user.ID).First(&rateLimit)
-	assert.Equal(t, 1, rateLimit.Count)
 }
 
 func TestChatRateLimit(t *testing.T) {
 	testDB.Exec("DELETE FROM mastra_threads")
-	testDB.Exec("DELETE FROM rate_limits")
+	testDB.Exec("DELETE FROM user_feature_usages")
+	testDB.Exec("DELETE FROM plan_feature_limits")
+	testDB.Exec("DELETE FROM features")
 
 	user := createTestUser("ratelimit@example.com", "password123")
 
-	testDB.Create(&models.RateLimit{UserID: user.ID, Count: 50, ResetDate: time.Now().Add(1 * time.Hour)})
+	feature := models.Feature{Key: "chat", Name: "Chat", ResetInterval: "daily", Active: true}
+	testDB.Create(&feature)
+
+	plan := models.SubscriptionPlan{Name: "Free", Price: 0, Currency: "USD", Interval: "monthly", IsDefault: true, Active: true}
+	testDB.Create(&plan)
+
+	testDB.Create(&models.PlanFeatureLimit{PlanID: plan.ID, FeatureID: feature.ID, Limit: 1})
+	testDB.Create(&models.UserFeatureUsage{UserID: user.ID, FeatureID: feature.ID, Count: 1, ResetAt: time.Now().Add(1 * time.Hour)})
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {

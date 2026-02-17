@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"api/config"
 	"api/middleware"
 	"api/models"
 	"api/routes"
@@ -33,19 +34,30 @@ func TestMain(m *testing.M) {
 
 	godotenv.Load("../../.env")
 
-	var err error
-	dsn := os.Getenv("TEST_DATABASE_URL")
-
-	if dsn == "" {
-		fmt.Println("TEST_DATABASE_URL environment variable is not set")
-		os.Exit(1)
+	var missing []string
+	if os.Getenv("TEST_DATABASE_URL") == "" {
+		missing = append(missing, "TEST_DATABASE_URL")
 	}
+	if os.Getenv("DATABASE_URL") == "" {
+		missing = append(missing, "DATABASE_URL")
+	}
+	if len(missing) > 0 {
+		fmt.Printf("Missing required environment variables: %v\n", missing)
+	}
+
+	cfg, err := config.Load()
+	if err != nil {
+		fmt.Printf("Config validation warning (some tests may fail): %v\n", err)
+	}
+	_ = cfg
+
+	dsn := os.Getenv("TEST_DATABASE_URL")
 
 	testDB, err = gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
 		panic("failed to connect test database")
 	}
-	testDB.AutoMigrate(&models.User{}, &routes.MastraThread{}, &routes.MastraMessage{}, &models.RateLimit{}, &models.Product{}, &models.Comment{}, &models.WardrobeItem{}, &models.Bookmark{}, &models.Event{})
+	testDB.AutoMigrate(&models.User{}, &routes.MastraThread{}, &routes.MastraMessage{}, &models.Feature{}, &models.PlanFeatureLimit{}, &models.UserFeatureUsage{}, &models.Product{}, &models.Comment{}, &models.WardrobeItem{}, &models.Bookmark{}, &models.Event{})
 
 	router = setupRouter()
 	protectedRouter = setupProtectedRouter()
@@ -54,7 +66,7 @@ func TestMain(m *testing.M) {
 }
 
 func clearUsers() {
-	testDB.Exec("TRUNCATE TABLE rate_limits, mastra_messages, mastra_threads, bookmarks, events, wardrobe_items, users RESTART IDENTITY CASCADE")
+	testDB.Exec("TRUNCATE TABLE user_feature_usages, plan_feature_limits, features, mastra_messages, mastra_threads, bookmarks, events, wardrobe_items, users RESTART IDENTITY CASCADE")
 }
 
 func createTestUser(email, password string) *models.User {

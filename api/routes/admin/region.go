@@ -30,12 +30,17 @@ func GetRegions(c *gin.Context) {
 	limit := 20
 	offset := (page - 1) * limit
 
-	var regions []models.Region
+	query := db.Model(&models.Region{})
+
+	if search := c.Query("search"); search != "" {
+		query = query.Where("name ILIKE ? OR code ILIKE ?", "%"+search+"%", "%"+search+"%")
+	}
+
 	var total int64
+	query.Count(&total)
 
-	db.Model(&models.Region{}).Count(&total)
-
-	if err := db.Offset(offset).Limit(limit).Order("id desc").Find(&regions).Error; err != nil {
+	var regions []models.Region
+	if err := query.Offset(offset).Limit(limit).Order("id desc").Find(&regions).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch regions"})
 		return
 	}

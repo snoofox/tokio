@@ -30,12 +30,17 @@ func GetPlanFeatureLimits(c *gin.Context) {
 	limit := 20
 	offset := (page - 1) * limit
 
-	var limits []models.PlanFeatureLimit
+	query := db.Model(&models.PlanFeatureLimit{})
+
+	if planID := c.Query("planId"); planID != "" {
+		query = query.Where("plan_id = ?", planID)
+	}
+
 	var total int64
+	query.Count(&total)
 
-	db.Model(&models.PlanFeatureLimit{}).Count(&total)
-
-	if err := db.Offset(offset).Limit(limit).Order("id desc").Find(&limits).Error; err != nil {
+	var limits []models.PlanFeatureLimit
+	if err := query.Offset(offset).Limit(limit).Order("id desc").Find(&limits).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch plan feature limits"})
 		return
 	}

@@ -42,7 +42,16 @@ func Login(c *gin.Context) {
 		c.JSON(500, gin.H{"error": "token failed"})
 		return
 	}
-	c.JSON(200, gin.H{"access": access, "refresh": refresh, "user": user})
+	c.JSON(200, gin.H{
+		"access":  access,
+		"refresh": refresh,
+		"user": gin.H{
+			"ID":    user.ID,
+			"Name":  user.Name,
+			"Email": user.Email,
+			"Role":  user.Role,
+		},
+	})
 }
 
 func Register(c *gin.Context) {
@@ -174,6 +183,7 @@ func Me(c *gin.Context) {
 		"ID":        user.ID,
 		"Name":      user.Name,
 		"Email":     user.Email,
+		"Role":      user.Role,
 		"Age":       user.Age,
 		"Gender":    displayGender,
 		"Region":    user.Region,

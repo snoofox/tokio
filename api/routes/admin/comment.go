@@ -18,12 +18,17 @@ func GetComments(c *gin.Context) {
 	limit := 20
 	offset := (page - 1) * limit
 
-	var comments []models.Comment
+	query := db.Model(&models.Comment{})
+
+	if userID := c.Query("userId"); userID != "" {
+		query = query.Where("user_id = ?", userID)
+	}
+
 	var total int64
+	query.Count(&total)
 
-	db.Model(&models.Comment{}).Count(&total)
-
-	if err := db.Offset(offset).Limit(limit).Order("id desc").Find(&comments).Error; err != nil {
+	var comments []models.Comment
+	if err := query.Offset(offset).Limit(limit).Order("id desc").Find(&comments).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch comments"})
 		return
 	}

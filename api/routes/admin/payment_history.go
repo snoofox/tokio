@@ -18,16 +18,19 @@ func GetPaymentHistory(c *gin.Context) {
 	limit := 20
 	offset := (page - 1) * limit
 
-	var payments []models.PaymentHistory
-	var total int64
-
 	query := db.Model(&models.PaymentHistory{})
+
 	if userID := c.Query("userId"); userID != "" {
 		query = query.Where("user_id = ?", userID)
 	}
+	if status := c.Query("status"); status != "" {
+		query = query.Where("status = ?", status)
+	}
 
+	var total int64
 	query.Count(&total)
 
+	var payments []models.PaymentHistory
 	if err := query.Offset(offset).Limit(limit).Order("id desc").Find(&payments).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch payment history"})
 		return

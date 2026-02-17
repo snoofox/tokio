@@ -26,12 +26,20 @@ func GetUsers(c *gin.Context) {
 	limit := 20
 	offset := (page - 1) * limit
 
-	var users []models.User
+	query := db.Model(&models.User{})
+
+	if search := c.Query("search"); search != "" {
+		query = query.Where("name ILIKE ? OR email ILIKE ?", "%"+search+"%", "%"+search+"%")
+	}
+	if role := c.Query("role"); role != "" {
+		query = query.Where("role = ?", role)
+	}
+
 	var total int64
+	query.Count(&total)
 
-	db.Model(&models.User{}).Count(&total)
-
-	if err := db.Offset(offset).Limit(limit).Order("id desc").Find(&users).Error; err != nil {
+	var users []models.User
+	if err := query.Offset(offset).Limit(limit).Order("id desc").Find(&users).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch users"})
 		return
 	}

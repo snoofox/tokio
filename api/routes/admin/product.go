@@ -55,12 +55,23 @@ func GetProducts(c *gin.Context) {
 	limit := 20
 	offset := (page - 1) * limit
 
-	var products []models.Product
+	query := db.Model(&models.Product{})
+
+	if search := c.Query("search"); search != "" {
+		query = query.Where("title ILIKE ? OR brand ILIKE ? OR category ILIKE ?", "%"+search+"%", "%"+search+"%", "%"+search+"%")
+	}
+	if gender := c.Query("gender"); gender != "" {
+		query = query.Where("gender = ?", gender)
+	}
+	if available := c.Query("available"); available != "" {
+		query = query.Where("available = ?", available == "true")
+	}
+
 	var total int64
+	query.Count(&total)
 
-	db.Model(&models.Product{}).Count(&total)
-
-	if err := db.Offset(offset).Limit(limit).Order("id desc").Find(&products).Error; err != nil {
+	var products []models.Product
+	if err := query.Offset(offset).Limit(limit).Order("id desc").Find(&products).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch products"})
 		return
 	}

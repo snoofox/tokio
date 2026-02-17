@@ -42,12 +42,20 @@ func GetSubscriptionPlans(c *gin.Context) {
 	limit := 20
 	offset := (page - 1) * limit
 
-	var plans []models.SubscriptionPlan
+	query := db.Model(&models.SubscriptionPlan{})
+
+	if search := c.Query("search"); search != "" {
+		query = query.Where("name ILIKE ?", "%"+search+"%")
+	}
+	if active := c.Query("active"); active != "" {
+		query = query.Where("active = ?", active == "true")
+	}
+
 	var total int64
+	query.Count(&total)
 
-	db.Model(&models.SubscriptionPlan{}).Count(&total)
-
-	if err := db.Offset(offset).Limit(limit).Order("id desc").Find(&plans).Error; err != nil {
+	var plans []models.SubscriptionPlan
+	if err := query.Offset(offset).Limit(limit).Order("id desc").Find(&plans).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch subscription plans"})
 		return
 	}

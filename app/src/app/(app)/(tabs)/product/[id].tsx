@@ -136,40 +136,25 @@ const ActionButtons = memo(
           </TouchableOpacity>
         </Box>
 
-        {/* AI Chat Button - Redesigned */}
         <TouchableOpacity onPress={onAIChat}>
-          <ShadowBox padding="none" offset={3}>
-            <Box
-              backgroundColor="card"
-              paddingVertical="m"
-              paddingHorizontal="l"
-              borderRadius="xl"
-              flexDirection="row"
-              alignItems="center"
-              justifyContent="center"
-            >
-              <Box
-                backgroundColor="primary"
-                width={32}
-                height={32}
-                borderRadius="full"
-                justifyContent="center"
-                alignItems="center"
-                marginRight="m"
-              >
-                <MaterialIcons name="auto-awesome" size={18} color="white" />
-              </Box>
-              <Box flex={1}>
-                <Text variant="body" fontWeight="700" color="foreground">
-                  Ask AI about this product
-                </Text>
-                <Text variant="caption" color="mutedForeground" marginTop="xs">
-                  Get styling tips, size advice & more
-                </Text>
-              </Box>
-              <MaterialIcons name="arrow-forward" size={20} color={theme.colors.primary} />
-            </Box>
-          </ShadowBox>
+          <Box
+            paddingVertical="m"
+            paddingHorizontal="l"
+            borderRadius="m"
+            flexDirection="row"
+            alignItems="center"
+            justifyContent="center"
+            borderWidth={2}
+            backgroundColor="primary"
+            overflow="hidden"
+            position="relative"
+          >
+            <MaterialIcons name="auto-awesome" size={20} color="white" />
+            <Text variant="body" fontWeight="700" color="white" marginLeft="s">
+              Ask AI
+            </Text>
+            <MaterialIcons name="arrow-forward" size={18} color="white" marginLeft="s" />
+          </Box>
         </TouchableOpacity>
       </Box>
     );
@@ -309,7 +294,7 @@ const CommentInputArea = memo(
               left={3}
               right={-3}
               bottom={-3}
-              backgroundColor={isFocused ? "secondary" : "shadow"}
+              backgroundColor={isFocused ? "primary" : "shadow"}
               borderRadius="s"
             />
             <Box

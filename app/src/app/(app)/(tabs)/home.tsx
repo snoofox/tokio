@@ -29,6 +29,19 @@ export default function Home() {
   const { width } = useWindowDimensions();
   const cols = getCols(width);
 
+  const getCurrencySymbol = (currency: string) => {
+    switch (currency) {
+      case "INR":
+        return "₹";
+      case "USD":
+        return "$";
+      case "EUR":
+        return "€";
+      default:
+        return "";
+    }
+  };
+
   const getKey = (pageIndex: number, previousPageData: FeedResponse | null) => {
     if (previousPageData && !previousPageData.next) return null;
     return `/feed?page=${pageIndex + 1}`;
@@ -112,7 +125,7 @@ export default function Home() {
                 }
                 activeOpacity={0.8}
               >
-                <Card variant="elevated" padding="none" overflow="hidden" backgroundColor="card">
+                <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">
                   <Box
                     width="100%"
                     backgroundColor="muted"
@@ -136,11 +149,9 @@ export default function Home() {
                       paddingHorizontal="s"
                       paddingVertical="xs"
                       borderRadius="s"
-                      borderWidth={2}
-                      borderColor="border"
                     >
                       <Text variant="caption" fontWeight="800">
-                        {item.Price}
+                        {getCurrencySymbol(item.Currency)} {item.Price}
                       </Text>
                     </Box>
                   </Box>

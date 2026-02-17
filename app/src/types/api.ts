@@ -24,6 +24,7 @@ export interface Product {
 export interface FeedProduct {
   ID: number;
   Title: string;
+  Currency: string;
   Price: string;
   Category: string;
   Fabric?: string;

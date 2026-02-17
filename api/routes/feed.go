@@ -16,6 +16,7 @@ type FeedProduct struct {
 	ID       uint   `json:"ID"`
 	Title    string `json:"Title"`
 	Price    string `json:"Price"`
+	Currency string `json:"Currency"`
 	Category string `json:"Category"`
 	Fabric   string `json:"Fabric"`
 	Image    string `json:"Image"`
@@ -224,7 +225,7 @@ func Feed(c *gin.Context) {
 		idStr := "{" + strings.Join(strIds, ",") + "}"
 
 		query := `
-		SELECT p.id, p.title, p.price, p.category, p.fabric,
+		SELECT p.id, p.title, p.currency, p.price, p.category, p.fabric,
 		       COALESCE(p.images->>0, '') AS image
 		FROM unnest(?::int[]) WITH ORDINALITY AS t(id, ord)
 		JOIN products p ON p.id = t.id

@@ -104,16 +104,16 @@ const ActionButtons = memo(
                 width={56}
                 height={56}
                 borderRadius="full"
-                backgroundColor={actions.saved ? "primary" : "card"}
+                backgroundColor={actions.saved ? "secondary" : "card"}
                 justifyContent="center"
                 alignItems="center"
                 borderWidth={1}
-                borderColor={actions.saved ? "primary" : "border"}
+                borderColor={actions.saved ? "secondary" : "border"}
               >
                 <MaterialIcons
                   name={actions.saved ? "bookmark" : "bookmark-border"}
                   size={24}
-                  color={actions.saved ? "white" : theme.colors.foreground}
+                  color={actions.saved ? "black" : theme.colors.foreground}
                 />
               </Box>
             </TouchableOpacity>
@@ -309,7 +309,7 @@ const CommentInputArea = memo(
               left={3}
               right={-3}
               bottom={-3}
-              backgroundColor={isFocused ? "primary" : "shadow"}
+              backgroundColor={isFocused ? "secondary" : "shadow"}
               borderRadius="s"
             />
             <Box

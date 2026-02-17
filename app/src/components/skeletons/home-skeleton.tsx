@@ -47,20 +47,6 @@ export default function HomeSkeleton() {
           paddingBottom: theme.spacing.xl,
         }}
         keyExtractor={(item) => item.id.toString()}
-        ListHeaderComponent={() => (
-          <Box paddingTop="xl" paddingBottom="m" marginBottom="s" marginHorizontal="s">
-            <Text variant="header" letterSpacing={-1}>
-              Discover
-            </Text>
-            <Box
-              width={60}
-              height={4}
-              backgroundColor="primary"
-              marginTop="s"
-              borderRadius="full"
-            />
-          </Box>
-        )}
         renderItem={() => <SkeletonItem />}
       />
     </Box>

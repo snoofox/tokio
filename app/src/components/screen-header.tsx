@@ -46,7 +46,7 @@ export const ScreenHeader = ({ title, rightElement, showBackButton }: ScreenHead
             <Box
               width={40}
               height={4}
-              backgroundColor="primary"
+              backgroundColor="secondary"
               marginTop="xs"
               borderRadius="full"
             />

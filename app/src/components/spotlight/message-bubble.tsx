@@ -69,11 +69,11 @@ export const MessageBubble = memo(({ item, theme }: { item: Message; theme: Them
             <Box
               width={4}
               height={20}
-              backgroundColor="primary"
+              backgroundColor="secondary"
               borderRadius="full"
               marginRight="s"
             />
-            <Text variant="caption" color="primary" fontWeight="700">
+            <Text variant="caption" color="secondary" fontWeight="700">
               Styling this item
             </Text>
           </Box>

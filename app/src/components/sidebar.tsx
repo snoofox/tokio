@@ -9,7 +9,7 @@ const Logo = () => {
   return (
     <Box paddingHorizontal="m" paddingVertical="xl">
       <Text variant="header">
-        Tokio<Text color="primary">.</Text>
+        Tokio<Text color="secondary">.</Text>
       </Text>
     </Box>
   );

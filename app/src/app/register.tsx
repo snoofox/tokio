@@ -275,7 +275,7 @@ export default function Register() {
             flex={1}
             height={4}
             borderRadius="s"
-            backgroundColor={i <= currentIndex ? "primary" : "muted"}
+            backgroundColor={i <= currentIndex ? "secondary" : "muted"}
           />
         ))}
       </Box>

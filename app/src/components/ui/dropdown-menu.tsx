@@ -80,7 +80,7 @@ export const DropdownMenu = ({ trigger, items }: DropdownMenuProps) => {
               <Box
                 backgroundColor="popover"
                 borderRadius="m"
-                borderWidth={3}
+                borderWidth={2}
                 borderColor="border"
                 padding="xs"
                 minWidth={160}

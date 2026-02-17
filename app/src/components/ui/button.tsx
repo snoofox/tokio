@@ -66,14 +66,14 @@ export const Button = ({
       case "outline":
         return {
           backgroundColor: "transparent",
-          borderWidth: 3,
+          borderWidth: 2,
           borderColor: "border",
           textColor: "foreground",
         };
       case "secondary":
         return {
           backgroundColor: "secondary",
-          borderWidth: 3,
+          borderWidth: 2,
           borderColor: "border",
           textColor: "secondaryForeground",
         };
@@ -95,7 +95,7 @@ export const Button = ({
       default:
         return {
           backgroundColor: "primary",
-          borderWidth: 3,
+          borderWidth: 2,
           borderColor: "border",
           textColor: "primaryForeground",
         };

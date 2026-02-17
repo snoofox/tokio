@@ -404,26 +404,14 @@ export default function Spotlight() {
                   </Text>
                   <Box gap="s">
                     <TouchableOpacity onPress={() => setInput("Find me casual summer outfits")}>
-                      <Box
-                        backgroundColor="card"
-                        padding="m"
-                        borderRadius="l"
-                        borderWidth={1}
-                        borderColor="border"
-                      >
+                      <Box backgroundColor="card" padding="m" borderRadius="l" borderWidth={1}>
                         <Text variant="caption" color="foreground">
                           &ldquo;Find me casual summer outfits&rdquo;
                         </Text>
                       </Box>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => setInput("Show me formal wear under ₹3000")}>
-                      <Box
-                        backgroundColor="card"
-                        padding="m"
-                        borderRadius="l"
-                        borderWidth={1}
-                        borderColor="border"
-                      >
+                      <Box backgroundColor="card" padding="m" borderRadius="l" borderWidth={1}>
                         <Text variant="caption" color="foreground">
                           &ldquo;Show me formal wear under ₹3000&rdquo;
                         </Text>

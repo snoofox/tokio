@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
+import { ScreenHeader } from "@/components/screen-header";
 
 export default function AppLayout() {
   const theme = useTheme<Theme>();
@@ -26,14 +27,14 @@ export default function AppLayout() {
         name="history"
         options={{
           headerShown: true,
-          headerTitle: "History",
+          header: () => <ScreenHeader showBackButton />,
         }}
       />
       <Stack.Screen
         name="personal-info"
         options={{
           headerShown: true,
-          headerTitle: "Profile",
+          header: () => <ScreenHeader showBackButton />,
         }}
       />
     </Stack>

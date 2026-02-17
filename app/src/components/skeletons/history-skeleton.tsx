@@ -25,8 +25,8 @@ export default function HistorySkeleton() {
             borderRadius="m"
             flexDirection="row"
             alignItems="center"
-            borderWidth={1}
-            borderColor="border"
+            borderWidth={0}
+            borderColor="transparent"
           >
             <Shimmer width={40} height={40} borderRadius={20} style={{ marginRight: 16 }} />
 

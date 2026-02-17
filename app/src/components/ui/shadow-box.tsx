@@ -21,7 +21,7 @@ export const ShadowBox = ({
   borderRadius = "s",
   backgroundColor = "card",
   borderColor = "border",
-  borderWidth = 3,
+  borderWidth = 2,
   padding = "m",
 }: ShadowBoxProps) => {
   return (

@@ -48,7 +48,7 @@ export const Sidebar = () => {
           s.item,
           active && {
             backgroundColor: theme.colors.accent,
-            borderWidth: 3,
+            borderWidth: 2,
             borderColor: theme.colors.border,
           },
           pressed && s.pressed,
@@ -71,12 +71,12 @@ export const Sidebar = () => {
       paddingBottom="l"
       paddingHorizontal="s"
       backgroundColor="card"
-      borderRightWidth={3}
-      borderRightColor="border"
+      borderRightWidth={0}
+      borderRightColor="transparent"
     >
       <Logo />
       <Box flex={1}>{routes.map(renderItem)}</Box>
-      <Box borderTopWidth={3} borderTopColor="border" paddingTop="m" marginTop="s">
+      <Box borderTopWidth={0} borderTopColor="transparent" paddingTop="m" marginTop="s">
         {btmRoutes.map(renderItem)}
       </Box>
     </Box>
@@ -91,7 +91,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 8,
     marginBottom: 4,
-    borderWidth: 3,
+    borderWidth: 2,
     borderColor: "transparent",
   },
   pressed: {

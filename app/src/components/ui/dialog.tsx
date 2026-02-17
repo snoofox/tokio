@@ -41,7 +41,7 @@ export const Dialog = ({
             />
             <Box
               backgroundColor="popover"
-              borderWidth={3}
+              borderWidth={2}
               borderColor="border"
               borderRadius="l"
               padding="l"

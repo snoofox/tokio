@@ -18,7 +18,7 @@ function getCols(w: number): number {
 
 const SkeletonItem = () => (
   <Box padding="s">
-    <Card variant="flat" padding="none" overflow="hidden" borderWidth={0} backgroundColor="card">
+    <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">
       <Shimmer width="100%" height={200} style={{ aspectRatio: 0.75 }} />
       <Box padding="m">
         <Shimmer height={16} width="90%" style={{ marginBottom: 8 }} />

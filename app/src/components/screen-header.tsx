@@ -1,0 +1,60 @@
+import React from "react";
+import { TouchableOpacity } from "react-native";
+import { useRouter } from "expo-router";
+import { MaterialIcons } from "@expo/vector-icons";
+import { useTheme } from "@shopify/restyle";
+import { Theme } from "@/theme";
+import { Box, Text } from "./ui/primitives";
+
+interface ScreenHeaderProps {
+  title?: string;
+  rightElement?: React.ReactNode;
+  showBackButton?: boolean;
+}
+
+export const ScreenHeader = ({ title, rightElement, showBackButton }: ScreenHeaderProps) => {
+  const router = useRouter();
+  const theme = useTheme<Theme>();
+
+  return (
+    <Box
+      backgroundColor="background"
+      paddingTop="s"
+      paddingBottom="s"
+      paddingHorizontal="m"
+      flexDirection="row"
+      justifyContent="space-between"
+      alignItems="center"
+      height={60}
+    >
+      <Box flexDirection="row" alignItems="center" flex={1}>
+        {showBackButton && (
+          <TouchableOpacity
+            onPress={() => router.back()}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={{ marginRight: 12 }}
+          >
+            <MaterialIcons name="arrow-back" size={28} color={theme.colors.foreground} />
+          </TouchableOpacity>
+        )}
+
+        {title && (
+          <Box>
+            <Text variant="subheader" letterSpacing={-1}>
+              {title}
+            </Text>
+            <Box
+              width={40}
+              height={4}
+              backgroundColor="primary"
+              marginTop="xs"
+              borderRadius="full"
+            />
+          </Box>
+        )}
+      </Box>
+
+      {rightElement && <Box marginLeft="m">{rightElement}</Box>}
+    </Box>
+  );
+};

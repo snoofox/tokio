@@ -19,15 +19,15 @@ export const Card = ({ children, variant = "flat", ...props }: CardProps) => {
       case "outlined":
         return {
           backgroundColor: "transparent" as const,
-          borderWidth: 3,
+          borderWidth: 2,
           borderColor: "border" as const,
         };
       case "flat":
       default:
         return {
           backgroundColor: "card" as const,
-          borderWidth: 3,
-          borderColor: "border" as const,
+          borderWidth: 0,
+          borderColor: "transparent" as const,
         };
     }
   };

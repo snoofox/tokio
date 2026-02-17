@@ -1,11 +1,12 @@
 import { Tabs } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useWindowDimensions, Platform, TouchableOpacity } from "react-native";
-import { useTheme } from "@shopify/restyle";
-import { router } from "expo-router";
+import { ActionSheetIOS, Platform, useWindowDimensions, TouchableOpacity } from "react-native";
 import { Sidebar } from "@/components/sidebar";
 import { Box } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
+import { ScreenHeader } from "@/components/screen-header";
+import { useTheme } from "@shopify/restyle";
+import { router } from "expo-router";
 
 export default function TabLayout() {
   const { width } = useWindowDimensions();
@@ -36,8 +37,9 @@ export default function TabLayout() {
         },
         headerStyle: {
           backgroundColor: theme.colors.card,
-          borderBottomWidth: 2,
-          borderBottomColor: theme.colors.border,
+          borderBottomWidth: 0,
+          borderBottomColor: "transparent",
+          elevation: 0,
         },
         headerTintColor: theme.colors.foreground,
         headerShadowVisible: false,
@@ -74,8 +76,7 @@ export default function TabLayout() {
         name="home"
         options={{
           title: "Home",
-          headerTitle: "Discover",
-          headerShown: true,
+          headerShown: false,
           tabBarIcon: ({ color, size }) => <MaterialIcons name="home" size={size} color={color} />,
         }}
       />
@@ -94,18 +95,57 @@ export default function TabLayout() {
         options={{
           title: "Spotlight",
           headerShown: true,
-          headerRight: () => (
-            <Box flexDirection="row" alignItems="center" marginRight="m">
-              <TouchableOpacity
-                onPress={() => router.push("/spotlight")}
-                style={{ marginRight: 12 }}
-              >
-                <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => router.push("/(app)/history")}>
-                <MaterialIcons name="history" size={24} color={theme.colors.foreground} />
-              </TouchableOpacity>
-            </Box>
+          header: () => (
+            <ScreenHeader
+              rightElement={
+                <Box flexDirection="row" alignItems="center" gap={"m"}>
+                  <TouchableOpacity
+                    onPress={() => router.push("/(app)/history")}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  >
+                    <Box
+                      width={40}
+                      height={40}
+                      borderRadius="full"
+                      backgroundColor="card"
+                      alignItems="center"
+                      justifyContent="center"
+                      style={{
+                        shadowColor: theme.colors.shadow,
+                        shadowOffset: { width: 0, height: 2 },
+                        shadowOpacity: 0.1,
+                        shadowRadius: 4,
+                        elevation: 2,
+                      }}
+                    >
+                      <MaterialIcons name="history" size={24} color={theme.colors.primary} />
+                    </Box>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => router.push("/spotlight")}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  >
+                    <Box
+                      width={40}
+                      height={40}
+                      borderRadius="full"
+                      backgroundColor="primary"
+                      alignItems="center"
+                      justifyContent="center"
+                      style={{
+                        shadowColor: theme.colors.primary,
+                        shadowOffset: { width: 0, height: 4 },
+                        shadowOpacity: 0.3,
+                        shadowRadius: 4,
+                        elevation: 4,
+                      }}
+                    >
+                      <MaterialIcons name="add" size={24} color={theme.colors.primaryForeground} />
+                    </Box>
+                  </TouchableOpacity>
+                </Box>
+              }
+            />
           ),
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="auto-awesome" size={size} color={color} />
@@ -126,8 +166,7 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: "Profile",
-          headerTitle: "Settings",
-          headerShown: true,
+          headerShown: false,
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="person" size={size} color={color} />
           ),

@@ -32,8 +32,8 @@ export default function ChatSkeleton() {
                 backgroundColor="card"
                 padding="m"
                 borderRadius="l"
-                borderWidth={1}
-                borderColor="border"
+                borderWidth={0}
+                borderColor="transparent"
                 style={{ borderBottomLeftRadius: 4 }}
               >
                 <Shimmer height={16} width={200} borderRadius={4} style={{ marginBottom: 8 }} />

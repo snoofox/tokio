@@ -55,7 +55,7 @@ export const Input = ({ label, error, onFocus, onBlur, ...rest }: InputProps) =>
           borderRadius="s"
         />
         <Box
-          borderWidth={3}
+          borderWidth={2}
           borderColor={getBorderColor()}
           borderRadius="s"
           backgroundColor="input"

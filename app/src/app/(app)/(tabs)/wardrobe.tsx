@@ -29,6 +29,7 @@ import { WardrobeItem } from "@/types/api";
 import EmptySvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import WardrobeSkeleton from "@/components/skeletons/wardrobe-skeleton";
 import { ErrorHandler } from "@/components/errors";
+import { ScreenHeader } from "@/components/screen-header";
 
 const FASHION_CATEGORIES = [
   "Tops",
@@ -186,10 +187,34 @@ export default function Wardrobe() {
     <SafeAreaView style={{ flex: 1 }} edges={["left", "right", "bottom"]}>
       <Tabs.Screen
         options={{
-          headerRight: () => (
-            <TouchableOpacity onPress={() => setIsModalVisible(true)} style={{ marginRight: 16 }}>
-              <MaterialIcons name="add" size={28} color={theme.colors.foreground} />
-            </TouchableOpacity>
+          header: () => (
+            <ScreenHeader
+              rightElement={
+                <TouchableOpacity
+                  onPress={() => setIsModalVisible(true)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  style={{ marginRight: 8 }}
+                >
+                  <Box
+                    width={40}
+                    height={40}
+                    borderRadius="full"
+                    backgroundColor="primary"
+                    alignItems="center"
+                    justifyContent="center"
+                    style={{
+                      shadowColor: theme.colors.primary,
+                      shadowOffset: { width: 0, height: 4 },
+                      shadowOpacity: 0.3,
+                      shadowRadius: 4,
+                      elevation: 4,
+                    }}
+                  >
+                    <MaterialIcons name="add" size={24} color={theme.colors.primaryForeground} />
+                  </Box>
+                </TouchableOpacity>
+              }
+            />
           ),
         }}
       />

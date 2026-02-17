@@ -54,14 +54,7 @@ const MenuItem = ({
         paddingVertical="m"
       >
         <Box flexDirection="row" alignItems="center">
-          <Box
-            backgroundColor="primary"
-            padding="s"
-            borderRadius="s"
-            marginRight="m"
-            borderWidth={2}
-            borderColor="border"
-          >
+          <Box backgroundColor="primary" padding="s" borderRadius="s" marginRight="m">
             <MaterialIcons name={icon} size={18} color={theme.colors.white} />
           </Box>
           <Text variant="body" color={textColor} fontWeight="600">
@@ -303,17 +296,15 @@ export default function ProfileScreen() {
                 activeOpacity={0.7}
                 onPress={() => Linking.openURL(social.url)}
               >
-                <ShadowBox padding="none" offset={3}>
-                  <Box
-                    backgroundColor="card"
-                    padding="m"
-                    borderRadius="s"
-                    alignItems="center"
-                    justifyContent="center"
-                  >
-                    <FontAwesome name={social.id} size={20} color={theme.colors.foreground} />
-                  </Box>
-                </ShadowBox>
+                <Box
+                  backgroundColor="card"
+                  padding="m"
+                  borderRadius="s"
+                  alignItems="center"
+                  justifyContent="center"
+                >
+                  <FontAwesome name={social.id} size={20} color={theme.colors.foreground} />
+                </Box>
               </TouchableOpacity>
             ))}
           </Box>

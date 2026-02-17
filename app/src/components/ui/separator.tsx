@@ -18,7 +18,7 @@ export const Separator = ({
   return (
     <Box
       {...rest}
-      backgroundColor="border"
+      backgroundColor="muted"
       width={isHorizontal ? "100%" : thickness}
       height={isHorizontal ? thickness : "100%"}
     />

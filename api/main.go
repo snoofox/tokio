@@ -5,6 +5,7 @@ import (
 	"api/db"
 	"api/middleware"
 	"api/routes"
+	"api/routes/admin"
 	"fmt"
 	"os"
 
@@ -37,11 +38,8 @@ func main() {
 		return
 	}
 
-	fmt.Fprintln(os.Stderr, "Connecting to database...")
 	database := db.GetDB()
-	fmt.Fprintln(os.Stderr, "Database connected")
 
-	fmt.Fprintln(os.Stderr, "Initializing Qdrant client...")
 	client, err := qdrant.NewClient(&qdrant.Config{
 		Host:                   cfg.QdrantURL,
 		Port:                   cfg.QdrantPort,
@@ -52,7 +50,6 @@ func main() {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize Qdrant client: %v\n", err)
 	}
-	fmt.Fprintln(os.Stderr, "Qdrant client initialized")
 
 	r := gin.Default()
 
@@ -121,12 +118,41 @@ func main() {
 	adminAPI.Use(middleware.AuthMiddleware)
 	adminAPI.Use(middleware.AdminMiddleware)
 	{
-		adminAPI.GET("/products", routes.GetProducts)
-		adminAPI.POST("/products", routes.CreateProduct)
-		adminAPI.PATCH("/products/:id", routes.UpdateProduct)
-		adminAPI.DELETE("/products/:id", routes.DeleteProduct)
+		adminAPI.GET("/products", admin.GetProducts)
+		adminAPI.POST("/products", admin.CreateProduct)
+		adminAPI.PATCH("/products/:id", admin.UpdateProduct)
+		adminAPI.DELETE("/products/:id", admin.DeleteProduct)
+
+		adminAPI.GET("/users", admin.GetUsers)
+		adminAPI.GET("/users/:id", admin.GetUser)
+		adminAPI.PATCH("/users/:id", admin.UpdateUser)
+		adminAPI.DELETE("/users/:id", admin.DeleteUser)
+
+		adminAPI.GET("/regions", admin.GetRegions)
+		adminAPI.POST("/regions", admin.CreateRegion)
+		adminAPI.PATCH("/regions/:id", admin.UpdateRegion)
+		adminAPI.DELETE("/regions/:id", admin.DeleteRegion)
+
+		adminAPI.GET("/comments", admin.GetComments)
+		adminAPI.DELETE("/comments/:id", admin.DeleteComment)
+
+		adminAPI.GET("/features", admin.GetFeatures)
+		adminAPI.POST("/features", admin.CreateFeature)
+		adminAPI.PATCH("/features/:id", admin.UpdateFeature)
+		adminAPI.DELETE("/features/:id", admin.DeleteFeature)
+
+		adminAPI.GET("/plan-feature-limits", admin.GetPlanFeatureLimits)
+		adminAPI.POST("/plan-feature-limits", admin.CreatePlanFeatureLimit)
+		adminAPI.PATCH("/plan-feature-limits/:id", admin.UpdatePlanFeatureLimit)
+		adminAPI.DELETE("/plan-feature-limits/:id", admin.DeletePlanFeatureLimit)
+
+		adminAPI.GET("/subscription-plans", admin.GetSubscriptionPlans)
+		adminAPI.POST("/subscription-plans", admin.CreateSubscriptionPlan)
+		adminAPI.PATCH("/subscription-plans/:id", admin.UpdateSubscriptionPlan)
+		adminAPI.DELETE("/subscription-plans/:id", admin.DeleteSubscriptionPlan)
+
+		adminAPI.GET("/payment-history", admin.GetPaymentHistory)
 	}
 
-	fmt.Fprintf(os.Stderr, "Starting server on port %s...\n", cfg.Port)
 	r.Run(":" + cfg.Port)
 }

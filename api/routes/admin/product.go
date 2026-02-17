@@ -1,15 +1,12 @@
-package routes
+package admin
 
 import (
 	"api/models"
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"gorm.io/datatypes"
-	"gorm.io/gorm"
 )
 
 type CreateProductRequest struct {
@@ -48,13 +45,39 @@ type UpdateProductRequest struct {
 	PHash     string   `json:"phash"`
 }
 
-func CreateProduct(c *gin.Context) {
-	d, ok := c.Get("db")
+func GetProducts(c *gin.Context) {
+	db, ok := GetDB(c)
 	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "db not in context"})
 		return
 	}
-	db := d.(*gorm.DB)
+
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit := 20
+	offset := (page - 1) * limit
+
+	var products []models.Product
+	var total int64
+
+	db.Model(&models.Product{}).Count(&total)
+
+	if err := db.Offset(offset).Limit(limit).Order("id desc").Find(&products).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch products"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"products": products,
+		"page":     page,
+		"total":    total,
+		"pages":    (total + int64(limit) - 1) / int64(limit),
+	})
+}
+
+func CreateProduct(c *gin.Context) {
+	db, ok := GetDB(c)
+	if !ok {
+		return
+	}
 
 	var req CreateProductRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -80,10 +103,10 @@ func CreateProduct(c *gin.Context) {
 	}
 
 	if req.Tags != nil {
-		product.Tags = convertToJSONB(req.Tags)
+		product.Tags = ConvertToJSONB(req.Tags)
 	}
 	if req.Images != nil {
-		product.Images = convertToJSONB(req.Images)
+		product.Images = ConvertToJSONB(req.Images)
 	}
 
 	if err := db.Create(&product).Error; err != nil {
@@ -95,12 +118,10 @@ func CreateProduct(c *gin.Context) {
 }
 
 func UpdateProduct(c *gin.Context) {
-	d, ok := c.Get("db")
+	db, ok := GetDB(c)
 	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "db not in context"})
 		return
 	}
-	db := d.(*gorm.DB)
 
 	productID := c.Param("id")
 	pid, err := strconv.ParseUint(productID, 10, 32)
@@ -157,10 +178,10 @@ func UpdateProduct(c *gin.Context) {
 		updates["desc"] = req.Desc
 	}
 	if req.Tags != nil {
-		updates["tags"] = convertToJSONB(req.Tags)
+		updates["tags"] = ConvertToJSONB(req.Tags)
 	}
 	if req.Images != nil {
-		updates["images"] = convertToJSONB(req.Images)
+		updates["images"] = ConvertToJSONB(req.Images)
 	}
 	if req.Available != nil {
 		updates["available"] = *req.Available
@@ -185,12 +206,10 @@ func UpdateProduct(c *gin.Context) {
 }
 
 func DeleteProduct(c *gin.Context) {
-	d, ok := c.Get("db")
+	db, ok := GetDB(c)
 	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "db not in context"})
 		return
 	}
-	db := d.(*gorm.DB)
 
 	productID := c.Param("id")
 	pid, err := strconv.ParseUint(productID, 10, 32)
@@ -211,42 +230,4 @@ func DeleteProduct(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "product deleted"})
-}
-
-func GetProducts(c *gin.Context) {
-	d, ok := c.Get("db")
-	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "db not in context"})
-		return
-	}
-	db := d.(*gorm.DB)
-
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	limit := 20
-	offset := (page - 1) * limit
-
-	var products []models.Product
-	var total int64
-
-	db.Model(&models.Product{}).Count(&total)
-
-	if err := db.Offset(offset).Limit(limit).Order("id desc").Find(&products).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch products"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"products": products,
-		"page":     page,
-		"total":    total,
-		"pages":    (total + int64(limit) - 1) / int64(limit),
-	})
-}
-
-func convertToJSONB(items []string) datatypes.JSON {
-	if len(items) == 0 {
-		return nil
-	}
-	data, _ := json.Marshal(items)
-	return data
 }

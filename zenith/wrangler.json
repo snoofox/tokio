@@ -5,5 +5,8 @@
     "directory": "./dist",
     "binding": "ASSETS"
   },
+  "vars": {
+    "VITE_API_URL": "https://api.trytokio.in"
+  },
   "main": "./src/worker.ts"
 }

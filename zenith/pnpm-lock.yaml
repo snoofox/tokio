@@ -10,7 +10,7 @@ importers:
     dependencies:
       '@cloudflare/vite-plugin':
         specifier: ^1.25.1
-        version: 1.25.1(vite@5.4.21(@types/node@22.19.11))(workerd@1.20260217.0)(wrangler@4.66.0(@cloudflare/workers-types@4.20260218.0))
+        version: 1.25.1(vite@6.4.1(@types/node@22.19.11)(jiti@1.21.7))(workerd@1.20260217.0)(wrangler@4.66.0(@cloudflare/workers-types@4.20260218.0))
       '@hookform/resolvers':
         specifier: ^3.10.0
         version: 3.10.0(react-hook-form@7.71.1(react@18.3.1))
@@ -188,7 +188,7 @@ importers:
         version: 18.3.7(@types/react@18.3.28)
       '@vitejs/plugin-react-swc':
         specifier: ^3.11.0
-        version: 3.11.0(vite@5.4.21(@types/node@22.19.11))
+        version: 3.11.0(vite@6.4.1(@types/node@22.19.11)(jiti@1.21.7))
       autoprefixer:
         specifier: ^10.4.21
         version: 10.4.24(postcss@8.5.6)
@@ -209,7 +209,7 @@ importers:
         version: 20.0.3
       lovable-tagger:
         specifier: ^1.1.13
-        version: 1.1.13(vite@5.4.21(@types/node@22.19.11))
+        version: 1.1.13(vite@6.4.1(@types/node@22.19.11)(jiti@1.21.7))
       postcss:
         specifier: ^8.5.6
         version: 8.5.6
@@ -223,8 +223,8 @@ importers:
         specifier: ^8.38.0
         version: 8.56.0(eslint@9.39.2(jiti@1.21.7))(typescript@5.9.3)
       vite:
-        specifier: ^5.4.19
-        version: 5.4.21(@types/node@22.19.11)
+        specifier: ^6.4.1
+        version: 6.4.1(@types/node@22.19.11)(jiti@1.21.7)
       vitest:
         specifier: ^3.2.4
         version: 3.2.4(@types/node@22.19.11)(jsdom@20.0.3)
@@ -3406,6 +3406,46 @@ packages:
       terser:
         optional: true
 
+  vite@6.4.1:
+    resolution: {integrity: sha512-+Oxm7q9hDoLMyJOYfUYBuHQo+dkAloi33apOPP56pzj+vsdJDzr+j1NISE5pyaAuKL4A3UD34qd0lx5+kfKp2g==}
+    engines: {node: ^18.0.0 || ^20.0.0 || >=22.0.0}
+    hasBin: true
+    peerDependencies:
+      '@types/node': ^18.0.0 || ^20.0.0 || >=22.0.0
+      jiti: '>=1.21.0'
+      less: '*'
+      lightningcss: ^1.21.0
+      sass: '*'
+      sass-embedded: '*'
+      stylus: '*'
+      sugarss: '*'
+      terser: ^5.16.0
+      tsx: ^4.8.1
+      yaml: ^2.4.2
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+      jiti:
+        optional: true
+      less:
+        optional: true
+      lightningcss:
+        optional: true
+      sass:
+        optional: true
+      sass-embedded:
+        optional: true
+      stylus:
+        optional: true
+      sugarss:
+        optional: true
+      terser:
+        optional: true
+      tsx:
+        optional: true
+      yaml:
+        optional: true
+
   vitest@3.2.4:
     resolution: {integrity: sha512-LUCP5ev3GURDysTWiP47wRRUpLKMOfPh+yKTx3kVIEiu5KOMeqzpnYNsKyOoVrULivR8tLcks4+lga33Whn90A==}
     engines: {node: ^18.0.0 || ^20.0.0 || >=22.0.0}
@@ -3552,12 +3592,12 @@ snapshots:
     optionalDependencies:
       workerd: 1.20260217.0
 
-  '@cloudflare/vite-plugin@1.25.1(vite@5.4.21(@types/node@22.19.11))(workerd@1.20260217.0)(wrangler@4.66.0(@cloudflare/workers-types@4.20260218.0))':
+  '@cloudflare/vite-plugin@1.25.1(vite@6.4.1(@types/node@22.19.11)(jiti@1.21.7))(workerd@1.20260217.0)(wrangler@4.66.0(@cloudflare/workers-types@4.20260218.0))':
     dependencies:
       '@cloudflare/unenv-preset': 2.13.0(unenv@2.0.0-rc.24)(workerd@1.20260217.0)
       miniflare: 4.20260217.0
       unenv: 2.0.0-rc.24
-      vite: 5.4.21(@types/node@22.19.11)
+      vite: 6.4.1(@types/node@22.19.11)(jiti@1.21.7)
       wrangler: 4.66.0(@cloudflare/workers-types@4.20260218.0)
       ws: 8.18.0
     transitivePeerDependencies:
@@ -5050,11 +5090,11 @@ snapshots:
       '@typescript-eslint/types': 8.56.0
       eslint-visitor-keys: 5.0.0
 
-  '@vitejs/plugin-react-swc@3.11.0(vite@5.4.21(@types/node@22.19.11))':
+  '@vitejs/plugin-react-swc@3.11.0(vite@6.4.1(@types/node@22.19.11)(jiti@1.21.7))':
     dependencies:
       '@rolldown/pluginutils': 1.0.0-beta.27
       '@swc/core': 1.15.11
-      vite: 5.4.21(@types/node@22.19.11)
+      vite: 6.4.1(@types/node@22.19.11)(jiti@1.21.7)
     transitivePeerDependencies:
       - '@swc/helpers'
 
@@ -5849,11 +5889,11 @@ snapshots:
 
   loupe@3.2.1: {}
 
-  lovable-tagger@1.1.13(vite@5.4.21(@types/node@22.19.11)):
+  lovable-tagger@1.1.13(vite@6.4.1(@types/node@22.19.11)(jiti@1.21.7)):
     dependencies:
       esbuild: 0.25.12
       tailwindcss: 3.4.19
-      vite: 5.4.21(@types/node@22.19.11)
+      vite: 6.4.1(@types/node@22.19.11)(jiti@1.21.7)
     transitivePeerDependencies:
       - tsx
       - yaml
@@ -6506,6 +6546,19 @@ snapshots:
     optionalDependencies:
       '@types/node': 22.19.11
       fsevents: 2.3.3
+
+  vite@6.4.1(@types/node@22.19.11)(jiti@1.21.7):
+    dependencies:
+      esbuild: 0.25.12
+      fdir: 6.5.0(picomatch@4.0.3)
+      picomatch: 4.0.3
+      postcss: 8.5.6
+      rollup: 4.57.1
+      tinyglobby: 0.2.15
+    optionalDependencies:
+      '@types/node': 22.19.11
+      fsevents: 2.3.3
+      jiti: 1.21.7
 
   vitest@3.2.4(@types/node@22.19.11)(jsdom@20.0.3):
     dependencies:

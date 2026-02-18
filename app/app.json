@@ -4,6 +4,7 @@
     "plugins": ["expo-router", "expo-localization", "expo-secure-store"],
     "name": "tokio",
     "slug": "tokio",
+    "icon": "./src/assets/icon.png",
     "extra": {
       "router": {},
       "eas": {
@@ -13,7 +14,15 @@
     "android": {
       "package": "com.shoto_dx.tokio",
       "softwareKeyboardLayoutMode": "adjustResize",
-      "userInterfaceStyle": "automatic"
+      "userInterfaceStyle": "automatic",
+      "icon": "./src/assets/icon.png",
+      "adaptiveIcon": {
+        "foregroundImage": "./src/assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      }
+    },
+    "ios": {
+      "icon": "./src/assets/icon.png"
     }
   }
 }

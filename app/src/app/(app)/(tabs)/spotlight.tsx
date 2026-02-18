@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import { Platform, TextInput, StyleSheet, Alert, Image, TouchableOpacity } from "react-native";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { TextInput, StyleSheet, Alert, Image, TouchableOpacity } from "react-native";
+import { KeyboardStickyView } from "react-native-keyboard-controller";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -12,7 +12,7 @@ import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, router, useNavigation } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Theme } from "@/theme";
@@ -44,6 +44,7 @@ export default function Spotlight() {
   const theme = useTheme<Theme>();
   const params = useLocalSearchParams();
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [sharedProduct, setSharedProduct] = useState<SharedProduct | null>(null);
@@ -57,10 +58,6 @@ export default function Spotlight() {
   const flashListRef = useRef<FlashListRef<Message> | null>(null);
   const productAnimation = useSharedValue(0);
   const abortController = useRef<AbortController | null>(null);
-
-  const generateThreadId = () => {
-    return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
-  };
 
   const shouldFetch = threadId && messages.length === 0 && !isTyping;
 
@@ -83,32 +80,20 @@ export default function Spotlight() {
   );
 
   useEffect(() => {
-    if (threadId) {
-      navigation.setOptions({
-        title: historyData?.title || "Spotlight",
-      });
-    } else {
-      navigation.setOptions({
-        title: "Spotlight",
-      });
-    }
+    navigation.setOptions({ title: threadId ? historyData?.title || "Spotlight" : "Spotlight" });
   }, [historyData, navigation, threadId]);
 
   useEffect(() => {
-    if (historyData) {
-      const msgs = historyData.messages || [];
-      const mapped: Message[] = msgs.map((m: ApiMessage) => {
-        return {
-          id: m.id,
-          role: m.role,
-          content: m.content,
-          products: m.products || [],
-          sharedProduct: m.sharedProduct,
-          images: m.images || [],
-        };
-      });
-      setMessages(mapped);
-    }
+    if (!historyData) return;
+    const mapped: Message[] = (historyData.messages || []).map((m: ApiMessage) => ({
+      id: m.id,
+      role: m.role,
+      content: m.content,
+      products: m.products || [],
+      sharedProduct: m.sharedProduct,
+      images: m.images || [],
+    }));
+    setMessages(mapped);
   }, [historyData]);
 
   useEffect(() => {
@@ -157,7 +142,7 @@ export default function Spotlight() {
 
     let currentThreadId = threadId;
     if (!currentThreadId) {
-      currentThreadId = generateThreadId();
+      currentThreadId = `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
       setThreadId(currentThreadId);
       router.replace(`/spotlight?threadId=${currentThreadId}`);
     }
@@ -188,12 +173,7 @@ export default function Spotlight() {
 
     setMessages((prev) => [
       ...prev,
-      {
-        id: assistantId,
-        role: "assistant",
-        content: "",
-        products: [],
-      },
+      { id: assistantId, role: "assistant", content: "", products: [] },
     ]);
 
     try {
@@ -227,9 +207,7 @@ export default function Spotlight() {
         buf = lines.pop() || "";
 
         for (const line of lines) {
-          if (!line.trim() || line === "data: [DONE]") continue;
-          if (!line.startsWith("data: ")) continue;
-
+          if (!line.trim() || line === "data: [DONE]" || !line.startsWith("data: ")) continue;
           try {
             const data = JSON.parse(line.slice(6));
 
@@ -242,28 +220,23 @@ export default function Spotlight() {
 
             if (data.type === "tool-result" && data.payload?.result) {
               const toolName = data.payload.toolName || data.payload.args?.toolName;
-
-              if (toolName === "searchTool") {
-                const result = data.payload.result;
-                if (Array.isArray(result)) {
-                  const toolProds = (result as Product[]).filter(
-                    (r) => r && typeof r === "object" && "title" in r,
-                  );
-
-                  setMessages((prev) =>
-                    prev.map((m) => {
-                      if (m.id === assistantId) {
-                        const existingIds = new Set(m.products?.map((p) => p.id) || []);
-                        const uniqueNewProds = toolProds.filter((p) => !existingIds.has(p.id));
-                        return {
-                          ...m,
-                          products: [...(m.products || []), ...uniqueNewProds],
-                        };
-                      }
-                      return m;
-                    }),
-                  );
-                }
+              if (toolName === "searchTool" && Array.isArray(data.payload.result)) {
+                const toolProds = (data.payload.result as Product[]).filter(
+                  (r) => r && typeof r === "object" && "title" in r,
+                );
+                setMessages((prev) =>
+                  prev.map((m) => {
+                    if (m.id !== assistantId) return m;
+                    const seen = new Set(m.products?.map((p) => p.id) || []);
+                    return {
+                      ...m,
+                      products: [
+                        ...(m.products || []),
+                        ...toolProds.filter((p) => !seen.has(p.id)),
+                      ],
+                    };
+                  }),
+                );
               }
             }
           } catch {
@@ -273,7 +246,6 @@ export default function Spotlight() {
       }
     } catch (err: unknown) {
       if (err instanceof Error && err.name === "AbortError") return;
-
       setError(parseApiError(err).message);
       setMessages((prev) => prev.filter((m) => m.id !== assistantId));
       setInput(userMsg.content);
@@ -290,10 +262,8 @@ export default function Spotlight() {
   }, [input, pendingImage, threadId, sharedProduct, accessToken]);
 
   const handleStop = useCallback(() => {
-    if (abortController.current) {
-      abortController.current.abort();
-      setIsTyping(false);
-    }
+    abortController.current?.abort();
+    setIsTyping(false);
   }, []);
 
   const handleRemoveProduct = useCallback(() => {
@@ -307,301 +277,260 @@ export default function Spotlight() {
 
   const animatedProductStyle = useAnimatedStyle(() => ({
     opacity: productAnimation.value,
-    transform: [
-      {
-        translateY: (1 - productAnimation.value) * 20,
-      },
-    ],
+    transform: [{ translateY: (1 - productAnimation.value) * 20 }],
   }));
 
   const handleImageUpload = useCallback(async () => {
     if (isTyping) return;
-
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
       Alert.alert("Permission needed", "Please allow access to your photo library.");
       return;
     }
-
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsEditing: true,
       quality: 0.8,
       base64: true,
     });
-
-    if (!result.canceled && result.assets[0]) {
+    if (!result.canceled && result.assets[0]?.base64) {
       const asset = result.assets[0];
-      if (asset.base64) {
-        const match = /\.(\w+)$/.exec(asset.uri.split("/").pop() || "upload.jpg");
-        const type = match ? `image/${match[1]}` : `image/jpeg`;
-        setPendingImage(`data:${type};base64,${asset.base64}`);
-      }
+      const match = /\.(\w+)$/.exec(asset.uri.split("/").pop() || "upload.jpg");
+      const type = match ? `image/${match[1]}` : "image/jpeg";
+      setPendingImage(`data:${type};base64,${asset.base64}`);
     }
   }, [isTyping]);
 
-  if (historyLoading && !messages.length) {
-    return <ChatSkeleton />;
-  }
-
-  if (historyError && !messages.length) {
+  if (historyLoading && !messages.length) return <ChatSkeleton />;
+  if (historyError && !messages.length)
     return <ErrorHandler error={historyError} onRetry={() => mutate()} />;
-  }
 
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: theme.colors.background }}
-      edges={["left", "right", "bottom"]}
+      edges={["left", "right", "top"]}
     >
-      <Box flex={1} backgroundColor="background">
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : "padding"}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
-        >
-          <FlashList
-            ref={flashListRef}
-            data={messages}
-            renderItem={({ item }) => <MessageBubble item={item} theme={theme} />}
-            keyExtractor={(item) => item.id}
-            overScrollMode="never"
-            keyboardDismissMode="on-drag"
-            contentContainerStyle={{
-              paddingBottom: 20,
-              paddingTop: 60,
-            }}
-            showsVerticalScrollIndicator={false}
-            onContentSizeChange={scrollToBottom}
-            ListEmptyComponent={
-              <Box
-                flex={1}
-                justifyContent="center"
-                alignItems="center"
-                paddingHorizontal="xl"
-                style={{ minHeight: 400 }}
-              >
-                <Box alignItems="center" marginBottom="xl">
-                  <CatSvg width={200} height={200} />
-                  <Text
-                    variant="header"
-                    textAlign="center"
-                    marginBottom="m"
-                    color="foreground"
-                    style={{ marginTop: -20 }}
-                  >
-                    Hi! I&apos;m Tokio
-                  </Text>
-                  <Text variant="body" textAlign="center" color="mutedForeground" lineHeight={24}>
-                    Your AI fashion stylist. I can help you discover amazing fashion finds, style
-                    outfits, and find the perfect pieces for any occasion.
-                  </Text>
-                </Box>
-
-                <Box width="100%" maxWidth={300}>
-                  <Text
-                    variant="caption"
-                    color="mutedForeground"
-                    textAlign="center"
-                    marginBottom="s"
-                  >
-                    Try asking me:
-                  </Text>
-                  <Box gap="s">
-                    <TouchableOpacity onPress={() => setInput("Find me casual summer outfits")}>
-                      <Box backgroundColor="card" padding="m" borderRadius="l" borderWidth={1}>
-                        <Text variant="caption" color="foreground">
-                          &ldquo;Find me casual summer outfits&rdquo;
-                        </Text>
-                      </Box>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => setInput("Show me formal wear under ₹3000")}>
-                      <Box backgroundColor="card" padding="m" borderRadius="l" borderWidth={1}>
-                        <Text variant="caption" color="foreground">
-                          &ldquo;Show me formal wear under ₹3000&rdquo;
-                        </Text>
-                      </Box>
-                    </TouchableOpacity>
-                  </Box>
-                </Box>
-              </Box>
-            }
-          />
-
-          <ErrorBanner message={error || ""} visible={!!error} onDismiss={() => setError(null)} />
-
-          {isTyping && <TypingDots theme={theme} />}
-
+      <FlashList
+        ref={flashListRef}
+        data={messages}
+        renderItem={({ item }) => <MessageBubble item={item} theme={theme} />}
+        keyExtractor={(item) => item.id}
+        overScrollMode="never"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ paddingBottom: 20, paddingTop: 60 }}
+        showsVerticalScrollIndicator={false}
+        onContentSizeChange={scrollToBottom}
+        ListEmptyComponent={
           <Box
-            backgroundColor="background"
-            borderTopWidth={1}
-            borderTopColor="border"
-            paddingHorizontal="m"
-            paddingTop="m"
-            style={{ paddingBottom: 12 }}
+            flex={1}
+            justifyContent="center"
+            alignItems="center"
+            paddingHorizontal="xl"
+            style={{ minHeight: 400 }}
           >
-            {sharedProduct && (
-              <Animated.View style={[{ marginBottom: 12 }, animatedProductStyle]}>
-                <Box flexDirection="row" alignItems="center" justifyContent="space-between">
-                  <Box flexDirection="row" alignItems="center" flex={1}>
-                    <Box
-                      width={4}
-                      height={38}
-                      backgroundColor="primary"
-                      borderRadius="full"
-                      marginRight="s"
-                    />
-
-                    <Box
-                      flexDirection="row"
-                      backgroundColor="card"
-                      borderRadius="l"
-                      padding="s"
-                      flex={1}
-                      alignItems="center"
-                    >
-                      {sharedProduct.image && (
-                        <Image
-                          source={{ uri: `${IMAGE_CDN}${sharedProduct.image}` }}
-                          style={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: 8,
-                            marginRight: 10,
-                          }}
-                          resizeMode="cover"
-                        />
-                      )}
-                      <Box flex={1} justifyContent="center">
-                        <Text variant="caption" color="primary" fontWeight="700">
-                          Styling this item
-                        </Text>
-                        <Text variant="caption" numberOfLines={1} color="mutedForeground">
-                          {sharedProduct.title}
-                        </Text>
-                      </Box>
-                    </Box>
+            <Box alignItems="center" marginBottom="xl">
+              <CatSvg width={200} height={200} />
+              <Text
+                variant="header"
+                textAlign="center"
+                marginBottom="m"
+                color="foreground"
+                style={{ marginTop: -20 }}
+              >
+                Hi! I&apos;m Tokio
+              </Text>
+              <Text variant="body" textAlign="center" color="mutedForeground" lineHeight={24}>
+                Your AI fashion stylist. I can help you discover amazing fashion finds, style
+                outfits, and find the perfect pieces for any occasion.
+              </Text>
+            </Box>
+            <Box width="100%" maxWidth={300}>
+              <Text variant="caption" color="mutedForeground" textAlign="center" marginBottom="s">
+                Try asking me:
+              </Text>
+              <Box gap="s">
+                <TouchableOpacity onPress={() => setInput("Find me casual summer outfits")}>
+                  <Box backgroundColor="card" padding="m" borderRadius="l" borderWidth={1}>
+                    <Text variant="caption" color="foreground">
+                      &ldquo;Find me casual summer outfits&rdquo;
+                    </Text>
                   </Box>
-
-                  <TouchableOpacity onPress={handleRemoveProduct} style={{ marginLeft: 8 }}>
-                    <Box
-                      width={24}
-                      height={24}
-                      alignItems="center"
-                      justifyContent="center"
-                      borderRadius="full"
-                      backgroundColor="muted"
-                    >
-                      <MaterialIcons name="close" size={14} color={theme.colors.mutedForeground} />
-                    </Box>
-                  </TouchableOpacity>
-                </Box>
-              </Animated.View>
-            )}
-
-            {pendingImage && (
-              <Box marginBottom="s" flexDirection="row" alignItems="center">
-                <Image
-                  source={{
-                    uri: pendingImage.startsWith("http") ? pendingImage : pendingImage,
-                  }}
-                  style={{ width: 60, height: 60, borderRadius: 8 }}
-                />
-                <TouchableOpacity onPress={() => setPendingImage(null)} style={{ marginLeft: 8 }}>
-                  <MaterialIcons name="close" size={20} color={theme.colors.mutedForeground} />
                 </TouchableOpacity>
-              </Box>
-            )}
-
-            <Box flexDirection="row" alignItems="center" gap="s">
-              <TouchableOpacity onPress={handleImageUpload} disabled={isTyping}>
-                <ShadowBox padding="none" offset={3}>
-                  <Box
-                    width={48}
-                    height={48}
-                    borderRadius="m"
-                    justifyContent="center"
-                    alignItems="center"
-                    backgroundColor="input"
-                  >
-                    <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
+                <TouchableOpacity onPress={() => setInput("Show me formal wear under ₹3000")}>
+                  <Box backgroundColor="card" padding="m" borderRadius="l" borderWidth={1}>
+                    <Text variant="caption" color="foreground">
+                      &ldquo;Show me formal wear under ₹3000&rdquo;
+                    </Text>
                   </Box>
-                </ShadowBox>
-              </TouchableOpacity>
-
-              <Box flex={1} position="relative" marginRight="s">
-                <Box
-                  position="absolute"
-                  top={3}
-                  left={3}
-                  right={-3}
-                  bottom={-3}
-                  backgroundColor="shadow"
-                  borderRadius="l"
-                />
-                <Box
-                  flexDirection="row"
-                  alignItems="flex-end"
-                  backgroundColor="input"
-                  borderRadius="l"
-                  borderWidth={3}
-                  borderColor="border"
-                  paddingHorizontal="m"
-                  paddingVertical="s"
-                  minHeight={52}
-                >
-                  <TextInput
-                    style={[
-                      styles.input,
-                      {
-                        color: theme.colors.foreground,
-                        fontFamily: "Poppins_500Medium",
-                        height: Math.max(24, Math.min(inputHeight, 300)),
-                      },
-                    ]}
-                    value={input}
-                    onChangeText={setInput}
-                    onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
-                    placeholder={sharedProduct ? "Ask about styling..." : "Message Tokio..."}
-                    placeholderTextColor={theme.colors.mutedForeground}
-                    cursorColor={theme.colors.primary}
-                    selectionColor={theme.colors.primary}
-                    multiline
-                    maxLength={1000}
-                    editable={!isTyping}
-                  />
-
-                  <TouchableOpacity
-                    onPress={isTyping ? handleStop : handleSend}
-                    disabled={!isTyping && !input.trim() && !pendingImage}
-                    style={{ marginLeft: 8, marginBottom: 2 }}
-                  >
-                    <Box
-                      backgroundColor={
-                        input.trim() || pendingImage || isTyping ? "primary" : "muted"
-                      }
-                      borderRadius="m"
-                      width={36}
-                      height={36}
-                      justifyContent="center"
-                      alignItems="center"
-                    >
-                      <MaterialIcons
-                        name={isTyping ? "stop" : "arrow-upward"}
-                        size={20}
-                        color={
-                          input.trim() || pendingImage || isTyping
-                            ? theme.colors.primaryForeground
-                            : theme.colors.mutedForeground
-                        }
-                      />
-                    </Box>
-                  </TouchableOpacity>
-                </Box>
+                </TouchableOpacity>
               </Box>
             </Box>
           </Box>
-        </KeyboardAvoidingView>
-      </Box>
+        }
+      />
+
+      <ErrorBanner message={error || ""} visible={!!error} onDismiss={() => setError(null)} />
+      {isTyping && <TypingDots theme={theme} />}
+
+      <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom + 50 }}>
+        <Box
+          backgroundColor="background"
+          borderTopWidth={1}
+          borderTopColor="border"
+          paddingHorizontal="m"
+          paddingTop="m"
+          style={{ paddingBottom: insets.bottom > 0 ? insets.bottom : 12 }}
+        >
+          {sharedProduct && (
+            <Animated.View style={[{ marginBottom: 12 }, animatedProductStyle]}>
+              <Box flexDirection="row" alignItems="center" justifyContent="space-between">
+                <Box flexDirection="row" alignItems="center" flex={1}>
+                  <Box
+                    width={4}
+                    height={38}
+                    backgroundColor="primary"
+                    borderRadius="full"
+                    marginRight="s"
+                  />
+                  <Box
+                    flexDirection="row"
+                    backgroundColor="card"
+                    borderRadius="l"
+                    padding="s"
+                    flex={1}
+                    alignItems="center"
+                  >
+                    {sharedProduct.image && (
+                      <Image
+                        source={{ uri: `${IMAGE_CDN}${sharedProduct.image}` }}
+                        style={{ width: 36, height: 36, borderRadius: 8, marginRight: 10 }}
+                        resizeMode="cover"
+                      />
+                    )}
+                    <Box flex={1} justifyContent="center">
+                      <Text variant="caption" color="primary" fontWeight="700">
+                        Styling this item
+                      </Text>
+                      <Text variant="caption" numberOfLines={1} color="mutedForeground">
+                        {sharedProduct.title}
+                      </Text>
+                    </Box>
+                  </Box>
+                </Box>
+                <TouchableOpacity onPress={handleRemoveProduct} style={{ marginLeft: 8 }}>
+                  <Box
+                    width={24}
+                    height={24}
+                    alignItems="center"
+                    justifyContent="center"
+                    borderRadius="full"
+                    backgroundColor="muted"
+                  >
+                    <MaterialIcons name="close" size={14} color={theme.colors.mutedForeground} />
+                  </Box>
+                </TouchableOpacity>
+              </Box>
+            </Animated.View>
+          )}
+
+          {pendingImage && (
+            <Box marginBottom="s" flexDirection="row" alignItems="center">
+              <Image
+                source={{ uri: pendingImage }}
+                style={{ width: 60, height: 60, borderRadius: 8 }}
+              />
+              <TouchableOpacity onPress={() => setPendingImage(null)} style={{ marginLeft: 8 }}>
+                <MaterialIcons name="close" size={20} color={theme.colors.mutedForeground} />
+              </TouchableOpacity>
+            </Box>
+          )}
+
+          <Box flexDirection="row" alignItems="center" gap="s">
+            <TouchableOpacity onPress={handleImageUpload} disabled={isTyping}>
+              <ShadowBox padding="none" offset={3}>
+                <Box
+                  width={48}
+                  height={48}
+                  borderRadius="m"
+                  justifyContent="center"
+                  alignItems="center"
+                  backgroundColor="input"
+                >
+                  <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
+                </Box>
+              </ShadowBox>
+            </TouchableOpacity>
+
+            <Box flex={1} position="relative" marginRight="s">
+              <Box
+                position="absolute"
+                top={3}
+                left={3}
+                right={-3}
+                bottom={-3}
+                backgroundColor="shadow"
+                borderRadius="l"
+              />
+              <Box
+                flexDirection="row"
+                alignItems="flex-end"
+                backgroundColor="input"
+                borderRadius="l"
+                borderWidth={3}
+                borderColor="border"
+                paddingHorizontal="m"
+                paddingVertical="s"
+                minHeight={52}
+              >
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      color: theme.colors.foreground,
+                      fontFamily: "Poppins_500Medium",
+                      height: Math.max(24, Math.min(inputHeight, 300)),
+                    },
+                  ]}
+                  value={input}
+                  onChangeText={setInput}
+                  onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
+                  placeholder={sharedProduct ? "Ask about styling..." : "Message Tokio..."}
+                  placeholderTextColor={theme.colors.mutedForeground}
+                  cursorColor={theme.colors.primary}
+                  selectionColor={theme.colors.primary}
+                  multiline
+                  maxLength={1000}
+                  editable={!isTyping}
+                />
+                <TouchableOpacity
+                  onPress={isTyping ? handleStop : handleSend}
+                  disabled={!isTyping && !input.trim() && !pendingImage}
+                  style={{ marginLeft: 8, marginBottom: 2 }}
+                >
+                  <Box
+                    backgroundColor={input.trim() || pendingImage || isTyping ? "primary" : "muted"}
+                    borderRadius="m"
+                    width={36}
+                    height={36}
+                    justifyContent="center"
+                    alignItems="center"
+                  >
+                    <MaterialIcons
+                      name={isTyping ? "stop" : "arrow-upward"}
+                      size={20}
+                      color={
+                        input.trim() || pendingImage || isTyping
+                          ? theme.colors.primaryForeground
+                          : theme.colors.mutedForeground
+                      }
+                    />
+                  </Box>
+                </TouchableOpacity>
+              </Box>
+            </Box>
+          </Box>
+        </Box>
+      </KeyboardStickyView>
     </SafeAreaView>
   );
 }

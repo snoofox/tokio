@@ -105,6 +105,6 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     outlineWidth: 0,
     includeFontPadding: false,
-    textAlignVertical: "bottom",
+    textAlignVertical: "center",
   },
 });

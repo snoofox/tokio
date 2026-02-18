@@ -5,7 +5,6 @@ import {
   ScrollView,
   ActivityIndicator,
   useWindowDimensions,
-  Platform,
   Pressable,
   Modal,
   Image,

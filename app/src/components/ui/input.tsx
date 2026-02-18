@@ -104,5 +104,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     paddingVertical: 0,
     outlineWidth: 0,
+    includeFontPadding: false,
+    textAlignVertical: "bottom",
   },
 });

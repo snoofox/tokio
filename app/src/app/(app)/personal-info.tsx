@@ -226,7 +226,10 @@ export default function PersonalInfoScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={["left", "right", "bottom"]}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["left", "right", "bottom"]}
+    >
       <Box flex={1} backgroundColor="background">
         <Box flex={1} width="100%" maxWidth={600} alignSelf="center">
           <PersonalInfoForm

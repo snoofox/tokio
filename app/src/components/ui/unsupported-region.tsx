@@ -1,12 +1,14 @@
 import React from "react";
 import { StyleSheet, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "@shopify/restyle";
 import { Box, Text } from "./primitives";
 import { Button } from "./button";
 import { Select } from "./select";
 import { Region } from "@/types/api";
 import LocationSearchSvg from "@/assets/svg/undraw_location-search_nesh.svg";
 import { router } from "expo-router";
+import { Theme } from "@/theme";
 
 interface UnsupportedRegionProps {
   detectedRegion?: string;
@@ -21,8 +23,13 @@ export const UnsupportedRegion: React.FC<UnsupportedRegionProps> = ({
   onRegionSelect,
   onBack,
 }) => {
+  const theme = useTheme<Theme>();
+
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom", "left", "right"]}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["top", "bottom", "left", "right"]}
+    >
       <Box flex={1} backgroundColor="background">
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <Box

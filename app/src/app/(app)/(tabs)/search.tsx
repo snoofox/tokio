@@ -8,10 +8,9 @@ import {
   Platform,
   Pressable,
   Modal,
-  StatusBar,
   Image,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -99,6 +98,7 @@ const FilterChip = ({
 
 export default function Search() {
   const theme = useTheme<Theme>();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const cols = getCols(width);
   const searchInputRef = useRef<TextInput>(null);
@@ -278,8 +278,7 @@ export default function Search() {
 
   const renderHeader = () => (
     <Box paddingBottom="s" backgroundColor="background">
-      {/* Search Input Area */}
-      <Box paddingHorizontal="m" paddingTop={Platform.OS === "android" ? "xl" : "s"}>
+      <Box paddingHorizontal="m" style={{ paddingTop: insets.top + 20 }}>
         <Box flexDirection="row" gap="s" alignItems="center" marginBottom="m">
           <Box flex={1} position="relative" marginRight="s" marginBottom="s">
             <Box
@@ -525,8 +524,10 @@ export default function Search() {
 
   return (
     <Box flex={1} backgroundColor="background">
-      <StatusBar barStyle="dark-content" />
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView
+        style={{ flex: 1, backgroundColor: theme.colors.background }}
+        edges={["left", "right", "bottom"]}
+      >
         {renderHeader()}
 
         {!hasSearched && !activeQuery && selectedCategory === "All" ? (

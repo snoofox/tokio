@@ -12,7 +12,8 @@
     },
     "android": {
       "package": "com.shoto_dx.tokio",
-      "softwareKeyboardLayoutMode": "adjustResize"
+      "softwareKeyboardLayoutMode": "adjustResize",
+      "userInterfaceStyle": "automatic"
     }
   }
 }

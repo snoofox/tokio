@@ -603,7 +603,10 @@ export default function Register() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom", "left", "right"]}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["top", "bottom", "left", "right"]}
+    >
       <Box flex={1} backgroundColor="background">
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "padding"}

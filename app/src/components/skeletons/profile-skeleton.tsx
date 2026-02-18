@@ -1,15 +1,19 @@
 import React from "react";
 import { ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useTheme } from "@shopify/restyle";
 
 import { Box } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
 import { Shimmer } from "@/components/ui/shimmer";
+import { Theme } from "@/theme";
 
 export default function ProfileSkeleton() {
+  const theme = useTheme<Theme>();
+
   return (
     <Box flex={1} backgroundColor="background" testID="profile-skeleton">
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }}>
         <ScrollView showsVerticalScrollIndicator={false}>
           {/* Header Skeleton */}
           <Box alignItems="center" paddingTop="xl" paddingBottom="l" paddingHorizontal="m">

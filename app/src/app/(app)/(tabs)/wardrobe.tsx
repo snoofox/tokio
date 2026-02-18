@@ -184,7 +184,10 @@ export default function Wardrobe() {
   );
 
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={["left", "right", "bottom"]}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["left", "right", "bottom"]}
+    >
       <Tabs.Screen
         options={{
           header: () => (

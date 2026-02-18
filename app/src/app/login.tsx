@@ -8,6 +8,8 @@ import { useAuth } from "@/ctx/auth";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Theme } from "@/theme";
+import { useTheme } from "@shopify/restyle";
 
 const loginSchema = z.object({
   email: z.email("Invalid email address"),
@@ -16,6 +18,7 @@ const loginSchema = z.object({
 
 export default function Login() {
   const { login } = useAuth();
+  const theme = useTheme<Theme>();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -46,7 +49,10 @@ export default function Login() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom", "left", "right"]}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["top", "bottom", "left", "right"]}
+    >
       <Box flex={1} backgroundColor="background">
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "padding"}

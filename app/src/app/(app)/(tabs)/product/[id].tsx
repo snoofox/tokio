@@ -364,6 +364,7 @@ const CommentInputArea = memo(
 CommentInputArea.displayName = "CommentInputArea";
 
 export default function ProductDetails() {
+  const theme = useTheme<Theme>();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width: windowWidth } = useWindowDimensions();
   const [replyTo, setReplyTo] = useState<number | null>(null);
@@ -527,7 +528,10 @@ export default function ProductDetails() {
   const comments = commentPages?.flatMap((p) => p?.comments ?? []) ?? [];
 
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={["left", "right", "bottom"]}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["left", "right", "bottom"]}
+    >
       <Box flex={1} backgroundColor="background">
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "padding"}

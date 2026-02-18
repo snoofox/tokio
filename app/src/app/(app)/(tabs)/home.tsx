@@ -76,7 +76,10 @@ export default function Home() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={["left", "right", "bottom"]}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["left", "right", "bottom"]}
+    >
       <Box flex={1} backgroundColor="background">
         <FlashList
           data={products}

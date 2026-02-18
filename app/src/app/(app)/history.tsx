@@ -101,7 +101,10 @@ export default function HistoryScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={["left", "right", "bottom"]}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["left", "right", "bottom"]}
+    >
       <Box flex={1} backgroundColor="background">
         <Box paddingHorizontal="m" paddingTop="l" paddingBottom="m">
           <Text variant="caption">Manage your past spotlight sessions</Text>

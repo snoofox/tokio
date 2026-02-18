@@ -3,6 +3,7 @@ import { TouchableOpacity } from "react-native";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Theme } from "@/theme";
 import { Box, Text } from "./ui/primitives";
 
@@ -15,17 +16,17 @@ interface ScreenHeaderProps {
 export const ScreenHeader = ({ title, rightElement, showBackButton }: ScreenHeaderProps) => {
   const router = useRouter();
   const theme = useTheme<Theme>();
+  const insets = useSafeAreaInsets();
 
   return (
     <Box
       backgroundColor="background"
-      paddingTop="s"
+      style={{ paddingTop: insets.top + 10 }}
       paddingBottom="s"
       paddingHorizontal="m"
       flexDirection="row"
       justifyContent="space-between"
       alignItems="center"
-      height={60}
     >
       <Box flexDirection="row" alignItems="center" flex={1}>
         {showBackButton && (

@@ -1,0 +1,9 @@
+{
+  "name": "zenith",
+  "compatibility_date": "2025-02-18",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "main": "./src/worker.ts"
+}

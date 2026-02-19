@@ -689,7 +689,7 @@ export default function Register() {
                   </Text>
                   <Button
                     label="Sign In"
-                    variant="ghost"
+                    variant="link"
                     onPress={() => router.push("/login")}
                     paddingHorizontal="none"
                     paddingVertical="none"

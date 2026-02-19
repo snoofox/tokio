@@ -151,7 +151,7 @@ export default function Login() {
                 </Text>
                 <Button
                   label="Sign Up"
-                  variant="ghost"
+                  variant="link"
                   onPress={() => router.push("/register")}
                   paddingHorizontal="none"
                   paddingVertical="none"

@@ -30,7 +30,7 @@ const restyleFunctions = composeRestyleFunctions<Theme, RestyleProps>([
   layout,
 ]);
 
-type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "unstyled";
+type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "link" | "unstyled";
 
 interface ButtonProps extends RestyleProps {
   onPress: () => void;
@@ -65,7 +65,7 @@ export const Button = ({
     switch (variant) {
       case "outline":
         return {
-          backgroundColor: "transparent",
+          backgroundColor: "muted",
           borderWidth: 2,
           borderColor: "border",
           textColor: "foreground",
@@ -79,10 +79,17 @@ export const Button = ({
         };
       case "ghost":
         return {
-          backgroundColor: "transparent",
+          backgroundColor: "muted",
           borderWidth: 0,
           borderColor: "transparent",
           textColor: "foreground",
+        };
+      case "link":
+        return {
+          backgroundColor: "transparent",
+          borderWidth: 0,
+          borderColor: "transparent",
+          textColor: "primary",
         };
       case "unstyled":
         return {
@@ -103,6 +110,20 @@ export const Button = ({
   };
 
   const { backgroundColor: bg, borderWidth, borderColor, textColor } = getVariantStyles();
+
+  if (variant === "link") {
+    return (
+      <Pressable onPress={onPress} disabled={disabled || isLoading}>
+        {isLoading ? (
+          <ActivityIndicator color={theme.colors[textColor]} />
+        ) : (
+          <Text variant="buttonLabel" color={textColor}>
+            {label}
+          </Text>
+        )}
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable

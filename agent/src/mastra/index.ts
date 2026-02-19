@@ -8,12 +8,15 @@ import {
   SensitiveDataFilter,
 } from "@mastra/observability";
 import { tokioAgent } from "./agents/tokio-agent";
+import { shoppingWorkflow } from "./workflows/shopping-workflow";
+import { cfg } from "../config";
 
 export const mastra = new Mastra({
   agents: { tokioAgent },
+  workflows: { shoppingWorkflow },
   storage: new PostgresStore({
     id: "tokio-agent-store",
-    connectionString: process.env.DATABASE_URL,
+    connectionString: cfg.db.url,
   }),
   logger: new PinoLogger({
     name: "Mastra",

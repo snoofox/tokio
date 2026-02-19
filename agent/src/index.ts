@@ -1,28 +1,18 @@
+import { cfg } from "./config.js";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { logger } from "hono/logger";
 import {
   type HonoBindings,
   type HonoVariables,
   MastraServer,
 } from "@mastra/hono";
 import { mastra } from "./mastra/index.js";
-import dotenv from "dotenv";
-import { join, dirname } from "path";
-import { fileURLToPath } from "url";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-if (process.env.APP_ENV === "dev") {
-  dotenv.config({ path: join(__dirname, "../../../.env") });
-  dotenv.config();
-} else {
-  console.log("Non-dev mode: skipping .env loading");
-}
-
-import { cors } from "hono/cors";
 
 const app = new Hono<{ Bindings: HonoBindings; Variables: HonoVariables }>();
+
+app.use("*", logger());
 app.use(
   "*",
   cors({
@@ -35,23 +25,9 @@ app.use(
 const server = new MastraServer({ app, mastra });
 await server.init();
 
-app.get("/", (c) => {
-  return c.text("Hello Hono!");
+app.get("/", (c) => c.text("Hello Hono!"));
+
+const port = cfg.port;
+serve({ fetch: app.fetch, port }, (info) => {
+  console.log(`Server running on http://localhost:${port}`);
 });
-
-if (!process.env.PORT) {
-  console.error("PORT environment variable is not set");
-  process.exit(1);
-}
-
-const port = parseInt(process.env.PORT);
-
-serve(
-  {
-    fetch: app.fetch,
-    port: port,
-  },
-  (info) => {
-    console.log(`Server is running on http://localhost:${info.port}`);
-  },
-);

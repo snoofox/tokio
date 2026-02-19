@@ -26,11 +26,6 @@ export interface ParsedError {
   canRetry: boolean;
 }
 
-function extractStatusFromMessage(message: string): number | null {
-  const match = message.match(/status code (\d+)/i);
-  return match ? parseInt(match[1], 10) : null;
-}
-
 export function parseApiError(error: unknown): ParsedError {
   if (!error) {
     return {
@@ -41,12 +36,8 @@ export function parseApiError(error: unknown): ParsedError {
   }
 
   const axiosError = error as AxiosError<ApiError>;
-  let status = axiosError.response?.status;
+  const status = axiosError.response?.status;
   const responseData = axiosError.response?.data;
-
-  if (!status && axiosError.message) {
-    status = extractStatusFromMessage(axiosError.message) || undefined;
-  }
 
   if (status) {
     const errorMessage = responseData?.error || responseData?.message || axiosError.message;

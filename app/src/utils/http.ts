@@ -105,32 +105,39 @@ http.interceptors.response.use(
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            originalRequest.headers.Authorization = `Bearer ${token}`;
-            return http(originalRequest);
+    if (error.response?.status === 401) {
+      if (!originalRequest._retry) {
+        if (isRefreshing) {
+          return new Promise((resolve, reject) => {
+            failedQueue.push({ resolve, reject });
           })
-          .catch((err) => {
-            return Promise.reject(err);
-          });
-      }
+            .then((token) => {
+              originalRequest.headers.Authorization = `Bearer ${token}`;
+              return http(originalRequest);
+            })
+            .catch((err) => {
+              return Promise.reject(err);
+            });
+        }
 
-      originalRequest._retry = true;
-      isRefreshing = true;
+        originalRequest._retry = true;
+        isRefreshing = true;
 
-      const newAccessToken = await refreshTokens();
-      isRefreshing = false;
+        const newAccessToken = await refreshTokens();
+        isRefreshing = false;
 
-      if (newAccessToken) {
-        processQueue(null, newAccessToken);
-        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-        return http(originalRequest);
+        if (newAccessToken) {
+          processQueue(null, newAccessToken);
+          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+          return http(originalRequest);
+        } else {
+          processQueue(error, null);
+          logoutEmitter?.emit();
+          return Promise.reject(error);
+        }
       } else {
-        processQueue(error, null);
+        // If it's already a retried request and we still got 401, force logout!
+        logoutEmitter?.emit();
         return Promise.reject(error);
       }
     }

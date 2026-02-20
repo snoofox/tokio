@@ -262,6 +262,7 @@ export default function Spotlight() {
           sharedProduct: userMsg.sharedProduct,
         },
         {
+          adapter: "fetch",
           responseType: "stream",
           signal: abortController.current.signal,
         },
@@ -414,7 +415,8 @@ export default function Spotlight() {
               </Text>
               <Text variant="body" textAlign="center" color="mutedForeground" lineHeight={24}>
                 Your AI fashion stylist. I can help you discover amazing fashion finds, style
-                outfits, and find the perfect pieces for any occasion.
+                outfits, and find the perfect pieces for any occasion using natural language or Deep
+                Search.
               </Text>
             </Box>
             <Box width="100%" maxWidth={300}>
@@ -518,128 +520,159 @@ export default function Spotlight() {
             </Box>
           )}
 
-          <Box
-            flexDirection="row"
-            alignItems="center"
-            marginBottom="s"
-            justifyContent="space-between"
-          >
-            <TouchableOpacity onPress={() => setIsDeepSearch(!isDeepSearch)}>
-              <Box
-                flexDirection="row"
-                alignItems="center"
-                backgroundColor={isDeepSearch ? "primary" : "muted"}
-                paddingHorizontal="s"
-                paddingVertical="xs"
-                borderRadius="full"
-              >
-                <MaterialIcons
-                  name="auto-awesome"
-                  size={14}
-                  color={
-                    isDeepSearch ? theme.colors.primaryForeground : theme.colors.mutedForeground
-                  }
-                />
-                <Text
-                  variant="caption"
-                  marginLeft="xs"
-                  fontWeight="700"
-                  color={isDeepSearch ? "primaryForeground" : "mutedForeground"}
+          <Box flexDirection="row" justifyContent="center" marginBottom="s">
+            <Box
+              flexDirection="row"
+              backgroundColor="muted"
+              borderRadius="full"
+              padding="xs"
+              borderWidth={2}
+              borderColor="border"
+            >
+              <TouchableOpacity onPress={() => setIsDeepSearch(false)} activeOpacity={0.7}>
+                <Box
+                  backgroundColor={!isDeepSearch ? "primary" : "transparent"}
+                  paddingHorizontal="m"
+                  paddingVertical="xs"
+                  borderRadius="full"
+                  flexDirection="row"
+                  alignItems="center"
                 >
-                  Deep Search
-                </Text>
-              </Box>
-            </TouchableOpacity>
-
-            {isDeepSearch && (
-              <Text variant="caption" color="mutedForeground" fontSize={11}>
-                AI-powered visual matching
-              </Text>
-            )}
+                  <MaterialIcons
+                    name="chat-bubble-outline"
+                    size={14}
+                    color={
+                      !isDeepSearch ? theme.colors.primaryForeground : theme.colors.mutedForeground
+                    }
+                  />
+                  <Text
+                    variant="caption"
+                    marginLeft="xs"
+                    fontWeight="700"
+                    color={!isDeepSearch ? "primaryForeground" : "mutedForeground"}
+                  >
+                    Chat
+                  </Text>
+                </Box>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setIsDeepSearch(true)} activeOpacity={0.7}>
+                <Box
+                  backgroundColor={isDeepSearch ? "primary" : "transparent"}
+                  paddingHorizontal="m"
+                  paddingVertical="xs"
+                  borderRadius="full"
+                  flexDirection="row"
+                  alignItems="center"
+                >
+                  <MaterialIcons
+                    name="auto-awesome"
+                    size={14}
+                    color={
+                      isDeepSearch ? theme.colors.primaryForeground : theme.colors.mutedForeground
+                    }
+                  />
+                  <Text
+                    variant="caption"
+                    marginLeft="xs"
+                    fontWeight="700"
+                    color={isDeepSearch ? "primaryForeground" : "mutedForeground"}
+                  >
+                    Deep Search
+                  </Text>
+                </Box>
+              </TouchableOpacity>
+            </Box>
           </Box>
 
-          <Box flexDirection="row" alignItems="center" gap="s">
-            <TouchableOpacity onPress={handleImageUpload} disabled={isTyping}>
-              <ShadowBox padding="none" offset={3}>
-                <Box
-                  width={48}
-                  height={48}
-                  borderRadius="m"
-                  justifyContent="center"
-                  alignItems="center"
-                  backgroundColor="input"
-                >
+          <Box flexDirection="row" alignItems="flex-end" gap="s">
+            <ShadowBox
+              padding="none"
+              offset={3}
+              borderRadius="l"
+              backgroundColor="input"
+              borderWidth={3}
+            >
+              <TouchableOpacity onPress={handleImageUpload} disabled={isTyping} activeOpacity={0.8}>
+                <Box width={48} height={48} justifyContent="center" alignItems="center">
                   <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
                 </Box>
-              </ShadowBox>
-            </TouchableOpacity>
+              </TouchableOpacity>
+            </ShadowBox>
 
-            <Box flex={1} position="relative" marginRight="s">
-              <Box
-                position="absolute"
-                top={3}
-                left={3}
-                right={-3}
-                bottom={-3}
-                backgroundColor="shadow"
+            <Box flex={1}>
+              <ShadowBox
+                padding="none"
+                offset={3}
                 borderRadius="l"
-              />
-              <Box
-                flexDirection="row"
-                alignItems="flex-end"
                 backgroundColor="input"
-                borderRadius="l"
+                borderColor={isDeepSearch ? "primary" : "border"}
+                shadowColor={isDeepSearch ? "primary" : "shadow"}
                 borderWidth={3}
-                borderColor="border"
-                paddingHorizontal="m"
-                paddingVertical="s"
-                minHeight={52}
               >
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      color: theme.colors.foreground,
-                      fontFamily: "Poppins_500Medium",
-                      height: Math.max(24, Math.min(inputHeight, 300)),
-                    },
-                  ]}
-                  value={input}
-                  onChangeText={setInput}
-                  onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
-                  placeholder={sharedProduct ? "Ask about styling..." : "Message Tokio..."}
-                  placeholderTextColor={theme.colors.mutedForeground}
-                  cursorColor={theme.colors.primary}
-                  selectionColor={theme.colors.primary}
-                  multiline
-                  maxLength={1000}
-                  editable={!isTyping}
-                />
-                <TouchableOpacity
-                  onPress={isTyping ? handleStop : handleSend}
-                  disabled={!isTyping && !input.trim() && !pendingImage}
-                  style={{ marginLeft: 8, marginBottom: 2 }}
+                <Box
+                  flexDirection="row"
+                  alignItems="flex-end"
+                  minHeight={48}
+                  paddingHorizontal="xs"
                 >
-                  <Box
-                    backgroundColor={input.trim() || pendingImage || isTyping ? "primary" : "muted"}
-                    borderRadius="m"
-                    width={36}
-                    height={36}
-                    justifyContent="center"
-                    alignItems="center"
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        color: theme.colors.foreground,
+                        fontFamily: "Poppins_500Medium",
+                        height: Math.max(24, Math.min(inputHeight, 300)),
+                        marginTop: 12,
+                        marginBottom: 12,
+                        paddingLeft: 8,
+                      },
+                    ]}
+                    value={input}
+                    onChangeText={setInput}
+                    onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
+                    placeholder={
+                      sharedProduct
+                        ? "Ask about styling..."
+                        : isDeepSearch
+                          ? "Search visually..."
+                          : "Message Tokio..."
+                    }
+                    placeholderTextColor={theme.colors.mutedForeground}
+                    cursorColor={theme.colors.primary}
+                    selectionColor={theme.colors.primary}
+                    multiline
+                    maxLength={1000}
+                    editable={!isTyping}
+                  />
+                  <TouchableOpacity
+                    onPress={isTyping ? handleStop : handleSend}
+                    disabled={!isTyping && !input.trim() && !pendingImage}
+                    activeOpacity={0.8}
+                    style={{ marginBottom: 6, marginRight: 6 }}
                   >
-                    <MaterialIcons
-                      name={isTyping ? "stop" : "arrow-upward"}
-                      size={20}
-                      color={
-                        input.trim() || pendingImage || isTyping
-                          ? theme.colors.primaryForeground
-                          : theme.colors.mutedForeground
+                    <Box
+                      backgroundColor={
+                        input.trim() || pendingImage || isTyping ? "primary" : "muted"
                       }
-                    />
-                  </Box>
-                </TouchableOpacity>
-              </Box>
+                      borderRadius="m"
+                      width={36}
+                      height={36}
+                      justifyContent="center"
+                      alignItems="center"
+                    >
+                      <MaterialIcons
+                        name={isTyping ? "stop" : "arrow-upward"}
+                        size={20}
+                        color={
+                          input.trim() || pendingImage || isTyping
+                            ? theme.colors.primaryForeground
+                            : theme.colors.mutedForeground
+                        }
+                      />
+                    </Box>
+                  </TouchableOpacity>
+                </Box>
+              </ShadowBox>
             </Box>
           </Box>
         </Box>
@@ -651,6 +684,11 @@ export default function Spotlight() {
         isSearching={isResuming}
         onSelect={handleProductSelect}
         onClose={() => {
+          setShowDeepSearchSheet(false);
+          setDeepSearchProducts([]);
+          setWorkflowRunId(null);
+        }}
+        onRetry={() => {
           setShowDeepSearchSheet(false);
           setDeepSearchProducts([]);
           setWorkflowRunId(null);

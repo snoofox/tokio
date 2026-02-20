@@ -21,6 +21,7 @@ interface DeepSearchSheetProps {
   isSearching: boolean;
   onSelect: (productId: number) => void;
   onClose: () => void;
+  onRetry?: () => void;
   theme: Theme;
 }
 
@@ -30,6 +31,7 @@ export function DeepSearchSheet({
   isSearching,
   onSelect,
   onClose,
+  onRetry,
   theme,
 }: DeepSearchSheetProps) {
   const translateY = useSharedValue(400);
@@ -127,66 +129,118 @@ export function DeepSearchSheet({
 
           <Box paddingHorizontal="m" marginBottom="m">
             <Text variant="caption" color="mutedForeground">
-              Select a product to discover similar items using AI-powered visual search
+              {products.length === 0
+                ? "Try different keywords or adjust your search criteria"
+                : "Select a product to discover similar items using AI-powered visual search"}
             </Text>
           </Box>
 
-          <View style={styles.grid}>
-            {products.map((item) => {
-              const imageUri = getImageUri(item);
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  onPress={() => onSelect(item.id)}
-                  activeOpacity={0.8}
-                  style={styles.cardContainer}
-                >
+          {products.length === 0 ? (
+            <Box
+              flex={1}
+              alignItems="center"
+              justifyContent="center"
+              paddingHorizontal="xl"
+              paddingVertical="xl"
+            >
+              <MaterialIcons name="search-off" size={48} color={theme.colors.mutedForeground} />
+              <Text
+                variant="body"
+                fontWeight="700"
+                color="foreground"
+                marginTop="m"
+                textAlign="center"
+              >
+                No results found
+              </Text>
+              <Text variant="caption" color="mutedForeground" marginTop="s" textAlign="center">
+                We couldn&apos;t find anything for your search. Try different keywords.
+              </Text>
+              {onRetry && (
+                <TouchableOpacity onPress={onRetry} style={{ marginTop: 16 }}>
                   <Box
-                    backgroundColor="card"
-                    borderRadius="m"
-                    borderWidth={1}
-                    borderColor="border"
-                    overflow="hidden"
+                    backgroundColor="primary"
+                    paddingHorizontal="m"
+                    paddingVertical="s"
+                    borderRadius="full"
+                    flexDirection="row"
+                    alignItems="center"
                   >
-                    {imageUri ? (
-                      <Image
-                        source={{ uri: imageUri }}
-                        style={styles.cardImage}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <View
-                        style={[
-                          styles.cardImage,
-                          {
-                            backgroundColor: theme.colors.muted,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          },
-                        ]}
-                      >
-                        <MaterialIcons
-                          name="image"
-                          size={32}
-                          color={theme.colors.mutedForeground}
-                        />
-                      </View>
-                    )}
-                    <Box padding="s">
-                      <Text variant="caption" numberOfLines={2} fontSize={12} marginBottom="xs">
-                        {item.title}
-                      </Text>
-                      <Box flexDirection="row" alignItems="center">
-                        <Text variant="caption" fontWeight="700" color="primary" fontSize={11}>
-                          {item.currency} {item.price?.toFixed(0)}
-                        </Text>
-                      </Box>
-                    </Box>
+                    <MaterialIcons
+                      name="refresh"
+                      size={16}
+                      color={theme.colors.primaryForeground}
+                    />
+                    <Text
+                      variant="caption"
+                      fontWeight="700"
+                      color="primaryForeground"
+                      marginLeft="xs"
+                    >
+                      Edit Search
+                    </Text>
                   </Box>
                 </TouchableOpacity>
-              );
-            })}
-          </View>
+              )}
+            </Box>
+          ) : (
+            <View style={styles.grid}>
+              {products.map((item) => {
+                const imageUri = getImageUri(item);
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    onPress={() => onSelect(item.id)}
+                    activeOpacity={0.8}
+                    style={styles.cardContainer}
+                  >
+                    <Box
+                      backgroundColor="card"
+                      borderRadius="m"
+                      borderWidth={1}
+                      borderColor="border"
+                      overflow="hidden"
+                    >
+                      {imageUri ? (
+                        <Image
+                          source={{ uri: imageUri }}
+                          style={styles.cardImage}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <View
+                          style={[
+                            styles.cardImage,
+                            {
+                              backgroundColor: theme.colors.muted,
+                              alignItems: "center",
+                              justifyContent: "center",
+                            },
+                          ]}
+                        >
+                          <MaterialIcons
+                            name="image"
+                            size={32}
+                            color={theme.colors.mutedForeground}
+                          />
+                        </View>
+                      )}
+                      <Box padding="s">
+                        <Text variant="caption" numberOfLines={2} fontSize={12} marginBottom="xs">
+                          {item.title}
+                        </Text>
+                        <Box flexDirection="row" alignItems="center">
+                          <Text variant="caption" fontWeight="700" color="primary" fontSize={11}>
+                            {item.currency} {item.price?.toFixed(0)}
+                          </Text>
+                        </Box>
+                      </Box>
+                    </Box>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
 
           {isSearching && (
             <Box

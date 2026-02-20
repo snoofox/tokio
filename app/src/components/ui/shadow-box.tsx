@@ -52,8 +52,6 @@ export const ShadowBox = ({
 
 const styles = StyleSheet.create({
   container: {
-    // We need to add margin to the container so the absolute shadow doesn't get clipped
-    // The margin should match the offset
     marginBottom: 4,
     marginRight: 4,
   },

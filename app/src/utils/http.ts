@@ -9,7 +9,6 @@ const http = axios.create({
   headers: {
     "Content-Type": "application/json",
   },
-  adapter: "fetch",
 });
 
 let isRefreshing = false;
@@ -104,7 +103,7 @@ http.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
-
+    console.log("error", error);
     if (error.response?.status === 401) {
       if (!originalRequest._retry) {
         if (isRefreshing) {

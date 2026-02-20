@@ -9,12 +9,6 @@ import { UnauthorizedError } from "./unauthorized-error";
 import { router } from "expo-router";
 
 export * from "./types";
-export { RateLimitError } from "./rate-limit-error";
-export { NotFoundError } from "./notfound-error";
-export { ServerError } from "./server-error";
-export { NetworkError } from "./network-error";
-export { FeatureDisabledError } from "./feature-error";
-export { UnauthorizedError } from "./unauthorized-error";
 
 interface ErrorHandlerProps {
   error: unknown;
@@ -24,7 +18,6 @@ interface ErrorHandlerProps {
 
 export const ErrorHandler: React.FC<ErrorHandlerProps> = ({ error, onRetry, onBack }) => {
   const parsed: ParsedError = parseApiError(error);
-
   switch (parsed.type) {
     case "rate_limit":
       return <RateLimitError onRetry={onRetry} message={parsed.message} />;

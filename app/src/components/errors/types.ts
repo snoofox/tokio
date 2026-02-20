@@ -39,7 +39,6 @@ export function parseApiError(error: unknown): ParsedError {
   let errorMessage: string | undefined;
   let details: Record<string, string> | undefined;
 
-  // Attempt to parse Axios specific error structure
   if (axios.isAxiosError(error)) {
     status = error.response?.status || error.status;
     const data = error.response?.data as ApiError | undefined;
@@ -47,7 +46,6 @@ export function parseApiError(error: unknown): ParsedError {
     errorMessage = data?.error || data?.message || error.message;
     details = data?.errors;
 
-    // Explicit network drop check in Axios
     if (error.code === "ERR_NETWORK" || error.message === "Network Error") {
       return {
         type: "network",
@@ -56,7 +54,6 @@ export function parseApiError(error: unknown): ParsedError {
       };
     }
   } else if (typeof error === "object" && "response" in error) {
-    // Custom wrapper edge cases
     const e = error as {
       response?: { status?: number; data?: { error?: string } };
       message?: string;

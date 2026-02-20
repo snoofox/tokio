@@ -1,6 +1,6 @@
 import { Tabs } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
-import { ActionSheetIOS, Platform, useWindowDimensions, TouchableOpacity } from "react-native";
+import { Platform, useWindowDimensions, TouchableOpacity } from "react-native";
 import { Sidebar } from "@/components/sidebar";
 import { Box } from "@/components/ui/primitives";
 import { Theme } from "@/theme";

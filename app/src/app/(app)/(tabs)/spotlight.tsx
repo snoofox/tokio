@@ -25,6 +25,7 @@ import { ErrorHandler, parseApiError } from "@/components/errors";
 import { SharedProduct, Product, Message } from "@/types/chat";
 import { MessageBubble } from "@/components/spotlight/message-bubble";
 import { TypingDots } from "@/components/spotlight/typing-dots";
+import { DeepSearchSheet } from "@/components/spotlight/deep-search-sheet";
 import ChatSkeleton from "@/components/skeletons/chat-skeleton";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 import { ShadowBox } from "@/components/ui/shadow-box";
@@ -54,6 +55,11 @@ export default function Spotlight() {
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [isDeepSearch, setIsDeepSearch] = useState(false);
+  const [workflowRunId, setWorkflowRunId] = useState<string | null>(null);
+  const [deepSearchProducts, setDeepSearchProducts] = useState<Product[]>([]);
+  const [showDeepSearchSheet, setShowDeepSearchSheet] = useState(false);
+  const [isResuming, setIsResuming] = useState(false);
 
   const flashListRef = useRef<FlashListRef<Message> | null>(null);
   const productAnimation = useSharedValue(0);
@@ -129,6 +135,40 @@ export default function Spotlight() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.sharedProduct, params.threadId, user?.ID, isTyping]);
 
+  const handleProductSelect = useCallback(
+    async (productId: number) => {
+      if (!workflowRunId) return;
+
+      setIsResuming(true);
+
+      try {
+        const res = await http.post("/api/workflow/resume", {
+          runId: workflowRunId,
+          stepId: "initial-search",
+          resumeData: { selectedProductId: productId },
+        });
+
+        if (res.data.status === "success" && res.data.result?.recommendations) {
+          setShowDeepSearchSheet(false);
+          setDeepSearchProducts([]);
+          setWorkflowRunId(null);
+          const assistantMsg: Message = {
+            id: Date.now().toString(),
+            role: "assistant",
+            content: "I've found these similar items for you based on your selection:",
+            products: res.data.result.recommendations,
+          };
+          setMessages((prev) => [...prev, assistantMsg]);
+        }
+      } catch (err) {
+        setError(parseApiError(err).message);
+      } finally {
+        setIsResuming(false);
+      }
+    },
+    [workflowRunId],
+  );
+
   const scrollToBottom = useCallback(() => {
     flashListRef.current?.scrollToEnd({ animated: true });
   }, []);
@@ -139,6 +179,39 @@ export default function Spotlight() {
 
   const handleSend = useCallback(async () => {
     if (!input.trim() && !pendingImage) return;
+    if (user === null || user === undefined) return;
+
+    if (isDeepSearch) {
+      setIsTyping(true);
+      const userMsg: Message = {
+        id: Date.now().toString(),
+        role: "user",
+        content: input.trim(),
+      };
+      setMessages((prev) => [...prev, userMsg]);
+      setInput("");
+
+      try {
+        const res = await http.post("/api/workflow/start", {
+          inputData: {
+            userPrompt: userMsg.content,
+            currency: user.Region,
+            gender: user.Gender,
+          },
+        });
+
+        if (res.data.status === "suspended") {
+          setWorkflowRunId(res.data.runId);
+          setDeepSearchProducts(res.data.suspendPayload?.products || []);
+          setShowDeepSearchSheet(true);
+        }
+      } catch (err) {
+        setError(parseApiError(err).message);
+      } finally {
+        setIsTyping(false);
+      }
+      return;
+    }
 
     let currentThreadId = threadId;
     if (!currentThreadId) {
@@ -445,6 +518,46 @@ export default function Spotlight() {
             </Box>
           )}
 
+          <Box
+            flexDirection="row"
+            alignItems="center"
+            marginBottom="s"
+            justifyContent="space-between"
+          >
+            <TouchableOpacity onPress={() => setIsDeepSearch(!isDeepSearch)}>
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                backgroundColor={isDeepSearch ? "primary" : "muted"}
+                paddingHorizontal="s"
+                paddingVertical="xs"
+                borderRadius="full"
+              >
+                <MaterialIcons
+                  name="auto-awesome"
+                  size={14}
+                  color={
+                    isDeepSearch ? theme.colors.primaryForeground : theme.colors.mutedForeground
+                  }
+                />
+                <Text
+                  variant="caption"
+                  marginLeft="xs"
+                  fontWeight="700"
+                  color={isDeepSearch ? "primaryForeground" : "mutedForeground"}
+                >
+                  Deep Search
+                </Text>
+              </Box>
+            </TouchableOpacity>
+
+            {isDeepSearch && (
+              <Text variant="caption" color="mutedForeground" fontSize={11}>
+                AI-powered visual matching
+              </Text>
+            )}
+          </Box>
+
           <Box flexDirection="row" alignItems="center" gap="s">
             <TouchableOpacity onPress={handleImageUpload} disabled={isTyping}>
               <ShadowBox padding="none" offset={3}>
@@ -531,6 +644,19 @@ export default function Spotlight() {
           </Box>
         </Box>
       </KeyboardStickyView>
+
+      <DeepSearchSheet
+        visible={showDeepSearchSheet}
+        products={deepSearchProducts}
+        isSearching={isResuming}
+        onSelect={handleProductSelect}
+        onClose={() => {
+          setShowDeepSearchSheet(false);
+          setDeepSearchProducts([]);
+          setWorkflowRunId(null);
+        }}
+        theme={theme}
+      />
     </SafeAreaView>
   );
 }

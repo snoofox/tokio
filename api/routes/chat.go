@@ -422,7 +422,8 @@ func Chat(c *gin.Context) {
 
 	jsonData, _ := json.Marshal(agentReqBody)
 
-	proxyReq, err := http.NewRequest("POST", config.Get().AgentURL, bytes.NewBuffer(jsonData))
+	agentEndpoint := fmt.Sprintf("%s/api/agents/tokio-agent/stream", config.Get().AgentURL)
+	proxyReq, err := http.NewRequest("POST", agentEndpoint, bytes.NewBuffer(jsonData))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create proxy request"})
 		return
@@ -458,15 +459,13 @@ func Chat(c *gin.Context) {
 	reader := bufio.NewReader(resp.Body)
 	for {
 		line, err := reader.ReadString('\n')
+		if len(line) > 0 {
+			fmt.Fprint(c.Writer, line)
+			flusher.Flush()
+		}
 		if err != nil {
-			if err == io.EOF {
-				break
-			}
 			break
 		}
-
-		fmt.Fprint(c.Writer, line)
-		flusher.Flush()
 	}
 }
 

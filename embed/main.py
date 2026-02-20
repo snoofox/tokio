@@ -39,12 +39,12 @@ QD_URL: str = os.getenv("QDRANT_URL")  # type: ignore
 QD_API_KEY: str = os.getenv("QDRANT_API_KEY")  # type: ignore
 QD_PORT: str = os.getenv("QDRANT_PORT")  # type: ignore
 QD_HTTPS: str = os.getenv("QDRANT_HTTPS")  # type: ignore
-PORT: str = os.getenv("PORT")  # type: ignore
+PORT: str = os.getenv("PORT") or "5004"  # type: ignore
 REDIS_ADDR: str = os.getenv("REDIS_ADDR")  # type: ignore
 
-if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT, QD_HTTPS, PORT, REDIS_ADDR]):
+if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT, QD_HTTPS, REDIS_ADDR]):
     print(
-        "Error: Missing required environment variables (DATABASE_URL, QDRANT_URL, QDRANT_API_KEY, QDRANT_PORT, QDRANT_HTTPS, PORT, REDIS_ADDR)"
+        "Error: Missing required environment variables (DATABASE_URL, QDRANT_URL, QDRANT_API_KEY, QDRANT_PORT, QDRANT_HTTPS, REDIS_ADDR)"
     )
     sys.exit(1)
 

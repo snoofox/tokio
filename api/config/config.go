@@ -31,7 +31,7 @@ var cfg *Config
 func Load() (*Config, error) {
 	cfg = &Config{
 		AppEnv:          getEnv("APP_ENV", "prod"),
-		Port:            getEnv("PORT", "8080"),
+		Port:            getEnv("PORT", "5002"),
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		TestDatabaseURL: os.Getenv("TEST_DATABASE_URL"),
 		JWTSecret:       os.Getenv("JWT_SECRET"),

@@ -34,6 +34,7 @@ const generateQueriesStep = createStep({
     const prompt = `Generate 4 short, distinct search queries (2–5 words max) for: "${inputData.userPrompt}". Focus on color, material, and garment type only—no gender, price, or qualifiers. Return only a JSON array of strings.`;
 
     const response = await tokioAgent.generate(prompt, {
+      activeTools: [],
       structuredOutput: {
         schema: z.object({
           queries: z.array(z.string()).max(4),
@@ -167,8 +168,8 @@ export const shoppingWorkflow = createWorkflow({
   id: "shopping-search",
   inputSchema: z.object({
     userPrompt: z.string(),
-    currency: z.string().default("USD"),
-    gender: z.enum(["men", "women", "unisex"]).default("unisex"),
+    currency: z.string(),
+    gender: z.enum(["men", "women", "unisex"]),
     minPrice: z.number().optional(),
     maxPrice: z.number().optional(),
   }),

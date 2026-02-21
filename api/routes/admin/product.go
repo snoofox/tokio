@@ -2,6 +2,7 @@ package admin
 
 import (
 	"api/models"
+	"api/util"
 	"net/http"
 	"strconv"
 	"time"
@@ -25,6 +26,7 @@ type CreateProductRequest struct {
 	Images    []string `json:"images"`
 	Available bool     `json:"available"`
 	PHash     string   `json:"phash"`
+	Embed     bool     `json:"embed"`
 }
 
 type UpdateProductRequest struct {
@@ -123,6 +125,10 @@ func CreateProduct(c *gin.Context) {
 	if err := db.Create(&product).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create product"})
 		return
+	}
+
+	if req.Embed {
+		util.QueueProductEmbedding(c.Request.Context(), product.ID)
 	}
 
 	c.JSON(http.StatusCreated, gin.H{"product": product})

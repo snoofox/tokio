@@ -30,6 +30,16 @@ func QueueEmbedding(ctx context.Context, uid uint) error {
 	return err
 }
 
+func QueueProductEmbedding(ctx context.Context, pid uint) error {
+	err := getRedis().LPush(ctx, "queue", pid).Err()
+	if err != nil {
+		slog.Error("Redis queue error", "error", err)
+	} else {
+		slog.Info("Queued product for embedding", "pid", pid)
+	}
+	return err
+}
+
 func CheckActivity(ctx context.Context, uid uint, increment int64, threshold int64) (bool, error) {
 	client := getRedis()
 	key := fmt.Sprintf("user:%d:activity", uid)

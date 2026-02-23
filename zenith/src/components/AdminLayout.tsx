@@ -11,6 +11,7 @@ import {
   LogOut,
   Menu,
   Layers,
+  Bell,
   X,
 } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -27,6 +28,7 @@ const navItems = [
   { to: "/admin/plan-limits", label: "Plan Limits", icon: Layers },
   { to: "/admin/plans", label: "Plans", icon: CreditCard },
   { to: "/admin/payments", label: "Payments", icon: Receipt },
+  { to: "/admin/notifications", label: "Notifications", icon: Bell },
 ];
 
 const AdminLayout = () => {

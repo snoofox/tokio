@@ -1,7 +1,7 @@
 {
   "expo": {
     "scheme": "acme",
-    "plugins": ["expo-router", "expo-localization", "expo-secure-store"],
+    "plugins": ["expo-router", "expo-localization", "expo-secure-store", "expo-notifications"],
     "name": "tokio",
     "slug": "tokio",
     "icon": "./src/assets/icon.png",
@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.shoto_dx.tokio",
+      "googleServicesFile": "./google-services.json",
       "softwareKeyboardLayoutMode": "adjustResize",
       "userInterfaceStyle": "automatic",
       "icon": "./src/assets/icon.png",

@@ -241,6 +241,27 @@ func UpdateMe(c *gin.Context) {
 	c.JSON(200, user)
 }
 
+func UpdatePushToken(c *gin.Context) {
+	db := util.GetDB(c)
+	uid, ok := c.Get("uid")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	var in struct {
+		PushToken string `json:"pushToken" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
+		return
+	}
+	if err := db.Model(&models.User{}).Where("id = ?", uid).Update("push_token", in.PushToken).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update push token"})
+		return
+	}
+	c.JSON(200, gin.H{"message": "push token updated"})
+}
+
 func DeleteMe(c *gin.Context) {
 	db := util.GetDB(c)
 	uid, ok := c.Get("uid")

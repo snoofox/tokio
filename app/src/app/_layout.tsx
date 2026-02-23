@@ -21,6 +21,7 @@ import lightTheme, { darkTheme } from "@/theme";
 import { ThemeProvider, useTheme } from "@/ctx/theme";
 import { useNavigationContainerRef } from "expo-router";
 import { useRegions } from "@/hooks/use-regions";
+import { useNotifications } from "@/hooks/use-notifications";
 import { SWRConfig } from "swr";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
@@ -66,10 +67,8 @@ function ThemedApp({ fontsLoaded }: { fontsLoaded: boolean }) {
 
   useEffect(() => {
     if (Platform.OS === "android") {
-      // Set root background color to prevent flickers
       SystemUI.setBackgroundColorAsync(theme === "dark" ? "#0A0A0A" : "#FAFAFA");
 
-      // Edge-to-edge immersion
       NavigationBar.setPositionAsync("absolute");
       NavigationBar.setBackgroundColorAsync("transparent");
       NavigationBar.setButtonStyleAsync(theme === "dark" ? "light" : "dark");
@@ -108,7 +107,8 @@ function RootSWR({ children }: { children: ReactNode }) {
 function RootNavigator() {
   const { user } = useAuth();
   const ref = useNavigationContainerRef();
-  useRegions(); // Pre-fetch regions
+  useRegions();
+  useNotifications();
 
   if (user === undefined) {
     return null; // Auth still loading

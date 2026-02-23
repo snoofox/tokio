@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "911701950830",
+    "project_id": "tokio-48d0a",
+    "storage_bucket": "tokio-48d0a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:911701950830:android:0bc88e25910c4e14f7817f",
+        "android_client_info": {
+          "package_name": "com.shoto_dx.tokio"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBo_OGeSLmJEJUoNDxRUxLwK4Htu7gsy_E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -24,6 +24,7 @@ type Config struct {
 	QdrantAPIKey    string
 	QdrantPort      int
 	QdrantHTTPS     bool
+	ExpoAccessToken string
 }
 
 var cfg *Config
@@ -47,6 +48,7 @@ func Load() (*Config, error) {
 		QdrantAPIKey:    os.Getenv("QDRANT_API_KEY"),
 		QdrantPort:      getEnvInt("QDRANT_PORT", 6333),
 		QdrantHTTPS:     getEnvBool("QDRANT_HTTPS", true),
+		ExpoAccessToken: os.Getenv("EXPO_ACCESS_TOKEN"),
 	}
 
 	if err := cfg.Validate(); err != nil {

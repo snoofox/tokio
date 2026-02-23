@@ -76,6 +76,7 @@ func main() {
 		auth.POST("/upload", routes.Upload)
 		auth.GET("/me", middleware.AuthMiddleware, routes.Me)
 		auth.PUT("/me", middleware.AuthMiddleware, routes.UpdateMe)
+		auth.PUT("/push-token", middleware.AuthMiddleware, routes.UpdatePushToken)
 		auth.DELETE("/me", middleware.AuthMiddleware, func(c *gin.Context) {
 			c.Set("vector", client)
 			routes.DeleteMe(c)
@@ -157,6 +158,7 @@ func main() {
 		adminAPI.DELETE("/subscription-plans/:id", admin.DeleteSubscriptionPlan)
 
 		adminAPI.GET("/payment-history", admin.GetPaymentHistory)
+		adminAPI.POST("/notify", admin.SendNotification)
 	}
 
 	r.Run(":" + cfg.Port)

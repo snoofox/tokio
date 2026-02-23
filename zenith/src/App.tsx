@@ -15,6 +15,7 @@ import Features from "./pages/admin/Features";
 import PlanLimits from "./pages/admin/PlanLimits";
 import Plans from "./pages/admin/Plans";
 import Payments from "./pages/admin/Payments";
+import Notifications from "./pages/admin/Notifications";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -39,6 +40,7 @@ const App = () => (
               <Route path="plan-limits" element={<PlanLimits />} />
               <Route path="plans" element={<Plans />} />
               <Route path="payments" element={<Payments />} />
+              <Route path="notifications" element={<Notifications />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

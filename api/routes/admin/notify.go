@@ -13,10 +13,10 @@ import (
 )
 
 type NotificationRequest struct {
-	UserID uint                   `json:"userId"` // 0 for all users
-	Title  string                 `json:"title" binding:"required"`
-	Body   string                 `json:"body" binding:"required"`
-	Data   map[string]interface{} `json:"data"`
+	UserID uint           `json:"userId"` // 0 for all users
+	Title  string         `json:"title" binding:"required"`
+	Body   string         `json:"body" binding:"required"`
+	Data   map[string]any `json:"data"`
 }
 
 func SendNotification(c *gin.Context) {
@@ -55,9 +55,9 @@ func SendNotification(c *gin.Context) {
 		}
 
 		chunk := tokens[i:end]
-		var messages []interface{}
+		var messages []any
 		for _, token := range chunk {
-			messages = append(messages, map[string]interface{}{
+			messages = append(messages, map[string]any{
 				"to":    token,
 				"title": in.Title,
 				"body":  in.Body,

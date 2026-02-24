@@ -16,9 +16,9 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Box, Text } from "@/components/ui/primitives";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Theme } from "@/theme";
-import { IMAGE_CDN } from "@/utils/cfg";
+import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
 import useSWR from "swr";
-import http from "@/utils/http";
+import http, { getAuthHeaders } from "@/utils/http";
 import { useAuth } from "@/ctx/auth";
 import { ErrorHandler, parseApiError } from "@/components/errors";
 
@@ -29,6 +29,7 @@ import { DeepSearchSheet } from "@/components/spotlight/deep-search-sheet";
 import ChatSkeleton from "@/components/skeletons/chat-skeleton";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 import { ShadowBox } from "@/components/ui/shadow-box";
+import EventSource from "react-native-sse";
 
 interface ApiMessage {
   id: string;
@@ -179,27 +180,17 @@ export default function Spotlight() {
 
   const handleSend = useCallback(async () => {
     if (!input.trim() && !pendingImage) return;
-    if (user === null || user === undefined) return;
+    if (!user) return;
 
     if (isDeepSearch) {
       setIsTyping(true);
-      const userMsg: Message = {
-        id: Date.now().toString(),
-        role: "user",
-        content: input.trim(),
-      };
+      const userMsg: Message = { id: Date.now().toString(), role: "user", content: input.trim() };
       setMessages((prev) => [...prev, userMsg]);
       setInput("");
-
       try {
         const res = await http.post("/api/workflow/start", {
-          inputData: {
-            userPrompt: userMsg.content,
-            currency: user.Region,
-            gender: user.Gender,
-          },
+          inputData: { userPrompt: userMsg.content, currency: user.Region, gender: user.Gender },
         });
-
         if (res.data.status === "suspended") {
           setWorkflowRunId(res.data.runId);
           setDeepSearchProducts(res.data.suspendPayload?.products || []);
@@ -213,11 +204,11 @@ export default function Spotlight() {
       return;
     }
 
-    let currentThreadId = threadId;
-    if (!currentThreadId) {
-      currentThreadId = `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
-      setThreadId(currentThreadId);
-      router.replace(`/spotlight?threadId=${currentThreadId}`);
+    let tid = threadId;
+    if (!tid) {
+      tid = `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+      setThreadId(tid);
+      router.replace(`/spotlight?threadId=${tid}`);
     }
 
     const userMsg: Message = {
@@ -240,7 +231,6 @@ export default function Spotlight() {
     }
 
     abortController.current = new AbortController();
-
     const assistantId = (Date.now() + 1).toString();
     let txt = "";
 
@@ -250,76 +240,86 @@ export default function Spotlight() {
     ]);
 
     try {
-      const res = await http.post(
-        "/api/chat",
-        {
-          messages: [userMsg].map((m) => ({
-            role: m.role,
-            content: m.content,
-            images: m.images,
-          })),
-          threadId: currentThreadId,
-          sharedProduct: userMsg.sharedProduct,
-        },
-        {
-          adapter: "fetch",
-          responseType: "stream",
-          signal: abortController.current.signal,
-        },
-      );
+      const authHeaders = await getAuthHeaders();
 
-      const reader = res.data.getReader();
-      const decoder = new TextDecoder();
-      let buf = "";
+      await new Promise<void>((resolve, reject) => {
+        const es = new EventSource(`${BASE_URL}/api/chat`, {
+          headers: { "Content-Type": "application/json", ...authHeaders },
+          method: "POST",
+          body: JSON.stringify({
+            messages: [{ role: userMsg.role, content: userMsg.content, images: userMsg.images }],
+            threadId: tid,
+            sharedProduct: userMsg.sharedProduct,
+          }),
+          pollingInterval: 0,
+        });
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
+        let buf = "";
 
-        buf += decoder.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() || "";
+        const parse = (raw: string) => {
+          buf += raw;
+          const lines = buf.split("\n");
+          buf = lines.pop() || "";
+          for (const line of lines) {
+            if (!line.trim() || line === "data: [DONE]" || !line.startsWith("data: ")) continue;
+            try {
+              const data = JSON.parse(line.slice(6));
 
-        for (const line of lines) {
-          if (!line.trim() || line === "data: [DONE]" || !line.startsWith("data: ")) continue;
-          try {
-            const data = JSON.parse(line.slice(6));
-
-            if (data.type === "text-delta" && data.payload?.text) {
-              txt += data.payload.text;
-              setMessages((prev) =>
-                prev.map((m) => (m.id === assistantId ? { ...m, content: txt } : m)),
-              );
-            }
-
-            if (data.type === "tool-result" && data.payload?.result) {
-              const toolName = data.payload.toolName || data.payload.args?.toolName;
-              if (toolName === "searchTool" && Array.isArray(data.payload.result)) {
-                const toolProds = (data.payload.result as Product[]).filter(
-                  (r) => r && typeof r === "object" && "title" in r,
-                );
+              if (data.type === "text-delta" && data.payload?.text) {
+                txt += data.payload.text;
                 setMessages((prev) =>
-                  prev.map((m) => {
-                    if (m.id !== assistantId) return m;
-                    const seen = new Set(m.products?.map((p) => p.id) || []);
-                    return {
-                      ...m,
-                      products: [
-                        ...(m.products || []),
-                        ...toolProds.filter((p) => !seen.has(p.id)),
-                      ],
-                    };
-                  }),
+                  prev.map((m) => (m.id === assistantId ? { ...m, content: txt } : m)),
                 );
               }
+
+              if (data.type === "tool-result" && data.payload?.result) {
+                const toolName = data.payload.toolName || data.payload.args?.toolName;
+                if (toolName === "searchTool" && Array.isArray(data.payload.result)) {
+                  const toolProds = (data.payload.result as Product[]).filter(
+                    (r) => r && typeof r === "object" && "title" in r,
+                  );
+                  setMessages((prev) =>
+                    prev.map((m) => {
+                      if (m.id !== assistantId) return m;
+                      const seen = new Set(m.products?.map((p) => p.id) || []);
+                      return {
+                        ...m,
+                        products: [
+                          ...(m.products || []),
+                          ...toolProds.filter((p) => !seen.has(p.id)),
+                        ],
+                      };
+                    }),
+                  );
+                }
+              }
+            } catch {
+              continue;
             }
-          } catch {
-            continue;
           }
-        }
-      }
+        };
+
+        es.addEventListener("message", (e) => {
+          if (!e.data) return;
+          if (e.data === "[DONE]") {
+            es.close();
+            resolve();
+            return;
+          }
+          parse(`data: ${e.data}\n`);
+        });
+
+        es.addEventListener("error" as any, (e: any) => {
+          es.close();
+          e?.type === "close" ? resolve() : reject(new Error(e?.message ?? "SSE error"));
+        });
+
+        abortController.current!.signal.addEventListener("abort", () => {
+          es.close();
+          resolve();
+        });
+      });
     } catch (err: unknown) {
-      if (err instanceof Error && err.name === "AbortError") return;
       setError(parseApiError(err).message);
       setMessages((prev) => prev.filter((m) => m.id !== assistantId));
       setInput(userMsg.content);
@@ -332,7 +332,6 @@ export default function Spotlight() {
       setIsTyping(false);
       abortController.current = null;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [input, pendingImage, threadId, sharedProduct, accessToken]);
 
   const handleStop = useCallback(() => {

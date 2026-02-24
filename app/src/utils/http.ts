@@ -26,6 +26,20 @@ const processQueue = (error: Error | null, token: string | null = null) => {
   });
   failedQueue = [];
 };
+
+export const getAuthHeaders = async (): Promise<Record<string, string>> => {
+  const tokens = await getStoredTokens();
+  if (!tokens?.access) return {};
+
+  if (isTokenExpired(tokens.access)) {
+    const fresh = await refreshTokens();
+    if (!fresh) return {};
+    return { Authorization: `Bearer ${fresh}` };
+  }
+
+  return { Authorization: `Bearer ${tokens.access}` };
+};
+
 const getStoredTokens = async (): Promise<TokenPair | null> => {
   try {
     const stored = await storage.getItem("token");
@@ -85,15 +99,9 @@ const refreshTokens = async (): Promise<string | null> => {
 
 http.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
-    const tokens = await getStoredTokens();
-    if (tokens?.access) {
-      config.headers.Authorization = `Bearer ${tokens.access}`;
-    }
-
-    if (config.data instanceof FormData) {
-      delete config.headers["Content-Type"];
-    }
-
+    const headers = await getAuthHeaders();
+    Object.assign(config.headers, headers);
+    if (config.data instanceof FormData) delete config.headers["Content-Type"];
     return config;
   },
   (error) => Promise.reject(error),

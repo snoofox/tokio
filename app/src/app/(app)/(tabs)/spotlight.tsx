@@ -56,11 +56,11 @@ export default function Spotlight() {
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [isDeepSearch, setIsDeepSearch] = useState(false);
   const [workflowRunId, setWorkflowRunId] = useState<string | null>(null);
   const [deepSearchProducts, setDeepSearchProducts] = useState<Product[]>([]);
   const [showDeepSearchSheet, setShowDeepSearchSheet] = useState(false);
   const [isResuming, setIsResuming] = useState(false);
+  const [useDeepSearch, setUseDeepSearch] = useState(false);
 
   const flashListRef = useRef<FlashListRef<Message> | null>(null);
   const productAnimation = useSharedValue(0);
@@ -182,7 +182,7 @@ export default function Spotlight() {
     if (!input.trim() && !pendingImage) return;
     if (!user) return;
 
-    if (isDeepSearch) {
+    if (useDeepSearch) {
       setIsTyping(true);
       const userMsg: Message = { id: Date.now().toString(), role: "user", content: input.trim() };
       setMessages((prev) => [...prev, userMsg]);
@@ -332,7 +332,7 @@ export default function Spotlight() {
       setIsTyping(false);
       abortController.current = null;
     }
-  }, [input, pendingImage, threadId, sharedProduct, accessToken]);
+  }, [input, pendingImage, threadId, sharedProduct, accessToken, useDeepSearch]);
 
   const handleStop = useCallback(() => {
     abortController.current?.abort();
@@ -519,68 +519,34 @@ export default function Spotlight() {
             </Box>
           )}
 
-          <Box flexDirection="row" justifyContent="center" marginBottom="s">
-            <Box
-              flexDirection="row"
-              backgroundColor="muted"
-              borderRadius="full"
-              padding="xs"
-              borderWidth={2}
-              borderColor="border"
+          <Box marginBottom="m">
+            <TouchableOpacity
+              onPress={() => setUseDeepSearch(!useDeepSearch)}
+              activeOpacity={0.7}
+              disabled={isTyping}
             >
-              <TouchableOpacity onPress={() => setIsDeepSearch(false)} activeOpacity={0.7}>
-                <Box
-                  backgroundColor={!isDeepSearch ? "primary" : "transparent"}
-                  paddingHorizontal="m"
-                  paddingVertical="xs"
-                  borderRadius="full"
-                  flexDirection="row"
-                  alignItems="center"
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                paddingHorizontal="s"
+                paddingVertical="xs"
+                gap="xs"
+                alignSelf="flex-start"
+              >
+                <MaterialIcons
+                  name="auto-awesome"
+                  size={16}
+                  color={useDeepSearch ? theme.colors.primary : theme.colors.mutedForeground}
+                />
+                <Text
+                  variant="caption"
+                  color={useDeepSearch ? "primary" : "mutedForeground"}
+                  fontWeight="500"
                 >
-                  <MaterialIcons
-                    name="chat-bubble-outline"
-                    size={14}
-                    color={
-                      !isDeepSearch ? theme.colors.primaryForeground : theme.colors.mutedForeground
-                    }
-                  />
-                  <Text
-                    variant="caption"
-                    marginLeft="xs"
-                    fontWeight="700"
-                    color={!isDeepSearch ? "primaryForeground" : "mutedForeground"}
-                  >
-                    Chat
-                  </Text>
-                </Box>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => setIsDeepSearch(true)} activeOpacity={0.7}>
-                <Box
-                  backgroundColor={isDeepSearch ? "primary" : "transparent"}
-                  paddingHorizontal="m"
-                  paddingVertical="xs"
-                  borderRadius="full"
-                  flexDirection="row"
-                  alignItems="center"
-                >
-                  <MaterialIcons
-                    name="auto-awesome"
-                    size={14}
-                    color={
-                      isDeepSearch ? theme.colors.primaryForeground : theme.colors.mutedForeground
-                    }
-                  />
-                  <Text
-                    variant="caption"
-                    marginLeft="xs"
-                    fontWeight="700"
-                    color={isDeepSearch ? "primaryForeground" : "mutedForeground"}
-                  >
-                    Deep Search
-                  </Text>
-                </Box>
-              </TouchableOpacity>
-            </Box>
+                  Deep Search
+                </Text>
+              </Box>
+            </TouchableOpacity>
           </Box>
 
           <Box flexDirection="row" alignItems="flex-end" gap="s">
@@ -604,8 +570,8 @@ export default function Spotlight() {
                 offset={3}
                 borderRadius="l"
                 backgroundColor="input"
-                borderColor={isDeepSearch ? "primary" : "border"}
-                shadowColor={isDeepSearch ? "primary" : "shadow"}
+                borderColor="border"
+                shadowColor="shadow"
                 borderWidth={3}
               >
                 <Box
@@ -629,13 +595,7 @@ export default function Spotlight() {
                     value={input}
                     onChangeText={setInput}
                     onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
-                    placeholder={
-                      sharedProduct
-                        ? "Ask about styling..."
-                        : isDeepSearch
-                          ? "Search visually..."
-                          : "Message Tokio..."
-                    }
+                    placeholder={sharedProduct ? "Ask about styling..." : "Message Tokio..."}
                     placeholderTextColor={theme.colors.mutedForeground}
                     cursorColor={theme.colors.primary}
                     selectionColor={theme.colors.primary}
@@ -643,33 +603,41 @@ export default function Spotlight() {
                     maxLength={1000}
                     editable={!isTyping}
                   />
-                  <TouchableOpacity
-                    onPress={isTyping ? handleStop : handleSend}
-                    disabled={!isTyping && !input.trim() && !pendingImage}
-                    activeOpacity={0.8}
-                    style={{ marginBottom: 6, marginRight: 6 }}
+
+                  <Box
+                    flexDirection="row"
+                    alignItems="center"
+                    gap="xs"
+                    marginBottom="xs"
+                    marginRight="xs"
                   >
-                    <Box
-                      backgroundColor={
-                        input.trim() || pendingImage || isTyping ? "primary" : "muted"
-                      }
-                      borderRadius="m"
-                      width={36}
-                      height={36}
-                      justifyContent="center"
-                      alignItems="center"
+                    <TouchableOpacity
+                      onPress={isTyping ? handleStop : () => handleSend()}
+                      disabled={!isTyping && !input.trim() && !pendingImage}
+                      activeOpacity={0.8}
                     >
-                      <MaterialIcons
-                        name={isTyping ? "stop" : "arrow-upward"}
-                        size={20}
-                        color={
-                          input.trim() || pendingImage || isTyping
-                            ? theme.colors.primaryForeground
-                            : theme.colors.mutedForeground
+                      <Box
+                        backgroundColor={
+                          input.trim() || pendingImage || isTyping ? "primary" : "muted"
                         }
-                      />
-                    </Box>
-                  </TouchableOpacity>
+                        borderRadius="m"
+                        width={36}
+                        height={36}
+                        justifyContent="center"
+                        alignItems="center"
+                      >
+                        <MaterialIcons
+                          name={isTyping ? "stop" : "arrow-upward"}
+                          size={20}
+                          color={
+                            input.trim() || pendingImage || isTyping
+                              ? theme.colors.primaryForeground
+                              : theme.colors.mutedForeground
+                          }
+                        />
+                      </Box>
+                    </TouchableOpacity>
+                  </Box>
                 </Box>
               </ShadowBox>
             </Box>

@@ -14,7 +14,7 @@
     "android": {
       "package": "com.shoto_dx.tokio",
       "googleServicesFile": "./google-services.json",
-      "softwareKeyboardLayoutMode": "adjustResize",
+      "softwareKeyboardLayoutMode": "resize",
       "userInterfaceStyle": "automatic",
       "icon": "./src/assets/icon.png",
       "adaptiveIcon": {

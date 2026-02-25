@@ -6,13 +6,16 @@ import (
 	"api/middleware"
 	"api/routes"
 	"api/routes/admin"
+	"context"
 	"fmt"
 	"os"
 
+	firebase "firebase.google.com/go/v4"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 	"github.com/qdrant/go-client/qdrant"
+	"google.golang.org/api/option"
 )
 
 func main() {
@@ -40,6 +43,25 @@ func main() {
 
 	database := db.GetDB()
 
+	creds, err := os.ReadFile(cfg.FirebaseServiceAccountPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: Failed to read Firebase service account file: %v\n", err)
+		return
+	}
+
+	opt := option.WithCredentialsJSON(creds)
+	app, err := firebase.NewApp(context.Background(), nil, opt)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize Firebase app: %v\n", err)
+		return
+	}
+
+	fcmClient, err := app.Messaging(context.Background())
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize FCM client: %v\n", err)
+		return
+	}
+
 	client, err := qdrant.NewClient(&qdrant.Config{
 		Host:                   cfg.QdrantURL,
 		Port:                   cfg.QdrantPort,
@@ -63,6 +85,7 @@ func main() {
 	r.Use(middleware.RateLimitMiddleware())
 	r.Use(func(c *gin.Context) {
 		c.Set("db", database)
+		c.Set("fcm", fcmClient)
 		c.Next()
 	})
 

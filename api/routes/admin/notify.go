@@ -1,14 +1,14 @@
 package admin
 
 import (
-	"api/config"
 	"api/models"
 	"api/util"
-	"bytes"
-	"encoding/json"
+	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 
+	"firebase.google.com/go/v4/messaging"
 	"github.com/gin-gonic/gin"
 )
 
@@ -21,7 +21,13 @@ type NotificationRequest struct {
 
 func SendNotification(c *gin.Context) {
 	db := util.GetDB(c)
-	cfg := config.Get()
+	fcmRaw, ok := c.Get("fcm")
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "FCM client not initialized"})
+		return
+	}
+	fcm := fcmRaw.(*messaging.Client)
+
 	var in NotificationRequest
 	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
@@ -47,34 +53,40 @@ func SendNotification(c *gin.Context) {
 		return
 	}
 
-	// Expo allows up to 100 messages per chunk
-	for i := 0; i < len(tokens); i += 100 {
-		end := i + 100
-		if end > len(tokens) {
-			end = len(tokens)
-		}
+	// Prepare FCM data (convert map[string]any to map[string]string)
+	fcmData := make(map[string]string)
+	for k, v := range in.Data {
+		fcmData[k] = fmt.Sprintf("%v", v)
+	}
+
+	successCount := 0
+	for i := 0; i < len(tokens); i += 500 {
+		end := min(i+500, len(tokens))
 
 		chunk := tokens[i:end]
-		var messages []any
+		var messages []*messaging.Message
 		for _, token := range chunk {
-			messages = append(messages, map[string]any{
-				"to":    token,
-				"title": in.Title,
-				"body":  in.Body,
-				"data":  in.Data,
+			messages = append(messages, &messaging.Message{
+				Token: token,
+				Notification: &messaging.Notification{
+					Title: in.Title,
+					Body:  in.Body,
+				},
+				Data: fcmData,
 			})
 		}
 
-		jsonData, _ := json.Marshal(messages)
-		req, _ := http.NewRequest("POST", "https://exp.host/--/api/v2/push/send", bytes.NewBuffer(jsonData))
-		req.Header.Set("Content-Type", "application/json")
-		if cfg.ExpoAccessToken != "" {
-			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", cfg.ExpoAccessToken))
+		response, err := fcm.SendEach(context.Background(), messages)
+		if err != nil {
+			slog.Error("FCM send failed", "error", err)
+			continue
 		}
-
-		client := &http.Client{}
-		_, _ = client.Do(req)
+		successCount += response.SuccessCount
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "notifications sent", "count": len(tokens)})
+	c.JSON(http.StatusOK, gin.H{
+		"message":      "notifications sent",
+		"total_tokens": len(tokens),
+		"success":      successCount,
+	})
 }

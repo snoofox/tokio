@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
-import Constants from "expo-constants";
 import http from "@/utils/http";
 import { useAuth } from "@/ctx/auth";
 
@@ -87,19 +86,8 @@ async function registerForPushNotificationsAsync() {
       return;
     }
 
-    const projectId =
-      Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
-    if (!projectId) {
-      console.error("Project ID not found in expo config");
-      return;
-    }
-
     try {
-      token = (
-        await Notifications.getExpoPushTokenAsync({
-          projectId,
-        })
-      ).data;
+      token = (await Notifications.getDevicePushTokenAsync()).data;
     } catch (e) {
       console.error("Failed to get push token", e);
     }

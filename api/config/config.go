@@ -19,36 +19,36 @@ type Config struct {
 	S3Secure        bool
 	S3Bucket        string
 	S3PublicURL     string
-	AgentURL        string
-	QdrantURL       string
-	QdrantAPIKey    string
-	QdrantPort      int
-	QdrantHTTPS     bool
-	ExpoAccessToken string
+	AgentURL                   string
+	QdrantURL                  string
+	QdrantAPIKey               string
+	QdrantPort                 int
+	QdrantHTTPS                bool
+	FirebaseServiceAccountPath string
 }
 
 var cfg *Config
 
 func Load() (*Config, error) {
 	cfg = &Config{
-		AppEnv:          getEnv("APP_ENV", "prod"),
-		Port:            getEnv("PORT", "5002"),
-		DatabaseURL:     os.Getenv("DATABASE_URL"),
-		TestDatabaseURL: os.Getenv("TEST_DATABASE_URL"),
-		JWTSecret:       os.Getenv("JWT_SECRET"),
-		RedisAddr:       os.Getenv("REDIS_ADDR"),
-		S3Endpoint:      os.Getenv("S3_ENDPOINT"),
-		S3AccessKey:     os.Getenv("S3_ACCESS_KEY"),
-		S3SecretKey:     os.Getenv("S3_SECRET_KEY"),
-		S3Secure:        getEnvBool("S3_SECURE", true),
-		S3Bucket:        os.Getenv("S3_BUCKET"),
-		S3PublicURL:     os.Getenv("S3_PUBLIC_URL"),
-		AgentURL:        os.Getenv("AGENT_URL"),
-		QdrantURL:       os.Getenv("QDRANT_URL"),
-		QdrantAPIKey:    os.Getenv("QDRANT_API_KEY"),
-		QdrantPort:      getEnvInt("QDRANT_PORT", 6333),
-		QdrantHTTPS:     getEnvBool("QDRANT_HTTPS", true),
-		ExpoAccessToken: os.Getenv("EXPO_ACCESS_TOKEN"),
+		AppEnv:                     getEnv("APP_ENV", "prod"),
+		Port:                       getEnv("PORT", "5002"),
+		DatabaseURL:                os.Getenv("DATABASE_URL"),
+		TestDatabaseURL:            os.Getenv("TEST_DATABASE_URL"),
+		JWTSecret:                  os.Getenv("JWT_SECRET"),
+		RedisAddr:                  os.Getenv("REDIS_ADDR"),
+		S3Endpoint:                 os.Getenv("S3_ENDPOINT"),
+		S3AccessKey:                os.Getenv("S3_ACCESS_KEY"),
+		S3SecretKey:                os.Getenv("S3_SECRET_KEY"),
+		S3Secure:                   getEnvBool("S3_SECURE", true),
+		S3Bucket:                   os.Getenv("S3_BUCKET"),
+		S3PublicURL:                os.Getenv("S3_PUBLIC_URL"),
+		AgentURL:                   os.Getenv("AGENT_URL"),
+		QdrantURL:                  os.Getenv("QDRANT_URL"),
+		QdrantAPIKey:               os.Getenv("QDRANT_API_KEY"),
+		QdrantPort:                 getEnvInt("QDRANT_PORT", 6333),
+		QdrantHTTPS:                getEnvBool("QDRANT_HTTPS", true),
+		FirebaseServiceAccountPath: getEnv("FIREBASE_SERVICE_ACCOUNT_PATH", "adminsdk.json"),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -100,6 +100,9 @@ func (c *Config) Validate() error {
 	}
 	if c.QdrantAPIKey == "" {
 		missing = append(missing, "QDRANT_API_KEY")
+	}
+	if c.FirebaseServiceAccountPath == "" {
+		missing = append(missing, "FIREBASE_SERVICE_ACCOUNT_PATH")
 	}
 
 	if len(missing) > 0 {

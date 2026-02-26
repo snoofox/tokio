@@ -1,0 +1,16 @@
+import os
+import sys
+
+
+def get_env_variable(name: str) -> str:
+    value = os.environ.get(name)
+    if value is None:
+        print(f"Error: Environment variable '{name}' is missing.", file=sys.stderr)
+        sys.exit(1)
+    return value
+
+
+DB_URL = get_env_variable("DATABASE_URL")
+BACKEND_URL = get_env_variable("BACKEND_URL")
+SCRAPER_EMAIL = get_env_variable("SCRAPER_EMAIL")
+SCRAPER_PASSWORD = get_env_variable("SCRAPER_PASSWORD")

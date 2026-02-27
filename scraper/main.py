@@ -11,7 +11,7 @@ async def main():
 
     try:
         while True:
-            result = await r.brpop(SCRAPE_QUEUE)
+            result = await r.brpop([SCRAPE_QUEUE], timeout=0)  # type: ignore[misc]
             if result:
                 _, url = result
                 url = url.decode("utf-8")

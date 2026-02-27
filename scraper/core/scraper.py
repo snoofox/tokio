@@ -1,8 +1,13 @@
+from typing import AsyncIterator, Optional
+from urllib.parse import urlparse
+
 import httpx
-from parsel import Selector
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from scraper.config import get_logger
+from scraper.db.database import SessionLocal
+from scraper.db.models import Store
+from scraper.db.schemas import StoreConfig
 
 logger = get_logger(__name__)
 
@@ -14,12 +19,114 @@ logger = get_logger(__name__)
         lambda e: isinstance(e, (httpx.TimeoutException, httpx.HTTPStatusError))
     ),
 )
-async def fetch(client: httpx.AsyncClient, url: str) -> Selector:
-    logger.debug("fetching_url", url=url)
+async def fetch_json(client: httpx.AsyncClient, url: str) -> dict:
+    logger.debug("fetching_json_url", url=url)
     r = await client.get(url)
     r.raise_for_status()
-    logger.debug("fetched_url", url=url, status=r.status_code)
-    return Selector(r.text)
+    logger.debug("fetched_json_url", url=url, status=r.status_code)
+    return r.json()
+
+
+def get_store_config(domain: str) -> Optional[StoreConfig]:
+    db = SessionLocal()
+    try:
+        store = db.query(Store).filter(Store.domain == domain).first()
+        if store and hasattr(store, "config") and isinstance(store.config, dict):
+            return StoreConfig(**store.config)  # type: ignore
+        logger.warning("store_config_not_found", domain=domain)
+        return None
+    finally:
+        db.close()
+
+
+def _variant_color(variant: dict, cfg: StoreConfig | None) -> str | None:
+    if cfg and cfg.color_option:
+        return variant.get(cfg.color_option)
+    return None
+
+
+def _variant_images(variant: dict) -> str | None:
+    fi = variant.get("featured_image")
+    if not fi or "src" not in fi:
+        return None
+    return fi["src"]
+
+
+def process_products(products_json: dict, cfg: StoreConfig | None) -> list[dict]:
+    out = []
+    skipped = 0
+
+    for product in products_json.get("products", []):
+        base = {
+            "shopify_id": str(product["id"]),
+            "handle": product["handle"],
+            "title": product["title"],
+            "vendor": product.get("vendor"),
+            "body_html": product.get("body_html"),
+            "tags": product.get("tags"),
+        }
+
+        variants = product.get("variants", [])
+        if not variants:
+            skipped += 1
+            continue
+
+        # group by color; products with no color option are keyed to None
+        by_color: dict[str | None, list[dict]] = {}
+        for v in variants:
+            color = _variant_color(v, cfg)
+            by_color.setdefault(color, []).append(v)
+
+        for color, cvariants in by_color.items():
+            v = cvariants[0]
+
+            price = v.get("price")
+            cap = v.get("compare_at_price")
+            imgs = _variant_images(v)
+
+            if imgs is None:
+                # no variant-scoped image — skip rather than lie
+                logger.debug(
+                    "skipping_variant_no_image",
+                    product_id=base["shopify_id"],
+                    color=color,
+                )
+                skipped += 1
+                continue
+
+            out.append(
+                {
+                    **base,
+                    "color": color,
+                    "price": float(price) if price else None,
+                    "compare_at_price": float(cap) if cap else None,
+                    "available": v.get("available", False),
+                    "images": imgs,
+                }
+            )
+
+    logger.debug("processed_products", count=len(out), skipped=skipped)
+    return out
+
+
+@retry(
+    stop=stop_after_attempt(4),
+    wait=wait_exponential(min=1, max=10),
+    retry=retry_if_exception(
+        lambda e: isinstance(e, (httpx.TimeoutException, httpx.HTTPStatusError))
+    ),
+)
+async def fetch_products(client: httpx.AsyncClient, url: str) -> AsyncIterator[dict]:
+    base = url if "limit=" in url else f"{url}?limit=250"
+    page = 1
+    while True:
+        data = await client.get(f"{base}&page={page}")
+        data.raise_for_status()
+        body = data.json()
+        if not body.get("products"):
+            break
+        yield body
+        page += 1
 
 
 async def crawl(urls: list[str]):
@@ -31,9 +138,13 @@ async def crawl(urls: list[str]):
         },
     ) as client:
         for url in urls:
+            if not url.endswith("products.json"):
+                continue
             logger.info("crawling_url", url=url)
             try:
-                sel = await fetch(client, url)
-                yield sel
+                domain = urlparse(url).netloc
+                cfg = get_store_config(domain)
+                async for page in fetch_products(client, url):
+                    yield process_products(page, cfg)
             except Exception as e:
                 logger.error("crawl_error", url=url, error=str(e), exc_info=True)

@@ -29,9 +29,11 @@ async def main():
                 logger.info("processing_url", url=url)
                 try:
                     async for response in crawl([url]):
-                        logger.info("scraped_product", url=url, data=response)
+                        logger.info("\n\nscraped_product", url=url, data=response)
                 except Exception as e:
-                    logger.error("processing_error", url=url, error=str(e), exc_info=True)
+                    logger.error(
+                        "processing_error", url=url, error=str(e), exc_info=True
+                    )
     except Exception as e:
         logger.error("main_loop_error", error=str(e), exc_info=True)
     finally:

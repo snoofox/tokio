@@ -23,7 +23,13 @@ async def fetch(client: httpx.AsyncClient, url: str) -> Selector:
 
 
 async def crawl(urls: list[str]):
-    async with httpx.AsyncClient(timeout=10, headers={"User-Agent": "..."}) as client:
+    async with httpx.AsyncClient(
+        timeout=10,
+        follow_redirects=True,
+        headers={
+            "User-Agent": "Mozilla/5.0 (compatible; TokioBot/1.0; +https://trytokio.in)"
+        },
+    ) as client:
         for url in urls:
             logger.info("crawling_url", url=url)
             try:

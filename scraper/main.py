@@ -7,9 +7,12 @@ import asyncio
 
 import redis.asyncio as redis
 
-from scraper.config import REDIS_URL, SCRAPE_QUEUE
+from scraper.config import REDIS_URL, SCRAPE_QUEUE, get_logger, setup_logging
 from scraper.core import crawl
 from scraper.db import init_db
+
+setup_logging()
+logger = get_logger(__name__)
 
 
 async def main():
@@ -18,12 +21,14 @@ async def main():
 
     try:
         while True:
+            logger.info("waiting_for_url", queue=SCRAPE_QUEUE)
             result = await r.brpop([SCRAPE_QUEUE], timeout=0)  # type: ignore[misc]
             if result:
                 _, url = result
                 url = url.decode("utf-8")
+                logger.info("processing_url", url=url)
                 async for response in crawl([url]):
-                    print("[product]", response)
+                    logger.info("scraped_product", url=url, data=response)
     finally:
         await r.aclose()
 

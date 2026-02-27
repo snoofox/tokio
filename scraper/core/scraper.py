@@ -2,6 +2,10 @@ import httpx
 from parsel import Selector
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
+from scraper.config import get_logger
+
+logger = get_logger(__name__)
+
 
 @retry(
     stop=stop_after_attempt(4),
@@ -11,13 +15,16 @@ from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponen
     ),
 )
 async def fetch(client: httpx.AsyncClient, url: str) -> Selector:
+    logger.debug("fetching_url", url=url)
     r = await client.get(url)
     r.raise_for_status()
+    logger.debug("fetched_url", url=url, status=r.status_code)
     return Selector(r.text)
 
 
 async def crawl(urls: list[str]):
     async with httpx.AsyncClient(timeout=10, headers={"User-Agent": "..."}) as client:
         for url in urls:
+            logger.info("crawling_url", url=url)
             sel = await fetch(client, url)
             yield sel

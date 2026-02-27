@@ -45,11 +45,15 @@ def _variant_color(variant: dict, cfg: StoreConfig | None) -> str | None:
     return None
 
 
-def _variant_images(variant: dict) -> str | None:
+def _variant_images(product: dict, variant: dict) -> list[str] | None:
     fi = variant.get("featured_image")
-    if not fi or "src" not in fi:
-        return None
-    return fi["src"]
+    if fi and "src" in fi:
+        return [fi["src"]]
+    # images with no variant_ids are product-level, safe for any variant
+    unscoped = [
+        img["src"] for img in product.get("images", []) if not img.get("variant_ids")
+    ]
+    return unscoped if unscoped else None
 
 
 def process_products(products_json: dict, cfg: StoreConfig | None) -> list[dict]:
@@ -82,7 +86,7 @@ def process_products(products_json: dict, cfg: StoreConfig | None) -> list[dict]
 
             price = v.get("price")
             cap = v.get("compare_at_price")
-            imgs = _variant_images(v)
+            imgs = _variant_images(product, v)
 
             if imgs is None:
                 # no variant-scoped image — skip rather than lie

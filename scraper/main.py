@@ -1,6 +1,13 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import asyncio
+
 import redis.asyncio as redis
 
-from scraper.config.config import REDIS_URL, SCRAPE_QUEUE
+from scraper.config import REDIS_URL, SCRAPE_QUEUE
 from scraper.core import crawl
 from scraper.db import init_db
 
@@ -16,6 +23,10 @@ async def main():
                 _, url = result
                 url = url.decode("utf-8")
                 async for response in crawl([url]):
-                    pass
+                    print("[product]", response)
     finally:
         await r.aclose()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

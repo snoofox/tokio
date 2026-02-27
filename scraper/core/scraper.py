@@ -26,5 +26,8 @@ async def crawl(urls: list[str]):
     async with httpx.AsyncClient(timeout=10, headers={"User-Agent": "..."}) as client:
         for url in urls:
             logger.info("crawling_url", url=url)
-            sel = await fetch(client, url)
-            yield sel
+            try:
+                sel = await fetch(client, url)
+                yield sel
+            except Exception as e:
+                logger.error("crawl_error", url=url, error=str(e), exc_info=True)

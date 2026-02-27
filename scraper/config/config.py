@@ -14,3 +14,5 @@ DB_URL = get_env_variable("DATABASE_URL")
 BACKEND_URL = get_env_variable("BACKEND_URL")
 SCRAPER_EMAIL = get_env_variable("SCRAPER_EMAIL")
 SCRAPER_PASSWORD = get_env_variable("SCRAPER_PASSWORD")
+REDIS_URL = get_env_variable("REDIS_URL")
+SCRAPE_QUEUE = "scrape"

@@ -1,11 +1,12 @@
 from datetime import datetime
-from typing import Optional, List
+from typing import List, Optional
+
 from pydantic import BaseModel, Field
 
 
 class StoreConfig(BaseModel):
-    color_option: Optional[str] = Field(default=None, pattern="^option1$|^option2$")
-    size_option: Optional[str] = Field(default=None, pattern="^option1$|^option2$")
+    color_option: Optional[str] = Field(default=None, pattern="^option[123]$")
+    size_option: Optional[str] = Field(default=None, pattern="^option[123]$")
     currency: Optional[str] = Field(default=None, pattern="^INR$|^USD$|^GBP$")
 
 

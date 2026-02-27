@@ -39,21 +39,43 @@ def get_store_config(domain: str) -> Optional[StoreConfig]:
         db.close()
 
 
-def _variant_color(variant: dict, cfg: StoreConfig | None) -> str | None:
+def _variant_color(
+    variant: dict, product_options: list, cfg: StoreConfig | None
+) -> str | None:
     if cfg and cfg.color_option:
         return variant.get(cfg.color_option)
+    for opt in product_options:
+        if opt["name"].lower() == "color":
+            return variant.get(f"option{opt['position']}")
     return None
 
 
 def _variant_images(product: dict, variant: dict) -> list[str] | None:
     fi = variant.get("featured_image")
-    if fi and "src" in fi:
-        return [fi["src"]]
-    # images with no variant_ids are product-level, safe for any variant
-    unscoped = [
-        img["src"] for img in product.get("images", []) if not img.get("variant_ids")
-    ]
-    return unscoped if unscoped else None
+    fi_src = fi["src"] if fi and "src" in fi else None
+    vid = variant["id"]
+    imgs = product.get("images", [])
+
+    # check if any image is scoped to a specific variant on this product
+    any_scoped = any(img.get("variant_ids") for img in imgs)
+
+    if any_scoped:
+        # filtering is meaningful — only take images that belong to this variant
+        relevant = [
+            img["src"]
+            for img in imgs
+            if not img.get("variant_ids") or vid in img["variant_ids"]
+        ]
+    else:
+        # no tagging at all — all images belong to the product, take everything
+        relevant = [img["src"] for img in imgs]
+
+    if not relevant and not fi_src:
+        return None
+
+    if fi_src:
+        return [fi_src, *[src for src in relevant if src != fi_src]]
+    return relevant
 
 
 def process_products(products_json: dict, cfg: StoreConfig | None) -> list[dict]:
@@ -78,7 +100,7 @@ def process_products(products_json: dict, cfg: StoreConfig | None) -> list[dict]
         # group by color; products with no color option are keyed to None
         by_color: dict[str | None, list[dict]] = {}
         for v in variants:
-            color = _variant_color(v, cfg)
+            color = _variant_color(v, product.get("options", []), cfg)
             by_color.setdefault(color, []).append(v)
 
         for color, cvariants in by_color.items():

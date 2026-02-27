@@ -1,3 +1,4 @@
+import pprint
 import sys
 from pathlib import Path
 
@@ -29,7 +30,7 @@ async def main():
                 logger.info("processing_url", url=url)
                 try:
                     async for response in crawl([url]):
-                        logger.info("\n\nscraped_product", url=url, data=response)
+                        pprint.pprint(response, indent=2)
                 except Exception as e:
                     logger.error(
                         "processing_error", url=url, error=str(e), exc_info=True

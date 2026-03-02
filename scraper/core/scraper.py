@@ -1,3 +1,4 @@
+import re
 from typing import AsyncIterator, Optional
 from urllib.parse import urlparse
 
@@ -5,6 +6,7 @@ import httpx
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from scraper.config import get_logger
+from scraper.core.extraction import classify_category
 from scraper.db.database import SessionLocal
 from scraper.db.models import Store
 from scraper.db.schemas import StoreConfig
@@ -37,6 +39,34 @@ def get_store_config(domain: str) -> Optional[StoreConfig]:
         return None
     finally:
         db.close()
+
+
+GENDER_TAGS = {
+    "women": {
+        "women",
+        "womens",
+        "woman",
+        "female",
+        "girls",
+        "ladies",
+        "lady",
+        "feminine",
+    },
+    "men": {"men", "mens", "man", "male", "boys", "gents", "gentleman", "masculine"},
+}
+
+
+def _extract_gender(product: dict) -> str:
+    tags = product.get("tags", [])
+    if isinstance(tags, str):
+        tags = [t.strip() for t in tags.split(",")]
+    body = re.sub(r"<[^>]+>", "", product.get("body_html", ""))
+    text = " ".join([*tags, product.get("title", ""), body]).lower()
+
+    has = {g for g, terms in GENDER_TAGS.items() if any(t in text for t in terms)}
+    if len(has) == 1:
+        return has.pop()
+    return "unisex"
 
 
 def _variant_color(
@@ -83,13 +113,17 @@ def process_products(products_json: dict, cfg: StoreConfig | None) -> list[dict]
     skipped = 0
 
     for product in products_json.get("products", []):
+        gender = _extract_gender(product)
+
         base = {
             "shopify_id": str(product["id"]),
             "handle": product["handle"],
             "title": product["title"],
             "vendor": product.get("vendor"),
+            "category": classify_category(product["title"], product.get("product_type", "")),
             "body_html": product.get("body_html"),
             "tags": product.get("tags"),
+            "gender": gender,
         }
 
         variants = product.get("variants", [])

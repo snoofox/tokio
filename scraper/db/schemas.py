@@ -33,6 +33,7 @@ class ProductCreate(BaseModel):
     handle: str
     title: str
     vendor: Optional[str] = None
+    category: str
     color: Optional[str] = None
     gender: Optional[str] = None
     price: Optional[float] = None
@@ -50,6 +51,7 @@ class ProductResponse(BaseModel):
     handle: str
     title: str
     vendor: Optional[str] = None
+    category: str
     color: Optional[str] = None
     gender: Optional[str] = None
     price: Optional[float] = None

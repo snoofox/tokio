@@ -25,6 +25,7 @@ class Product(Base):
     handle = Column(String(255), nullable=False, index=True)
     title = Column(String(500), nullable=False)
     vendor = Column(String(255), nullable=True)
+    category = Column(String(255), nullable=False, index=True)
     color = Column(String(100), nullable=True)
     gender = Column(String(50), nullable=True)
     price = Column(Float, nullable=True)

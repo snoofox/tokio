@@ -12,9 +12,10 @@ logger.info("loading_classifier", model=MODEL)
 clf = pipeline("text-classification", model=MODEL)
 
 
-def classify_category(title: str, product_type: str = "") -> str:
-    text = f"{title} {product_type}".strip()
-    result = cast(dict[str, Any], clf(text)[0])  # type: ignore[index]
+def classify_category(title: str) -> str:
+    result = cast(dict[str, Any], clf(title)[0])  # type: ignore[index]
     label: str = result["label"]
-    logger.debug("classified_product", text=text, category=label, score=result["score"])
+    logger.debug(
+        "classified_product", text=title, category=label, score=result["score"]
+    )
     return label

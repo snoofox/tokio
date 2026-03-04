@@ -120,7 +120,7 @@ def process_products(products_json: dict, cfg: StoreConfig | None) -> list[dict]
             "handle": product["handle"],
             "title": product["title"],
             "vendor": product.get("vendor"),
-            "category": classify_category(product["title"], product.get("product_type", "")),
+            "category": classify_category(product["title"]),
             "body_html": product.get("body_html"),
             "tags": product.get("tags"),
             "gender": gender,

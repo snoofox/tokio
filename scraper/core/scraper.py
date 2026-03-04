@@ -60,7 +60,8 @@ def _extract_gender(product: dict) -> str:
     tags = product.get("tags", [])
     if isinstance(tags, str):
         tags = [t.strip() for t in tags.split(",")]
-    body = re.sub(r"<[^>]+>", "", product.get("body_html", ""))
+
+    body = re.sub(r"<[^>]+>", "", product.get("body_html") or "")
     text = " ".join([*tags, product.get("title", ""), body]).lower()
 
     has = {g for g, terms in GENDER_TAGS.items() if any(t in text for t in terms)}

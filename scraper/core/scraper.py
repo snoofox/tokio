@@ -55,19 +55,62 @@ GENDER_TAGS = {
     "men": {"men", "mens", "man", "male", "boys", "gents", "gentleman", "masculine"},
 }
 
+FABRIC_TAGS = {
+    "cotton": {"cotton", "cotton blend", "pure cotton", "100% cotton"},
+    "silk": {"silk", "pure silk", "mulberry silk"},
+    "linen": {"linen", "pure linen", "flax"},
+    "wool": {"wool", "merino", "cashmere", "wool blend"},
+    "polyester": {"polyester", "polyester blend"},
+    "nylon": {"nylon", "nylon blend"},
+    "rayon": {"rayon", "viscose", "modal"},
+    "chiffon": {"chiffon"},
+    "georgette": {"georgette"},
+    "crepe": {"crepe"},
+    "velvet": {"velvet"},
+    "denim": {"denim", "jeans"},
+    "leather": {"leather", "faux leather", "pu leather"},
+    "satin": {"satin"},
+}
 
-def _extract_gender(product: dict) -> str:
+FIT_TAGS = {
+    "regular": {"regular fit", "regular"},
+    "slim": {"slim fit", "slim", "skinny"},
+    "loose": {"loose fit", "loose"},
+    "relaxed": {"relaxed fit", "relaxed"},
+    "oversized": {"oversized fit", "oversized"},
+    "tailored": {"tailored fit", "tailored"},
+    "athletic": {"athletic fit", "athletic"},
+    "plus": {"plus size", "plus"},
+}
+
+
+def _get_search_text(product: dict) -> str:
     tags = product.get("tags", [])
     if isinstance(tags, str):
         tags = [t.strip() for t in tags.split(",")]
-
     body = re.sub(r"<[^>]+>", "", product.get("body_html") or "")
-    text = " ".join([*tags, product.get("title", ""), body]).lower()
+    return " ".join([*tags, product.get("title", ""), body]).lower()
 
+
+def _extract_gender(text: str) -> str:
     has = {g for g, terms in GENDER_TAGS.items() if any(t in text for t in terms)}
     if len(has) == 1:
         return has.pop()
     return "unisex"
+
+
+def _extract_fabric(text: str) -> str | None:
+    for fabric, terms in FABRIC_TAGS.items():
+        if any(t in text for t in terms):
+            return fabric
+    return None
+
+
+def _extract_fit(text: str) -> str | None:
+    for fit, terms in FIT_TAGS.items():
+        if any(t in text for t in terms):
+            return fit
+    return None
 
 
 def _variant_color(
@@ -109,26 +152,37 @@ def _variant_images(product: dict, variant: dict) -> list[str] | None:
     return relevant
 
 
-def process_products(products_json: dict, cfg: StoreConfig | None) -> list[dict]:
+def process_products(
+    products_json: dict, cfg: StoreConfig | None, domain: str
+) -> list[dict]:
     products = products_json.get("products", [])
     titles = [p["title"] for p in products]
     categories = classify_categories(titles)
 
+    currency = cfg.currency if cfg else None
     out = []
     skipped = 0
 
     for i, product in enumerate(products):
-        gender = _extract_gender(product)
+        search_text = _get_search_text(product)
+        gender = _extract_gender(search_text)
+        fabric = _extract_fabric(search_text)
+        fit = _extract_fit(search_text)
+        handle = product["handle"]
 
         base = {
             "shopify_id": str(product["id"]),
-            "handle": product["handle"],
+            "handle": handle,
+            "url": f"https://{domain}/products/{handle}",
             "title": product["title"],
-            "vendor": product.get("vendor"),
+            "brand": product.get("vendor"),
             "category": categories[i],
             "body_html": product.get("body_html"),
             "tags": product.get("tags"),
             "gender": gender,
+            "fabric": fabric,
+            "fit": fit,
+            "currency": currency,
         }
 
         variants = product.get("variants", [])
@@ -150,10 +204,9 @@ def process_products(products_json: dict, cfg: StoreConfig | None) -> list[dict]
             imgs = _variant_images(product, v)
 
             if imgs is None:
-                # no variant-scoped image — skip rather than lie
                 logger.debug(
                     "skipping_variant_no_image",
-                    product_id=base["shopify_id"],
+                    shopify_id=base["shopify_id"],
                     color=color,
                 )
                 skipped += 1
@@ -208,8 +261,21 @@ async def crawl(urls: list[str]):
             logger.info("crawling_url", url=url)
             try:
                 domain = urlparse(url).netloc
-                cfg = get_store_config(domain)
+
+                db = SessionLocal()
+                try:
+                    store = db.query(Store).filter(Store.domain == domain).first()
+                    if store is None:
+                        logger.warning("store_not_found_skipping", domain=domain)
+                        continue
+                    if store.config is None:
+                        logger.warning("store_config_missing_skipping", domain=domain)
+                        continue
+                    cfg = StoreConfig.model_validate(store.config)
+                finally:
+                    db.close()
+
                 async for page in fetch_products(client, url):
-                    yield process_products(page, cfg)
+                    yield process_products(page, cfg, domain)
             except Exception as e:
                 logger.error("crawl_error", url=url, error=str(e), exc_info=True)

@@ -1,39 +1,20 @@
+from typing import Any, cast
+
 from transformers import pipeline
 
 from scraper.config import get_logger
 
 logger = get_logger(__name__)
 
-CATEGORIES = [
-    "Tops",
-    "Bottoms",
-    "Dresses",
-    "Outerwear",
-    "Footwear",
-    "Bags",
-    "Jewellery",
-    "Ethnicwear",
-    "Activewear",
-    "Innerwear",
-    "Headwear",
-]
+MODEL = "roaringguts/DistilBERT"
 
-# Load the zero-shot classification pipeline
-# Using valhalla/distilbart-mnli-12-1 for efficient CPU/GPU inference
-logger.info("loading_classifier", model="valhalla/distilbart-mnli-12-1")
-classifier = pipeline("zero-shot-classification", model="valhalla/distilbart-mnli-12-1")
+logger.info("loading_classifier", model=MODEL)
+clf = pipeline("text-classification", model=MODEL)
 
 
 def classify_category(title: str, product_type: str = "") -> str:
-    """
-    Classifies a product into one of the predefined categories based on title and type.
-    """
     text = f"{title} {product_type}".strip()
-
-    result = classifier(text, candidate_labels=CATEGORIES)
-    category = result["labels"][0]
-
-    logger.debug(
-        "classified_product", text=text, category=category, score=result["scores"][0]
-    )
-    return category
+    result = cast(dict[str, Any], clf(text)[0])  # type: ignore[index]
+    label: str = result["label"]
+    logger.debug("classified_product", text=text, category=label, score=result["score"])
+    return label

@@ -6,7 +6,7 @@ import httpx
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from scraper.config import get_logger
-from scraper.core.extraction import classify_category
+from scraper.core.extraction import classify_categories
 from scraper.db.database import SessionLocal
 from scraper.db.models import Store
 from scraper.db.schemas import StoreConfig
@@ -110,10 +110,14 @@ def _variant_images(product: dict, variant: dict) -> list[str] | None:
 
 
 def process_products(products_json: dict, cfg: StoreConfig | None) -> list[dict]:
+    products = products_json.get("products", [])
+    titles = [p["title"] for p in products]
+    categories = classify_categories(titles)
+
     out = []
     skipped = 0
 
-    for product in products_json.get("products", []):
+    for i, product in enumerate(products):
         gender = _extract_gender(product)
 
         base = {
@@ -121,7 +125,7 @@ def process_products(products_json: dict, cfg: StoreConfig | None) -> list[dict]
             "handle": product["handle"],
             "title": product["title"],
             "vendor": product.get("vendor"),
-            "category": classify_category(product["title"]),
+            "category": categories[i],
             "body_html": product.get("body_html"),
             "tags": product.get("tags"),
             "gender": gender,

@@ -13,10 +13,10 @@ tok.model_input_names = [k for k in tok.model_input_names if k != "token_type_id
 clf = pipeline("text-classification", model=MODEL, tokenizer=tok)
 
 
+def classify_categories(titles: list[str]) -> list[str]:
+    results = clf(titles)  # type: ignore[arg-type]
+    return [cast(dict[str, Any], r)["label"] for r in results]  # type: ignore[arg-type]
+
+
 def classify_category(title: str) -> str:
-    result = cast(dict[str, Any], clf(title)[0])  # type: ignore[index]
-    label: str = result["label"]
-    logger.debug(
-        "classified_product", text=title, category=label, score=result["score"]
-    )
-    return label
+    return classify_categories([title])[0]

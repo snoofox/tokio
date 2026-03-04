@@ -41,46 +41,159 @@ def get_store_config(domain: str) -> Optional[StoreConfig]:
         db.close()
 
 
+def _ngrams(words: list[str], n: int):
+    return (" ".join(words[i : i + n]) for i in range(len(words) - n + 1))
+
+
+def _tokenize(text: str) -> set[str]:
+    words = text.split()
+    unigrams = set(words)
+    bigrams = set(_ngrams(words, 2))
+    trigrams = set(_ngrams(words, 3))
+    return unigrams | bigrams | trigrams
+
+
 GENDER_TAGS = {
     "women": {
+        # direct
         "women",
         "womens",
         "woman",
+        "womenswear",
+        # common variants
         "female",
+        "feminine",
+        "femme",
+        # demographic
         "girls",
+        "girl",
         "ladies",
         "lady",
-        "feminine",
+        # Indian D2C specific
+        "her",
+        "she",
     },
-    "men": {"men", "mens", "man", "male", "boys", "gents", "gentleman", "masculine"},
+    "men": {
+        # direct
+        "men",
+        "mens",
+        "man",
+        "menswear",
+        # common variants
+        "male",
+        "masculine",
+        # demographic
+        "boys",
+        "boy",
+        "gents",
+        "gentleman",
+        # Indian D2C specific
+        "him",
+        "his",
+    },
 }
 
-FABRIC_TAGS = {
-    "cotton": {"cotton", "cotton blend", "pure cotton", "100% cotton"},
-    "silk": {"silk", "pure silk", "mulberry silk"},
-    "linen": {"linen", "pure linen", "flax"},
-    "wool": {"wool", "merino", "cashmere", "wool blend"},
-    "polyester": {"polyester", "polyester blend"},
-    "nylon": {"nylon", "nylon blend"},
-    "rayon": {"rayon", "viscose", "modal"},
-    "chiffon": {"chiffon"},
-    "georgette": {"georgette"},
-    "crepe": {"crepe"},
-    "velvet": {"velvet"},
-    "denim": {"denim", "jeans"},
-    "leather": {"leather", "faux leather", "pu leather"},
-    "satin": {"satin"},
+FABRIC_TERMS = {
+    "cotton",
+    "cambric",
+    "poplin",
+    "voile",
+    "muslin",
+    "calico",
+    "percale",
+    "lawn",
+    "silk",
+    "mulberry",
+    "tussar",
+    "tussah",
+    "dupioni",
+    "charmeuse",
+    "habotai",
+    "noil",
+    "linen",
+    "flax",
+    "chambray",
+    "wool",
+    "merino",
+    "cashmere",
+    "kashmir",
+    "tweed",
+    "flannel",
+    "fleece",
+    "angora",
+    "mohair",
+    "alpaca",
+    "polyester",
+    "microfiber",
+    "microfibre",
+    "nylon",
+    "lycra",
+    "spandex",
+    "elastane",
+    "rayon",
+    "viscose",
+    "modal",
+    "lyocell",
+    "tencel",
+    "bamboo",
+    "chiffon",
+    "georgette",
+    "crepe",
+    "velvet",
+    "velour",
+    "velveteen",
+    "denim",
+    "leather",
+    "suede",
+    "nubuck",
+    "satin",
+    "sateen",
+    "jacquard",
+    "brocade",
+    "damask",
+    "net",
+    "mesh",
+    "tulle",
+    "organza",
+    "organdi",
+    "khadi",
+    "khaddar",
+    "terry",
+    "terrycloth",
+    "canvas",
 }
 
-FIT_TAGS = {
-    "regular": {"regular fit", "regular"},
-    "slim": {"slim fit", "slim", "skinny"},
-    "loose": {"loose fit", "loose"},
-    "relaxed": {"relaxed fit", "relaxed"},
-    "oversized": {"oversized fit", "oversized"},
-    "tailored": {"tailored fit", "tailored"},
-    "athletic": {"athletic fit", "athletic"},
-    "plus": {"plus size", "plus"},
+FIT_TERMS = {
+    "regular",
+    "slim",
+    "skinny",
+    "fitted",
+    "tapered",
+    "bodycon",
+    "form fitting",
+    "body hugging",
+    "loose",
+    "flowy",
+    "boxy",
+    "relaxed",
+    "oversized",
+    "baggy",
+    "roomy",
+    "longline",
+    "drop shoulder",
+    "tailored",
+    "structured",
+    "athletic",
+    "compression",
+    "straight",
+    "cropped",
+    "wide leg",
+    "palazzo",
+    "flared",
+    "bootcut",
+    "bell bottom",
+    "plus",
+    "curvy",
 }
 
 
@@ -92,25 +205,17 @@ def _get_search_text(product: dict) -> str:
     return " ".join([*tags, product.get("title", ""), body]).lower()
 
 
-def _extract_gender(text: str) -> str:
-    has = {g for g, terms in GENDER_TAGS.items() if any(t in text for t in terms)}
-    if len(has) == 1:
-        return has.pop()
-    return "unisex"
+def _extract_gender(tokens: set[str]) -> str:
+    has = {g for g, terms in GENDER_TAGS.items() if terms & tokens}
+    return has.pop() if len(has) == 1 else "unisex"
 
 
-def _extract_fabric(text: str) -> str | None:
-    for fabric, terms in FABRIC_TAGS.items():
-        if any(t in text for t in terms):
-            return fabric
-    return None
+def _extract_fabric(tokens: set[str]) -> str | None:
+    return next((t for t in FABRIC_TERMS if t in tokens), None)
 
 
-def _extract_fit(text: str) -> str | None:
-    for fit, terms in FIT_TAGS.items():
-        if any(t in text for t in terms):
-            return fit
-    return None
+def _extract_fit(tokens: set[str]) -> str | None:
+    return next((t for t in FIT_TERMS if t in tokens), None)
 
 
 def _variant_color(
@@ -164,10 +269,11 @@ def process_products(
     skipped = 0
 
     for i, product in enumerate(products):
-        search_text = _get_search_text(product)
-        gender = _extract_gender(search_text)
-        fabric = _extract_fabric(search_text)
-        fit = _extract_fit(search_text)
+        tokens = _tokenize(_get_search_text(product))
+        gender = _extract_gender(tokens)
+        fabric = _extract_fabric(tokens)
+        fit = _extract_fit(tokens)
+
         handle = product["handle"]
 
         base = {

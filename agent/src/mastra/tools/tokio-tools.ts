@@ -6,12 +6,15 @@ import { z } from "zod";
 const fashionCategories = [
   "Tops",
   "Bottoms",
-  "Outerwear",
   "Dresses",
+  "Outerwear",
   "Footwear",
-  "Accessories",
   "Bags",
-  "Jewelry",
+  "Jewellery",
+  "Ethnicwear",
+  "Activewear",
+  "Innerwear",
+  "Headwear",
 ] as const;
 
 export const searchTool = createTool({

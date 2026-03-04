@@ -7,12 +7,15 @@ logger = get_logger(__name__)
 CATEGORIES = [
     "Tops",
     "Bottoms",
-    "Outerwear",
     "Dresses",
+    "Outerwear",
     "Footwear",
-    "Accessories",
     "Bags",
-    "Jewelry",
+    "Jewellery",
+    "Ethnicwear",
+    "Activewear",
+    "Innerwear",
+    "Headwear",
 ]
 
 # Load the zero-shot classification pipeline

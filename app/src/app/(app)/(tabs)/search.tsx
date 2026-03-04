@@ -28,12 +28,15 @@ const CATEGORIES = [
   "All",
   "Tops",
   "Bottoms",
-  "Outerwear",
   "Dresses",
+  "Outerwear",
   "Footwear",
-  "Accessories",
   "Bags",
-  "Jewelry",
+  "Jewellery",
+  "Ethnicwear",
+  "Activewear",
+  "Innerwear",
+  "Headwear",
 ];
 
 const PRICE_RANGES = [

@@ -34,12 +34,15 @@ import { ScreenHeader } from "@/components/screen-header";
 const FASHION_CATEGORIES = [
   "Tops",
   "Bottoms",
-  "Outerwear",
   "Dresses",
+  "Outerwear",
   "Footwear",
-  "Accessories",
   "Bags",
-  "Jewelry",
+  "Jewellery",
+  "Ethnicwear",
+  "Activewear",
+  "Innerwear",
+  "Headwear",
 ];
 
 function getCols(w: number): number {

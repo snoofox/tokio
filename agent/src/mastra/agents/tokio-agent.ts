@@ -50,7 +50,7 @@ TOOLS:
 
 - getWardrobeTool(userId, category?)
   Returns: {id, title, category}[]
-  Categories: Tops, Bottoms, Outerwear, Dresses, Footwear, Accessories, Bags, Jewelry
+  Categories: Tops, Bottoms, Dresses, Outerwear, Footwear, Bags, Jewellery, Ethnicwear, Activewear, Innerwear, Headwear
 
 - bookmarkProductTool(userId, productId)
   Toggles bookmark. Returns: {message, isBookmarked}

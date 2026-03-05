@@ -47,7 +47,9 @@ def _ngrams(words: list[str], n: int):
 
 
 def _tokenize(text: str) -> set[str]:
-    words = text.split()
+    # Replace non-alphanumeric (except space) with space to handle Women's, men-shirt, etc.
+    cleaned = re.sub(r"[^a-zA-Z0-9\s]", " ", text)
+    words = cleaned.split()
     unigrams = set(words)
     bigrams = set(_ngrams(words, 2))
     trigrams = set(_ngrams(words, 3))
@@ -61,6 +63,7 @@ GENDER_TAGS = {
         "womens",
         "woman",
         "womenswear",
+        "women's",
         # common variants
         "female",
         "feminine",
@@ -80,6 +83,7 @@ GENDER_TAGS = {
         "mens",
         "man",
         "menswear",
+        "men's",
         # common variants
         "male",
         "masculine",

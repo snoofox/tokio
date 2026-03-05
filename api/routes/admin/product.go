@@ -298,6 +298,10 @@ func SyncProducts(c *gin.Context) {
 			}
 			newProducts++
 			shouldUpdateHistory = true
+
+			if item.Embed {
+				util.QueueProductEmbedding(c.Request.Context(), product.ID)
+			}
 		} else {
 			// Existing product
 			if product.Price != item.Price || product.Available != item.Available {
@@ -331,6 +335,10 @@ func SyncProducts(c *gin.Context) {
 
 			db.Model(&product).Updates(updates)
 			updatedProducts++
+
+			if item.Embed {
+				util.QueueProductEmbedding(c.Request.Context(), product.ID)
+			}
 		}
 
 		if shouldUpdateHistory {

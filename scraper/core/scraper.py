@@ -333,6 +333,7 @@ def process_products(
                     "compare_at_price": float(cap) if cap else None,
                     "available": v.get("available", False),
                     "images": imgs,
+                    "embed": True,
                 }
             )
 

@@ -13,7 +13,7 @@ import (
 )
 
 type EventRequest struct {
-	ProductID uint   `json:"product_id" binding:"required"`
+	ProductID string `json:"product_id" binding:"required"`
 	Action    string `json:"action" binding:"required"`
 }
 
@@ -46,7 +46,7 @@ func Event(c *gin.Context) {
 	}
 
 	var p models.Product
-	if err := db.First(&p, req.ProductID).Error; err != nil {
+	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
 		return
 	}
@@ -61,6 +61,7 @@ func Event(c *gin.Context) {
 			ProductID: req.ProductID,
 			Action:    req.Action,
 		}
+
 		if err := db.Create(&e).Error; err != nil {
 			slog.Error("Failed to create event", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to create"})

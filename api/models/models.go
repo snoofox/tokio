@@ -40,7 +40,7 @@ type Event struct {
 	gorm.Model
 	UserID    uint   `gorm:"not null;index:idx_user_product"`
 	User      User   `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	ProductID uint   `gorm:"not null;index:idx_user_product"`
+	ProductID string `gorm:"not null;index:idx_user_product"`
 	Action    string `gorm:"not null"`
 }
 
@@ -48,7 +48,7 @@ type Bookmark struct {
 	gorm.Model
 	UserID    uint    `gorm:"not null;index:idx_user_bookmark"`
 	User      User    `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	ProductID uint    `gorm:"not null;index:idx_user_bookmark"`
+	ProductID string  `gorm:"not null;index:idx_user_bookmark"`
 	Product   Product `gorm:"foreignKey:ProductID"`
 }
 
@@ -65,7 +65,7 @@ type Comment struct {
 	gorm.Model
 	UserID    uint      `gorm:"not null;index:idx_product_comments"`
 	User      User      `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	ProductID uint      `gorm:"not null;index:idx_product_comments"`
+	ProductID string    `gorm:"not null;index:idx_product_comments"`
 	Product   Product   `gorm:"foreignKey:ProductID"`
 	Text      string    `gorm:"not null;type:text"`
 	ParentID  *uint     `gorm:"index:idx_parent_comments"`
@@ -74,12 +74,16 @@ type Comment struct {
 }
 
 type Product struct {
-	gorm.Model
-	URL       string         `gorm:"uniqueIndex;not null"`
+	ID        string         `gorm:"primaryKey"`
+	CreatedAt time.Time      `json:"createdAt"`
+	UpdatedAt time.Time      `json:"updatedAt"`
+	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+	URL       string         `gorm:"index;not null"`
 	Title     string         `gorm:"not null"`
 	Brand     string         `gorm:"index"`
-	Price     float64        `gorm:"type:real;not null"`
-	Currency  string         `gorm:"not null"`
+	Price          float64        `gorm:"type:real;not null"`
+	CompareAtPrice *float64       `gorm:"type:real"`
+	Currency       string         `gorm:"not null"`
 	Color     string         `gorm:"index"`
 	Fabric    string         `gorm:"index"`
 	Fit       string         `gorm:"index"`
@@ -89,8 +93,18 @@ type Product struct {
 	Tags      datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
 	Images    datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
 	Available bool           `gorm:"not null"`
-	PHash     string         `gorm:"index;size:32"`
+	PHash     string         `gorm:"index;size:64"`
 	FetchAt   time.Time      `gorm:"not null"`
+}
+
+type PriceHistory struct {
+	gorm.Model
+	ProductID      string    `gorm:"not null;index"`
+	Product        Product   `gorm:"foreignKey:ProductID"`
+	Price          float64   `gorm:"type:real;not null"`
+	CompareAtPrice *float64  `gorm:"type:real"`
+	Available      bool      `gorm:"not null"`
+	SeenAt         time.Time `gorm:"not null;default:now()"`
 }
 
 type Feature struct {

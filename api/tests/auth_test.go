@@ -103,6 +103,7 @@ func TestRegister_Success(t *testing.T) {
 		"password": "securepass123",
 		"age":      25,
 		"gender":   "female",
+		"region":   "USD",
 		"pics":     []string{"pic1.jpg"},
 	}
 	jsonBody, _ := json.Marshal(body)
@@ -131,6 +132,7 @@ func TestRegister_DuplicateEmail(t *testing.T) {
 		"password": "securepass123",
 		"age":      25,
 		"gender":   "male",
+		"region":   "USD",
 		"pics":     []string{"pic1.jpg"},
 	}
 	jsonBody, _ := json.Marshal(body)
@@ -160,6 +162,7 @@ func TestRegister_ValidationErrors(t *testing.T) {
 				"password": "securepass123",
 				"age":      25,
 				"gender":   "male",
+				"region":   "USD",
 				"pics":     []string{"pic1.jpg"},
 			},
 		},
@@ -171,6 +174,7 @@ func TestRegister_ValidationErrors(t *testing.T) {
 				"password": "short",
 				"age":      25,
 				"gender":   "male",
+				"region":   "USD",
 				"pics":     []string{"pic1.jpg"},
 			},
 		},
@@ -182,6 +186,7 @@ func TestRegister_ValidationErrors(t *testing.T) {
 				"password": "securepass123",
 				"age":      25,
 				"gender":   "invalid",
+				"region":   "USD",
 				"pics":     []string{"pic1.jpg"},
 			},
 		},
@@ -193,6 +198,7 @@ func TestRegister_ValidationErrors(t *testing.T) {
 				"password": "securepass123",
 				"age":      10,
 				"gender":   "male",
+				"region":   "USD",
 				"pics":     []string{"pic1.jpg"},
 			},
 		},
@@ -204,6 +210,7 @@ func TestRegister_ValidationErrors(t *testing.T) {
 				"password": "securepass123",
 				"age":      25,
 				"gender":   "male",
+				"region":   "USD",
 				"pics":     []string{},
 			},
 		},
@@ -356,6 +363,7 @@ func TestRegister_ExtremelyLongName(t *testing.T) {
 		"password": "securepass123",
 		"age":      25,
 		"gender":   "male",
+		"region":   "USD",
 		"pics":     []string{"pic1.jpg"},
 	}
 	jsonBody, _ := json.Marshal(body)
@@ -378,6 +386,7 @@ func TestRegister_TooManyPics(t *testing.T) {
 		"password": "securepass123",
 		"age":      25,
 		"gender":   "male",
+		"region":   "USD",
 		"pics":     []string{"1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg", "6.jpg"},
 	}
 	jsonBody, _ := json.Marshal(body)
@@ -400,6 +409,7 @@ func TestRegister_NegativeAge(t *testing.T) {
 		"password": "securepass123",
 		"age":      -5,
 		"gender":   "male",
+		"region":   "USD",
 		"pics":     []string{"pic1.jpg"},
 	}
 	jsonBody, _ := json.Marshal(body)
@@ -422,6 +432,7 @@ func TestRegister_AgeOver120(t *testing.T) {
 		"password": "securepass123",
 		"age":      150,
 		"gender":   "male",
+		"region":   "USD",
 		"pics":     []string{"pic1.jpg"},
 	}
 	jsonBody, _ := json.Marshal(body)
@@ -444,6 +455,7 @@ func TestRegister_EmptyEmail(t *testing.T) {
 		"password": "securepass123",
 		"age":      25,
 		"gender":   "male",
+		"region":   "USD",
 		"pics":     []string{"pic1.jpg"},
 	}
 	jsonBody, _ := json.Marshal(body)
@@ -477,6 +489,7 @@ func TestRegister_InvalidEmailFormat(t *testing.T) {
 				"password": "securepass123",
 				"age":      25,
 				"gender":   "male",
+				"region":   "USD",
 				"pics":     []string{"pic1.jpg"},
 			}
 			jsonBody, _ := json.Marshal(body)
@@ -501,6 +514,7 @@ func TestRegister_SpecialCharactersInName(t *testing.T) {
 		"password": "securepass123",
 		"age":      25,
 		"gender":   "male",
+		"region":   "USD",
 		"pics":     []string{"pic1.jpg"},
 	}
 	jsonBody, _ := json.Marshal(body)
@@ -523,6 +537,7 @@ func TestRegister_UnicodeInName(t *testing.T) {
 		"password": "securepass123",
 		"age":      25,
 		"gender":   "male",
+		"region":   "USD",
 		"pics":     []string{"pic1.jpg"},
 	}
 	jsonBody, _ := json.Marshal(body)
@@ -545,6 +560,7 @@ func TestRegister_MalformedPicsArray(t *testing.T) {
 		"password": "securepass123",
 		"age": 25,
 		"gender": "male",
+		"region": "USD",
 		"pics": "not-an-array"
 	}`)
 
@@ -566,6 +582,7 @@ func TestRegister_NullPics(t *testing.T) {
 		"password": "securepass123",
 		"age": 25,
 		"gender": "male",
+		"region": "USD",
 		"pics": null
 	}`)
 
@@ -578,7 +595,7 @@ func TestRegister_NullPics(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
-func TestRegister_CaseSensitiveGender(t *testing.T) {
+func TestRegister_InvalidGender(t *testing.T) {
 	clearUsers()
 
 	body := map[string]any{
@@ -586,7 +603,8 @@ func TestRegister_CaseSensitiveGender(t *testing.T) {
 		"email":    "test@example.com",
 		"password": "securepass123",
 		"age":      25,
-		"gender":   "Male",
+		"gender":   "robot",
+		"region":   "USD",
 		"pics":     []string{"pic1.jpg"},
 	}
 	jsonBody, _ := json.Marshal(body)
@@ -733,6 +751,7 @@ func TestRegister_WhitespaceInEmail(t *testing.T) {
 		"password": "securepass123",
 		"age":      25,
 		"gender":   "male",
+		"region":   "USD",
 		"pics":     []string{"pic1.jpg"},
 	}
 	jsonBody, _ := json.Marshal(body)

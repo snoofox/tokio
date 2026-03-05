@@ -149,7 +149,8 @@ func main() {
 	{
 		adminAPI.GET("/products", admin.GetProducts)
 		adminAPI.POST("/products", admin.CreateProduct)
-		adminAPI.PATCH("/products/:id", admin.UpdateProduct)
+		adminAPI.POST("/products/sync", admin.SyncProducts)
+		adminAPI.PUT("/products/:id", admin.UpdateProduct)
 		adminAPI.DELETE("/products/:id", admin.DeleteProduct)
 
 		adminAPI.GET("/users", admin.GetUsers)

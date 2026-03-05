@@ -11,11 +11,13 @@ import (
 )
 
 type CreateProductRequest struct {
+	ID        string   `json:"id" binding:"required"`
 	URL       string   `json:"url" binding:"required"`
 	Title     string   `json:"title" binding:"required"`
 	Brand     string   `json:"brand"`
-	Price     float64  `json:"price" binding:"required"`
-	Currency  string   `json:"currency" binding:"required"`
+	Price          float64  `json:"price" binding:"required"`
+	CompareAtPrice *float64 `json:"compare_at_price"`
+	Currency       string   `json:"currency" binding:"required"`
 	Color     string   `json:"color"`
 	Fabric    string   `json:"fabric"`
 	Fit       string   `json:"fit"`
@@ -73,7 +75,7 @@ func GetProducts(c *gin.Context) {
 	query.Count(&total)
 
 	var products []models.Product
-	if err := query.Offset(offset).Limit(limit).Order("id desc").Find(&products).Error; err != nil {
+	if err := query.Offset(offset).Limit(limit).Order("created_at desc").Find(&products).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch products"})
 		return
 	}
@@ -99,12 +101,14 @@ func CreateProduct(c *gin.Context) {
 	}
 
 	product := models.Product{
-		URL:       req.URL,
-		Title:     req.Title,
-		Brand:     req.Brand,
-		Price:     req.Price,
-		Currency:  req.Currency,
-		Color:     req.Color,
+		ID:             req.ID,
+		URL:            req.URL,
+		Title:          req.Title,
+		Brand:          req.Brand,
+		Price:          req.Price,
+		CompareAtPrice: req.CompareAtPrice,
+		Currency:       req.Currency,
+		Color:          req.Color,
 		Fabric:    req.Fabric,
 		Fit:       req.Fit,
 		Gender:    req.Gender,
@@ -141,14 +145,9 @@ func UpdateProduct(c *gin.Context) {
 	}
 
 	productID := c.Param("id")
-	pid, err := strconv.ParseUint(productID, 10, 32)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
-		return
-	}
 
 	var product models.Product
-	if err := db.First(&product, pid).Error; err != nil {
+	if err := db.First(&product, "id = ?", productID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
@@ -214,7 +213,7 @@ func UpdateProduct(c *gin.Context) {
 		}
 	}
 
-	if err := db.First(&product, pid).Error; err != nil {
+	if err := db.First(&product, "id = ?", productID).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch updated product"})
 		return
 	}
@@ -229,14 +228,9 @@ func DeleteProduct(c *gin.Context) {
 	}
 
 	productID := c.Param("id")
-	pid, err := strconv.ParseUint(productID, 10, 32)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
-		return
-	}
 
 	var product models.Product
-	if err := db.First(&product, pid).Error; err != nil {
+	if err := db.First(&product, "id = ?", productID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
@@ -247,4 +241,114 @@ func DeleteProduct(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "product deleted"})
+}
+
+func SyncProducts(c *gin.Context) {
+	db, ok := GetDB(c)
+	if !ok {
+		return
+	}
+
+	var req []CreateProductRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	now := time.Now()
+	var newProducts int
+	var updatedProducts int
+	var priceHistoryEntries int
+
+	for _, item := range req {
+		var product models.Product
+		err := db.First(&product, "id = ?", item.ID).Error
+
+		shouldUpdateHistory := false
+
+		if err != nil {
+			// New product
+			product = models.Product{
+				ID:             item.ID,
+				URL:            item.URL,
+				Title:          item.Title,
+				Brand:          item.Brand,
+				Price:          item.Price,
+				CompareAtPrice: item.CompareAtPrice,
+				Currency:       item.Currency,
+				Color:          item.Color,
+				Fabric:    item.Fabric,
+				Fit:       item.Fit,
+				Gender:    item.Gender,
+				Category:  item.Category,
+				Desc:      item.Desc,
+				Available: item.Available,
+				PHash:     item.PHash,
+				FetchAt:   now,
+			}
+			if item.Tags != nil {
+				product.Tags = ConvertToJSONB(item.Tags)
+			}
+			if item.Images != nil {
+				product.Images = ConvertToJSONB(item.Images)
+			}
+
+			if err := db.Create(&product).Error; err != nil {
+				continue
+			}
+			newProducts++
+			shouldUpdateHistory = true
+		} else {
+			// Existing product
+			if product.Price != item.Price || product.Available != item.Available {
+				shouldUpdateHistory = true
+			}
+
+			updates := map[string]interface{}{
+				"url":              item.URL,
+				"title":            item.Title,
+				"brand":            item.Brand,
+				"price":            item.Price,
+				"compare_at_price": item.CompareAtPrice,
+				"currency":         item.Currency,
+				"color":            item.Color,
+				"fabric":     item.Fabric,
+				"fit":        item.Fit,
+				"gender":     item.Gender,
+				"category":   item.Category,
+				"desc":       item.Desc,
+				"available":  item.Available,
+				"phash":      item.PHash,
+				"fetch_at":   now,
+				"updated_at": now,
+			}
+			if item.Tags != nil {
+				updates["tags"] = ConvertToJSONB(item.Tags)
+			}
+			if item.Images != nil {
+				updates["images"] = ConvertToJSONB(item.Images)
+			}
+
+			db.Model(&product).Updates(updates)
+			updatedProducts++
+		}
+
+		if shouldUpdateHistory {
+			history := models.PriceHistory{
+				ProductID:      product.ID,
+				Price:          item.Price,
+				CompareAtPrice: item.CompareAtPrice,
+				Available:      item.Available,
+				SeenAt:         now,
+			}
+			db.Create(&history)
+			priceHistoryEntries++
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"new":           newProducts,
+		"updated":       updatedProducts,
+		"price_history": priceHistoryEntries,
+	})
 }

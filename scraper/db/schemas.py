@@ -28,54 +28,51 @@ class StoreResponse(BaseModel):
 
 
 class ProductCreate(BaseModel):
-    store_id: int
-    shopify_id: str
-    handle: str
+    id: str
+    url: str
     title: str
-    vendor: Optional[str] = None
+    brand: Optional[str] = None
     category: str
     color: Optional[str] = None
     gender: Optional[str] = None
-    price: Optional[float] = None
+    price: float
     compare_at_price: Optional[float] = None
     available: bool = False
     images: Optional[List[str]] = None
     tags: Optional[List[str]] = None
-    body_html: Optional[str] = None
+    desc: Optional[str] = None
 
 
 class ProductResponse(BaseModel):
-    id: int
-    store_id: int
-    shopify_id: str
-    handle: str
+    id: str
+    url: str
     title: str
-    vendor: Optional[str] = None
+    brand: Optional[str] = None
     category: str
     color: Optional[str] = None
     gender: Optional[str] = None
-    price: Optional[float] = None
+    price: float
     compare_at_price: Optional[float] = None
     available: bool
     images: Optional[List[str]] = None
     tags: Optional[List[str]] = None
-    body_html: Optional[str] = None
+    desc: Optional[str] = None
 
     class Config:
         from_attributes = True
 
 
 class PriceHistoryCreate(BaseModel):
-    product_id: int
-    price: Optional[float] = None
+    product_id: str
+    price: float
     compare_at_price: Optional[float] = None
     available: bool = False
 
 
 class PriceHistoryResponse(BaseModel):
     id: int
-    product_id: int
-    price: Optional[float] = None
+    product_id: str
+    price: float
     compare_at_price: Optional[float] = None
     available: bool
     seen_at: datetime

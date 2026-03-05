@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/qdrant/go-client/qdrant"
@@ -13,7 +12,7 @@ import (
 )
 
 type FeedProduct struct {
-	ID       uint   `json:"ID"`
+	ID       string `json:"ID"`
 	Title    string `json:"Title"`
 	Price    string `json:"Price"`
 	Currency string `json:"Currency"`
@@ -30,12 +29,7 @@ func ProductDetails(c *gin.Context) {
 	}
 	db := d.(*gorm.DB)
 
-	productID := c.Param("id")
-	pid, err := strconv.ParseUint(productID, 10, 32)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid product id"})
-		return
-	}
+	pid := c.Param("id")
 
 	uidStr, ok := c.Get("uid")
 	if !ok {
@@ -50,7 +44,7 @@ func ProductDetails(c *gin.Context) {
 	}
 
 	var p models.Product
-	if err := db.First(&p, pid).Error; err != nil {
+	if err := db.First(&p, "id = ?", pid).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
 		return
 	}
@@ -209,30 +203,24 @@ func Feed(c *gin.Context) {
 		}
 	}
 
-	ids := make([]uint, 0, len(pts))
+	ids := make([]string, 0, len(pts))
 	for _, pt := range pts {
-		if n := pt.Id.GetNum(); n > 0 {
-			ids = append(ids, uint(n))
+		if pt.Id != nil {
+			ids = append(ids, pt.Id.GetUuid())
 		}
 	}
 
 	var products []FeedProduct
 	if len(ids) > 0 {
-		strIds := make([]string, len(ids))
-		for i, id := range ids {
-			strIds[i] = strconv.FormatUint(uint64(id), 10)
-		}
-		idStr := "{" + strings.Join(strIds, ",") + "}"
-
 		query := `
 		SELECT p.id, p.title, p.currency, p.price, p.category, p.fabric,
 		       COALESCE(p.images->>0, '') AS image
-		FROM unnest(?::int[]) WITH ORDINALITY AS t(id, ord)
+		FROM unnest(?::text[]) WITH ORDINALITY AS t(id, ord)
 		JOIN products p ON p.id = t.id
 		ORDER BY t.ord
 		`
 
-		if err := db.Raw(query, idStr).Scan(&products).Error; err != nil {
+		if err := db.Raw(query, ids).Scan(&products).Error; err != nil {
 			slog.Error("product fetch failed", "err", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "db query failed"})
 			return

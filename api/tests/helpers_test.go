@@ -28,6 +28,47 @@ var (
 	protectedRouter *gin.Engine
 )
 
+func createDefaultPlan() {
+	plan := models.SubscriptionPlan{
+		Name:      "Free",
+		Price:     0,
+		Currency:  "USD",
+		Interval:  "monthly",
+		IsDefault: true,
+		Active:    true,
+	}
+	testDB.Create(&plan)
+
+	// Also create default features used in tests
+	chatFeature := models.Feature{
+		Key:           "chat",
+		Name:          "Chat",
+		ResetInterval: "daily",
+		Active:        true,
+	}
+	testDB.Create(&chatFeature)
+
+	searchFeature := models.Feature{
+		Key:           "deep_search",
+		Name:          "Deep Search",
+		ResetInterval: "daily",
+		Active:        true,
+	}
+	testDB.Create(&searchFeature)
+
+	// Add limits for the default plan
+	testDB.Create(&models.PlanFeatureLimit{
+		PlanID:    plan.ID,
+		FeatureID: chatFeature.ID,
+		Limit:     100,
+	})
+	testDB.Create(&models.PlanFeatureLimit{
+		PlanID:    plan.ID,
+		FeatureID: searchFeature.ID,
+		Limit:     10,
+	})
+}
+
 func TestMain(m *testing.M) {
 	gin.SetMode(gin.TestMode)
 	os.Setenv("JWT_SECRET", "test-secret-key-for-testing")
@@ -57,7 +98,11 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic("failed to connect test database")
 	}
-	testDB.AutoMigrate(&models.User{}, &routes.MastraThread{}, &routes.MastraMessage{}, &models.Feature{}, &models.PlanFeatureLimit{}, &models.UserFeatureUsage{}, &models.Product{}, &models.Comment{}, &models.WardrobeItem{}, &models.Bookmark{}, &models.Event{})
+
+	testDB.Exec("DROP TABLE IF EXISTS events, bookmarks, comments, price_history, products, user_feature_usages, plan_feature_limits, features, mastra_messages, mastra_threads, wardrobe_items, user_subscriptions, subscription_plans, users CASCADE")
+	testDB.AutoMigrate(&models.User{}, &routes.MastraThread{}, &routes.MastraMessage{}, &models.Feature{}, &models.PlanFeatureLimit{}, &models.UserFeatureUsage{}, &models.Product{}, &models.Comment{}, &models.WardrobeItem{}, &models.Bookmark{}, &models.Event{}, &models.PriceHistory{}, &models.UserSubscription{}, &models.SubscriptionPlan{})
+
+	createDefaultPlan()
 
 	router = setupRouter()
 	protectedRouter = setupProtectedRouter()
@@ -66,7 +111,8 @@ func TestMain(m *testing.M) {
 }
 
 func clearUsers() {
-	testDB.Exec("TRUNCATE TABLE user_feature_usages, plan_feature_limits, features, mastra_messages, mastra_threads, bookmarks, events, wardrobe_items, users RESTART IDENTITY CASCADE")
+	testDB.Exec("TRUNCATE TABLE user_feature_usages, plan_feature_limits, features, mastra_messages, mastra_threads, bookmarks, events, wardrobe_items, user_subscriptions, subscription_plans, users RESTART IDENTITY CASCADE")
+	createDefaultPlan()
 }
 
 func createTestUser(email, password string) *models.User {
@@ -79,6 +125,7 @@ func createTestUser(email, password string) *models.User {
 		Gender:   "male",
 		Pics:     datatypes.JSON(`["pic1.jpg"]`),
 		Pref:     datatypes.JSON(`{}`),
+		Region:   "USD",
 	}
 	testDB.Create(user)
 	return user

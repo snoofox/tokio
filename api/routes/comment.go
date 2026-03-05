@@ -11,7 +11,7 @@ import (
 )
 
 type CommentRequest struct {
-	ProductID uint   `json:"product_id" binding:"required"`
+	ProductID string `json:"product_id" binding:"required"`
 	Text      string `json:"text" binding:"required"`
 	ParentID  *uint  `json:"parent_id"`
 }
@@ -45,7 +45,7 @@ func AddComment(c *gin.Context) {
 	}
 
 	var p models.Product
-	if err := db.First(&p, req.ProductID).Error; err != nil {
+	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
 		return
 	}
@@ -81,12 +81,7 @@ func GetComments(c *gin.Context) {
 	}
 	db := d.(*gorm.DB)
 
-	productID := c.Param("id")
-	pid, err := strconv.ParseUint(productID, 10, 32)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid product id"})
-		return
-	}
+	pid := c.Param("id")
 
 	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
 	if err != nil || page < 1 {

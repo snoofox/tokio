@@ -30,7 +30,7 @@ func QueueEmbedding(ctx context.Context, uid uint) error {
 	return err
 }
 
-func QueueProductEmbedding(ctx context.Context, pid uint) error {
+func QueueProductEmbedding(ctx context.Context, pid string) error {
 	err := getRedis().LPush(ctx, "queue", pid).Err()
 	if err != nil {
 		slog.Error("Redis queue error", "error", err)

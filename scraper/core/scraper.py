@@ -10,6 +10,7 @@ from scraper.core.extraction import classify_categories
 from scraper.db.database import SessionLocal
 from scraper.db.models import Store
 from scraper.db.schemas import StoreConfig
+from scraper.db.sync import sync_to_api, update_store_status
 
 logger = get_logger(__name__)
 
@@ -276,15 +277,17 @@ def process_products(
 
         handle = product["handle"]
 
+        tags = product.get("tags", [])
+        if isinstance(tags, str):
+            tags = [t.strip() for t in tags.split(",") if t.strip()]
+
         base = {
-            "shopify_id": str(product["id"]),
-            "handle": handle,
             "url": f"https://{domain}/products/{handle}",
             "title": product["title"],
             "brand": product.get("vendor"),
             "category": categories[i],
-            "body_html": product.get("body_html"),
-            "tags": product.get("tags"),
+            "desc": product.get("body_html"),
+            "tags": tags,
             "gender": gender,
             "fabric": fabric,
             "fit": fit,
@@ -312,17 +315,21 @@ def process_products(
             if imgs is None:
                 logger.debug(
                     "skipping_variant_no_image",
-                    shopify_id=base["shopify_id"],
+                    shopify_id=str(product["id"]),
                     color=color,
                 )
                 skipped += 1
                 continue
 
+            color_slug = color.lower().replace(" ", "-") if color else "default"
+            product_id = f"shopify:{domain}:{product['id']}:{color_slug}"
+
             out.append(
                 {
                     **base,
+                    "id": product_id,
                     "color": color,
-                    "price": float(price) if price else None,
+                    "price": float(price) if price else 0.0,
                     "compare_at_price": float(cap) if cap else None,
                     "available": v.get("available", False),
                     "images": imgs,
@@ -378,10 +385,14 @@ async def crawl(urls: list[str]):
                         logger.warning("store_config_missing_skipping", domain=domain)
                         continue
                     cfg = StoreConfig.model_validate(store.config)
+
+                    async for page in fetch_products(client, url):
+                        products = process_products(page, cfg, domain)
+                        sync_to_api(products)
+                        yield products
+
+                    update_store_status(db, store.id, "active")
                 finally:
                     db.close()
-
-                async for page in fetch_products(client, url):
-                    yield process_products(page, cfg, domain)
             except Exception as e:
                 logger.error("crawl_error", url=url, error=str(e), exc_info=True)

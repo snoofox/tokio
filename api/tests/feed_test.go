@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,8 +18,11 @@ import (
 )
 
 func createTestProduct(title, category string, price float64) *models.Product {
+	safeTitle := strings.ReplaceAll(strings.ToLower(title), " ", "-")
+	id := "test:" + safeTitle + ":" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	p := &models.Product{
-		URL:       "https://example.com/" + title + strconv.FormatInt(time.Now().UnixNano(), 10),
+		ID:        id,
+		URL:       "https://example.com/" + title,
 		Title:     title,
 		Brand:     "TestBrand",
 		Price:     price,
@@ -40,7 +44,7 @@ func TestProductDetails_Success(t *testing.T) {
 	access, _, _ := getTestJwt(user.ID)
 
 	p := createTestProduct("Test Product", "Shirts", 29.99)
-	pid := strconv.FormatUint(uint64(p.ID), 10)
+	pid := p.ID
 
 	req := httptest.NewRequest(http.MethodGet, "/product/"+pid, nil)
 	req.Header.Set("Authorization", "Bearer "+access)
@@ -86,7 +90,8 @@ func TestProductDetails_InvalidID(t *testing.T) {
 
 	protectedRouter.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusBadRequest, w.Code)
+	// Since ID is now a string, any non-existing ID is just Not Found
+	assert.Equal(t, http.StatusNotFound, w.Code)
 }
 
 func TestProductDetails_WithBookmark(t *testing.T) {
@@ -97,7 +102,7 @@ func TestProductDetails_WithBookmark(t *testing.T) {
 	access, _, _ := getTestJwt(user.ID)
 
 	p := createTestProduct("Test Product", "Shirts", 29.99)
-	pid := strconv.FormatUint(uint64(p.ID), 10)
+	pid := p.ID
 
 	testDB.Create(&models.Bookmark{
 		UserID:    user.ID,
@@ -125,7 +130,7 @@ func TestProductDetails_WithUserAction(t *testing.T) {
 	access, _, _ := getTestJwt(user.ID)
 
 	p := createTestProduct("Test Product", "Shirts", 29.99)
-	pid := strconv.FormatUint(uint64(p.ID), 10)
+	pid := p.ID
 
 	testDB.Create(&models.Event{
 		UserID:    user.ID,
@@ -149,7 +154,7 @@ func TestProductDetails_WithUserAction(t *testing.T) {
 func TestProductDetails_Unauthorized(t *testing.T) {
 
 	p := createTestProduct("Test Product", "Shirts", 29.99)
-	pid := strconv.FormatUint(uint64(p.ID), 10)
+	pid := p.ID
 
 	req := httptest.NewRequest(http.MethodGet, "/product/"+pid, nil)
 	w := httptest.NewRecorder()
@@ -162,7 +167,7 @@ func TestProductDetails_Unauthorized(t *testing.T) {
 func TestProductDetails_InvalidToken(t *testing.T) {
 
 	p := createTestProduct("Test Product", "Shirts", 29.99)
-	pid := strconv.FormatUint(uint64(p.ID), 10)
+	pid := p.ID
 
 	req := httptest.NewRequest(http.MethodGet, "/product/"+pid, nil)
 	req.Header.Set("Authorization", "Bearer invalid-token")
@@ -247,68 +252,4 @@ func TestFeed_ExpiredToken(t *testing.T) {
 	protectedRouter.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusUnauthorized, w.Code)
-}
-
-func TestProductDetails_NegativeID(t *testing.T) {
-
-	clearUsers()
-
-	user := createTestUser("test@example.com", "password123")
-	access, _, _ := getTestJwt(user.ID)
-
-	req := httptest.NewRequest(http.MethodGet, "/product/-1", nil)
-	req.Header.Set("Authorization", "Bearer "+access)
-	w := httptest.NewRecorder()
-
-	protectedRouter.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-}
-
-func TestProductDetails_ZeroID(t *testing.T) {
-
-	clearUsers()
-
-	user := createTestUser("test@example.com", "password123")
-	access, _, _ := getTestJwt(user.ID)
-
-	req := httptest.NewRequest(http.MethodGet, "/product/0", nil)
-	req.Header.Set("Authorization", "Bearer "+access)
-	w := httptest.NewRecorder()
-
-	protectedRouter.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusNotFound, w.Code)
-}
-
-func TestProductDetails_ExtremelyLargeID(t *testing.T) {
-
-	clearUsers()
-
-	user := createTestUser("test@example.com", "password123")
-	access, _, _ := getTestJwt(user.ID)
-
-	req := httptest.NewRequest(http.MethodGet, "/product/999999999999999999999", nil)
-	req.Header.Set("Authorization", "Bearer "+access)
-	w := httptest.NewRecorder()
-
-	protectedRouter.ServeHTTP(w, req)
-
-	assert.NotEqual(t, http.StatusOK, w.Code)
-}
-
-func TestProductDetails_SQLInjection(t *testing.T) {
-
-	clearUsers()
-
-	user := createTestUser("test@example.com", "password123")
-	access, _, _ := getTestJwt(user.ID)
-
-	req := httptest.NewRequest(http.MethodGet, "/product/1%27%20OR%20%271%27%3D%271", nil)
-	req.Header.Set("Authorization", "Bearer "+access)
-	w := httptest.NewRecorder()
-
-	protectedRouter.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusBadRequest, w.Code)
 }

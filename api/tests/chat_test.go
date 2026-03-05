@@ -172,20 +172,17 @@ func TestChatEndpoint(t *testing.T) {
 }
 
 func TestChatRateLimit(t *testing.T) {
-	testDB.Exec("DELETE FROM mastra_threads")
-	testDB.Exec("DELETE FROM user_feature_usages")
-	testDB.Exec("DELETE FROM plan_feature_limits")
-	testDB.Exec("DELETE FROM features")
+	clearUsers()
 
 	user := createTestUser("ratelimit@example.com", "password123")
 
-	feature := models.Feature{Key: "chat", Name: "Chat", ResetInterval: "daily", Active: true}
-	testDB.Create(&feature)
+	var feature models.Feature
+	testDB.Where("key = ?", "chat").First(&feature)
 
-	plan := models.SubscriptionPlan{Name: "Free", Price: 0, Currency: "USD", Interval: "monthly", IsDefault: true, Active: true}
-	testDB.Create(&plan)
+	var plan models.SubscriptionPlan
+	testDB.Where("is_default = ?", true).First(&plan)
 
-	testDB.Create(&models.PlanFeatureLimit{PlanID: plan.ID, FeatureID: feature.ID, Limit: 1})
+	testDB.Model(&models.PlanFeatureLimit{}).Where("plan_id = ? AND feature_id = ?", plan.ID, feature.ID).Update("limit", 1)
 	testDB.Create(&models.UserFeatureUsage{UserID: user.ID, FeatureID: feature.ID, Count: 1, ResetAt: time.Now().Add(1 * time.Hour)})
 
 	router := gin.New()

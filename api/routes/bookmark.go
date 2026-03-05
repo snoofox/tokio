@@ -11,7 +11,7 @@ import (
 )
 
 type BookmarkRequest struct {
-	ProductID uint `json:"product_id" binding:"required"`
+	ProductID string `json:"product_id" binding:"required"`
 }
 
 func ToggleBookmark(c *gin.Context) {
@@ -43,7 +43,7 @@ func ToggleBookmark(c *gin.Context) {
 	}
 
 	var p models.Product
-	if err := db.First(&p, req.ProductID).Error; err != nil {
+	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
 		return
 	}

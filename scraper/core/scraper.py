@@ -10,7 +10,7 @@ from scraper.core.extraction import classify_categories
 from scraper.db.database import SessionLocal
 from scraper.db.models import Store
 from scraper.db.schemas import StoreConfig
-from scraper.db.sync import sync_to_api, update_store_status
+from scraper.db.sync import update_store_status
 
 logger = get_logger(__name__)
 
@@ -58,41 +58,33 @@ def _tokenize(text: str) -> set[str]:
 
 GENDER_TAGS = {
     "women": {
-        # direct
         "women",
         "womens",
         "woman",
         "womenswear",
         "women's",
-        # common variants
         "female",
         "feminine",
         "femme",
-        # demographic
         "girls",
         "girl",
         "ladies",
         "lady",
-        # Indian D2C specific
         "her",
         "she",
     },
     "men": {
-        # direct
         "men",
         "mens",
         "man",
         "menswear",
         "men's",
-        # common variants
         "male",
         "masculine",
-        # demographic
         "boys",
         "boy",
         "gents",
         "gentleman",
-        # Indian D2C specific
         "him",
         "his",
     },
@@ -393,7 +385,6 @@ async def crawl(urls: list[str]):
 
                     async for page in fetch_products(client, url):
                         products = process_products(page, cfg, domain)
-                        sync_to_api(products)
                         yield products
 
                     update_store_status(db, store.id, "active")

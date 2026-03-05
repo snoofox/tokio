@@ -1,4 +1,3 @@
-import pprint
 import sys
 from pathlib import Path
 
@@ -11,6 +10,8 @@ import redis.asyncio as redis
 from scraper.config import REDIS_URL, SCRAPE_QUEUE, get_logger, setup_logging
 from scraper.core import crawl
 from scraper.db import init_db
+from scraper.db.database import SessionLocal
+from scraper.db.sync import sync_to_api, sync_to_db
 
 setup_logging()
 logger = get_logger(__name__)
@@ -28,13 +29,21 @@ async def main():
                 _, url = result
                 url = url.decode("utf-8")
                 logger.info("processing_url", url=url)
+
+                db = SessionLocal()
                 try:
-                    async for response in crawl([url]):
-                        pprint.pprint(response, indent=2)
+                    async for products in crawl([url]):
+                        sync_to_db(db, products)
+                        await sync_to_api(products)
+                        
+                        logger.info("page_processed", url=url, count=len(products))
                 except Exception as e:
                     logger.error(
-                        "processing_error", url=url, error=str(e), exc_info=True
+                        "processing_failed", url=url, error=str(e), exc_info=True
                     )
+                finally:
+                    db.close()
+                    logger.debug("db_session_closed", url=url)
     except Exception as e:
         logger.error("main_loop_error", error=str(e), exc_info=True)
     finally:

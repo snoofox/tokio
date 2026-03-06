@@ -10,7 +10,7 @@ from scraper.core.extraction import classify_categories
 from scraper.db.database import SessionLocal
 from scraper.db.models import Store
 from scraper.db.schemas import StoreConfig
-from scraper.db.sync import update_store_status
+from scraper.db.sync import mark_done
 
 logger = get_logger(__name__)
 
@@ -387,7 +387,7 @@ async def crawl(urls: list[str]):
                         products = process_products(page, cfg, domain)
                         yield products
 
-                    update_store_status(db, store.id, "active")
+                    mark_done(db, store.id)
                 finally:
                     db.close()
             except Exception as e:

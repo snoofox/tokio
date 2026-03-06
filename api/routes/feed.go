@@ -205,8 +205,10 @@ func Feed(c *gin.Context) {
 
 	ids := make([]string, 0, len(pts))
 	for _, pt := range pts {
-		if pt.Id != nil {
-			ids = append(ids, pt.Id.GetUuid())
+		if pt.Payload != nil {
+			if pid, ok := pt.Payload["pid"]; ok {
+				ids = append(ids, pid.GetStringValue())
+			}
 		}
 	}
 

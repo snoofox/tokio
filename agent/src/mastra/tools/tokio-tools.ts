@@ -32,7 +32,7 @@ export const searchTool = createTool({
   }),
   outputSchema: z.array(
     z.object({
-      id: z.number(),
+      id: z.string(),
       url: z.string(),
       title: z.string(),
       brand: z.string(),
@@ -87,17 +87,17 @@ export const searchTool = createTool({
 
       if (!searchResult.length) return [];
 
-      const ids = searchResult.map((r) => r.id);
+      const ids = searchResult.map((r) => r.payload?.pid as string).filter(Boolean);
 
       const res = await sql`
         SELECT p.*
-        FROM unnest(${ids}::bigint[]) WITH ORDINALITY AS t(id, ord)
+        FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
         JOIN products p ON p.id = t.id
         ORDER BY t.ord
       `;
 
       return res.map((r) => ({
-        id: Number(r.id),
+        id: r.id as string,
         url: r.url as string,
         title: r.title as string,
         brand: r.brand as string,
@@ -126,7 +126,7 @@ export const bookmarkProductTool = createTool({
   description: "Bookmark a product for a user or remove if already bookmarked.",
   inputSchema: z.object({
     userId: z.coerce.number().describe("User ID"),
-    productId: z.number().describe("Product ID to bookmark"),
+    productId: z.string().describe("Product ID to bookmark"),
   }),
   outputSchema: z.object({
     message: z.string(),
@@ -164,7 +164,7 @@ export const likeProductTool = createTool({
     "Record a user interaction with a product (like, view, etc.). Default is 'like'.",
   inputSchema: z.object({
     userId: z.coerce.number().describe("User ID"),
-    productId: z.number().describe("Product ID"),
+    productId: z.string().describe("Product ID"),
     action: z
       .enum(["like", "dislike", "view", "comment"])
       .optional()

@@ -5,6 +5,7 @@ import queue
 import sys
 import threading
 import time
+import uuid
 from contextlib import asynccontextmanager
 from typing import Any, cast
 
@@ -95,7 +96,7 @@ if DEVICE == "cuda":
     torch.set_num_threads(1)
 
 cuda_lock = threading.Lock()
-prio_q: queue.PriorityQueue[tuple[int, int, str, int]] = queue.PriorityQueue()
+prio_q: queue.PriorityQueue[tuple[int, int, str, Any]] = queue.PriorityQueue()
 
 
 class EmbedReq(BaseModel):
@@ -134,7 +135,7 @@ def ensure_collections() -> None:
         log.info(f"Created single-vector collection: {USER_COLL}")
 
 
-def log_fail(id_val: int, reason: str, typ: str = "product") -> None:
+def log_fail(id_val: Any, reason: str, typ: str = "product") -> None:
     log.error(
         f"{typ} failed",
         extra={"extra_data": {"type": typ, "id": id_val, "reason": reason}},
@@ -181,7 +182,7 @@ def vectorize_split(title: str, img: Image.Image) -> tuple[list[float], list[flo
     return img_vec.tolist(), txt_vec.tolist()
 
 
-def process_product(pid: int, conn: Any) -> None:
+def process_product(pid: str, conn: Any) -> None:
     try:
         with conn.cursor() as cur:
             cur.execute(
@@ -211,13 +212,18 @@ def process_product(pid: int, conn: Any) -> None:
             img = get_image(url)
             with cuda_lock:
                 img_vec, txt_vec = vectorize_split(title, img)
+
+            # Map custom ID to UUID for Qdrant
+            qid = str(uuid.uuid5(uuid.NAMESPACE_DNS, pid))
+
             qd.upsert(
                 collection_name=PRODUCT_COLL,
                 points=[
                     PointStruct(
-                        id=pid,
+                        id=qid,
                         vector={"img": img_vec, "txt": txt_vec},
                         payload={
+                            "pid": pid,
                             "category": category,
                             "gender": gender,
                             "available": available,
@@ -241,11 +247,10 @@ def process_user_pref(uid: int, conn: Any) -> None:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT p.id, e.action
-                FROM events e
-                JOIN products p ON e.product_id = p.id
-                WHERE e.user_id = %s
-                ORDER BY e.created_at DESC
+                SELECT product_id, action
+                FROM events
+                WHERE user_id = %s
+                ORDER BY created_at DESC
                 LIMIT 50
                 """,
                 [uid],
@@ -255,17 +260,21 @@ def process_user_pref(uid: int, conn: Any) -> None:
                 log_fail(uid, "no interactions", "user")
                 return
 
-            pids = [int(row[0]) for row in rows]
+            pids = [row[0] for row in rows]
             actions = [row[1] for row in rows]
+
+            # Map PIDs to Qdrant IDs
+            qids = [str(uuid.uuid5(uuid.NAMESPACE_DNS, pid)) for pid in pids]
+
             points = qd.retrieve(
-                collection_name=PRODUCT_COLL, ids=pids, with_vectors=["img"]
+                collection_name=PRODUCT_COLL, ids=qids, with_vectors=["img"]
             )
             vec_map = {p.id: cast(dict, p.vector)["img"] for p in points if p.vector}
             weighted_vecs: list[np.ndarray[Any, Any]] = []
             total_weight = 0.0
 
-            for pid, action in zip(pids, actions):
-                vec = vec_map.get(pid)
+            for qid, action in zip(qids, actions):
+                vec = vec_map.get(qid)
                 if vec is None:
                     continue
 
@@ -308,7 +317,12 @@ def consumer_loop() -> None:
         if result:
             q_name, val = result
             p = 2 if q_name == USER_PREF_QUEUE else 3
-            prio_q.put((p, int(time.time()), q_name, int(val)))
+            try:
+                # uid is int, pid is string
+                id_v = int(val) if q_name == USER_PREF_QUEUE else val
+                prio_q.put((p, int(time.time()), q_name, id_v))
+            except:
+                prio_q.put((p, int(time.time()), q_name, val))
 
         try:
             prio, _ts, typ, id_val = prio_q.get(timeout=1)

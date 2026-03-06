@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+from tenacity import retry, stop_after_attempt, wait_exponential
 
 from scraper.config import SCRAPER_EMAIL, SCRAPER_PASSWORD, get_logger
 from scraper.db.models import PriceHistory, Product, Store
@@ -10,6 +11,11 @@ from scraper.sync.client import sync_products
 logger = get_logger(__name__)
 
 
+@retry(
+    stop=stop_after_attempt(10),
+    wait=wait_exponential(multiplier=1, min=4, max=60),
+    reraise=True,
+)
 async def flush(db: Session) -> bool:
     """Push pending products to Go API."""
     pending = (
@@ -60,8 +66,7 @@ async def flush(db: Session) -> bool:
         return True
     except Exception as e:
         db.rollback()
-        logger.error("flush_failed", error=str(e))
-        return False
+        raise e
 
 
 def save(db: Session, products: list[dict]):
@@ -82,10 +87,10 @@ def save(db: Session, products: list[dict]):
                     if curr != v:
                         setattr(p, k, v)
                         changed = True
-            
+
             if changed:
                 p.updated_at = now
-                
+
             if p.price != item.get("price") or p.available != item.get("available"):
                 history_needed = True
         else:
@@ -102,7 +107,7 @@ def save(db: Session, products: list[dict]):
                     price=p.price,
                     compare_at_price=p.compare_at_price,
                     available=p.available,
-                    seen_at=now
+                    seen_at=now,
                 )
             )
     db.commit()

@@ -27,6 +27,8 @@ async def pusher():
             work_done = await flush(db)
         except Exception as e:
             logger.error("pusher_error", error=str(e))
+            # Critical failure (after tenacity retries): wait 5 mins
+            await asyncio.sleep(300)
         finally:
             db.close()
 

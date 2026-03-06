@@ -4,7 +4,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import asyncio
+
 import redis.asyncio as redis
+
 from scraper.config import REDIS_URL, SCRAPE_QUEUE, get_logger, setup_logging
 from scraper.core import crawl
 from scraper.db import init_db
@@ -13,6 +15,7 @@ from scraper.db.sync import flush, save
 
 setup_logging()
 logger = get_logger(__name__)
+
 
 async def pusher():
     """Background worker to flush products to API."""
@@ -26,9 +29,10 @@ async def pusher():
             logger.error("pusher_error", error=str(e))
         finally:
             db.close()
-        
+
         if not work_done:
             await asyncio.sleep(2)
+
 
 async def main():
     init_db()
@@ -38,7 +42,7 @@ async def main():
     try:
         while True:
             logger.info("waiting_for_url")
-            result = await r.brpop([SCRAPE_QUEUE], timeout=0)
+            result = await r.brpop([SCRAPE_QUEUE], timeout=0)  # type: ignore
             if result:
                 _, url = result
                 url = url.decode("utf-8")
@@ -55,6 +59,7 @@ async def main():
                     db.close()
     finally:
         await r.aclose()
+
 
 if __name__ == "__main__":
     asyncio.run(main())

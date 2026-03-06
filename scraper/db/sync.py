@@ -66,21 +66,31 @@ async def flush(db: Session) -> bool:
 
 def save(db: Session, products: list[dict]):
     """Save products to local DB and mark for sync."""
+    now = datetime.now(timezone.utc)
     for item in products:
         item = item.copy()
         item.pop("embed", None)
 
         p = db.query(Product).filter(Product.id == item["id"]).first()
         history_needed = False
+        changed = False
 
         if p:
             for k, v in item.items():
-                if hasattr(p, k) and getattr(p, k) != v:
-                    setattr(p, k, v)
+                if hasattr(p, k):
+                    curr = getattr(p, k)
+                    if curr != v:
+                        setattr(p, k, v)
+                        changed = True
+            
+            if changed:
+                p.updated_at = now
+                
             if p.price != item.get("price") or p.available != item.get("available"):
                 history_needed = True
         else:
             p = Product(**item)
+            p.updated_at = now
             db.add(p)
             history_needed = True
 
@@ -92,6 +102,7 @@ def save(db: Session, products: list[dict]):
                     price=p.price,
                     compare_at_price=p.compare_at_price,
                     available=p.available,
+                    seen_at=now
                 )
             )
     db.commit()

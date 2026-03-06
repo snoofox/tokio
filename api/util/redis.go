@@ -13,9 +13,11 @@ var rdb *redis.Client
 
 func getRedis() *redis.Client {
 	if rdb == nil {
-		rdb = redis.NewClient(&redis.Options{
-			Addr: config.Get().RedisAddr,
-		})
+		opt, err := redis.ParseURL(config.Get().RedisAddr)
+		if err != nil {
+			panic(fmt.Sprintf("failed to parse redis url: %v", err))
+		}
+		rdb = redis.NewClient(opt)
 	}
 	return rdb
 }

@@ -34,6 +34,7 @@ func GetDB() *gorm.DB {
 		&models.SubscriptionPlan{},
 		&models.UserSubscription{},
 		&models.PaymentHistory{},
+		&models.PriceHistory{},
 	)
 	return db
 }

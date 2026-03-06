@@ -93,7 +93,7 @@ type Product struct {
 	Tags      datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
 	Images    datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
 	Available bool           `gorm:"not null"`
-	PHash     string         `gorm:"index;size:64"`
+	PHash     string         `gorm:"column:phash;index;size:64"`
 	FetchAt   time.Time      `gorm:"not null"`
 }
 
@@ -105,6 +105,10 @@ type PriceHistory struct {
 	CompareAtPrice *float64  `gorm:"type:real"`
 	Available      bool      `gorm:"not null"`
 	SeenAt         time.Time `gorm:"not null;default:now()"`
+}
+
+func (PriceHistory) TableName() string {
+	return "price_history"
 }
 
 type Feature struct {

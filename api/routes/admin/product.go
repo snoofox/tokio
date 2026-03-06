@@ -3,6 +3,7 @@ package admin
 import (
 	"api/models"
 	"api/util"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -294,6 +295,7 @@ func SyncProducts(c *gin.Context) {
 			}
 
 			if err := db.Create(&product).Error; err != nil {
+				slog.Error("failed to create product during sync", "id", item.ID, "error", err)
 				continue
 			}
 			newProducts++
@@ -316,15 +318,15 @@ func SyncProducts(c *gin.Context) {
 				"compare_at_price": item.CompareAtPrice,
 				"currency":         item.Currency,
 				"color":            item.Color,
-				"fabric":     item.Fabric,
-				"fit":        item.Fit,
-				"gender":     item.Gender,
-				"category":   item.Category,
-				"desc":       item.Desc,
-				"available":  item.Available,
-				"phash":      item.PHash,
-				"fetch_at":   now,
-				"updated_at": now,
+				"fabric":           item.Fabric,
+				"fit":              item.Fit,
+				"gender":           item.Gender,
+				"category":         item.Category,
+				"desc":             item.Desc,
+				"available":        item.Available,
+				"phash":            item.PHash,
+				"fetch_at":         now,
+				"updated_at":       now,
 			}
 			if item.Tags != nil {
 				updates["tags"] = ConvertToJSONB(item.Tags)
@@ -333,7 +335,10 @@ func SyncProducts(c *gin.Context) {
 				updates["images"] = ConvertToJSONB(item.Images)
 			}
 
-			db.Model(&product).Updates(updates)
+			if err := db.Model(&product).Updates(updates).Error; err != nil {
+				slog.Error("failed to update product during sync", "id", item.ID, "error", err)
+				continue
+			}
 			updatedProducts++
 
 			if item.Embed {
@@ -349,8 +354,11 @@ func SyncProducts(c *gin.Context) {
 				Available:      item.Available,
 				SeenAt:         now,
 			}
-			db.Create(&history)
-			priceHistoryEntries++
+			if err := db.Create(&history).Error; err != nil {
+				slog.Error("failed to create price history during sync", "id", item.ID, "error", err)
+			} else {
+				priceHistoryEntries++
+			}
 		}
 	}
 

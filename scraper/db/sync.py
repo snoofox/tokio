@@ -1,17 +1,25 @@
-from datetime import datetime
+from datetime import datetime, timezone
+
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+
 from scraper.config import SCRAPER_EMAIL, SCRAPER_PASSWORD, get_logger
 from scraper.db.models import PriceHistory, Product, Store
 from scraper.sync.client import sync_products
 
 logger = get_logger(__name__)
 
+
 async def flush(db: Session) -> bool:
     """Push pending products to Go API."""
     pending = (
         db.query(Product)
-        .filter(or_(Product.last_synced_at == None, Product.last_synced_at < Product.updated_at))
+        .filter(
+            or_(
+                Product.last_synced_at == None,
+                Product.last_synced_at < Product.updated_at,
+            )
+        )
         .limit(100)
         .all()
     )
@@ -19,19 +27,33 @@ async def flush(db: Session) -> bool:
     if not pending:
         return False
 
-    # Manual mapping is boring but stable
-    data = [{
-        "id": p.id, "url": p.url, "title": p.title, "brand": p.brand,
-        "price": p.price, "compare_at_price": p.compare_at_price,
-        "currency": p.currency, "color": p.color, "fabric": p.fabric,
-        "fit": p.fit, "gender": p.gender, "category": p.category,
-        "desc": p.desc, "tags": p.tags, "images": p.images,
-        "available": p.available, "phash": p.phash, "embed": True,
-    } for p in pending]
+    data = [
+        {
+            "id": p.id,
+            "url": p.url,
+            "title": p.title,
+            "brand": p.brand,
+            "price": p.price,
+            "compare_at_price": p.compare_at_price,
+            "currency": p.currency,
+            "color": p.color,
+            "fabric": p.fabric,
+            "fit": p.fit,
+            "gender": p.gender,
+            "category": p.category,
+            "desc": p.desc,
+            "tags": p.tags,
+            "images": p.images,
+            "available": p.available,
+            "phash": p.phash,
+            "embed": True,
+        }
+        for p in pending
+    ]
 
     try:
         await sync_products(SCRAPER_EMAIL, SCRAPER_PASSWORD, data)
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         for p in pending:
             p.last_synced_at = now
         db.commit()
@@ -40,6 +62,7 @@ async def flush(db: Session) -> bool:
         db.rollback()
         logger.error("flush_failed", error=str(e))
         return False
+
 
 def save(db: Session, products: list[dict]):
     """Save products to local DB and mark for sync."""
@@ -63,17 +86,21 @@ def save(db: Session, products: list[dict]):
 
         if history_needed:
             db.flush()
-            db.add(PriceHistory(
-                product_id=p.id, price=p.price,
-                compare_at_price=p.compare_at_price,
-                available=p.available
-            ))
+            db.add(
+                PriceHistory(
+                    product_id=p.id,
+                    price=p.price,
+                    compare_at_price=p.compare_at_price,
+                    available=p.available,
+                )
+            )
     db.commit()
+
 
 def mark_done(db: Session, store_id: int):
     """Mark store as finished crawling."""
     s = db.query(Store).filter(Store.id == store_id).first()
     if s:
-        s.last_crawled = datetime.utcnow()
+        s.last_crawled = datetime.now(timezone.utc)
         s.status = "active"
         db.commit()

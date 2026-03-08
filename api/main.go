@@ -43,14 +43,7 @@ func main() {
 
 	database := db.GetDB()
 
-	creds, err := os.ReadFile(cfg.FirebaseServiceAccountPath)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "ERROR: Failed to read Firebase service account file: %v\n", err)
-		return
-	}
-
-	opt := option.WithCredentialsJSON(creds)
-	app, err := firebase.NewApp(context.Background(), nil, opt)
+	app, err := firebase.NewApp(context.Background(), nil, option.WithCredentialsJSON([]byte(cfg.FirebaseServiceAccount)))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize Firebase app: %v\n", err)
 		return

@@ -1,5 +1,10 @@
 import React, { useCallback } from "react";
-import { useWindowDimensions, ActivityIndicator, TouchableOpacity } from "react-native";
+import {
+  useWindowDimensions,
+  ActivityIndicator,
+  TouchableOpacity,
+  RefreshControl,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
@@ -49,7 +54,7 @@ export default function Home() {
 
   const { data, size, setSize, isLoading, isValidating, error, mutate } =
     useSWRInfinite<FeedResponse>(getKey, {
-      revalidateFirstPage: false,
+      revalidateFirstPage: true,
       revalidateAll: false,
       persistSize: true,
       parallel: false,
@@ -66,6 +71,10 @@ export default function Home() {
       setSize(size + 1);
     }
   }, [isLoading, isValidating, isEndReached, hasError, size, setSize]);
+
+  const onRefresh = useCallback(() => {
+    mutate();
+  }, [mutate]);
 
   if (isLoading && !data) {
     return <HomeSkeleton />;
@@ -94,6 +103,14 @@ export default function Home() {
             paddingBottom: theme.spacing.xl,
           }}
           keyExtractor={(item) => item.ID.toString()}
+          refreshControl={
+            <RefreshControl
+              refreshing={isValidating && data !== undefined}
+              onRefresh={onRefresh}
+              tintColor={theme.colors.primary}
+              colors={[theme.colors.primary]}
+            />
+          }
           ListFooterComponent={() => {
             if (hasError && products.length > 0) {
               return (
@@ -107,7 +124,7 @@ export default function Home() {
                 </Box>
               );
             }
-            return isValidating && !isEmpty ? (
+            return isValidating && !isEmpty && !isLoading ? (
               <Box padding="m" alignItems="center">
                 <ActivityIndicator size="small" />
               </Box>

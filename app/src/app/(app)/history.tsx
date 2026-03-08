@@ -1,5 +1,5 @@
-import React from "react";
-import { FlatList, TouchableOpacity, Alert } from "react-native";
+import React, { useCallback } from "react";
+import { FlatList, TouchableOpacity, Alert, RefreshControl } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Box, Text } from "@/components/ui/primitives";
@@ -24,11 +24,16 @@ export default function HistoryScreen() {
   const {
     data: conversations,
     isLoading,
+    isValidating,
     error,
     mutate,
   } = useSWR<Conversation[]>("/api/conversations", (url: string) =>
     http.get(url).then((res) => res.data),
   );
+
+  const onRefresh = useCallback(() => {
+    mutate();
+  }, [mutate]);
 
   const handleDelete = async (id: number) => {
     try {
@@ -115,6 +120,14 @@ export default function HistoryScreen() {
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderItem}
           contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
+          refreshControl={
+            <RefreshControl
+              refreshing={isValidating && conversations !== undefined}
+              onRefresh={onRefresh}
+              tintColor={theme.colors.primary}
+              colors={[theme.colors.primary]}
+            />
+          }
           ListEmptyComponent={
             !isLoading ? (
               <Box paddingVertical="xxl" alignItems="center">

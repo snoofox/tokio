@@ -8,6 +8,7 @@ import {
   Pressable,
   Modal,
   Image,
+  RefreshControl,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
@@ -554,8 +555,16 @@ export default function Search() {
                   paddingBottom: 100,
                 }}
                 keyExtractor={(item) => item.ID.toString()}
+                refreshControl={
+                  <RefreshControl
+                    refreshing={isLoading && products.length > 0}
+                    onRefresh={fetchProducts}
+                    tintColor={theme.colors.primary}
+                    colors={[theme.colors.primary]}
+                  />
+                }
                 ListFooterComponent={() =>
-                  isLoading ? (
+                  isLoading && products.length > 0 ? (
                     <Box padding="l" alignItems="center">
                       <ActivityIndicator size="small" color={theme.colors.primary} />
                     </Box>

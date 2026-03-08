@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import {
   useWindowDimensions,
   TouchableOpacity,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   Platform,
   Alert,
+  RefreshControl,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -55,13 +56,17 @@ export default function Wardrobe() {
   const { width } = useWindowDimensions();
   const cols = getCols(width);
 
-  const { data: items, isLoading, error, mutate } = useSWR<WardrobeItem[]>("/wardrobe");
+  const { data: items, isLoading, isValidating, error, mutate } = useSWR<WardrobeItem[]>("/wardrobe");
 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newCategory, setNewCategory] = useState("");
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+
+  const onRefresh = useCallback(() => {
+    mutate();
+  }, [mutate]);
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -240,6 +245,14 @@ export default function Wardrobe() {
               padding: theme.spacing.s,
               paddingBottom: 100,
             }}
+            refreshControl={
+              <RefreshControl
+                refreshing={isValidating && items !== undefined}
+                onRefresh={onRefresh}
+                tintColor={theme.colors.primary}
+                colors={[theme.colors.primary]}
+              />
+            }
             ListEmptyComponent={() => (
               <Box flex={1} alignItems="center" justifyContent="center" paddingTop="xxl">
                 <EmptySvg width={200} height={150} style={{ marginBottom: 24 }} />

@@ -66,6 +66,19 @@ function ThemedApp({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { theme } = useTheme();
 
   useEffect(() => {
+    if (Platform.OS === "web" && "serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker
+          .register("/firebase-sw.js")
+          .then((registration) => {
+            console.log("Service Worker registered with scope:", registration.scope);
+          })
+          .catch((error) => {
+            console.error("Service Worker registration failed:", error);
+          });
+      });
+    }
+
     if (Platform.OS === "android") {
       SystemUI.setBackgroundColorAsync(theme === "dark" ? "#0A0A0A" : "#FAFAFA");
 
@@ -111,7 +124,7 @@ function RootNavigator() {
   useNotifications();
 
   if (user === undefined) {
-    return null; // Auth still loading
+    return null;
   }
 
   return (

@@ -158,6 +158,7 @@ export default function Home() {
                         style={{ width: "100%", height: "100%" }}
                         contentFit="cover"
                         transition={200}
+                        recyclingKey={item.ID.toString()}
                       />
                     )}
 

@@ -7,10 +7,10 @@ import {
   useWindowDimensions,
   Pressable,
   Modal,
-  Image,
   RefreshControl,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -24,6 +24,7 @@ import BrowsingSvg from "@/assets/svg/undraw_browsing_z5g5.svg";
 import SearchSkeleton from "@/components/skeletons/search-skeleton";
 import { ErrorHandler } from "@/components/errors";
 import { ShadowBox } from "@/components/ui/shadow-box";
+import { IMAGE_CDN } from "@/utils/cfg";
 
 const CATEGORIES = [
   "All",
@@ -431,9 +432,10 @@ export default function Search() {
           >
             {item.Image ? (
               <Image
-                source={{ uri: item.Image }}
+                source={item.Image.startsWith("http") ? item.Image : `${IMAGE_CDN}${item.Image}`}
                 style={{ width: "100%", height: "100%" }}
-                resizeMode="cover"
+                contentFit="cover"
+                recyclingKey={item.ID.toString()}
               />
             ) : (
               <MaterialIcons name="image" size={40} color={theme.colors.mutedForeground} />

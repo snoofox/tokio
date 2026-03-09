@@ -56,7 +56,13 @@ export default function Wardrobe() {
   const { width } = useWindowDimensions();
   const cols = getCols(width);
 
-  const { data: items, isLoading, isValidating, error, mutate } = useSWR<WardrobeItem[]>("/wardrobe");
+  const {
+    data: items,
+    isLoading,
+    isValidating,
+    error,
+    mutate,
+  } = useSWR<WardrobeItem[]>("/wardrobe");
 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -161,6 +167,7 @@ export default function Wardrobe() {
             style={{ width: "100%", height: "100%" }}
             contentFit="cover"
             transition={200}
+            recyclingKey={item.ID.toString()}
           />
           <TouchableOpacity
             style={{ position: "absolute", top: 8, right: 8 }}

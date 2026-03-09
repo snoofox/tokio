@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"github.com/lib/pq"
 	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/gorm"
 )
@@ -119,15 +120,13 @@ func Feed(c *gin.Context) {
 
 	slog.Info("user filter values", "uid", user.ID, "region", user.Region, "gender", user.Gender)
 
-	// Hard filters: currency must match region, available must be true
-	// Soft filters: gender should match user gender or be unisex
 	filter := &qdrant.Filter{
 		Must: []*qdrant.Condition{
 			qdrant.NewMatchBool("available", true),
-			qdrant.NewMatchKeyword("currency", user.Region),
+			qdrant.NewMatchKeywords("gender", user.Gender, "unisex"),
 		},
 		Should: []*qdrant.Condition{
-			qdrant.NewMatchKeywords("gender", user.Gender, "unisex"),
+			qdrant.NewMatchKeyword("currency", user.Region),
 		},
 	}
 
@@ -165,10 +164,11 @@ func Feed(c *gin.Context) {
 					Query: qdrant.NewQueryNearest(
 						qdrant.NewVectorInputDense(denseVec.Data),
 					),
-					Using:  qdrant.PtrOf("img"), // or "txt"
-					Filter: filter,
-					Limit:  &limit,
-					Offset: &offset,
+					Using:       qdrant.PtrOf("img"),
+					Filter:      filter,
+					Limit:       &limit,
+					Offset:      &offset,
+					WithPayload: qdrant.NewWithPayload(true),
 				})
 
 				if err != nil {
@@ -180,7 +180,6 @@ func Feed(c *gin.Context) {
 		}
 	}
 
-	// fallback
 	if len(pts) == 0 {
 		slog.Info("falling back to random feed", "uid", uid)
 
@@ -190,6 +189,7 @@ func Feed(c *gin.Context) {
 			Filter:         filter,
 			Limit:          &limit,
 			Offset:         &offset,
+			WithPayload:    qdrant.NewWithPayload(true),
 		})
 
 		if err != nil {
@@ -217,12 +217,12 @@ func Feed(c *gin.Context) {
 		query := `
 		SELECT p.id, p.title, p.currency, p.price, p.category, p.fabric,
 		       COALESCE(p.images->>0, '') AS image
-		FROM unnest(?::text[]) WITH ORDINALITY AS t(id, ord)
-		JOIN products p ON p.id = t.id
+		FROM products p
+		JOIN unnest(?::text[]) WITH ORDINALITY AS t(id, ord) ON p.id = t.id
 		ORDER BY t.ord
 		`
 
-		if err := db.Raw(query, ids).Scan(&products).Error; err != nil {
+		if err := db.Raw(query, pq.Array(ids)).Scan(&products).Error; err != nil {
 			slog.Error("product fetch failed", "err", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "db query failed"})
 			return

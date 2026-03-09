@@ -36,8 +36,6 @@ func QueueProductEmbedding(ctx context.Context, pid string) error {
 	err := getRedis().LPush(ctx, "queue", pid).Err()
 	if err != nil {
 		slog.Error("Redis queue error", "error", err)
-	} else {
-		slog.Info("Queued product for embedding", "pid", pid)
 	}
 	return err
 }

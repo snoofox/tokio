@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { Box, Text } from "./primitives";
+import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 
 interface DropdownItem {
@@ -18,6 +19,7 @@ interface DropdownMenuProps {
 }
 
 export const DropdownMenu = ({ trigger, items }: DropdownMenuProps) => {
+  const theme = useTheme<Theme>();
   const [visible, setVisible] = useState(false);
   const [layout, setLayout] = useState({ x: 0, y: 0, w: 0, h: 0 });
   const scale = useSharedValue(0);
@@ -63,11 +65,12 @@ export const DropdownMenu = ({ trigger, items }: DropdownMenuProps) => {
               {
                 top: layout.y + layout.h + 4,
                 left: layout.x,
+                width: layout.w,
               },
               animatedStyle,
             ]}
           >
-            <Box position="relative">
+            <Box position="relative" marginRight="s">
               <Box
                 position="absolute"
                 top={4}
@@ -75,47 +78,53 @@ export const DropdownMenu = ({ trigger, items }: DropdownMenuProps) => {
                 right={-4}
                 bottom={-4}
                 backgroundColor="shadow"
-                borderRadius="m"
+                borderRadius="s"
               />
               <Box
                 backgroundColor="popover"
-                borderRadius="m"
+                borderRadius="s"
                 borderWidth={2}
                 borderColor="border"
-                padding="xs"
-                minWidth={160}
+                overflow="hidden"
               >
                 {items.map((item, idx) => (
-                  <Pressable
-                    key={idx}
-                    onPress={() => handleItemPress(item)}
-                    disabled={item.disabled}
-                    style={({ pressed }) => ({
-                      opacity: pressed || item.disabled ? 0.6 : 1,
-                    })}
-                  >
-                    <Box
-                      flexDirection="row"
-                      alignItems="center"
-                      paddingVertical="s"
-                      paddingHorizontal="m"
-                      borderRadius="s"
-                      gap="m"
+                  <React.Fragment key={idx}>
+                    <Pressable
+                      onPress={() => handleItemPress(item)}
+                      disabled={item.disabled}
+                      style={({ pressed }) => ({
+                        backgroundColor: pressed ? theme.colors.muted : "transparent",
+                      })}
                     >
-                      {item.icon && (
+                      <Box
+                        flexDirection="row"
+                        alignItems="center"
+                        paddingVertical="m"
+                        paddingHorizontal="m"
+                        gap="m"
+                      >
+                        {item.icon && (
+                          <Text
+                            variant="body"
+                            color={item.color || "popoverForeground"}
+                            style={{ fontSize: 18 }}
+                          >
+                            {item.icon}
+                          </Text>
+                        )}
                         <Text
                           variant="body"
+                          fontWeight="600"
                           color={item.color || "popoverForeground"}
-                          style={{ fontSize: 18 }}
                         >
-                          {item.icon}
+                          {item.label}
                         </Text>
-                      )}
-                      <Text variant="body" color={item.color || "popoverForeground"}>
-                        {item.label}
-                      </Text>
-                    </Box>
-                  </Pressable>
+                      </Box>
+                    </Pressable>
+                    {idx < items.length - 1 && (
+                      <Box height={1} backgroundColor="border" opacity={0.5} />
+                    )}
+                  </React.Fragment>
                 ))}
               </Box>
             </Box>

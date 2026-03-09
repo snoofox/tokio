@@ -47,10 +47,10 @@ export const Select = ({
           <Box position="relative" marginBottom="s" marginRight="s">
             <Box
               position="absolute"
-              top={3}
-              left={3}
-              right={-3}
-              bottom={-3}
+              top={4}
+              left={4}
+              right={-4}
+              bottom={-4}
               backgroundColor="shadow"
               borderRadius="s"
             />
@@ -62,9 +62,14 @@ export const Select = ({
               borderColor="border"
               borderRadius="s"
               backgroundColor="card"
-              padding="m"
+              paddingVertical="m"
+              paddingHorizontal="m"
             >
-              <Text variant="body" color={selectedOption ? "foreground" : "mutedForeground"}>
+              <Text
+                variant="body"
+                fontWeight="600"
+                color={selectedOption ? "foreground" : "mutedForeground"}
+              >
                 {selectedOption ? selectedOption.label : placeholder}
               </Text>
               <Ionicons name="chevron-down" size={20} color={theme.colors.mutedForeground} />

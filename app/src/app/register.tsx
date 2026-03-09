@@ -9,6 +9,7 @@ import { useAuth } from "@/ctx/auth";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import http from "@/utils/http";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
@@ -369,38 +370,14 @@ export default function Register() {
         </Box>
       </Box>
 
-      <Box marginBottom="xxl">
-        <Text variant="body" marginBottom="s" fontWeight="700">
-          Region
-        </Text>
-        <Box flexDirection="row" flexWrap="wrap" gap="s">
-          {regions.map((r) => (
-            <Pressable
-              key={r.Code}
-              onPress={() => updateData("region", r.Code)}
-              style={{ width: "48%" }}
-            >
-              <ShadowBox
-                padding="none"
-                offset={3}
-                backgroundColor={data.region === r.Code ? "primary" : "card"}
-                borderColor={data.region === r.Code ? "primary" : "border"}
-                shadowColor={data.region === r.Code ? "primary" : "shadow"}
-              >
-                <Box paddingVertical="m" alignItems="center">
-                  <Text
-                    variant="body"
-                    fontWeight="700"
-                    color={data.region === r.Code ? "background" : "foreground"}
-                  >
-                    {r.Name}
-                  </Text>
-                </Box>
-              </ShadowBox>
-            </Pressable>
-          ))}
-        </Box>
-      </Box>
+      <Select
+        label="Region"
+        value={data.region}
+        onValueChange={(val) => updateData("region", val)}
+        options={regions.map((r) => ({ label: r.Name, value: r.Code }))}
+        placeholder="Choose your region"
+        marginBottom="xxl"
+      />
     </>
   );
 

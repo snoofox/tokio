@@ -45,6 +45,7 @@ export interface Comment {
   User: {
     ID: number;
     Name: string;
+    Avatar?: string;
   };
   Replies?: Comment[];
 }

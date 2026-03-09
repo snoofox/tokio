@@ -61,6 +61,10 @@ const theme = createTheme({
     ring: palette.pink,
     shadow: palette.black,
 
+    blue: palette.blue,
+    green: palette.green,
+    yellow: palette.yellow,
+
     white: palette.white,
     black: palette.black,
     transparent: palette.transparent,
@@ -174,6 +178,10 @@ export const darkTheme: Theme = {
     input: palette.gray900,
     ring: palette.pink,
     shadow: palette.white,
+
+    blue: palette.blue,
+    green: palette.green,
+    yellow: palette.yellow,
 
     white: palette.white,
     black: palette.black,

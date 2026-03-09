@@ -1,12 +1,20 @@
-import React, { useState } from "react";
-import { ScrollView, TouchableOpacity, Alert, Platform } from "react-native";
+import React, { useState, useMemo, useCallback } from "react";
+import {
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+  Platform,
+  StyleSheet,
+  Image,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useTheme } from "@shopify/restyle";
-import { MaterialIcons } from "@expo/vector-icons";
+import { MaterialIcons, FontAwesome5, Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { Theme } from "@/theme";
 import { Box, Text } from "@/components/ui/primitives";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -16,6 +24,7 @@ import { useRegions } from "@/hooks/use-regions";
 import PersonalInfoSkeleton from "@/components/skeletons/personal-skeleton";
 import { Region } from "@/types/api";
 import { ShadowBox } from "@/components/ui/shadow-box";
+import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
 
 interface PersonalInfoFormProps {
   user: User;
@@ -25,8 +34,59 @@ interface PersonalInfoFormProps {
     Age?: number;
     Gender?: string;
     Region?: string;
+    Avatar?: string;
+    Pics?: string[] | string;
   }) => Promise<AuthResult>;
   theme: Theme;
+}
+
+function GenderOption({
+  value,
+  isSelected,
+  onPress,
+  icon,
+}: {
+  value: string;
+  isSelected: boolean;
+  onPress: () => void;
+  icon: string;
+}) {
+  const theme = useTheme<Theme>();
+
+  return (
+    <TouchableOpacity onPress={onPress} style={{ flex: 1 }}>
+      <Box position="relative" marginBottom="s" marginRight="s">
+        {/* Shadow Layer */}
+        <Box
+          position="absolute"
+          top={4}
+          left={4}
+          right={-4}
+          bottom={-4}
+          backgroundColor={isSelected ? "primary" : "shadow"}
+          borderRadius="m"
+          style={{ opacity: isSelected ? 0.3 : 1 }}
+        />
+        {/* Content Layer */}
+        <Box
+          paddingVertical="l"
+          paddingHorizontal="m"
+          borderRadius="m"
+          borderWidth={3}
+          borderColor={isSelected ? "primary" : "border"}
+          backgroundColor={isSelected ? "primary" : "card"}
+          alignItems="center"
+          justifyContent="center"
+        >
+          <MaterialIcons
+            name={icon as any}
+            size={28}
+            color={isSelected ? theme.colors.primaryForeground : theme.colors.foreground}
+          />
+        </Box>
+      </Box>
+    </TouchableOpacity>
+  );
 }
 
 function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoFormProps) {
@@ -35,6 +95,22 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
   const [gender, setGender] = useState(user.Gender || "");
   const [region, setRegion] = useState(user.Region || "");
   const [loading, setLoading] = useState(false);
+  const [currentAvatar, setCurrentAvatar] = useState(user.Avatar || "");
+
+  const initialPics = useMemo(() => {
+    if (!user.Pics) return [];
+    if (Array.isArray(user.Pics)) return user.Pics;
+    if (typeof user.Pics === "string") return [user.Pics];
+    return [];
+  }, [user.Pics]);
+
+  const [pics, setPics] = useState<string[]>(initialPics);
+
+  const profilePic = useMemo(() => {
+    if (!currentAvatar) return null;
+    if (currentAvatar.startsWith("http") || currentAvatar.startsWith("data:")) return currentAvatar;
+    return `${BASE_URL}${currentAvatar}`;
+  }, [currentAvatar]);
 
   const handleUpdate = async () => {
     if (!name.trim()) {
@@ -54,6 +130,8 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
       Age: ageNum,
       Gender: gender,
       Region: region,
+      Avatar: currentAvatar,
+      Pics: pics,
     });
     setLoading(false);
 
@@ -65,6 +143,62 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
     }
   };
 
+  const pickAvatar = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      Alert.alert("Permission needed", "Please allow access to your photo library.");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets[0]?.base64) {
+      const asset = result.assets[0];
+      const match = /\.(\w+)$/.exec(asset.uri.split("/").pop() || "upload.jpg");
+      const type = match ? `image/${match[1]}` : "image/jpeg";
+      const base64 = `data:${type};base64,${asset.base64}`;
+      setCurrentAvatar(base64);
+    }
+  };
+
+  const pickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      Alert.alert("Permission needed", "Please allow access to your photo library.");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      quality: 0.8,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets[0]?.base64) {
+      const asset = result.assets[0];
+      const match = /\.(\w+)$/.exec(asset.uri.split("/").pop() || "upload.jpg");
+      const type = match ? `image/${match[1]}` : "image/jpeg";
+      const base64 = `data:${type};base64,${asset.base64}`;
+      setPics((prev) => [...prev, base64]);
+    }
+  };
+
+  const removeImage = (index: number) => {
+    setPics((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const getFullImageUrl = (pic: string) => {
+    if (pic.startsWith("http") || pic.startsWith("data:")) return pic;
+    return `${BASE_URL}${pic}`;
+  };
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "padding"}
@@ -73,148 +207,382 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
     >
       <ScrollView
         contentContainerStyle={{
-          padding: theme.spacing.l,
-          paddingTop: theme.spacing.xl,
+          padding: theme.spacing.m,
           paddingBottom: theme.spacing.xxl,
         }}
         showsVerticalScrollIndicator={false}
       >
-        <Box alignItems="center" marginBottom="l">
-          <ShadowBox borderRadius="full" padding="none" offset={4}>
-            <Box
-              width={100}
-              height={100}
-              borderRadius="full"
-              backgroundColor="accent"
-              alignItems="center"
-              justifyContent="center"
-            >
-              <MaterialIcons name="person" size={48} color={theme.colors.primary} />
-            </Box>
-          </ShadowBox>
-          <Text variant="subheader" marginTop="m" fontWeight="700">
-            {user.Name || "Your Profile"}
-          </Text>
-          <Text variant="caption" color="mutedForeground" marginTop="xs">
-            {user.Email}
-          </Text>
-        </Box>
-
-        <Card padding="l" variant="elevated" backgroundColor="card">
-          <Text variant="body" fontWeight="700" marginBottom="m">
-            Personal Information
-          </Text>
-
-          <Input
-            label="Full Name"
-            value={name}
-            onChangeText={setName}
-            placeholder="Your Name"
-            marginBottom="m"
-          />
-
-          <Box marginBottom="m">
-            <Text variant="body" marginBottom="s" fontWeight="700">
-              Email
-            </Text>
-            <Box position="relative" marginBottom="s" marginRight="s">
+        {/* Header Section */}
+        <Box marginBottom="xl" alignItems="center">
+          <Box position="relative">
+            <ShadowBox borderRadius="full" padding="none" offset={6} shadowColor="primary">
               <Box
-                position="absolute"
-                top={3}
-                left={3}
-                right={-3}
-                bottom={-3}
-                backgroundColor="shadow"
-                borderRadius="s"
-              />
-              <Box
+                width={120}
+                height={120}
+                borderRadius="full"
+                backgroundColor="accent"
+                alignItems="center"
+                justifyContent="center"
                 borderWidth={3}
                 borderColor="border"
-                borderRadius="s"
-                backgroundColor="muted"
-                paddingHorizontal="m"
-                height={52}
+                overflow="hidden"
+              >
+                {profilePic ? (
+                  <Image
+                    source={{ uri: profilePic }}
+                    style={{ width: "100%", height: "100%" }}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <FontAwesome5 name="user-astronaut" size={50} color={theme.colors.primary} />
+                )}
+              </Box>
+            </ShadowBox>
+            <TouchableOpacity style={styles.editBadge} activeOpacity={0.8} onPress={pickAvatar}>
+              <Box
+                backgroundColor="secondary"
+                width={40}
+                height={40}
+                borderRadius="full"
+                borderWidth={3}
+                borderColor="border"
+                alignItems="center"
                 justifyContent="center"
               >
-                <Text color="mutedForeground" fontWeight="500">
-                  {user.Email}
-                </Text>
+                <MaterialIcons name="camera-alt" size={20} color="black" />
               </Box>
-            </Box>
-            <Text variant="caption" color="mutedForeground">
-              Email cannot be changed
-            </Text>
+            </TouchableOpacity>
           </Box>
 
-          <Input
-            label="Age"
-            value={age}
-            onChangeText={setAge}
-            keyboardType="numeric"
-            placeholder="Your Age"
-            marginBottom="m"
-          />
-
-          <Box marginBottom="m">
-            <Text variant="body" marginBottom="s" fontWeight="700">
-              Gender
+          <Box marginTop="l" alignItems="center">
+            <Text variant="subheader" fontWeight="900" style={{ fontSize: 28 }}>
+              {user.Name || "Your Profile"}
             </Text>
-            <Box flexDirection="row" gap="s">
-              {["male", "female", "other"].map((g) => (
-                <TouchableOpacity key={g} onPress={() => setGender(g)} style={{ flex: 1 }}>
-                  <Box position="relative" marginBottom="s" marginRight="s">
+          </Box>
+        </Box>
+
+        {/* Form Sections */}
+        <Box gap="l">
+          <Box>
+            <Box flexDirection="row" alignItems="center" marginBottom="m" gap="s">
+              <Box
+                backgroundColor="blue"
+                width={12}
+                height={12}
+                borderRadius="none"
+                style={{ transform: [{ rotate: "45deg" }] }}
+              />
+              <Text
+                variant="caption"
+                color="foreground"
+                fontWeight="800"
+                style={{ letterSpacing: 1, textTransform: "uppercase" }}
+              >
+                Reference Photos
+              </Text>
+            </Box>
+
+            <ShadowBox padding="l" borderRadius="m" offset={4}>
+              <Box flexDirection="row" flexWrap="wrap" gap="m">
+                {pics.map((pic, index) => (
+                  <Box
+                    key={index}
+                    position="relative"
+                    width={80}
+                    height={80}
+                    marginBottom="s"
+                    marginRight="s"
+                  >
+                    {/* Shadow */}
                     <Box
                       position="absolute"
                       top={3}
                       left={3}
                       right={-3}
                       bottom={-3}
-                      backgroundColor={gender === g ? "ring" : "shadow"}
+                      backgroundColor="shadow"
                       borderRadius="s"
                     />
                     <Box
-                      padding="m"
+                      width={80}
+                      height={80}
                       borderRadius="s"
-                      borderWidth={3}
-                      borderColor={gender === g ? "ring" : "border"}
-                      backgroundColor={gender === g ? "primary" : "input"}
-                      alignItems="center"
+                      borderWidth={2}
+                      borderColor="border"
+                      overflow="hidden"
+                      backgroundColor="card"
                     >
-                      <Text
-                        color={gender === g ? "primaryForeground" : "foreground"}
-                        fontWeight="700"
-                        style={{ textTransform: "capitalize" }}
+                      <Image
+                        source={{ uri: getFullImageUrl(pic) }}
+                        style={{ width: "100%", height: "100%" }}
+                        resizeMode="cover"
+                      />
+                    </Box>
+                    <TouchableOpacity
+                      onPress={() => removeImage(index)}
+                      style={styles.removeImageBadge}
+                    >
+                      <Box
+                        backgroundColor="destructive"
+                        width={24}
+                        height={24}
+                        borderRadius="full"
+                        borderWidth={2}
+                        borderColor="border"
+                        alignItems="center"
+                        justifyContent="center"
                       >
-                        {g}
-                      </Text>
+                        <MaterialIcons name="close" size={14} color="white" />
+                      </Box>
+                    </TouchableOpacity>
+                  </Box>
+                ))}
+
+                <TouchableOpacity onPress={pickImage}>
+                  <Box position="relative" width={80} height={80} marginBottom="s" marginRight="s">
+                    <Box
+                      position="absolute"
+                      top={3}
+                      left={3}
+                      right={-3}
+                      bottom={-3}
+                      backgroundColor="shadow"
+                      borderRadius="s"
+                    />
+                    <Box
+                      width={80}
+                      height={80}
+                      borderRadius="s"
+                      borderWidth={2}
+                      borderColor="border"
+                      borderStyle="dashed"
+                      backgroundColor="muted"
+                      alignItems="center"
+                      justifyContent="center"
+                    >
+                      <MaterialIcons
+                        name="add-a-photo"
+                        size={24}
+                        color={theme.colors.mutedForeground}
+                      />
                     </Box>
                   </Box>
                 </TouchableOpacity>
-              ))}
-            </Box>
+              </Box>
+              <Text
+                variant="caption"
+                color="mutedForeground"
+                marginTop="m"
+                style={{ fontSize: 12 }}
+              >
+                These photos help Tokio understand your style and body type for better
+                recommendations.
+              </Text>
+            </ShadowBox>
           </Box>
 
-          <Select
-            label="Region"
-            value={region}
-            onValueChange={setRegion}
-            options={regions.map((r) => ({ label: r.Code, value: r.Code }))}
-            placeholder="Select your region"
-            marginBottom="l"
-          />
+          {/* Basic Info Section */}
+          <Box>
+            <Box flexDirection="row" alignItems="center" marginBottom="m" gap="s">
+              <Box
+                backgroundColor="primary"
+                width={12}
+                height={12}
+                borderRadius="none"
+                style={{ transform: [{ rotate: "45deg" }] }}
+              />
+              <Text
+                variant="caption"
+                color="foreground"
+                fontWeight="800"
+                style={{ letterSpacing: 1, textTransform: "uppercase" }}
+              >
+                Basic Details
+              </Text>
+            </Box>
 
-          <Button
-            label="Save Changes"
-            onPress={handleUpdate}
-            isLoading={loading}
-            disabled={loading}
-            block
-          />
-        </Card>
+            <ShadowBox padding="l" borderRadius="m" offset={4}>
+              <Input
+                label="DISPLAY NAME"
+                value={name}
+                onChangeText={setName}
+                placeholder="How should we call you?"
+                marginBottom="l"
+              />
+
+              <Input
+                label="AGE"
+                value={age}
+                onChangeText={setAge}
+                keyboardType="numeric"
+                placeholder="Your age"
+                marginBottom="l"
+              />
+
+              <Box marginBottom="m">
+                <Text
+                  variant="body"
+                  marginBottom="m"
+                  fontWeight="800"
+                  style={{ fontSize: 14, color: theme.colors.mutedForeground }}
+                >
+                  GENDER
+                </Text>
+                <Box flexDirection="row" gap="m">
+                  <GenderOption
+                    value="male"
+                    icon="male"
+                    isSelected={gender === "male"}
+                    onPress={() => setGender("male")}
+                  />
+                  <GenderOption
+                    value="female"
+                    icon="female"
+                    isSelected={gender === "female"}
+                    onPress={() => setGender("female")}
+                  />
+                  <GenderOption
+                    value="other"
+                    icon="person-outline"
+                    isSelected={gender === "other"}
+                    onPress={() => setGender("other")}
+                  />
+                </Box>
+              </Box>
+            </ShadowBox>
+          </Box>
+
+          {/* Preferences Section */}
+          <Box>
+            <Box flexDirection="row" alignItems="center" marginBottom="m" gap="s">
+              <Box
+                backgroundColor="secondary"
+                width={12}
+                height={12}
+                borderRadius="none"
+                style={{ transform: [{ rotate: "45deg" }] }}
+              />
+              <Text
+                variant="caption"
+                color="foreground"
+                fontWeight="800"
+                style={{ letterSpacing: 1, textTransform: "uppercase" }}
+              >
+                Location & Region
+              </Text>
+            </Box>
+
+            <ShadowBox padding="l" borderRadius="m" offset={4}>
+              <Select
+                label="CURRENCY / REGION"
+                value={region}
+                onValueChange={setRegion}
+                options={regions.map((r) => ({ label: r.Code, value: r.Code }))}
+                placeholder="Select your region"
+                marginBottom="s"
+              />
+              <Text variant="caption" color="mutedForeground" fontStyle="italic">
+                Your feed will be personalized based on this region.
+              </Text>
+            </ShadowBox>
+          </Box>
+
+          {/* Locked Account Info Section */}
+          <Box>
+            <Box flexDirection="row" alignItems="center" marginBottom="m" gap="s">
+              <Box
+                backgroundColor="mutedForeground"
+                width={12}
+                height={12}
+                borderRadius="none"
+                style={{ transform: [{ rotate: "45deg" }] }}
+              />
+              <Text
+                variant="caption"
+                color="mutedForeground"
+                fontWeight="800"
+                style={{ letterSpacing: 1, textTransform: "uppercase" }}
+              >
+                Account Information
+              </Text>
+            </Box>
+
+            <ShadowBox padding="l" borderRadius="m" offset={4} backgroundColor="muted">
+              <Box marginBottom="s">
+                <Text
+                  variant="body"
+                  marginBottom="s"
+                  fontWeight="800"
+                  style={{ fontSize: 14, color: theme.colors.mutedForeground }}
+                >
+                  EMAIL ADDRESS
+                </Text>
+                <Box
+                  borderWidth={2}
+                  borderColor="border"
+                  borderRadius="s"
+                  backgroundColor="input"
+                  paddingHorizontal="m"
+                  height={52}
+                  justifyContent="center"
+                  style={{ opacity: 0.7 }}
+                >
+                  <Box flexDirection="row" alignItems="center" gap="s">
+                    <MaterialIcons name="lock" size={16} color={theme.colors.mutedForeground} />
+                    <Text color="mutedForeground" fontWeight="600">
+                      {user.Email}
+                    </Text>
+                  </Box>
+                </Box>
+                <Text
+                  variant="caption"
+                  color="mutedForeground"
+                  marginTop="s"
+                  style={{ fontSize: 12 }}
+                >
+                  Email is linked to your login provider and cannot be changed.
+                </Text>
+              </Box>
+            </ShadowBox>
+          </Box>
+
+          <Box marginTop="m" gap="m">
+            <Button
+              label="UPDATE PROFILE"
+              onPress={handleUpdate}
+              isLoading={loading}
+              disabled={loading}
+              block
+            />
+            <Button
+              label="DISCARD CHANGES"
+              variant="ghost"
+              onPress={() => router.back()}
+              disabled={loading}
+              block
+              marginTop="s"
+            />
+          </Box>
+        </Box>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
+
+const styles = StyleSheet.create({
+  editBadge: {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    zIndex: 10,
+  },
+  removeImageBadge: {
+    position: "absolute",
+    top: -8,
+    right: -8,
+    zIndex: 20,
+  },
+});
 
 export default function PersonalInfoScreen() {
   const theme = useTheme<Theme>();

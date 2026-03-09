@@ -20,6 +20,7 @@ type User struct {
 	Password     string         `gorm:"not null" json:"-"`
 	Role         string         `gorm:"default:'user'"`
 	Region       string         `gorm:"default:'USD'"`
+	Avatar       string         `gorm:"default:''"`
 	Pics         datatypes.JSON `gorm:"type:jsonb"`
 	Age          uint8
 	Gender       string

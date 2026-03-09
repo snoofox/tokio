@@ -187,6 +187,7 @@ func Me(c *gin.Context) {
 		"Age":       user.Age,
 		"Gender":    displayGender,
 		"Region":    user.Region,
+		"Avatar":    user.Avatar,
 		"Pics":      user.Pics,
 		"Pref":      user.Pref,
 		"Stats":     user.Stats,
@@ -208,10 +209,12 @@ func UpdateMe(c *gin.Context) {
 		return
 	}
 	var in struct {
-		Name   string `json:"name"`
-		Age    uint8  `json:"age"`
-		Gender string `json:"gender"`
-		Region string `json:"region"`
+		Name   string   `json:"name"`
+		Age    uint8    `json:"age"`
+		Gender string   `json:"gender"`
+		Region string   `json:"region"`
+		Avatar string   `json:"avatar"`
+		Pics   []string `json:"pics"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
@@ -234,6 +237,16 @@ func UpdateMe(c *gin.Context) {
 	if in.Region != "" {
 		user.Region = in.Region
 	}
+	if in.Avatar != "" {
+		user.Avatar = in.Avatar
+	}
+	if len(in.Pics) > 0 {
+		picsJSON, _ := json.Marshal(in.Pics)
+		user.Pics = datatypes.JSON(picsJSON)
+	} else if in.Pics != nil && len(in.Pics) == 0 {
+		user.Pics = datatypes.JSON("[]")
+	}
+
 	if err := db.Save(&user).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update profile"})
 		return

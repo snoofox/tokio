@@ -61,6 +61,8 @@ interface AuthContextType {
     Age?: number;
     Gender?: string;
     Region?: string;
+    Avatar?: string;
+    Pics?: string[] | string;
   }) => Promise<AuthResult>;
   deleteAccount: () => Promise<AuthResult>;
 }
@@ -110,6 +112,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     Age?: number;
     Gender?: string;
     Region?: string;
+    Avatar?: string;
+    Pics?: string[] | string;
   }): Promise<AuthResult> => {
     try {
       const payload = {
@@ -117,6 +121,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         age: data.Age,
         gender: data.Gender,
         region: data.Region,
+        avatar: data.Avatar,
+        pics: data.Pics,
       };
       const response = await http.put("/auth/me", payload);
       const userData = response.data as User;

@@ -2,7 +2,7 @@
   "expo": {
     "scheme": "acme",
     "plugins": ["expo-router", "expo-localization", "expo-secure-store", "expo-notifications"],
-    "name": "tokio",
+    "name": "Tokio",
     "slug": "tokio",
     "notification": {
       "vapidPublicKey": "BN6W6yXR9zuC2oTFKeF31VgrxEpzeK-mxfbT_57xgCjMXIVi4J2pOKCUVwz9BeRF_gBYdaI17nEk-FYkJeoHz0M"

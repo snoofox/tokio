@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { ScrollView, Switch, TouchableOpacity, Image, Alert, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
-import { MaterialIcons, FontAwesome } from "@expo/vector-icons";
+import { MaterialIcons, FontAwesome, FontAwesome5 } from "@expo/vector-icons";
 import { Theme } from "@/theme";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useAuth } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
-import { IMAGE_CDN } from "@/utils/cfg";
+import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
 import ProfileSkeleton from "@/components/skeletons/profile-skeleton";
 import { ShadowBox } from "@/components/ui/shadow-box";
 
@@ -115,26 +115,11 @@ export default function ProfileScreen() {
     refreshUser();
   }, [refreshUser]);
 
-  const getInitials = (name: string) => {
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2);
-  };
-
   const getProfilePic = () => {
-    if (!user?.Pics) return null;
-    try {
-      const pics = Array.isArray(user.Pics) ? user.Pics : JSON.parse(user.Pics as string);
-      if (pics && pics.length > 0) {
-        return pics[0];
-      }
-    } catch (e) {
-      console.log("Error parsing pics", e);
-    }
-    return null;
+    if (!user?.Avatar) return null;
+    const avatar = user.Avatar;
+    if (avatar.startsWith("http") || avatar.startsWith("data:")) return avatar;
+    return `${BASE_URL}${avatar}`;
   };
 
   if (!user) {
@@ -166,14 +151,12 @@ export default function ProfileScreen() {
               >
                 {profilePic ? (
                   <Image
-                    source={{ uri: `${IMAGE_CDN}${profilePic}` }}
+                    source={{ uri: profilePic }}
                     style={{ width: "100%", height: "100%" }}
                     resizeMode="cover"
                   />
                 ) : (
-                  <Text variant="header" fontSize={32} color="foreground" fontWeight="900">
-                    {getInitials(user.Name || "User")}
-                  </Text>
+                  <FontAwesome5 name="user-astronaut" size={40} color={theme.colors.primary} />
                 )}
               </Box>
             </ShadowBox>

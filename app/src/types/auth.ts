@@ -2,6 +2,7 @@ export interface User {
   ID: number;
   Name: string;
   Email: string;
+  Avatar: string;
   Pics: string[] | string;
   Age: number;
   Gender: string;

@@ -4,13 +4,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import * as Localization from "expo-localization";
 import { z } from "zod";
 import { useAuth } from "@/ctx/auth";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { UnsupportedRegion } from "@/components/ui/unsupported-region";
 import http from "@/utils/http";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
@@ -33,6 +31,7 @@ const profileSchema = z.object({
     .min(13, "You must be at least 13 years old to create an account")
     .max(120, "Please enter a valid age"),
   gender: z.enum(["male", "female", "other"], { message: "Gender is required" }),
+  region: z.string().min(1, "Region is required"),
 });
 
 type Step = "account" | "profile" | "photos" | "preferences";
@@ -43,6 +42,7 @@ interface OnboardingData {
   password: string;
   age: string;
   gender: "male" | "female" | "other" | "";
+  region: string;
   pics: string[];
   likes: string[];
   dislikes: string[];
@@ -56,33 +56,6 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const regionInfo = React.useMemo(() => {
-    if (regions.length === 0) return null;
-
-    const locales = Localization.getLocales();
-    const firstLocale = locales[0];
-    const regionCode = firstLocale?.regionCode;
-    const currencyCode = firstLocale?.currencyCode;
-
-    const matched = regions.find((r) => r.Code === currencyCode || r.CountryCode === regionCode);
-
-    return {
-      detectedRegion: matched?.Code || currencyCode || regionCode || "Unknown",
-      isRegionUnsupported: !matched,
-    };
-  }, [regions]);
-
-  const [detectedRegionOverride, setDetectedRegionOverride] = useState<string | undefined>();
-  const [isRegionUnsupportedOverride, setIsRegionUnsupportedOverride] = useState<boolean | null>(
-    null,
-  );
-
-  const currentDetectedRegion = detectedRegionOverride || regionInfo?.detectedRegion;
-  const currentIsRegionUnsupported =
-    isRegionUnsupportedOverride !== null
-      ? isRegionUnsupportedOverride
-      : (regionInfo?.isRegionUnsupported ?? false);
-
   const [secureTextEntry, setSecureTextEntry] = useState(true);
   const [uploadingImage, setUploadingImage] = useState(false);
 
@@ -92,6 +65,7 @@ export default function Register() {
     password: "",
     age: "",
     gender: "",
+    region: "",
     pics: [],
     likes: [],
     dislikes: [],
@@ -183,6 +157,7 @@ export default function Register() {
       const result = profileSchema.safeParse({
         age: isNaN(ageNum) ? undefined : ageNum,
         gender: data.gender,
+        region: data.region,
       });
       if (!result.success) {
         setError(result.error.issues[0].message);
@@ -210,12 +185,6 @@ export default function Register() {
     setLoading(true);
 
     try {
-      if (!currentDetectedRegion || currentIsRegionUnsupported) {
-        setError("Your region is not supported");
-        setLoading(false);
-        return;
-      }
-
       const ageNum = parseInt(data.age);
       if (isNaN(ageNum) || ageNum < 13) {
         setError("You must be at least 13 years old to create an account");
@@ -230,7 +199,7 @@ export default function Register() {
         password: data.password,
         age: isNaN(ageNum) ? undefined : ageNum,
         gender: genderValue,
-        region: currentDetectedRegion,
+        region: data.region,
         pics: data.pics,
         pref: JSON.stringify({
           likes: data.likes,
@@ -370,7 +339,7 @@ export default function Register() {
         returnKeyType="done"
       />
 
-      <Box marginBottom="xxl">
+      <Box marginBottom="l">
         <Text variant="body" marginBottom="s" fontWeight="700">
           Gender
         </Text>
@@ -392,6 +361,39 @@ export default function Register() {
                     style={{ textTransform: "capitalize" }}
                   >
                     {g}
+                  </Text>
+                </Box>
+              </ShadowBox>
+            </Pressable>
+          ))}
+        </Box>
+      </Box>
+
+      <Box marginBottom="xxl">
+        <Text variant="body" marginBottom="s" fontWeight="700">
+          Region
+        </Text>
+        <Box flexDirection="row" flexWrap="wrap" gap="s">
+          {regions.map((r) => (
+            <Pressable
+              key={r.Code}
+              onPress={() => updateData("region", r.Code)}
+              style={{ width: "48%" }}
+            >
+              <ShadowBox
+                padding="none"
+                offset={3}
+                backgroundColor={data.region === r.Code ? "primary" : "card"}
+                borderColor={data.region === r.Code ? "primary" : "border"}
+                shadowColor={data.region === r.Code ? "primary" : "shadow"}
+              >
+                <Box paddingVertical="m" alignItems="center">
+                  <Text
+                    variant="body"
+                    fontWeight="700"
+                    color={data.region === r.Code ? "background" : "foreground"}
+                  >
+                    {r.Name}
                   </Text>
                 </Box>
               </ShadowBox>
@@ -574,23 +576,6 @@ export default function Register() {
       </Box>
     </>
   );
-
-  if (currentIsRegionUnsupported) {
-    return (
-      <UnsupportedRegion
-        detectedRegion={currentDetectedRegion}
-        regions={regions}
-        onRegionSelect={(code) => {
-          setDetectedRegionOverride(code);
-          setIsRegionUnsupportedOverride(false);
-        }}
-        onBack={() => {
-          setIsRegionUnsupportedOverride(false);
-          router.back();
-        }}
-      />
-    );
-  }
 
   // If regions are still loading and we don't have them in cache yet,
   // show a simple loading state to avoid UI jump

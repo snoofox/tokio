@@ -17,6 +17,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
 import { Box, Text } from "@/components/ui/primitives";
+import { Card } from "@/components/ui/card";
 import { Theme } from "@/theme";
 import http from "@/utils/http";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
@@ -394,80 +395,82 @@ export default function Search() {
     </Box>
   );
 
+  const getCurrencySymbol = (currency?: string) => {
+    switch (currency) {
+      case "INR":
+        return "₹";
+      case "USD":
+        return "$";
+      case "EUR":
+        return "€";
+      default:
+        return "₹";
+    }
+  };
+
   const renderProductItem = ({ item }: { item: Product }) => {
     return (
-      <Pressable
-        onPress={() =>
-          router.push({
-            pathname: `/product/[id]`,
-            params: { id: item.ID.toString() },
-          })
-        }
-        style={{
-          flex: 1,
-          margin: 6,
-          marginBottom: 20,
-        }}
-      >
-        <Box position="relative" marginBottom="m" marginRight="s">
-          <Box
-            position="absolute"
-            top={4}
-            left={4}
-            right={-4}
-            bottom={-4}
-            backgroundColor="shadow"
-            borderRadius="m"
-          />
-          <Box
-            width="100%"
-            style={{ aspectRatio: 0.75 }}
-            backgroundColor="muted"
-            borderRadius="m"
-            borderWidth={3}
-            borderColor="border"
-            alignItems="center"
-            justifyContent="center"
-            overflow="hidden"
-          >
-            {item.Image ? (
-              <Image
-                source={item.Image.startsWith("http") ? item.Image : `${IMAGE_CDN}${item.Image}`}
-                style={{ width: "100%", height: "100%" }}
-                contentFit="cover"
-                recyclingKey={item.ID.toString()}
-              />
-            ) : (
-              <MaterialIcons name="image" size={40} color={theme.colors.mutedForeground} />
-            )}
-          </Box>
-          {/* Subtle Price Tag */}
-          <Box
-            position="absolute"
-            bottom={8}
-            left={8}
-            backgroundColor="background"
-            paddingHorizontal="s"
-            paddingVertical="xs"
-            borderRadius="m"
-            borderWidth={2}
-            borderColor="border"
-          >
-            <Text variant="caption" fontWeight="bold">
-              {item.Price}
-            </Text>
-          </Box>
-        </Box>
+      <Box padding="s" flex={1}>
+        <TouchableOpacity
+          onPress={() =>
+            router.push({
+              pathname: `/product/[id]`,
+              params: {
+                id: item.ID.toString(),
+              },
+            })
+          }
+          activeOpacity={0.8}
+        >
+          <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">
+            <Box
+              width="100%"
+              backgroundColor="muted"
+              position="relative"
+              style={{ aspectRatio: 0.75 }}
+            >
+              {item.Image && (
+                <Image
+                  source={item.Image.startsWith("http") ? item.Image : `${IMAGE_CDN}${item.Image}`}
+                  style={{ width: "100%", height: "100%" }}
+                  contentFit="cover"
+                  transition={200}
+                  recyclingKey={item.ID.toString()}
+                />
+              )}
 
-        <Box paddingHorizontal="xs">
-          <Text variant="body" fontWeight="700" numberOfLines={1}>
-            {item.Brand || "Brand Name"}
-          </Text>
-          <Text variant="caption" color="mutedForeground" numberOfLines={1} marginTop="xs">
-            {item.Title}
-          </Text>
-        </Box>
-      </Pressable>
+              <Box
+                position="absolute"
+                bottom={8}
+                right={8}
+                backgroundColor="background"
+                paddingHorizontal="s"
+                paddingVertical="xs"
+                borderRadius="s"
+              >
+                <Text variant="caption" fontWeight="800">
+                  {getCurrencySymbol()} {item.Price}
+                </Text>
+              </Box>
+            </Box>
+
+            <Box padding="m">
+              <Text variant="body" fontWeight="700" marginBottom="xs" numberOfLines={2}>
+                {item.Title}
+              </Text>
+
+              <Text
+                variant="caption"
+                color="mutedForeground"
+                textTransform="capitalize"
+                fontWeight="600"
+              >
+                {item.Category} {item.Brand ? `• ${item.Brand}` : ""}
+              </Text>
+            </Box>
+          </Card>
+        </TouchableOpacity>
+      </Box>
     );
   };
 
@@ -549,10 +552,12 @@ export default function Search() {
               <FlashList
                 data={products}
                 numColumns={cols}
+                key={cols}
+                masonry={true}
                 keyboardDismissMode="on-drag"
                 overScrollMode="never"
                 contentContainerStyle={{
-                  paddingHorizontal: 8,
+                  paddingHorizontal: theme.spacing.s,
                   paddingTop: 16,
                   paddingBottom: 100,
                 }}

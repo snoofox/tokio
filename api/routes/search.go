@@ -10,7 +10,7 @@ import (
 )
 
 type SearchResult struct {
-	ID       uint    `json:"ID"`
+	ID       string  `json:"ID"`
 	Title    string  `json:"Title"`
 	Brand    string  `json:"Brand"`
 	Price    float64 `json:"PriceRaw"`
@@ -19,7 +19,7 @@ type SearchResult struct {
 }
 
 type SearchResponse struct {
-	ID       uint   `json:"ID"`
+	ID       string `json:"ID"`
 	Title    string `json:"Title"`
 	Brand    string `json:"Brand"`
 	Price    string `json:"Price"`

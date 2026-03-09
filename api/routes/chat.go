@@ -92,7 +92,7 @@ func GetChatHistory(c *gin.Context) {
 	db.Where("thread_id = ?", thread.ID).Order("\"createdAt\" ASC").Find(&msgs)
 
 	type Product struct {
-		ID       int      `json:"id"`
+		ID       string   `json:"id"`
 		URL      string   `json:"url"`
 		Title    string   `json:"title"`
 		Brand    string   `json:"brand"`
@@ -112,7 +112,7 @@ func GetChatHistory(c *gin.Context) {
 		Products        []Product `json:"products,omitempty"`
 		SharedProduct   any       `json:"sharedProduct,omitempty"`
 		Images          []string  `json:"images,omitempty"`
-		SharedProductId *uint     `json:"sharedProductId,omitempty"`
+		SharedProductId *string   `json:"sharedProductId,omitempty"`
 		CreatedAt       time.Time `json:"createdAt"`
 	}
 
@@ -122,7 +122,8 @@ func GetChatHistory(c *gin.Context) {
 		var products []Product
 		var images []string
 		var sharedProduct any
-		seenProducts := make(map[int]bool)
+		var sharedProductId *string
+		seenProducts := make(map[string]bool)
 
 		var contentData map[string]any
 		if err := json.Unmarshal([]byte(m.Content), &contentData); err == nil {
@@ -157,9 +158,11 @@ func GetChatHistory(c *gin.Context) {
 											if rMap, ok := r.(map[string]any); ok {
 												prod := Product{}
 												if id, ok := rMap["id"].(float64); ok {
-													prod.ID = int(id)
+													prod.ID = fmt.Sprintf("%.0f", id)
+												} else if id, ok := rMap["id"].(string); ok {
+													prod.ID = id
 												}
-												if !seenProducts[prod.ID] {
+												if prod.ID != "" && !seenProducts[prod.ID] {
 													if title, ok := rMap["title"].(string); ok {
 														prod.Title = title
 													}
@@ -210,6 +213,14 @@ func GetChatHistory(c *gin.Context) {
 				if sp, ok := metadata["sharedProduct"]; ok {
 					sharedProduct = sp
 				}
+				if spid, ok := metadata["sharedProductId"]; ok {
+					if id, ok := spid.(string); ok {
+						sharedProductId = &id
+					} else if id, ok := spid.(float64); ok {
+						s := fmt.Sprintf("%.0f", id)
+						sharedProductId = &s
+					}
+				}
 			}
 			if content, ok := contentData["content"].(string); ok && text == "" {
 				text = content
@@ -219,13 +230,14 @@ func GetChatHistory(c *gin.Context) {
 		}
 
 		resp[i] = MessageResp{
-			ID:            m.ID,
-			Role:          m.Role,
-			Content:       text,
-			Products:      products,
-			Images:        images,
-			SharedProduct: sharedProduct,
-			CreatedAt:     m.CreatedAt,
+			ID:              m.ID,
+			Role:            m.Role,
+			Content:         text,
+			Products:        products,
+			Images:          images,
+			SharedProduct:   sharedProduct,
+			SharedProductId: sharedProductId,
+			CreatedAt:       m.CreatedAt,
 		}
 	}
 
@@ -361,9 +373,11 @@ func Chat(c *gin.Context) {
 
 				if productMap, ok := req.SharedProduct.(map[string]any); ok {
 					if id, ok := productMap["id"].(float64); ok {
-						metadata["sharedProductId"] = uint(id)
+						metadata["sharedProductId"] = fmt.Sprintf("%.0f", id)
 					} else if id, ok := productMap["id"].(int); ok {
-						metadata["sharedProductId"] = uint(id)
+						metadata["sharedProductId"] = fmt.Sprintf("%d", id)
+					} else if id, ok := productMap["id"].(string); ok {
+						metadata["sharedProductId"] = id
 					}
 				}
 

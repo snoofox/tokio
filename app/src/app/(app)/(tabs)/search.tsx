@@ -465,7 +465,7 @@ export default function Search() {
                 textTransform="capitalize"
                 fontWeight="600"
               >
-                {item.Category} {item.Brand ? `• ${item.Brand}` : ""}
+                {item.Category}
               </Text>
             </Box>
           </Card>

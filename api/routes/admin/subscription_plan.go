@@ -82,13 +82,19 @@ func CreateSubscriptionPlan(c *gin.Context) {
 
 	plan := models.SubscriptionPlan{
 		Name:        req.Name,
-		AppleID:     req.AppleID,
-		GoogleID:    req.GoogleID,
 		Price:       req.Price,
 		Currency:    req.Currency,
 		Interval:    req.Interval,
 		Description: req.Description,
 	}
+
+	if req.AppleID != "" {
+		plan.AppleID = &req.AppleID
+	}
+	if req.GoogleID != "" {
+		plan.GoogleID = &req.GoogleID
+	}
+
 	if plan.Currency == "" {
 		plan.Currency = "USD"
 	}
@@ -101,11 +107,23 @@ func CreateSubscriptionPlan(c *gin.Context) {
 		plan.Active = true
 	}
 
-	if err := db.Create(&plan).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create subscription plan"})
+	tx := db.Begin()
+	if req.IsDefault != nil && *req.IsDefault {
+		// If setting as default, unset other defaults
+		if err := tx.Model(&models.SubscriptionPlan{}).Where("is_default = ?", true).Update("is_default", false).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to unset existing default plan"})
+			return
+		}
+	}
+
+	if err := tx.Create(&plan).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create subscription plan: " + err.Error()})
 		return
 	}
 
+	tx.Commit()
 	c.JSON(http.StatusCreated, gin.H{"plan": plan})
 }
 
@@ -138,12 +156,16 @@ func UpdateSubscriptionPlan(c *gin.Context) {
 	if req.Name != "" {
 		updates["name"] = req.Name
 	}
+
+	// Handle pointer conversion for IDs to allow setting to NULL or unique value
 	if req.AppleID != "" {
 		updates["apple_id"] = req.AppleID
 	}
+
 	if req.GoogleID != "" {
 		updates["google_id"] = req.GoogleID
 	}
+
 	if req.Price != nil {
 		updates["price"] = *req.Price
 	}
@@ -156,19 +178,31 @@ func UpdateSubscriptionPlan(c *gin.Context) {
 	if req.Description != "" {
 		updates["description"] = req.Description
 	}
-	if req.IsDefault != nil {
-		updates["is_default"] = *req.IsDefault
-	}
 	if req.Active != nil {
 		updates["active"] = *req.Active
 	}
 
+	tx := db.Begin()
+	if req.IsDefault != nil {
+		updates["is_default"] = *req.IsDefault
+		if *req.IsDefault {
+			if err := tx.Model(&models.SubscriptionPlan{}).Where("is_default = ? AND id != ?", true, pid).Update("is_default", false).Error; err != nil {
+				tx.Rollback()
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to unset existing default plan"})
+				return
+			}
+		}
+	}
+
 	if len(updates) > 0 {
-		if err := db.Model(&plan).Updates(updates).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update subscription plan"})
+		if err := tx.Model(&plan).Updates(updates).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update subscription plan: " + err.Error()})
 			return
 		}
 	}
+
+	tx.Commit()
 
 	if err := db.First(&plan, pid).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch updated subscription plan"})
@@ -197,10 +231,26 @@ func DeleteSubscriptionPlan(c *gin.Context) {
 		return
 	}
 
-	if err := db.Delete(&plan).Error; err != nil {
+	tx := db.Begin()
+	if tx.Error != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to start transaction"})
+		return
+	}
+
+	// Delete associated limits
+	if err := tx.Where("plan_id = ?", pid).Delete(&models.PlanFeatureLimit{}).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete associated plan limits"})
+		return
+	}
+
+	// Delete the plan
+	if err := tx.Delete(&plan).Error; err != nil {
+		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete subscription plan"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "subscription plan deleted"})
+	tx.Commit()
+	c.JSON(http.StatusOK, gin.H{"message": "subscription plan and associated limits deleted"})
 }

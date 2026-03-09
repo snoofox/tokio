@@ -49,6 +49,7 @@ export interface FieldConfig {
   type?: string;
   required?: boolean;
   textarea?: boolean;
+  options?: { label: string; value: string | number }[];
 }
 
 interface HasId {
@@ -128,7 +129,15 @@ export function AdminCrudPage<T extends HasId>({
       const body: Record<string, unknown> = {};
       fields.forEach((f) => {
         const val = formData[f.key] ?? "";
-        body[f.key] = f.type === "number" ? Number(val) : val;
+        // If type is number, try to convert it.
+        // Also handle the case where it's a select field that should return a number.
+        if (f.type === "number" || (f.type === "select" && f.options?.some(o => typeof o.value === "number"))) {
+           body[f.key] = val === "" ? null : Number(val);
+        } else if (f.type === "boolean" || f.type === "checkbox") {
+           body[f.key] = val === "true";
+        } else {
+           body[f.key] = val;
+        }
       });
 
       if (editItem && onUpdate) {
@@ -338,6 +347,39 @@ export function AdminCrudPage<T extends HasId>({
                     }
                     className="flex min-h-[80px] w-full rounded-md border border-input bg-card px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                   />
+                ) : field.type === "select" ? (
+                  <Select
+                    value={formData[field.key] || ""}
+                    onValueChange={(value) =>
+                      setFormData((prev) => ({ ...prev, [field.key]: value }))
+                    }
+                  >
+                    <SelectTrigger className="h-10 bg-card">
+                      <SelectValue placeholder={`Select ${field.label}`} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {field.options?.map((opt) => (
+                        <SelectItem key={String(opt.value)} value={String(opt.value)}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : field.type === "checkbox" || field.type === "boolean" ? (
+                  <div className="flex items-center space-x-2 h-10">
+                    <input
+                      type="checkbox"
+                      id={field.key}
+                      checked={formData[field.key] === "true"}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, [field.key]: String(e.target.checked) }))
+                      }
+                      className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                    />
+                    <Label htmlFor={field.key} className="text-sm font-normal cursor-pointer">
+                      {field.label}
+                    </Label>
+                  </div>
                 ) : (
                   <Input
                     type={field.type || "text"}

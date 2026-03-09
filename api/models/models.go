@@ -141,15 +141,15 @@ type UserFeatureUsage struct {
 
 type SubscriptionPlan struct {
 	gorm.Model
-	Name        string  `gorm:"not null;uniqueIndex"`
-	AppleID     string  `gorm:"uniqueIndex"`
-	GoogleID    string  `gorm:"uniqueIndex"`
-	Price       float64 `gorm:"type:real;not null"`
-	Currency    string  `gorm:"not null;default:'USD'"`
-	Interval    string  `gorm:"not null"`
-	Description string  `gorm:"type:text"`
-	IsDefault   bool    `gorm:"not null;default:false"`
-	Active      bool    `gorm:"not null;default:true"`
+	Name        string   `gorm:"not null;uniqueIndex"`
+	AppleID     *string  `gorm:"uniqueIndex"`
+	GoogleID    *string  `gorm:"uniqueIndex"`
+	Price       float64  `gorm:"type:real;not null"`
+	Currency    string   `gorm:"not null;default:'USD'"`
+	Interval    string   `gorm:"not null"`
+	Description string   `gorm:"type:text"`
+	IsDefault   bool     `gorm:"not null;default:false"`
+	Active      bool     `gorm:"not null;default:true"`
 }
 
 type UserSubscription struct {

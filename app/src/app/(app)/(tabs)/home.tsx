@@ -188,7 +188,7 @@ export default function Home() {
                       textTransform="capitalize"
                       fontWeight="600"
                     >
-                      {item.Category} {item.Fabric ? `• ${item.Fabric}` : ""}
+                      {item.Category} {item.Brand ? `• ${item.Brand}` : ""}
                     </Text>
                   </Box>
                 </Card>

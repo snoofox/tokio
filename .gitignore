@@ -62,5 +62,5 @@ uploads/
 
 .wrangler/
 .mastra/
-
+.cocoindex_code
 yarn.lock

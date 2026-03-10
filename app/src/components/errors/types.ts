@@ -112,7 +112,8 @@ export function parseApiError(error: unknown): ParsedError {
       case 429:
         return {
           type: "rate_limit",
-          message: "You're doing that too fast. Please wait a moment and try again.",
+          message:
+            errorMessage || "You're doing that too fast. Please wait a moment and try again.",
           status,
           canRetry: true,
         };

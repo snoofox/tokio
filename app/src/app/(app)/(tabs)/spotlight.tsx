@@ -102,6 +102,15 @@ export default function Spotlight() {
   }, [history, navigation]);
 
   useEffect(() => {
+    if (!threadId) {
+      setMessages([]);
+      setIsTyping(false);
+      setWorkflow({ runId: null, products: [], visible: false, isResuming: false });
+      navigation.setOptions({ title: "Spotlight" });
+    }
+  }, [threadId, navigation]);
+
+  useEffect(() => {
     sharedProductAnim.value = withSpring(sharedProduct ? 1 : 0);
   }, [sharedProduct, sharedProductAnim]);
 
@@ -198,9 +207,21 @@ export default function Spotlight() {
         } catch {}
       });
 
-      es.addEventListener("error", () => {
+      es.addEventListener("error", (e: any) => {
         es.close();
         setIsTyping(false);
+
+        if (content === "") {
+          setMessages((prev) => prev.filter((m) => m.id !== assistantId));
+
+          if (e.status === 429 || e.xhrStatus === 429) {
+            setError("Daily chat limit exceeded. Please try again tomorrow.");
+          } else if (e.status === 401 || e.xhrStatus === 401) {
+            setError("Session expired. Please log in again.");
+          } else {
+            setError("Connection failed. Please check your internet and try again.");
+          }
+        }
       });
       abortController.current = { abort: () => es.close() } as any;
 

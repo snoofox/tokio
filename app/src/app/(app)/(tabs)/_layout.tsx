@@ -124,7 +124,7 @@ export default function TabLayout() {
                     </Box>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    onPress={() => router.push("/spotlight")}
+                    onPress={() => router.replace("/spotlight")}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
                     <Box

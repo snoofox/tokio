@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { AppState } from "react-native";
+import { AppState, AppStateStatus } from "react-native";
 import { Stack } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
@@ -23,11 +23,41 @@ import { ThemeProvider, useTheme } from "@/ctx/theme";
 import { useNavigationContainerRef } from "expo-router";
 import { useRegions } from "@/hooks/use-regions";
 import { useNotifications } from "@/hooks/use-notifications";
-import { SWRConfig } from "swr";
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+  onlineManager,
+} from "@tanstack/react-query";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import NetInfo from "@react-native-community/netinfo";
 
 import "@/styles/global.css";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 2,
+      queryFn: async ({ queryKey }) => {
+        const url = queryKey[0] as string;
+        const response = await http.get(url);
+        return response.data;
+      },
+    },
+  },
+});
+
+onlineManager.setEventListener((setOnline) => {
+  return NetInfo.addEventListener((state) => {
+    setOnline(!!state.isConnected);
+  });
+});
+
+function onAppStateChange(status: AppStateStatus) {
+  if (Platform.OS !== "web") {
+    focusManager.setFocused(status === "active");
+  }
+}
 
 export default function Layout() {
   const [fontsLoaded] = useFonts({
@@ -41,6 +71,12 @@ export default function Layout() {
     Poppins_800ExtraBold,
     Poppins_900Black,
   });
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", onAppStateChange);
+    return () => subscription.remove();
+  }, []);
+
   if (!fontsLoaded) {
     return null;
   }
@@ -94,42 +130,15 @@ function ThemedApp({ fontsLoaded }: { fontsLoaded: boolean }) {
     <RestyleThemeProvider theme={theme === "dark" ? darkTheme : lightTheme}>
       <StatusBar style={theme === "dark" ? "light" : "dark"} translucent />
       <SplashScreenController fontsLoaded={fontsLoaded} />
-      <RootSWR>
+      <RootQueryProvider>
         <RootNavigator />
-      </RootSWR>
+      </RootQueryProvider>
     </RestyleThemeProvider>
   );
 }
 
-function RootSWR({ children }: { children: ReactNode }) {
-  return (
-    <SWRConfig
-      value={{
-        fetcher: async (url: string) => {
-          const response = await http.get(url);
-          return response.data;
-        },
-        provider: () => new Map(),
-        isOnline: () => true,
-        isVisible: () => true,
-        initFocus(cb) {
-          let state = AppState.currentState;
-          const sub = AppState.addEventListener("change", (next) => {
-            if (state.match(/inactive|background/) && next === "active") cb();
-            state = next;
-          });
-          return () => sub.remove();
-        },
-        initReconnect(cb) {
-          return NetInfo.addEventListener((s) => {
-            if (s.isConnected) cb();
-          });
-        },
-      }}
-    >
-      {children}
-    </SWRConfig>
-  );
+function RootQueryProvider({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }
 
 function RootNavigator() {

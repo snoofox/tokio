@@ -7,7 +7,7 @@ import http from "@/utils/http";
 import { router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
-import useSWR from "swr";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import HistorySkeleton from "@/components/skeletons/history-skeleton";
 import { ErrorHandler } from "@/components/errors";
 import { ShadowBox } from "@/components/ui/shadow-box";
@@ -20,31 +20,45 @@ interface Conversation {
 
 export default function HistoryScreen() {
   const theme = useTheme<Theme>();
+  const queryClient = useQueryClient();
 
   const {
     data: conversations,
     isLoading,
-    isValidating,
+    isRefetching,
     error,
-    mutate,
-  } = useSWR<Conversation[]>("/api/conversations", (url: string) =>
-    http.get(url).then((res) => res.data),
-  );
+    refetch,
+  } = useQuery<Conversation[]>({
+    queryKey: ["/api/conversations"],
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => http.delete(`/api/conversations/${id}`),
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: ["/api/conversations"] });
+      const previousConversations = queryClient.getQueryData<Conversation[]>([
+        "/api/conversations",
+      ]);
+      queryClient.setQueryData<Conversation[]>(["/api/conversations"], (old) =>
+        old?.filter((c) => c.id !== id),
+      );
+      return { previousConversations };
+    },
+    onError: (err, id, context) => {
+      queryClient.setQueryData(["/api/conversations"], context?.previousConversations);
+      Alert.alert("Error", "Failed to delete conversation.");
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
+    },
+  });
 
   const onRefresh = useCallback(() => {
-    mutate();
-  }, [mutate]);
+    refetch();
+  }, [refetch]);
 
-  const handleDelete = async (id: number) => {
-    try {
-      await http.delete(`/api/conversations/${id}`);
-      mutate(
-        conversations?.filter((c) => c.id !== id),
-        false,
-      );
-    } catch {
-      Alert.alert("Error", "Failed to delete conversation.");
-    }
+  const handleDelete = (id: number) => {
+    deleteMutation.mutate(id);
   };
 
   const renderItem = ({ item }: { item: Conversation }) => (
@@ -102,7 +116,7 @@ export default function HistoryScreen() {
   }
 
   if (error) {
-    return <ErrorHandler error={error} onRetry={() => mutate()} />;
+    return <ErrorHandler error={error} onRetry={() => refetch()} />;
   }
 
   return (
@@ -122,7 +136,7 @@ export default function HistoryScreen() {
           contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
           refreshControl={
             <RefreshControl
-              refreshing={isValidating && conversations !== undefined}
+              refreshing={isRefetching}
               onRefresh={onRefresh}
               tintColor={theme.colors.primary}
               colors={[theme.colors.primary]}

@@ -17,7 +17,7 @@ import { Box, Text } from "@/components/ui/primitives";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Theme } from "@/theme";
 import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
-import useSWR from "swr";
+import { useQuery } from "@tanstack/react-query";
 import http, { getAuthHeaders } from "@/utils/http";
 import { useAuth } from "@/ctx/auth";
 import { ErrorHandler, parseApiError } from "@/components/errors";
@@ -66,25 +66,22 @@ export default function Spotlight() {
   const productAnimation = useSharedValue(0);
   const abortController = useRef<AbortController | null>(null);
 
-  const shouldFetch = threadId && messages.length === 0 && !isTyping;
+  const shouldFetch = !!(threadId && messages.length === 0 && !isTyping);
 
   const {
     data: historyData,
     error: historyError,
     isLoading: historyLoading,
-    mutate,
-  } = useSWR<{
+    refetch,
+  } = useQuery<{
     messages: ApiMessage[];
     title?: string;
     threadId?: string;
-  }>(
-    shouldFetch ? `/api/chat/history?id=${threadId}` : null,
-    (url: string) => http.get(url).then((res) => res.data),
-    {
-      revalidateOnFocus: false,
-      revalidateOnReconnect: false,
-    },
-  );
+  }>({
+    queryKey: [`/api/chat/history?id=${threadId}`],
+    enabled: shouldFetch,
+    staleTime: Infinity,
+  });
 
   useEffect(() => {
     navigation.setOptions({ title: threadId ? historyData?.title || "Spotlight" : "Spotlight" });
@@ -376,7 +373,7 @@ export default function Spotlight() {
 
   if (historyLoading && !messages.length) return <ChatSkeleton />;
   if (historyError && !messages.length)
-    return <ErrorHandler error={historyError} onRetry={() => mutate()} />;
+    return <ErrorHandler error={historyError} onRetry={() => refetch()} />;
 
   return (
     <SafeAreaView

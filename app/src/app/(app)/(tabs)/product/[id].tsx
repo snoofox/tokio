@@ -14,8 +14,7 @@ import { useLocalSearchParams, router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import useSWR from "swr";
-import useSWRInfinite from "swr/infinite";
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
@@ -365,6 +364,7 @@ CommentInputArea.displayName = "CommentInputArea";
 
 export default function ProductDetails() {
   const theme = useTheme<Theme>();
+  const queryClient = useQueryClient();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width: windowWidth } = useWindowDimensions();
   const [replyTo, setReplyTo] = useState<number | null>(null);
@@ -373,8 +373,11 @@ export default function ProductDetails() {
     data,
     error,
     isLoading,
-    mutate: mutateProduct,
-  } = useSWR<ProductDetailsResponse>(id ? `/product/${id}` : null);
+    refetch: refetchProduct,
+  } = useQuery<ProductDetailsResponse>({
+    queryKey: [`/product/${id}`],
+    enabled: !!id,
+  });
 
   const [actions, setActions] = useState<ProductActions>({
     liked: false,
@@ -395,13 +398,22 @@ export default function ProductDetails() {
 
   const {
     data: commentPages,
-    mutate: mutateComments,
-    size,
-    setSize,
-    isValidating,
-  } = useSWRInfinite<CommentsResponse>((idx, prev) =>
-    prev && !prev.next ? null : `/product/${id}/comments?page=${idx + 1}`,
-  );
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    refetch: refetchComments,
+  } = useInfiniteQuery<CommentsResponse>({
+    queryKey: [`/product/${id}/comments`],
+    queryFn: async ({ pageParam = 1 }) => {
+      const res = await http.get(`/product/${id}/comments?page=${pageParam}`);
+      return res.data;
+    },
+    initialPageParam: 1,
+    getNextPageParam: (lastPage, allPages) => {
+      return lastPage.next ? allPages.length + 1 : undefined;
+    },
+    enabled: !!id,
+  });
 
   const handleAction = useCallback(
     async (type: "liked" | "disliked" | "saved") => {
@@ -425,13 +437,13 @@ export default function ProductDetails() {
                 action: type === "liked" ? "like" : "dislike",
               };
         await http.post(path, body);
-        mutateProduct();
+        queryClient.invalidateQueries({ queryKey: [`/product/${id}`] });
       } catch (err) {
         console.error("Action failed:", err);
         setActions(prevActions);
       }
     },
-    [data, actions, mutateProduct, setActions],
+    [data, actions, id, queryClient, setActions],
   );
 
   const handleCommentSubmit = useCallback(
@@ -444,12 +456,12 @@ export default function ProductDetails() {
           parent_id: replyTo,
         });
         setReplyTo(null);
-        mutateComments();
+        queryClient.invalidateQueries({ queryKey: [`/product/${id}/comments`] });
       } catch (err) {
         console.error("Comment submission failed:", err);
       }
     },
-    [data, replyTo, mutateComments],
+    [data, replyTo, id, queryClient],
   );
 
   const handleShare = useCallback(async () => {
@@ -525,7 +537,7 @@ export default function ProductDetails() {
   if (isLoading && !data) return <ProductSkeleton />;
 
   const isDesktop = windowWidth > 768;
-  const comments = commentPages?.flatMap((p) => p?.comments ?? []) ?? [];
+  const comments = commentPages?.pages?.flatMap((p) => p?.comments ?? []) ?? [];
 
   return (
     <SafeAreaView
@@ -542,9 +554,11 @@ export default function ProductDetails() {
             data={comments}
             keyExtractor={(item) => item.ID.toString()}
             keyboardDismissMode="on-drag"
-            onEndReached={() =>
-              !isValidating && commentPages?.[size - 1]?.next && setSize(size + 1)
-            }
+            onEndReached={() => {
+              if (hasNextPage && !isFetchingNextPage) {
+                fetchNextPage();
+              }
+            }}
             renderItem={({ item }) => (
               <Box width="100%" alignItems="center">
                 <Box width="100%" style={{ maxWidth: 800 }}>
@@ -569,7 +583,7 @@ export default function ProductDetails() {
                   />
                   <ProductInfo p={data?.product} />
                   <Text variant="subheader" px="l" mb="m">
-                    Comments ({commentPages?.[0]?.total || 0})
+                    Comments ({commentPages?.pages?.[0]?.total || 0})
                   </Text>
                   <CommentInputArea
                     onSend={handleCommentSubmit}

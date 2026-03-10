@@ -15,7 +15,7 @@ import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import useSWR from "swr";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Tabs } from "expo-router";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -55,14 +55,17 @@ export default function Wardrobe() {
   const theme = useTheme<Theme>();
   const { width } = useWindowDimensions();
   const cols = getCols(width);
+  const queryClient = useQueryClient();
 
   const {
     data: items,
     isLoading,
-    isValidating,
+    isRefetching,
     error,
-    mutate,
-  } = useSWR<WardrobeItem[]>("/wardrobe");
+    refetch,
+  } = useQuery<WardrobeItem[]>({
+    queryKey: ["/wardrobe"],
+  });
 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -71,8 +74,8 @@ export default function Wardrobe() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
   const onRefresh = useCallback(() => {
-    mutate();
-  }, [mutate]);
+    refetch();
+  }, [refetch]);
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -87,29 +90,23 @@ export default function Wardrobe() {
     }
   };
 
-  const handleAddItem = async () => {
-    if (!selectedImage || !newTitle.trim()) {
-      Alert.alert("Error", "Please provide at least an image and a title.");
-      return;
-    }
-
-    setIsUploading(true);
-    try {
+  const addItemMutation = useMutation({
+    mutationFn: async (data: { image: string; title: string; category: string }) => {
       const formData = new FormData();
 
       if (Platform.OS === "web") {
-        const response = await fetch(selectedImage);
+        const response = await fetch(data.image);
         const blob = await response.blob();
         const ext = blob.type === "image/png" ? ".png" : ".jpg";
         const filename = `wardrobe${ext}`;
         formData.append("image", blob, filename);
       } else {
-        let filename = selectedImage.split("/").pop() || "wardrobe.jpg";
+        let filename = data.image.split("/").pop() || "wardrobe.jpg";
         if (!filename.match(/\.(jpg|jpeg|png|webp)$/i)) {
           filename += ".jpg";
         }
         formData.append("image", {
-          uri: selectedImage,
+          uri: data.image,
           name: filename,
           type: "image/jpeg",
         } as unknown as Blob);
@@ -121,24 +118,51 @@ export default function Wardrobe() {
 
       const imageUrl = uploadRes.data.path;
 
-      await http.post("/wardrobe", {
+      return http.post("/wardrobe", {
         image: imageUrl,
-        title: newTitle,
-        category: newCategory,
+        title: data.title,
+        category: data.category,
       });
-
+    },
+    onSuccess: () => {
       setNewTitle("");
       setNewCategory("");
       setSelectedImage(null);
       setIsModalVisible(false);
-      mutate();
-    } catch (error) {
+      queryClient.invalidateQueries({ queryKey: ["/wardrobe"] });
+    },
+    onError: (error) => {
       console.error("Failed to add wardrobe item", error);
       Alert.alert("Error", "Failed to add item to wardrobe.");
-    } finally {
+    },
+    onSettled: () => {
       setIsUploading(false);
+    },
+  });
+
+  const handleAddItem = async () => {
+    if (!selectedImage || !newTitle.trim()) {
+      Alert.alert("Error", "Please provide at least an image and a title.");
+      return;
     }
+
+    setIsUploading(true);
+    addItemMutation.mutate({
+      image: selectedImage,
+      title: newTitle,
+      category: newCategory,
+    });
   };
+
+  const deleteItemMutation = useMutation({
+    mutationFn: (id: number) => http.delete(`/wardrobe/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/wardrobe"] });
+    },
+    onError: () => {
+      Alert.alert("Error", "Failed to delete item.");
+    },
+  });
 
   const handleDeleteItem = (id: number) => {
     Alert.alert("Delete Item", "Are you sure you want to remove this item from your wardrobe?", [
@@ -146,13 +170,8 @@ export default function Wardrobe() {
       {
         text: "Delete",
         style: "destructive",
-        onPress: async () => {
-          try {
-            await http.delete(`/wardrobe/${id}`);
-            mutate();
-          } catch {
-            Alert.alert("Error", "Failed to delete item.");
-          }
+        onPress: () => {
+          deleteItemMutation.mutate(id);
         },
       },
     ]);
@@ -240,7 +259,7 @@ export default function Wardrobe() {
         {isLoading ? (
           <WardrobeSkeleton />
         ) : error ? (
-          <ErrorHandler error={error} onRetry={() => mutate()} />
+          <ErrorHandler error={error} onRetry={() => refetch()} />
         ) : (
           <FlashList
             data={items}
@@ -254,7 +273,7 @@ export default function Wardrobe() {
             }}
             refreshControl={
               <RefreshControl
-                refreshing={isValidating && items !== undefined}
+                refreshing={isRefetching}
                 onRefresh={onRefresh}
                 tintColor={theme.colors.primary}
                 colors={[theme.colors.primary]}

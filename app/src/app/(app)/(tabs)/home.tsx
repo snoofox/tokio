@@ -10,7 +10,8 @@ import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
-import useSWRInfinite from "swr/infinite";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import http from "@/utils/http";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
@@ -47,41 +48,50 @@ export default function Home() {
     }
   };
 
-  const getKey = (pageIndex: number, previousPageData: FeedResponse | null) => {
-    if (previousPageData && !previousPageData.next) return null;
-    return `/feed?page=${pageIndex + 1}`;
-  };
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isFetchingNextPage,
+    isRefetching,
+    error,
+    refetch,
+    isLoading,
+  } = useInfiniteQuery<FeedResponse>({
+    queryKey: ["/feed"],
+    queryFn: async ({ pageParam = 1 }) => {
+      const res = await http.get(`/feed?page=${pageParam}`);
+      return res.data;
+    },
+    initialPageParam: 1,
+    getNextPageParam: (lastPage, allPages) => {
+      return lastPage.next ? allPages.length + 1 : undefined;
+    },
+  });
 
-  const { data, size, setSize, isLoading, isValidating, error, mutate } =
-    useSWRInfinite<FeedResponse>(getKey, {
-      revalidateFirstPage: true,
-      revalidateAll: false,
-      persistSize: true,
-      parallel: false,
-    });
-
-  const products = data ? data.flatMap((page) => page?.products ?? []) : [];
-  const isEmpty = data?.[0]?.products?.length === 0;
-  const isEndReached = data && data[data.length - 1]?.next === false;
+  const products = data ? data.pages.flatMap((page) => page?.products ?? []) : [];
+  const isEmpty = data?.pages?.[0]?.products?.length === 0;
+  const isEndReached = !hasNextPage;
   const hasError = !!error;
   const errorType = error ? getErrorType(error) : null;
 
   const loadMore = useCallback(() => {
-    if (!isLoading && !isValidating && !isEndReached && !hasError) {
-      setSize(size + 1);
+    if (hasNextPage && !isFetchingNextPage && !hasError) {
+      fetchNextPage();
     }
-  }, [isLoading, isValidating, isEndReached, hasError, size, setSize]);
+  }, [hasNextPage, isFetchingNextPage, hasError, fetchNextPage]);
 
   const onRefresh = useCallback(() => {
-    mutate();
-  }, [mutate]);
+    refetch();
+  }, [refetch]);
 
   if (isLoading && !data) {
     return <HomeSkeleton />;
   }
 
   if (error && !data) {
-    return <ErrorHandler error={error} onRetry={() => mutate()} />;
+    return <ErrorHandler error={error} onRetry={() => refetch()} />;
   }
 
   return (
@@ -105,7 +115,7 @@ export default function Home() {
           keyExtractor={(item) => item.ID.toString()}
           refreshControl={
             <RefreshControl
-              refreshing={isValidating && data !== undefined}
+              refreshing={isRefetching}
               onRefresh={onRefresh}
               tintColor={theme.colors.primary}
               colors={[theme.colors.primary]}
@@ -120,11 +130,11 @@ export default function Home() {
                       ? "Slow down! Wait a moment before loading more."
                       : "Couldn't load more items"}
                   </Text>
-                  <Button onPress={() => mutate()} label="Retry" variant="outline" block />
+                  <Button onPress={() => refetch()} label="Retry" variant="outline" block />
                 </Box>
               );
             }
-            return isValidating && !isEmpty && !isLoading ? (
+            return isFetchingNextPage ? (
               <Box padding="m" alignItems="center">
                 <ActivityIndicator size="small" />
               </Box>

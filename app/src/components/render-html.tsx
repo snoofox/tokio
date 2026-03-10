@@ -1,12 +1,15 @@
 import { useTheme } from "@shopify/restyle";
-import { Platform } from "react-native";
-import { WebView } from "react-native-webview";
+import { useWindowDimensions, Platform } from "react-native";
+import RenderHTML from "react-native-render-html";
 import { Theme } from "@/theme";
 import xss from "xss";
 
 const RenderHtml = ({ html }: { html: string }) => {
   const theme = useTheme<Theme>();
-  const clean = xss(html);
+  const { width } = useWindowDimensions();
+
+  const clean = xss(html || "");
+
   const css = `
     :root {
       --fg: ${theme.colors.foreground};
@@ -98,21 +101,56 @@ const RenderHtml = ({ html }: { html: string }) => {
 
   if (Platform.OS !== "web") {
     return (
-      <WebView
-        originWhitelist={["*"]}
-        scalesPageToFit={false}
-        scrollEnabled={false}
-        style={{ backgroundColor: "transparent" }}
-        source={{
-          html: `
-            <html>
-              <head>
-                <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <style>${css}</style>
-              </head>
-              <body>${clean}</body>
-            </html>
-          `,
+      <RenderHTML
+        contentWidth={width}
+        source={{ html: clean }}
+        baseStyle={{
+          color: theme.colors.foreground,
+          fontSize: theme.textVariants.body.fontSize,
+          fontFamily: "Poppins_400Regular",
+          lineHeight: theme.textVariants.body.lineHeight,
+        }}
+        tagsStyles={{
+          h1: {
+            fontFamily: "Poppins_700Bold",
+            fontSize: theme.textVariants.body.fontSize * 1.8,
+            marginTop: 24,
+            marginBottom: 8,
+          },
+          h2: {
+            fontFamily: "Poppins_700Bold",
+            fontSize: theme.textVariants.body.fontSize * 1.5,
+            marginTop: 20,
+            marginBottom: 8,
+          },
+          h3: {
+            fontFamily: "Poppins_700Bold",
+            fontSize: theme.textVariants.body.fontSize * 1.2,
+            marginTop: 16,
+            marginBottom: 8,
+          },
+          b: { fontFamily: "Poppins_700Bold" },
+          strong: { fontFamily: "Poppins_700Bold" },
+          a: {
+            color: theme.colors.primary,
+            textDecorationLine: "none",
+            fontFamily: "Poppins_700Bold",
+          },
+          blockquote: {
+            borderLeftWidth: 4,
+            borderLeftColor: theme.colors.primary,
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            backgroundColor: theme.colors.accent,
+            fontStyle: "italic",
+            color: theme.colors.mutedForeground,
+          },
+          code: {
+            backgroundColor: theme.colors.accent,
+            paddingHorizontal: 6,
+            borderRadius: 3,
+            fontFamily: "monospace",
+          },
         }}
       />
     );

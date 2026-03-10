@@ -2,79 +2,54 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { Product } from "@/types/chat";
 import React, { memo } from "react";
-import { Image, Pressable, ScrollView } from "react-native";
+import { Pressable, ScrollView } from "react-native";
+import { Image } from "expo-image";
 
 export const ProductCarousel = memo(({ products }: { products: Product[]; theme: Theme }) => {
-  if (!products.length) return null;
+  if (!products?.length) return null;
 
   return (
-    <Box marginBottom="m">
-      <Text variant="caption" color="mutedForeground" marginBottom="s">
+    <Box>
+      <Text variant="caption" color="mutedForeground" marginBottom="xs" fontSize={11}>
         {products.length} {products.length === 1 ? "result" : "results"} found
       </Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 12 }}
-      >
-        {products.map((p) => {
-          let img = null;
-          try {
-            if (p.images) {
-              const parsed = typeof p.images === "string" ? JSON.parse(p.images) : p.images;
-              img = Array.isArray(parsed) ? parsed[0] : parsed;
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <Box flexDirection="row" gap="s">
+          {products.map((p) => {
+            let img = null;
+            try {
+              if (p.images) {
+                const parsed = typeof p.images === "string" ? JSON.parse(p.images) : p.images;
+                img = Array.isArray(parsed) ? parsed[0] : parsed;
+              }
+            } catch {
+              img = typeof p.images === "string" ? p.images : null;
             }
-          } catch {
-            // If parsing fails, try to use images directly if it's already a string
-            img = typeof p.images === "string" ? p.images : null;
-          }
 
-          return (
-            <Pressable key={p.id}>
-              <Box
-                width={160}
-                backgroundColor="background"
-                borderRadius="l"
-                borderWidth={1}
-                borderColor="border"
-                overflow="hidden"
-              >
-                {img && (
-                  <Image
-                    source={{ uri: img }}
-                    style={{ width: 160, height: 200 }}
-                    resizeMode="cover"
-                  />
-                )}
-                <Box padding="s" gap="xs">
-                  <Text variant="caption" fontWeight="700" numberOfLines={2} lineHeight={16}>
-                    {p.title}
-                  </Text>
-                  <Text variant="caption" color="mutedForeground" fontSize={11}>
-                    {p.brand}
-                  </Text>
-                  <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-                    <Text variant="caption" color="primary" fontWeight="700">
+            return (
+              <Pressable key={p.id}>
+                <Box width={140} backgroundColor="background" borderRadius="l" overflow="hidden">
+                  {img && (
+                    <Image
+                      source={img}
+                      style={{ width: 140, height: 180 }}
+                      contentFit="cover"
+                      transition={200}
+                    />
+                  )}
+                  <Box padding="s">
+                    <Text variant="caption" fontWeight="700" numberOfLines={1} fontSize={12}>
                       ₹{p.price}
                     </Text>
-                    {p.fit && (
-                      <Box
-                        backgroundColor="muted"
-                        paddingHorizontal="xs"
-                        paddingVertical="xs"
-                        borderRadius="s"
-                      >
-                        <Text variant="caption" color="mutedForeground" fontSize={10}>
-                          {p.fit}
-                        </Text>
-                      </Box>
-                    )}
+                    <Text variant="caption" numberOfLines={1} fontSize={11}>
+                      {p.title}
+                    </Text>
                   </Box>
                 </Box>
-              </Box>
-            </Pressable>
-          );
-        })}
+              </Pressable>
+            );
+          })}
+        </Box>
       </ScrollView>
     </Box>
   );

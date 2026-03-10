@@ -3,12 +3,14 @@ import { Theme } from "@/theme";
 import { Message } from "@/types/chat";
 import { IMAGE_CDN } from "@/utils/cfg";
 import React, { memo, useMemo } from "react";
-import { Image, ViewStyle } from "react-native";
+import { ViewStyle } from "react-native";
+import { Image } from "expo-image";
 import Markdown from "react-native-markdown-display";
 import { ProductCarousel } from "./product-carousel";
 
 export const MessageBubble = memo(({ item, theme }: { item: Message; theme: Theme }) => {
   const isUser = item.role === "user";
+
   const bubbleStyle: ViewStyle = {
     borderBottomRightRadius: isUser ? 4 : 20,
     borderBottomLeftRadius: isUser ? 20 : 4,
@@ -19,91 +21,41 @@ export const MessageBubble = memo(({ item, theme }: { item: Message; theme: Them
       body: {
         color: isUser ? theme.colors.primaryForeground : theme.colors.foreground,
         fontSize: 16,
-        lineHeight: 24,
-        fontWeight: "500" as const,
+        lineHeight: 22,
       },
-      paragraph: {
-        marginTop: 0,
-        marginBottom: theme.spacing.s,
-      },
-      strong: {
-        fontWeight: "700" as const,
-      },
-      em: {
-        fontStyle: "italic" as const,
-      },
-      bullet_list: {
-        marginBottom: theme.spacing.s,
-      },
-      ordered_list: {
-        marginBottom: theme.spacing.s,
-      },
-      list_item: {
-        marginBottom: theme.spacing.xs,
-        flexDirection: "row" as const,
-      },
-      bullet_list_icon: {
-        marginRight: theme.spacing.xs,
-      },
-      ordered_list_icon: {
-        marginRight: theme.spacing.xs,
-      },
+      paragraph: { marginTop: 0, marginBottom: 8 },
     }),
     [isUser, theme],
   );
 
   return (
-    <Box marginVertical="s" alignItems={isUser ? "flex-end" : "flex-start"} paddingHorizontal="m">
-      {/* Show shared product indicator for user messages */}
+    <Box marginVertical="s" paddingHorizontal="m" alignItems={isUser ? "flex-end" : "flex-start"}>
       {isUser && item.sharedProduct && (
         <Box
           marginBottom="s"
-          maxWidth="80%"
           backgroundColor="card"
           borderRadius="l"
           padding="s"
-          borderWidth={1}
-          borderColor="border"
+          flexDirection="row"
+          alignItems="center"
+          maxWidth="80%"
         >
-          <Box flexDirection="row" alignItems="center" marginBottom="xs">
-            <Box
-              width={4}
-              height={20}
-              backgroundColor="secondary"
-              borderRadius="full"
-              marginRight="s"
+          {item.sharedProduct.image && (
+            <Image
+              source={`${IMAGE_CDN}${item.sharedProduct.image}`}
+              style={{ width: 24, height: 24, borderRadius: 4, marginRight: 8 }}
+              contentFit="cover"
+              transition={200}
             />
-            <Text variant="caption" color="secondary" fontWeight="700">
-              Styling this item
-            </Text>
-          </Box>
-          <Box flexDirection="row" alignItems="center">
-            {item.sharedProduct.image && (
-              <Image
-                source={{ uri: `${IMAGE_CDN}${item.sharedProduct.image}` }}
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 6,
-                  marginRight: 8,
-                }}
-                resizeMode="cover"
-              />
-            )}
-            <Box flex={1}>
-              <Text variant="caption" numberOfLines={1} fontWeight="600">
-                {item.sharedProduct.title}
-              </Text>
-              <Text variant="caption" color="mutedForeground" fontSize={11}>
-                {item.sharedProduct.price}
-              </Text>
-            </Box>
-          </Box>
+          )}
+          <Text variant="caption" numberOfLines={1}>
+            {item.sharedProduct.title}
+          </Text>
         </Box>
       )}
 
       <Box
-        maxWidth="80%"
+        maxWidth="85%"
         backgroundColor={isUser ? "primary" : "card"}
         borderRadius="xl"
         padding="m"
@@ -111,25 +63,21 @@ export const MessageBubble = memo(({ item, theme }: { item: Message; theme: Them
       >
         {item.images?.map((img, idx) => (
           <Image
-            key={`${item.id}-${idx}`}
-            source={{
-              uri: img.startsWith("http") || img.startsWith("data:") ? img : `${IMAGE_CDN}${img}`,
-            }}
-            style={{
-              width: 200,
-              height: 200,
-              borderRadius: theme.borderRadii.l,
-              marginBottom: theme.spacing.s,
-            }}
-            resizeMode="cover"
+            key={idx}
+            source={img.startsWith("data:") ? img : `${IMAGE_CDN}${img}`}
+            style={{ width: 200, height: 200, borderRadius: 12, marginBottom: 8 }}
+            contentFit="cover"
+            transition={300}
           />
         ))}
-        {!isUser && item.products && item.products.length > 0 && (
-          <ProductCarousel products={item.products} theme={theme} />
-        )}
-        {item.content && <Markdown style={mdStyles}>{item.content}</Markdown>}
+        {item.content ? <Markdown style={mdStyles}>{item.content}</Markdown> : null}
       </Box>
+
+      {!isUser && item.products && item.products.length > 0 && (
+        <Box marginTop="s" width="100%">
+          <ProductCarousel products={item.products} theme={theme} />
+        </Box>
+      )}
     </Box>
   );
 });
-MessageBubble.displayName = "MessageBubble";

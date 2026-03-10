@@ -1,16 +1,13 @@
-import React, { useState, useRef, useCallback, useEffect } from "react";
-import { TextInput, StyleSheet, Alert, Image, TouchableOpacity } from "react-native";
+import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from "react";
+import { TextInput, StyleSheet, Alert, TouchableOpacity } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { useSharedValue, useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { FlashList, FlashListRef } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import { useLocalSearchParams, router, useNavigation } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
@@ -20,193 +17,108 @@ import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
 import { useQuery } from "@tanstack/react-query";
 import http, { getAuthHeaders } from "@/utils/http";
 import { useAuth } from "@/ctx/auth";
-import { ErrorHandler, parseApiError } from "@/components/errors";
-
+import { parseApiError } from "@/components/errors";
 import { SharedProduct, Product, Message } from "@/types/chat";
 import { MessageBubble } from "@/components/spotlight/message-bubble";
 import { TypingDots } from "@/components/spotlight/typing-dots";
 import { DeepSearchSheet } from "@/components/spotlight/deep-search-sheet";
 import ChatSkeleton from "@/components/skeletons/chat-skeleton";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
-import { ShadowBox } from "@/components/ui/shadow-box";
 import EventSource from "react-native-sse";
 
-interface ApiMessage {
-  id: string;
-  role: "user" | "assistant" | "system";
-  content: string;
-  products?: Product[];
-  sharedProduct?: SharedProduct;
-  images?: string[];
-  createdAt: string;
-}
+const EmptyState = memo(({ theme, setInput }: { theme: Theme; setInput: (v: string) => void }) => (
+  <Box flex={1} alignItems="center" justifyContent="center" padding="xl" style={{ marginTop: 60 }}>
+    <CatSvg width={180} height={180} />
+    <Text variant="header" marginTop="m">
+      Hi! I&apos;m Tokio
+    </Text>
+    <Text variant="body" textAlign="center" color="mutedForeground" marginVertical="m">
+      Your AI fashion stylist. Ask me anything about fashion!
+    </Text>
+    <Box width="100%" gap="s">
+      {["Find me casual summer outfits", "Show me formal wear under ₹3000"].map((t) => (
+        <TouchableOpacity
+          key={t}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setInput(t);
+          }}
+        >
+          <Box backgroundColor="card" padding="m" borderRadius="l">
+            <Text variant="caption">{t}</Text>
+          </Box>
+        </TouchableOpacity>
+      ))}
+    </Box>
+  </Box>
+));
 
 export default function Spotlight() {
-  const { user, accessToken } = useAuth();
+  const { user } = useAuth();
   const theme = useTheme<Theme>();
-  const params = useLocalSearchParams();
-  const navigation = useNavigation();
+  const params = useLocalSearchParams<{ threadId?: string; sharedProduct?: string }>();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
 
   const [messages, setMessages] = useState<Message[]>([]);
-  const [sharedProduct, setSharedProduct] = useState<SharedProduct | null>(null);
-  const [threadId, setThreadId] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
-  const [inputHeight, setInputHeight] = useState(24);
-  const [pendingImage, setPendingImage] = useState<string | null>(null);
-  const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [workflowRunId, setWorkflowRunId] = useState<string | null>(null);
-  const [deepSearchProducts, setDeepSearchProducts] = useState<Product[]>([]);
-  const [showDeepSearchSheet, setShowDeepSearchSheet] = useState(false);
-  const [isResuming, setIsResuming] = useState(false);
+  const [input, setInput] = useState("");
+  const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [useDeepSearch, setUseDeepSearch] = useState(false);
+  const [inputHeight, setInputHeight] = useState(48);
 
-  const flashListRef = useRef<FlashListRef<Message> | null>(null);
-  const productAnimation = useSharedValue(0);
+  const [workflow, setWorkflow] = useState<{
+    runId: string | null;
+    products: Product[];
+    visible: boolean;
+    isResuming: boolean;
+  }>({ runId: null, products: [], visible: false, isResuming: false });
+
+  const flashListRef = useRef<FlashListRef<Message>>(null);
   const abortController = useRef<AbortController | null>(null);
+  const sharedProductAnim = useSharedValue(0);
 
-  const shouldFetch = !!(threadId && messages.length === 0 && !isTyping);
+  const sharedProduct = useMemo(() => {
+    if (!params.sharedProduct) return null;
+    try {
+      return JSON.parse(params.sharedProduct) as SharedProduct;
+    } catch {
+      return null;
+    }
+  }, [params.sharedProduct]);
 
-  const {
-    data: historyData,
-    error: historyError,
-    isLoading: historyLoading,
-    refetch,
-  } = useQuery<{
-    messages: ApiMessage[];
-    title?: string;
-    threadId?: string;
-  }>({
-    queryKey: [`/api/chat/history?id=${threadId}`],
-    enabled: shouldFetch,
-    staleTime: Infinity,
+  const threadId = params.threadId || null;
+
+  const { data: history, isLoading: loading } = useQuery({
+    queryKey: ["chat-history", threadId],
+    queryFn: async () => (await http.get(`/api/chat/history?id=${threadId}`)).data,
+    enabled: !!threadId && messages.length === 0,
   });
 
   useEffect(() => {
-    navigation.setOptions({ title: threadId ? historyData?.title || "Spotlight" : "Spotlight" });
-  }, [historyData, navigation, threadId]);
+    if (history?.messages) setMessages(history.messages);
+    if (history?.title) navigation.setOptions({ title: history.title });
+  }, [history, navigation]);
 
   useEffect(() => {
-    if (!historyData) return;
-    const mapped: Message[] = (historyData.messages || []).map((m: ApiMessage) => ({
-      id: m.id,
-      role: m.role,
-      content: m.content,
-      products: m.products || [],
-      sharedProduct: m.sharedProduct,
-      images: m.images || [],
-    }));
-    setMessages(mapped);
-  }, [historyData]);
+    sharedProductAnim.value = withSpring(sharedProduct ? 1 : 0);
+  }, [sharedProduct, sharedProductAnim]);
 
-  useEffect(() => {
-    setError(null);
-  }, [threadId, params.threadId]);
-
-  useEffect(() => {
-    const urlThreadId = params.threadId as string | undefined;
-
-    if (urlThreadId && user?.ID) {
-      if (threadId !== urlThreadId && !isTyping) {
-        setThreadId(urlThreadId);
-        setSharedProduct(null);
-        setMessages([]);
-      }
-    } else if (params.sharedProduct) {
-      try {
-        const product = JSON.parse(params.sharedProduct as string) as SharedProduct;
-        setSharedProduct(product);
-        setThreadId(null);
-        setMessages([]);
-        productAnimation.value = withSpring(1);
-      } catch (err) {
-        console.error("Failed to parse shared product:", err);
-      }
-    } else {
-      if (!isTyping && (threadId !== null || messages.length > 0 || sharedProduct !== null)) {
-        setThreadId(null);
-        setSharedProduct(null);
-        setMessages([]);
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.sharedProduct, params.threadId, user?.ID, isTyping]);
-
-  const handleProductSelect = useCallback(
-    async (productId: number) => {
-      if (!workflowRunId) return;
-
-      setIsResuming(true);
-
-      try {
-        const res = await http.post("/api/workflow/resume", {
-          runId: workflowRunId,
-          stepId: "initial-search",
-          resumeData: { selectedProductId: productId },
-        });
-
-        if (res.data.status === "success" && res.data.result?.recommendations) {
-          setShowDeepSearchSheet(false);
-          setDeepSearchProducts([]);
-          setWorkflowRunId(null);
-          const assistantMsg: Message = {
-            id: Date.now().toString(),
-            role: "assistant",
-            content: "I've found these similar items for you based on your selection:",
-            products: res.data.result.recommendations,
-          };
-          setMessages((prev) => [...prev, assistantMsg]);
-        }
-      } catch (err) {
-        setError(parseApiError(err).message);
-      } finally {
-        setIsResuming(false);
-      }
-    },
-    [workflowRunId],
-  );
+  const animatedSharedProductStyle = useAnimatedStyle(() => ({
+    opacity: sharedProductAnim.value,
+    transform: [{ translateY: (1 - sharedProductAnim.value) * 10 }],
+    marginBottom: sharedProductAnim.value > 0 ? 12 : 0,
+  }));
 
   const scrollToBottom = useCallback(() => {
-    flashListRef.current?.scrollToEnd({ animated: true });
+    setTimeout(() => flashListRef.current?.scrollToEnd({ animated: true }), 100);
   }, []);
 
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages, scrollToBottom]);
+  const handleSend = async () => {
+    if ((!input.trim() && !pendingImage) || isTyping) return;
 
-  const handleSend = useCallback(async () => {
-    if (!input.trim() && !pendingImage) return;
-    if (!user) return;
-
-    if (useDeepSearch) {
-      setIsTyping(true);
-      const userMsg: Message = { id: Date.now().toString(), role: "user", content: input.trim() };
-      setMessages((prev) => [...prev, userMsg]);
-      setInput("");
-      try {
-        const res = await http.post("/api/workflow/start", {
-          inputData: { userPrompt: userMsg.content, currency: user.Region, gender: user.Gender },
-        });
-        if (res.data.status === "suspended") {
-          setWorkflowRunId(res.data.runId);
-          setDeepSearchProducts(res.data.suspendPayload?.products || []);
-          setShowDeepSearchSheet(true);
-        }
-      } catch (err) {
-        setError(parseApiError(err).message);
-      } finally {
-        setIsTyping(false);
-      }
-      return;
-    }
-
-    let tid = threadId;
-    if (!tid) {
-      tid = `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
-      setThreadId(tid);
-      router.replace(`/spotlight?threadId=${tid}`);
-    }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
     const userMsg: Message = {
       id: Date.now().toString(),
@@ -218,19 +130,33 @@ export default function Spotlight() {
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
-    setInputHeight(24);
     setPendingImage(null);
-    setIsTyping(true);
+    setInputHeight(48);
 
-    if (sharedProduct) {
-      setSharedProduct(null);
-      productAnimation.value = withTiming(0, { duration: 200 });
+    if (useDeepSearch) {
+      setIsTyping(true);
+      try {
+        const res = await http.post("/api/workflow/start", {
+          inputData: { userPrompt: userMsg.content, currency: user?.Region, gender: user?.Gender },
+        });
+        if (res.data.status === "suspended") {
+          setWorkflow({
+            runId: res.data.runId,
+            products: res.data.suspendPayload?.products || [],
+            visible: true,
+            isResuming: false,
+          });
+        }
+      } catch (err) {
+        setError(parseApiError(err).message);
+      } finally {
+        setIsTyping(false);
+      }
+      return;
     }
 
-    abortController.current = new AbortController();
+    setIsTyping(true);
     const assistantId = (Date.now() + 1).toString();
-    let txt = "";
-
     setMessages((prev) => [
       ...prev,
       { id: assistantId, role: "assistant", content: "", products: [] },
@@ -238,267 +164,95 @@ export default function Spotlight() {
 
     try {
       const authHeaders = await getAuthHeaders();
-
-      await new Promise<void>((resolve, reject) => {
-        const es = new EventSource(`${BASE_URL}/api/chat`, {
-          headers: { "Content-Type": "application/json", ...authHeaders },
-          method: "POST",
-          body: JSON.stringify({
-            messages: [{ role: userMsg.role, content: userMsg.content, images: userMsg.images }],
-            threadId: tid,
-            sharedProduct: userMsg.sharedProduct,
-          }),
-          pollingInterval: 0,
-        });
-
-        let buf = "";
-
-        const parse = (raw: string) => {
-          buf += raw;
-          const lines = buf.split("\n");
-          buf = lines.pop() || "";
-          for (const line of lines) {
-            if (!line.trim() || line === "data: [DONE]" || !line.startsWith("data: ")) continue;
-            try {
-              const data = JSON.parse(line.slice(6));
-
-              if (data.type === "text-delta" && data.payload?.text) {
-                txt += data.payload.text;
-                setMessages((prev) =>
-                  prev.map((m) => (m.id === assistantId ? { ...m, content: txt } : m)),
-                );
-              }
-
-              if (data.type === "tool-result" && data.payload?.result) {
-                const toolName = data.payload.toolName || data.payload.args?.toolName;
-                if (toolName === "searchTool" && Array.isArray(data.payload.result)) {
-                  const toolProds = (data.payload.result as Product[]).filter(
-                    (r) => r && typeof r === "object" && "title" in r,
-                  );
-                  setMessages((prev) =>
-                    prev.map((m) => {
-                      if (m.id !== assistantId) return m;
-                      const seen = new Set(m.products?.map((p) => p.id) || []);
-                      return {
-                        ...m,
-                        products: [
-                          ...(m.products || []),
-                          ...toolProds.filter((p) => !seen.has(p.id)),
-                        ],
-                      };
-                    }),
-                  );
-                }
-              }
-            } catch {
-              continue;
-            }
-          }
-        };
-
-        es.addEventListener("message", (e) => {
-          if (!e.data) return;
-          if (e.data === "[DONE]") {
-            es.close();
-            resolve();
-            return;
-          }
-          parse(`data: ${e.data}\n`);
-        });
-
-        es.addEventListener("error" as any, (e: any) => {
-          es.close();
-          e?.type === "close" ? resolve() : reject(new Error(e?.message ?? "SSE error"));
-        });
-
-        abortController.current!.signal.addEventListener("abort", () => {
-          es.close();
-          resolve();
-        });
+      const es = new EventSource(`${BASE_URL}/api/chat`, {
+        headers: { "Content-Type": "application/json", ...authHeaders },
+        method: "POST",
+        body: JSON.stringify({
+          messages: [{ role: "user", content: userMsg.content, images: userMsg.images }],
+          threadId: threadId || `t-${Date.now()}`,
+          sharedProduct: userMsg.sharedProduct,
+        }),
       });
-    } catch (err: unknown) {
+
+      let content = "";
+      es.addEventListener("message", (e) => {
+        if (e.data === "[DONE]") {
+          es.close();
+          setIsTyping(false);
+          return;
+        }
+        if (!e.data) return;
+        try {
+          const data = JSON.parse(e.data);
+          if (data.type === "text-delta") {
+            content += data.payload.text;
+            setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content } : m)));
+          } else if (data.type === "tool-result" && data.payload?.toolName === "searchTool") {
+            const products = data.payload.result || [];
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId ? { ...m, products: [...(m.products || []), ...products] } : m,
+              ),
+            );
+          }
+        } catch {}
+      });
+
+      es.addEventListener("error", () => {
+        es.close();
+        setIsTyping(false);
+      });
+      abortController.current = { abort: () => es.close() } as any;
+
+      if (!threadId) router.replace(`/spotlight?threadId=t-${Date.now()}`);
+    } catch (err) {
       setError(parseApiError(err).message);
-      setMessages((prev) => prev.filter((m) => m.id !== assistantId));
-      setInput(userMsg.content);
-      if (userMsg.images?.length) setPendingImage(userMsg.images[0]);
-      if (userMsg.sharedProduct) {
-        setSharedProduct(userMsg.sharedProduct);
-        productAnimation.value = withSpring(1);
-      }
-    } finally {
       setIsTyping(false);
-      abortController.current = null;
     }
-  }, [input, pendingImage, threadId, sharedProduct, accessToken, useDeepSearch]);
+  };
 
-  const handleStop = useCallback(() => {
-    abortController.current?.abort();
-    setIsTyping(false);
-  }, []);
-
-  const handleRemoveProduct = useCallback(() => {
-    productAnimation.value = withTiming(0, { duration: 200 }, (finished) => {
-      if (finished) {
-        setSharedProduct(null);
-        router.replace("/spotlight");
-      }
-    });
-  }, [productAnimation]);
-
-  const animatedProductStyle = useAnimatedStyle(() => ({
-    opacity: productAnimation.value,
-    transform: [{ translateY: (1 - productAnimation.value) * 20 }],
-  }));
-
-  const handleImageUpload = useCallback(async () => {
-    if (isTyping) return;
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") {
-      Alert.alert("Permission needed", "Please allow access to your photo library.");
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      quality: 0.8,
-      base64: true,
-    });
-    if (!result.canceled && result.assets[0]?.base64) {
-      const asset = result.assets[0];
-      const match = /\.(\w+)$/.exec(asset.uri.split("/").pop() || "upload.jpg");
-      const type = match ? `image/${match[1]}` : "image/jpeg";
-      setPendingImage(`data:${type};base64,${asset.base64}`);
-    }
-  }, [isTyping]);
-
-  if (historyLoading && !messages.length) return <ChatSkeleton />;
-  if (historyError && !messages.length)
-    return <ErrorHandler error={historyError} onRetry={() => refetch()} />;
+  if (loading && !messages.length) return <ChatSkeleton />;
 
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: theme.colors.background }}
-      edges={["left", "right", "top"]}
+      edges={["top", "left", "right"]}
     >
       <FlashList
         ref={flashListRef}
         data={messages}
         renderItem={({ item }) => <MessageBubble item={item} theme={theme} />}
         keyExtractor={(item) => item.id}
-        overScrollMode="never"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={{ paddingBottom: 20, paddingTop: 60 }}
-        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 100, paddingTop: 20 }}
         onContentSizeChange={scrollToBottom}
-        ListEmptyComponent={
-          <Box
-            flex={1}
-            justifyContent="center"
-            alignItems="center"
-            paddingHorizontal="xl"
-            style={{ minHeight: 400 }}
-          >
-            <Box alignItems="center" marginBottom="xl">
-              <CatSvg width={200} height={200} />
-              <Text
-                variant="header"
-                textAlign="center"
-                marginBottom="m"
-                color="foreground"
-                style={{ marginTop: -20 }}
-              >
-                Hi! I&apos;m Tokio
-              </Text>
-              <Text variant="body" textAlign="center" color="mutedForeground" lineHeight={24}>
-                Your AI fashion stylist. I can help you discover amazing fashion finds, style
-                outfits, and find the perfect pieces for any occasion using natural language or Deep
-                Search.
-              </Text>
-            </Box>
-            <Box width="100%" maxWidth={300}>
-              <Text variant="caption" color="mutedForeground" textAlign="center" marginBottom="s">
-                Try asking me:
-              </Text>
-              <Box gap="s">
-                <TouchableOpacity onPress={() => setInput("Find me casual summer outfits")}>
-                  <Box backgroundColor="card" padding="m" borderRadius="l" borderWidth={1}>
-                    <Text variant="caption" color="foreground">
-                      &ldquo;Find me casual summer outfits&rdquo;
-                    </Text>
-                  </Box>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => setInput("Show me formal wear under ₹3000")}>
-                  <Box backgroundColor="card" padding="m" borderRadius="l" borderWidth={1}>
-                    <Text variant="caption" color="foreground">
-                      &ldquo;Show me formal wear under ₹3000&rdquo;
-                    </Text>
-                  </Box>
-                </TouchableOpacity>
-              </Box>
-            </Box>
-          </Box>
-        }
+        ListFooterComponent={isTyping ? <TypingDots theme={theme} /> : null}
+        ListEmptyComponent={<EmptyState theme={theme} setInput={setInput} />}
       />
 
       <ErrorBanner message={error || ""} visible={!!error} onDismiss={() => setError(null)} />
-      {isTyping && <TypingDots theme={theme} />}
 
       <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom + 50 }}>
-        <Box
-          backgroundColor="background"
-          borderTopWidth={1}
-          borderTopColor="border"
-          paddingHorizontal="m"
-          paddingTop="m"
-          style={{ paddingBottom: insets.bottom > 0 ? insets.bottom : 12 }}
-        >
+        <Box backgroundColor="background" padding="m">
           {sharedProduct && (
-            <Animated.View style={[{ marginBottom: 12 }, animatedProductStyle]}>
-              <Box flexDirection="row" alignItems="center" justifyContent="space-between">
-                <Box flexDirection="row" alignItems="center" flex={1}>
-                  <Box
-                    width={4}
-                    height={38}
-                    backgroundColor="primary"
-                    borderRadius="full"
-                    marginRight="s"
+            <Animated.View style={animatedSharedProductStyle}>
+              <Box
+                flexDirection="row"
+                backgroundColor="card"
+                borderRadius="l"
+                padding="s"
+                alignItems="center"
+              >
+                {sharedProduct.image && (
+                  <Image
+                    source={`${IMAGE_CDN}${sharedProduct.image}`}
+                    style={{ width: 32, height: 32, borderRadius: 6, marginRight: 8 }}
                   />
-                  <Box
-                    flexDirection="row"
-                    backgroundColor="card"
-                    borderRadius="l"
-                    padding="s"
-                    flex={1}
-                    alignItems="center"
-                  >
-                    {sharedProduct.image && (
-                      <Image
-                        source={{ uri: `${IMAGE_CDN}${sharedProduct.image}` }}
-                        style={{ width: 36, height: 36, borderRadius: 8, marginRight: 10 }}
-                        resizeMode="cover"
-                      />
-                    )}
-                    <Box flex={1} justifyContent="center">
-                      <Text variant="caption" color="primary" fontWeight="700">
-                        Styling this item
-                      </Text>
-                      <Text variant="caption" numberOfLines={1} color="mutedForeground">
-                        {sharedProduct.title}
-                      </Text>
-                    </Box>
-                  </Box>
-                </Box>
-                <TouchableOpacity onPress={handleRemoveProduct} style={{ marginLeft: 8 }}>
-                  <Box
-                    width={24}
-                    height={24}
-                    alignItems="center"
-                    justifyContent="center"
-                    borderRadius="full"
-                    backgroundColor="muted"
-                  >
-                    <MaterialIcons name="close" size={14} color={theme.colors.mutedForeground} />
-                  </Box>
+                )}
+                <Text variant="caption" flex={1} numberOfLines={1}>
+                  {sharedProduct.title}
+                </Text>
+                <TouchableOpacity onPress={() => router.replace("/spotlight")}>
+                  <MaterialIcons name="close" size={18} color={theme.colors.mutedForeground} />
                 </TouchableOpacity>
               </Box>
             </Animated.View>
@@ -506,157 +260,143 @@ export default function Spotlight() {
 
           {pendingImage && (
             <Box marginBottom="s" flexDirection="row" alignItems="center">
-              <Image
-                source={{ uri: pendingImage }}
-                style={{ width: 60, height: 60, borderRadius: 8 }}
-              />
+              <Image source={pendingImage} style={{ width: 60, height: 60, borderRadius: 8 }} />
               <TouchableOpacity onPress={() => setPendingImage(null)} style={{ marginLeft: 8 }}>
                 <MaterialIcons name="close" size={20} color={theme.colors.mutedForeground} />
               </TouchableOpacity>
             </Box>
           )}
 
-          <Box marginBottom="m">
+          <Box marginBottom="s" flexDirection="row">
             <TouchableOpacity
-              onPress={() => setUseDeepSearch(!useDeepSearch)}
-              activeOpacity={0.7}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                setUseDeepSearch(!useDeepSearch);
+              }}
+              activeOpacity={0.8}
               disabled={isTyping}
             >
               <Box
                 flexDirection="row"
                 alignItems="center"
-                paddingHorizontal="s"
-                paddingVertical="xs"
                 gap="xs"
-                alignSelf="flex-start"
+                backgroundColor={useDeepSearch ? "primary" : "muted"}
+                paddingHorizontal="m"
+                paddingVertical="xs"
+                borderRadius="full"
               >
                 <MaterialIcons
                   name="auto-awesome"
-                  size={16}
-                  color={useDeepSearch ? theme.colors.primary : theme.colors.mutedForeground}
+                  size={14}
+                  color={useDeepSearch ? theme.colors.primaryForeground : theme.colors.foreground}
                 />
                 <Text
                   variant="caption"
-                  color={useDeepSearch ? "primary" : "mutedForeground"}
-                  fontWeight="500"
+                  color={useDeepSearch ? "primaryForeground" : "foreground"}
+                  fontWeight="700"
+                  fontSize={11}
+                  style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
                 >
-                  Deep Search
+                  Deep Search {useDeepSearch ? "ON" : "OFF"}
                 </Text>
               </Box>
             </TouchableOpacity>
           </Box>
 
           <Box flexDirection="row" alignItems="flex-end" gap="s">
-            <ShadowBox
-              padding="none"
-              offset={3}
-              borderRadius="l"
-              backgroundColor="input"
-              borderWidth={3}
+            <TouchableOpacity
+              onPress={async () => {
+                const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+                if (status !== "granted") return;
+                const result = await ImagePicker.launchImageLibraryAsync({
+                  mediaTypes: ["images"],
+                  allowsEditing: true,
+                  quality: 0.7,
+                  base64: true,
+                });
+                if (!result.canceled && result.assets[0]?.base64)
+                  setPendingImage(`data:image/jpeg;base64,${result.assets[0].base64}`);
+              }}
+              style={[styles.iconButton, { backgroundColor: theme.colors.muted }]}
             >
-              <TouchableOpacity onPress={handleImageUpload} disabled={isTyping} activeOpacity={0.8}>
-                <Box width={48} height={48} justifyContent="center" alignItems="center">
-                  <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
-                </Box>
-              </TouchableOpacity>
-            </ShadowBox>
+              <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
+            </TouchableOpacity>
 
-            <Box flex={1}>
-              <ShadowBox
-                padding="none"
-                offset={3}
-                borderRadius="l"
-                backgroundColor="input"
-                borderColor="border"
-                shadowColor="shadow"
-                borderWidth={3}
+            <Box
+              flex={1}
+              flexDirection="row"
+              backgroundColor="input"
+              borderRadius="l"
+              paddingHorizontal="s"
+              alignItems="flex-end"
+            >
+              <TextInput
+                style={[
+                  styles.input,
+                  { height: Math.min(inputHeight, 120), color: theme.colors.foreground },
+                ]}
+                value={input}
+                onChangeText={setInput}
+                onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
+                placeholder="Message Tokio..."
+                placeholderTextColor={theme.colors.mutedForeground}
+                multiline
+              />
+              <TouchableOpacity
+                onPress={handleSend}
+                disabled={!input.trim() && !pendingImage}
+                style={[
+                  styles.sendButton,
+                  {
+                    backgroundColor:
+                      input.trim() || pendingImage ? theme.colors.primary : theme.colors.muted,
+                  },
+                ]}
               >
-                <Box
-                  flexDirection="row"
-                  alignItems="flex-end"
-                  minHeight={48}
-                  paddingHorizontal="xs"
-                >
-                  <TextInput
-                    style={[
-                      styles.input,
-                      {
-                        color: theme.colors.foreground,
-                        fontFamily: "Poppins_500Medium",
-                        height: Math.max(24, Math.min(inputHeight, 300)),
-                        marginTop: 12,
-                        marginBottom: 12,
-                        paddingLeft: 8,
-                      },
-                    ]}
-                    value={input}
-                    onChangeText={setInput}
-                    onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
-                    placeholder={sharedProduct ? "Ask about styling..." : "Message Tokio..."}
-                    placeholderTextColor={theme.colors.mutedForeground}
-                    cursorColor={theme.colors.primary}
-                    selectionColor={theme.colors.primary}
-                    multiline
-                    maxLength={1000}
-                    editable={!isTyping}
-                  />
-
-                  <Box
-                    flexDirection="row"
-                    alignItems="center"
-                    gap="xs"
-                    marginBottom="xs"
-                    marginRight="xs"
-                  >
-                    <TouchableOpacity
-                      onPress={isTyping ? handleStop : () => handleSend()}
-                      disabled={!isTyping && !input.trim() && !pendingImage}
-                      activeOpacity={0.8}
-                    >
-                      <Box
-                        backgroundColor={
-                          input.trim() || pendingImage || isTyping ? "primary" : "muted"
-                        }
-                        borderRadius="m"
-                        width={36}
-                        height={36}
-                        justifyContent="center"
-                        alignItems="center"
-                      >
-                        <MaterialIcons
-                          name={isTyping ? "stop" : "arrow-upward"}
-                          size={20}
-                          color={
-                            input.trim() || pendingImage || isTyping
-                              ? theme.colors.primaryForeground
-                              : theme.colors.mutedForeground
-                          }
-                        />
-                      </Box>
-                    </TouchableOpacity>
-                  </Box>
-                </Box>
-              </ShadowBox>
+                <MaterialIcons
+                  name={isTyping ? "stop" : "arrow-upward"}
+                  size={20}
+                  color={theme.colors.primaryForeground}
+                />
+              </TouchableOpacity>
             </Box>
           </Box>
         </Box>
       </KeyboardStickyView>
 
       <DeepSearchSheet
-        visible={showDeepSearchSheet}
-        products={deepSearchProducts}
-        isSearching={isResuming}
-        onSelect={handleProductSelect}
-        onClose={() => {
-          setShowDeepSearchSheet(false);
-          setDeepSearchProducts([]);
-          setWorkflowRunId(null);
+        visible={workflow.visible}
+        products={workflow.products}
+        isSearching={workflow.isResuming}
+        onSelect={async (id) => {
+          setWorkflow((p) => ({ ...p, isResuming: true }));
+          try {
+            const res = await http.post("/api/workflow/resume", {
+              runId: workflow.runId,
+              stepId: "initial-search",
+              resumeData: { selectedProductId: id },
+            });
+            if (res.data.status === "success") {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: Date.now().toString(),
+                  role: "assistant",
+                  content: "I found these for you:",
+                  products: res.data.result.recommendations,
+                },
+              ]);
+              setWorkflow({ runId: null, products: [], visible: false, isResuming: false });
+            }
+          } catch (err) {
+            setError(parseApiError(err).message);
+          } finally {
+            setWorkflow((p) => ({ ...p, isResuming: false }));
+          }
         }}
-        onRetry={() => {
-          setShowDeepSearchSheet(false);
-          setDeepSearchProducts([]);
-          setWorkflowRunId(null);
-        }}
+        onClose={() =>
+          setWorkflow({ runId: null, products: [], visible: false, isResuming: false })
+        }
         theme={theme}
       />
     </SafeAreaView>
@@ -664,13 +404,21 @@ export default function Spotlight() {
 }
 
 const styles = StyleSheet.create({
-  input: {
-    flex: 1,
-    fontSize: 16,
-    lineHeight: 22,
-    paddingRight: 8,
-    textAlignVertical: "top",
-    maxHeight: 200,
-    minHeight: 24,
+  input: { flex: 1, fontSize: 16, paddingVertical: 12, textAlignVertical: "top" },
+  iconButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  sendButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 6,
+    marginLeft: 4,
   },
 });

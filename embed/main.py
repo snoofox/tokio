@@ -20,6 +20,7 @@ from fastapi import FastAPI, HTTPException
 from PIL import Image
 from pydantic import BaseModel
 from qdrant_client import QdrantClient
+from qdrant_client.http.exceptions import UnexpectedResponse
 from qdrant_client.models import Distance, PayloadSchemaType, PointStruct, VectorParams
 
 # Load .env
@@ -83,7 +84,7 @@ qd = QdrantClient(
     port=int(QD_PORT),
     https=True if QD_HTTPS == "true" else False,
     api_key=QD_API_KEY,
-    prefer_grpc=False,
+    prefer_grpc=True,
 )
 
 model, _, preprocess = open_clip.create_model_and_transforms(CLIP_MODEL)
@@ -106,33 +107,39 @@ class EmbedReq(BaseModel):
 
 # --- Functions ---
 def ensure_collections() -> None:
-    try:
-        qd.get_collection(PRODUCT_COLL)
-    except Exception:
-        qd.create_collection(
-            collection_name=PRODUCT_COLL,
-            vectors_config={
-                "img": VectorParams(size=512, distance=Distance.COSINE),
-                "txt": VectorParams(size=512, distance=Distance.COSINE),
+    for name, cfg in [
+        (
+            PRODUCT_COLL,
+            {
+                "vectors_config": {
+                    "img": VectorParams(size=512, distance=Distance.COSINE),
+                    "txt": VectorParams(size=512, distance=Distance.COSINE),
+                }
             },
-        )
-        log.info(f"Created named-vector collection: {PRODUCT_COLL}")
-
-        qd.create_payload_index(PRODUCT_COLL, "available", PayloadSchemaType.BOOL)
-        qd.create_payload_index(PRODUCT_COLL, "currency", PayloadSchemaType.KEYWORD)
-        qd.create_payload_index(PRODUCT_COLL, "gender", PayloadSchemaType.KEYWORD)
-        qd.create_payload_index(PRODUCT_COLL, "category", PayloadSchemaType.KEYWORD)
-        qd.create_payload_index(PRODUCT_COLL, "price", PayloadSchemaType.FLOAT)
-        log.info(f"Created payload indexes for {PRODUCT_COLL}")
-
-    try:
-        qd.get_collection(USER_COLL)
-    except Exception:
-        qd.create_collection(
-            collection_name=USER_COLL,
-            vectors_config=VectorParams(size=512, distance=Distance.COSINE),
-        )
-        log.info(f"Created single-vector collection: {USER_COLL}")
+        ),
+        (
+            USER_COLL,
+            {"vectors_config": VectorParams(size=512, distance=Distance.COSINE)},
+        ),
+    ]:
+        try:
+            qd.get_collection(name)
+            log.info(f"collection exists: {name}")
+        except UnexpectedResponse as e:
+            if e.status_code != 404:
+                raise  # network/auth error — don't silently swallow
+            qd.create_collection(collection_name=name, **cfg)
+            log.info(f"created collection: {name}")
+            if name == PRODUCT_COLL:
+                for field, typ in [
+                    ("available", PayloadSchemaType.BOOL),
+                    ("currency", PayloadSchemaType.KEYWORD),
+                    ("gender", PayloadSchemaType.KEYWORD),
+                    ("category", PayloadSchemaType.KEYWORD),
+                    ("price", PayloadSchemaType.FLOAT),
+                ]:
+                    qd.create_payload_index(name, field, typ)
+                log.info(f"created payload indexes: {name}")
 
 
 def log_fail(id_val: Any, reason: str, typ: str = "product") -> None:

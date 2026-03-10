@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import {
   TextInput,
   TouchableOpacity,
@@ -15,6 +15,7 @@ import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
@@ -114,14 +115,23 @@ export default function Search() {
   const [selectedPriceRange, setSelectedPriceRange] = useState(PRICE_RANGES[0]);
   const [selectedSort, setSelectedSort] = useState(SORT_OPTIONS[0]);
   const [isFilterModalVisible, setFilterModalVisible] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [error, setError] = useState<unknown>(null);
 
-  const fetchProducts = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
+  const hasSearched = !!(
+    activeQuery ||
+    selectedCategory !== "All" ||
+    selectedPriceRange.min > 0 ||
+    selectedSort.value !== "relevance"
+  );
+
+  const {
+    data: productsData,
+    isLoading,
+    isRefetching,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ["/search", activeQuery, selectedCategory, selectedPriceRange, selectedSort.value],
+    queryFn: async () => {
       const params: Record<string, string | number> = {
         q: activeQuery,
         sort: selectedSort.value,
@@ -138,25 +148,12 @@ export default function Search() {
       }
 
       const { data } = await http.get("/search", { params });
-      setProducts(data.products || []);
-    } catch (err) {
-      console.error("Search failed", err);
-      setError(err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [activeQuery, selectedCategory, selectedPriceRange, selectedSort]);
+      return data.products as Product[];
+    },
+    enabled: hasSearched,
+  });
 
-  useEffect(() => {
-    fetchProducts();
-  }, [fetchProducts]);
-
-  const hasSearched =
-    activeQuery ||
-    selectedCategory !== "All" ||
-    selectedPriceRange.min > 0 ||
-    selectedSort.value !== "relevance";
-
+  const products = productsData || [];
   const isEmpty = products.length === 0;
 
   const handleSearch = useCallback(() => {
@@ -538,10 +535,10 @@ export default function Search() {
       >
         {renderHeader()}
 
-        {!hasSearched && !activeQuery && selectedCategory === "All" ? (
+        {!hasSearched ? (
           <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{renderEmptyState()}</ScrollView>
         ) : error && isEmpty ? (
-          <ErrorHandler error={error} onRetry={fetchProducts} />
+          <ErrorHandler error={error} onRetry={() => refetch()} />
         ) : (
           <Box flex={1}>
             {isLoading && isEmpty ? (
@@ -564,14 +561,14 @@ export default function Search() {
                 keyExtractor={(item) => item.ID.toString()}
                 refreshControl={
                   <RefreshControl
-                    refreshing={isLoading && products.length > 0}
-                    onRefresh={fetchProducts}
+                    refreshing={isRefetching}
+                    onRefresh={() => refetch()}
                     tintColor={theme.colors.primary}
                     colors={[theme.colors.primary]}
                   />
                 }
                 ListFooterComponent={() =>
-                  isLoading && products.length > 0 ? (
+                  isRefetching && products.length > 0 ? (
                     <Box padding="l" alignItems="center">
                       <ActivityIndicator size="small" color={theme.colors.primary} />
                     </Box>

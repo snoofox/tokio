@@ -87,7 +87,9 @@ export const searchTool = createTool({
 
       if (!searchResult.length) return [];
 
-      const ids = searchResult.map((r) => r.payload?.pid as string).filter(Boolean);
+      const ids = searchResult
+        .map((r) => r.payload?.pid as string)
+        .filter(Boolean);
 
       const res = await sql`
         SELECT p.*
@@ -125,7 +127,10 @@ export const bookmarkProductTool = createTool({
   id: "bookmarkProduct",
   description: "Bookmark a product for a user or remove if already bookmarked.",
   inputSchema: z.object({
-    userId: z.coerce.number().describe("User ID"),
+    userId: z
+      .union([z.number(), z.string()])
+      .pipe(z.coerce.number())
+      .describe("User ID"),
     productId: z.string().describe("Product ID to bookmark"),
   }),
   outputSchema: z.object({
@@ -163,7 +168,10 @@ export const likeProductTool = createTool({
   description:
     "Record a user interaction with a product (like, view, etc.). Default is 'like'.",
   inputSchema: z.object({
-    userId: z.coerce.number().describe("User ID"),
+    userId: z
+      .union([z.number(), z.string()])
+      .pipe(z.coerce.number())
+      .describe("User ID"),
     productId: z.string().describe("Product ID"),
     action: z
       .enum(["like", "dislike", "view", "comment"])
@@ -202,7 +210,10 @@ export const getWardrobeTool = createTool({
   id: "getWardrobe",
   description: "Get the user's wardrobe items to see what they already own.",
   inputSchema: z.object({
-    userId: z.coerce.number().describe("User ID"),
+    userId: z
+      .union([z.number(), z.string()])
+      .pipe(z.coerce.number())
+      .describe("User ID"),
     category: z
       .enum(fashionCategories)
       .optional()

@@ -1,5 +1,4 @@
 import { Agent } from "@mastra/core/agent";
-import { Memory } from "@mastra/memory";
 import {
   searchTool,
   bookmarkProductTool,
@@ -23,7 +22,7 @@ export const tokioAgent = new Agent({
 
     if (uid || age || gender || prefs || currency) {
       ctx += `\n\nProfile:`;
-      if (uid) ctx += `\n- ID: ${uid}`;
+      if (uid) ctx += `\n- User ID: ${uid}`;
       if (age) ctx += `\n- Age: ${age}`;
       if (gender) ctx += `\n- Gender: ${gender}`;
       if (currency) ctx += `\n- Currency: ${currency}`;
@@ -60,24 +59,15 @@ TOOLS:
   Call with "dislike" to record rejections—never suggest rejected products again.
 
 WORKFLOW:
-1. Call getWardrobeTool before searching—prioritize items ${name} already owns.
-2. Prefer one focused searchTool call per turn. If results are sparse, retry with a broader keyword.
-3. Before suggesting, check for prior "dislike" signals—skip those productIds.
-4. Match suggestions to wardrobe, style prefs, and context for cohesion.
+1. Prefer one focused searchTool call per turn. If results are sparse, retry with a broader keyword.
+2. Before suggesting, check for prior "dislike" signals—skip those productIds.
+3. Match suggestions to wardrobe, style prefs, and context for cohesion.
 
 RULES:
 - Always pass currency and gender to searchTool.
 - Never invent products, prices, or URLs—only mention items from tool results.
 - Don't suggest duplicates or previously rejected items.
-- Format every suggestion as: Brand, Price, why it works.
-- Suggest at least one owned item per outfit when possible.
-
-SUCCESS:
-- Every outfit includes at least one owned item.
-- No rejected productId ever reappears.
-- Every suggestion includes brand, price, and a clear reason.
-
-Be direct. No fluff.`;
+`;
   },
   model: "groq/meta-llama/llama-4-scout-17b-16e-instruct",
   tools: {
@@ -86,9 +76,4 @@ Be direct. No fluff.`;
     likeProductTool,
     getWardrobeTool,
   },
-  memory: new Memory({
-    options: {
-      lastMessages: 20,
-    },
-  }),
 });

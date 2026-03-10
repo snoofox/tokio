@@ -1,7 +1,7 @@
 {
   "expo": {
     "scheme": "acme",
-    "plugins": ["expo-router", "expo-localization", "expo-secure-store", "expo-notifications"],
+    "plugins": ["expo-router", "expo-secure-store", "expo-notifications"],
     "name": "Tokio",
     "slug": "tokio",
     "notification": {

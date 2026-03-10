@@ -24,11 +24,11 @@
     "@expo-google-fonts/poppins": "^0.4.1",
     "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/netinfo": "11.4.1",
     "@shopify/flash-list": "2.0.2",
     "@shopify/restyle": "^2.4.5",
     "@types/react": "~19.1.10",
     "axios": "^1.13.2",
-    "dompurify": "^3.3.1",
     "expo": "^54.0.33",
     "expo-constants": "~18.0.13",
     "expo-device": "^8.0.10",
@@ -38,7 +38,6 @@
     "expo-image-picker": "~17.0.10",
     "expo-linear-gradient": "^15.0.8",
     "expo-linking": "~8.0.11",
-    "expo-localization": "~17.0.8",
     "expo-navigation-bar": "^5.0.10",
     "expo-notifications": "~0.32.16",
     "expo-router": "~6.0.23",
@@ -61,6 +60,7 @@
     "react-native-worklets": "0.5.1",
     "swr": "^2.3.7",
     "typescript": "~5.9.2",
+    "xss": "^1.0.15",
     "zod": "^4.1.13"
   },
   "devDependencies": {

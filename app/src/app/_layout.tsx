@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import { AppState } from "react-native";
 import { Stack } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
@@ -24,6 +25,7 @@ import { useRegions } from "@/hooks/use-regions";
 import { useNotifications } from "@/hooks/use-notifications";
 import { SWRConfig } from "swr";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import NetInfo from "@react-native-community/netinfo";
 
 import "@/styles/global.css";
 
@@ -107,9 +109,22 @@ function RootSWR({ children }: { children: ReactNode }) {
           const response = await http.get(url);
           return response.data;
         },
-        revalidateOnFocus: false,
-        revalidateOnReconnect: false,
-        refreshInterval: 0,
+        provider: () => new Map(),
+        isOnline: () => true,
+        isVisible: () => true,
+        initFocus(cb) {
+          let state = AppState.currentState;
+          const sub = AppState.addEventListener("change", (next) => {
+            if (state.match(/inactive|background/) && next === "active") cb();
+            state = next;
+          });
+          return () => sub.remove();
+        },
+        initReconnect(cb) {
+          return NetInfo.addEventListener((s) => {
+            if (s.isConnected) cb();
+          });
+        },
       }}
     >
       {children}

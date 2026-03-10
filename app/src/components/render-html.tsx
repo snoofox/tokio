@@ -2,12 +2,11 @@ import { useTheme } from "@shopify/restyle";
 import { Platform } from "react-native";
 import { WebView } from "react-native-webview";
 import { Theme } from "@/theme";
-import DOMPurify from "dompurify";
+import xss from "xss";
 
 const RenderHtml = ({ html }: { html: string }) => {
   const theme = useTheme<Theme>();
-  const clean = DOMPurify.sanitize(html);
-
+  const clean = xss(html);
   const css = `
     :root {
       --fg: ${theme.colors.foreground};

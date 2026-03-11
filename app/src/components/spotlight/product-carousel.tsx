@@ -4,6 +4,8 @@ import { Product } from "@/types/chat";
 import React, { memo } from "react";
 import { Pressable, ScrollView } from "react-native";
 import { Image } from "expo-image";
+import { router } from "expo-router";
+import * as Haptics from "expo-haptics";
 
 export const ProductCarousel = memo(({ products }: { products: Product[]; theme: Theme }) => {
   if (!products?.length) return null;
@@ -27,7 +29,16 @@ export const ProductCarousel = memo(({ products }: { products: Product[]; theme:
             }
 
             return (
-              <Pressable key={p.id}>
+              <Pressable
+                key={p.id}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push({
+                    pathname: "/product/[id]",
+                    params: { id: p.id.toString() },
+                  });
+                }}
+              >
                 <Box width={140} backgroundColor="background" borderRadius="l" overflow="hidden">
                   {img && (
                     <Image

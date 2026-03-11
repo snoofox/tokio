@@ -26,6 +26,7 @@ import { Paywall } from "@/components/ui/paywall";
 import ChatSkeleton from "@/components/skeletons/chat-skeleton";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 import EventSource from "react-native-sse";
+import { DesktopContainer } from "@/components/desktop-container";
 
 const EmptyState = memo(({ theme, setInput }: { theme: Theme; setInput: (v: string) => void }) => (
   <Box flex={1} alignItems="center" justifyContent="center" padding="xl" style={{ marginTop: 60 }}>
@@ -258,152 +259,156 @@ export default function Spotlight() {
       style={{ flex: 1, backgroundColor: theme.colors.background }}
       edges={["top", "left", "right"]}
     >
-      <FlashList
-        ref={flashListRef}
-        data={messages}
-        renderItem={({ item }) => <MessageBubble item={item} theme={theme} />}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingBottom: 100, paddingTop: 20 }}
-        onContentSizeChange={scrollToBottom}
-        ListFooterComponent={isTyping ? <TypingDots theme={theme} /> : null}
-        ListEmptyComponent={<EmptyState theme={theme} setInput={setInput} />}
-      />
+      <DesktopContainer maxWidth={700}>
+        <FlashList
+          ref={flashListRef}
+          data={messages}
+          renderItem={({ item }) => <MessageBubble item={item} theme={theme} />}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{ paddingBottom: 100, paddingTop: 20 }}
+          onContentSizeChange={scrollToBottom}
+          ListFooterComponent={isTyping ? <TypingDots theme={theme} /> : null}
+          ListEmptyComponent={<EmptyState theme={theme} setInput={setInput} />}
+        />
+      </DesktopContainer>
 
       <ErrorBanner message={error || ""} visible={!!error} onDismiss={() => setError(null)} />
 
       <Paywall isVisible={showPaywall} onClose={() => setShowPaywall(false)} />
 
       <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom + 50 }}>
-        <Box backgroundColor="background" padding="m">
-          {sharedProduct && (
-            <Animated.View style={animatedSharedProductStyle}>
-              <Box
-                flexDirection="row"
-                backgroundColor="card"
-                borderRadius="l"
-                padding="s"
-                alignItems="center"
-              >
-                {sharedProduct.image && (
-                  <Image
-                    source={`${IMAGE_CDN}${sharedProduct.image}`}
-                    style={{ width: 32, height: 32, borderRadius: 6, marginRight: 8 }}
-                  />
-                )}
-                <Text variant="caption" flex={1} numberOfLines={1}>
-                  {sharedProduct.title}
-                </Text>
-                <TouchableOpacity onPress={() => router.replace("/spotlight")}>
-                  <MaterialIcons name="close" size={18} color={theme.colors.mutedForeground} />
+        <DesktopContainer maxWidth={700}>
+          <Box backgroundColor="background" padding="m">
+            {sharedProduct && (
+              <Animated.View style={animatedSharedProductStyle}>
+                <Box
+                  flexDirection="row"
+                  backgroundColor="card"
+                  borderRadius="l"
+                  padding="s"
+                  alignItems="center"
+                >
+                  {sharedProduct.image && (
+                    <Image
+                      source={`${IMAGE_CDN}${sharedProduct.image}`}
+                      style={{ width: 32, height: 32, borderRadius: 6, marginRight: 8 }}
+                    />
+                  )}
+                  <Text variant="caption" flex={1} numberOfLines={1}>
+                    {sharedProduct.title}
+                  </Text>
+                  <TouchableOpacity onPress={() => router.replace("/spotlight")}>
+                    <MaterialIcons name="close" size={18} color={theme.colors.mutedForeground} />
+                  </TouchableOpacity>
+                </Box>
+              </Animated.View>
+            )}
+
+            {pendingImage && (
+              <Box marginBottom="s" flexDirection="row" alignItems="center">
+                <Image source={pendingImage} style={{ width: 60, height: 60, borderRadius: 8 }} />
+                <TouchableOpacity onPress={() => setPendingImage(null)} style={{ marginLeft: 8 }}>
+                  <MaterialIcons name="close" size={20} color={theme.colors.mutedForeground} />
                 </TouchableOpacity>
               </Box>
-            </Animated.View>
-          )}
+            )}
 
-          {pendingImage && (
-            <Box marginBottom="s" flexDirection="row" alignItems="center">
-              <Image source={pendingImage} style={{ width: 60, height: 60, borderRadius: 8 }} />
-              <TouchableOpacity onPress={() => setPendingImage(null)} style={{ marginLeft: 8 }}>
-                <MaterialIcons name="close" size={20} color={theme.colors.mutedForeground} />
-              </TouchableOpacity>
-            </Box>
-          )}
-
-          <Box marginBottom="s" flexDirection="row">
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                setUseDeepSearch(!useDeepSearch);
-              }}
-              activeOpacity={0.8}
-              disabled={isTyping}
-            >
-              <Box
-                flexDirection="row"
-                alignItems="center"
-                gap="xs"
-                backgroundColor={useDeepSearch ? "primary" : "muted"}
-                paddingHorizontal="m"
-                paddingVertical="xs"
-                borderRadius="full"
-              >
-                <MaterialIcons
-                  name="auto-awesome"
-                  size={14}
-                  color={useDeepSearch ? theme.colors.primaryForeground : theme.colors.foreground}
-                />
-                <Text
-                  variant="caption"
-                  color={useDeepSearch ? "primaryForeground" : "foreground"}
-                  fontWeight="700"
-                  fontSize={11}
-                  style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
-                >
-                  Deep Search {useDeepSearch ? "ON" : "OFF"}
-                </Text>
-              </Box>
-            </TouchableOpacity>
-          </Box>
-
-          <Box flexDirection="row" alignItems="flex-end" gap="s">
-            <TouchableOpacity
-              onPress={async () => {
-                const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-                if (status !== "granted") return;
-                const result = await ImagePicker.launchImageLibraryAsync({
-                  mediaTypes: ["images"],
-                  allowsEditing: true,
-                  quality: 0.7,
-                  base64: true,
-                });
-                if (!result.canceled && result.assets[0]?.base64)
-                  setPendingImage(`data:image/jpeg;base64,${result.assets[0].base64}`);
-              }}
-              style={[styles.iconButton, { backgroundColor: theme.colors.muted }]}
-            >
-              <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
-            </TouchableOpacity>
-
-            <Box
-              flex={1}
-              flexDirection="row"
-              backgroundColor="input"
-              borderRadius="l"
-              paddingHorizontal="s"
-              alignItems="flex-end"
-            >
-              <TextInput
-                style={[
-                  styles.input,
-                  { height: Math.min(inputHeight, 120), color: theme.colors.foreground },
-                ]}
-                value={input}
-                onChangeText={setInput}
-                onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
-                placeholder="Message Tokio..."
-                placeholderTextColor={theme.colors.mutedForeground}
-                multiline
-              />
+            <Box marginBottom="s" flexDirection="row">
               <TouchableOpacity
-                onPress={handleSend}
-                disabled={!input.trim() && !pendingImage}
-                style={[
-                  styles.sendButton,
-                  {
-                    backgroundColor:
-                      input.trim() || pendingImage ? theme.colors.primary : theme.colors.muted,
-                  },
-                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  setUseDeepSearch(!useDeepSearch);
+                }}
+                activeOpacity={0.8}
+                disabled={isTyping}
               >
-                <MaterialIcons
-                  name={isTyping ? "stop" : "arrow-upward"}
-                  size={20}
-                  color={theme.colors.primaryForeground}
-                />
+                <Box
+                  flexDirection="row"
+                  alignItems="center"
+                  gap="xs"
+                  backgroundColor={useDeepSearch ? "primary" : "muted"}
+                  paddingHorizontal="m"
+                  paddingVertical="xs"
+                  borderRadius="full"
+                >
+                  <MaterialIcons
+                    name="auto-awesome"
+                    size={14}
+                    color={useDeepSearch ? theme.colors.primaryForeground : theme.colors.foreground}
+                  />
+                  <Text
+                    variant="caption"
+                    color={useDeepSearch ? "primaryForeground" : "foreground"}
+                    fontWeight="700"
+                    fontSize={11}
+                    style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
+                  >
+                    Deep Search {useDeepSearch ? "ON" : "OFF"}
+                  </Text>
+                </Box>
               </TouchableOpacity>
             </Box>
+
+            <Box flexDirection="row" alignItems="flex-end" gap="s">
+              <TouchableOpacity
+                onPress={async () => {
+                  const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+                  if (status !== "granted") return;
+                  const result = await ImagePicker.launchImageLibraryAsync({
+                    mediaTypes: ["images"],
+                    allowsEditing: true,
+                    quality: 0.7,
+                    base64: true,
+                  });
+                  if (!result.canceled && result.assets[0]?.base64)
+                    setPendingImage(`data:image/jpeg;base64,${result.assets[0].base64}`);
+                }}
+                style={[styles.iconButton, { backgroundColor: theme.colors.muted }]}
+              >
+                <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
+              </TouchableOpacity>
+
+              <Box
+                flex={1}
+                flexDirection="row"
+                backgroundColor="input"
+                borderRadius="l"
+                paddingHorizontal="s"
+                alignItems="flex-end"
+              >
+                <TextInput
+                  style={[
+                    styles.input,
+                    { height: Math.min(inputHeight, 120), color: theme.colors.foreground },
+                  ]}
+                  value={input}
+                  onChangeText={setInput}
+                  onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
+                  placeholder="Message Tokio..."
+                  placeholderTextColor={theme.colors.mutedForeground}
+                  multiline
+                />
+                <TouchableOpacity
+                  onPress={handleSend}
+                  disabled={!input.trim() && !pendingImage}
+                  style={[
+                    styles.sendButton,
+                    {
+                      backgroundColor:
+                        input.trim() || pendingImage ? theme.colors.primary : theme.colors.muted,
+                    },
+                  ]}
+                >
+                  <MaterialIcons
+                    name={isTyping ? "stop" : "arrow-upward"}
+                    size={20}
+                    color={theme.colors.primaryForeground}
+                  />
+                </TouchableOpacity>
+              </Box>
+            </Box>
           </Box>
-        </Box>
+        </DesktopContainer>
       </KeyboardStickyView>
 
       <DeepSearchSheet

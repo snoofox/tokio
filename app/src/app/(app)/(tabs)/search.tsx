@@ -27,6 +27,7 @@ import SearchSkeleton from "@/components/skeletons/search-skeleton";
 import { ErrorHandler } from "@/components/errors";
 import { ShadowBox } from "@/components/ui/shadow-box";
 import { IMAGE_CDN } from "@/utils/cfg";
+import { DesktopContainer } from "@/components/desktop-container";
 
 const CATEGORIES = [
   "All",
@@ -533,56 +534,58 @@ export default function Search() {
         style={{ flex: 1, backgroundColor: theme.colors.background }}
         edges={["left", "right", "bottom"]}
       >
-        {renderHeader()}
+        <DesktopContainer>
+          {renderHeader()}
 
-        {!hasSearched ? (
-          <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{renderEmptyState()}</ScrollView>
-        ) : error && isEmpty ? (
-          <ErrorHandler error={error} onRetry={() => refetch()} />
-        ) : (
-          <Box flex={1}>
-            {isLoading && isEmpty ? (
-              <SearchSkeleton />
-            ) : isEmpty ? (
-              renderEmptyState()
-            ) : (
-              <FlashList
-                data={products}
-                numColumns={cols}
-                key={cols}
-                masonry={true}
-                keyboardDismissMode="on-drag"
-                overScrollMode="never"
-                contentContainerStyle={{
-                  paddingHorizontal: theme.spacing.s,
-                  paddingTop: 16,
-                  paddingBottom: 100,
-                }}
-                keyExtractor={(item) => item.ID.toString()}
-                refreshControl={
-                  <RefreshControl
-                    refreshing={isRefetching}
-                    onRefresh={() => refetch()}
-                    tintColor={theme.colors.primary}
-                    colors={[theme.colors.primary]}
-                  />
-                }
-                ListFooterComponent={() =>
-                  isRefetching && products.length > 0 ? (
-                    <Box padding="l" alignItems="center">
-                      <ActivityIndicator size="small" color={theme.colors.primary} />
-                    </Box>
-                  ) : (
-                    <Box height={40} />
-                  )
-                }
-                renderItem={renderProductItem}
-              />
-            )}
-          </Box>
-        )}
+          {!hasSearched ? (
+            <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{renderEmptyState()}</ScrollView>
+          ) : error && isEmpty ? (
+            <ErrorHandler error={error} onRetry={() => refetch()} />
+          ) : (
+            <Box flex={1}>
+              {isLoading && isEmpty ? (
+                <SearchSkeleton />
+              ) : isEmpty ? (
+                renderEmptyState()
+              ) : (
+                <FlashList
+                  data={products}
+                  numColumns={cols}
+                  key={cols}
+                  masonry={true}
+                  keyboardDismissMode="on-drag"
+                  overScrollMode="never"
+                  contentContainerStyle={{
+                    paddingHorizontal: theme.spacing.s,
+                    paddingTop: 16,
+                    paddingBottom: 100,
+                  }}
+                  keyExtractor={(item) => item.ID.toString()}
+                  refreshControl={
+                    <RefreshControl
+                      refreshing={isRefetching}
+                      onRefresh={() => refetch()}
+                      tintColor={theme.colors.primary}
+                      colors={[theme.colors.primary]}
+                    />
+                  }
+                  ListFooterComponent={() =>
+                    isRefetching && products.length > 0 ? (
+                      <Box padding="l" alignItems="center">
+                        <ActivityIndicator size="small" color={theme.colors.primary} />
+                      </Box>
+                    ) : (
+                      <Box height={40} />
+                    )
+                  }
+                  renderItem={renderProductItem}
+                />
+              )}
+            </Box>
+          )}
 
-        {renderFilterModal()}
+          {renderFilterModal()}
+        </DesktopContainer>
       </SafeAreaView>
     </Box>
   );

@@ -5,6 +5,7 @@ import {
   likeProductTool,
   getWardrobeTool,
 } from "../tools/tokio-tools";
+import { Memory } from "@mastra/memory";
 
 export const tokioAgent = new Agent({
   id: "tokio-agent",
@@ -76,4 +77,9 @@ RULES:
     likeProductTool,
     getWardrobeTool,
   },
+  memory: new Memory({
+    options: {
+      lastMessages: 20,
+    },
+  }),
 });

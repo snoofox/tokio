@@ -13,6 +13,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons, FontAwesome5, Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import * as Haptics from "expo-haptics";
 import { Theme } from "@/theme";
 import { Box, Text } from "@/components/ui/primitives";
 import { Input } from "@/components/ui/input";
@@ -54,7 +55,13 @@ function GenderOption({
   const theme = useTheme<Theme>();
 
   return (
-    <TouchableOpacity onPress={onPress} style={{ flex: 1 }}>
+    <TouchableOpacity
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onPress();
+      }}
+      style={{ flex: 1 }}
+    >
       <Box position="relative" marginBottom="s" marginRight="s">
         {/* Shadow Layer */}
         <Box
@@ -238,7 +245,14 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                 )}
               </Box>
             </ShadowBox>
-            <TouchableOpacity style={styles.editBadge} activeOpacity={0.8} onPress={pickAvatar}>
+            <TouchableOpacity
+              style={styles.editBadge}
+              activeOpacity={0.8}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                pickAvatar();
+              }}
+            >
               <Box
                 backgroundColor="secondary"
                 width={40}
@@ -319,7 +333,10 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                       />
                     </Box>
                     <TouchableOpacity
-                      onPress={() => removeImage(index)}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                        removeImage(index);
+                      }}
                       style={styles.removeImageBadge}
                     >
                       <Box
@@ -338,7 +355,12 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                   </Box>
                 ))}
 
-                <TouchableOpacity onPress={pickImage}>
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    pickImage();
+                  }}
+                >
                   <Box position="relative" width={80} height={80} marginBottom="s" marginRight="s">
                     <Box
                       position="absolute"

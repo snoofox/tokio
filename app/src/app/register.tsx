@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import * as Haptics from "expo-haptics";
 import { z } from "zod";
 import { useAuth } from "@/ctx/auth";
 import { Box, Text } from "@/components/ui/primitives";
@@ -302,7 +303,10 @@ export default function Register() {
           importantForAutofill="yes"
         />
         <Pressable
-          onPress={() => setSecureTextEntry(!secureTextEntry)}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setSecureTextEntry(!secureTextEntry);
+          }}
           style={{
             position: "absolute",
             right: 0,
@@ -346,7 +350,14 @@ export default function Register() {
         </Text>
         <Box flexDirection="row" gap="s" marginBottom="l">
           {(["male", "female", "other"] as const).map((g) => (
-            <Pressable key={g} onPress={() => updateData("gender", g)} style={{ flex: 1 }}>
+            <Pressable
+              key={g}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                updateData("gender", g);
+              }}
+              style={{ flex: 1 }}
+            >
               <ShadowBox
                 padding="none"
                 offset={3}
@@ -400,7 +411,10 @@ export default function Register() {
               style={{ width: "100%", height: "100%", borderRadius: 8 }}
             />
             <Pressable
-              onPress={() => removeImage(i)}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                removeImage(i);
+              }}
               style={{
                 position: "absolute",
                 top: -8,
@@ -419,7 +433,13 @@ export default function Register() {
         ))}
 
         {data.pics.length < 5 && (
-          <Pressable onPress={pickImage} disabled={uploadingImage}>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              pickImage();
+            }}
+            disabled={uploadingImage}
+          >
             <Box
               width={100}
               height={130}
@@ -504,7 +524,13 @@ export default function Register() {
     }
 
     return (
-      <Pressable key={option} onPress={() => togglePreference(type, option)}>
+      <Pressable
+        key={option}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          togglePreference(type, option);
+        }}
+      >
         <Box
           paddingHorizontal="m"
           paddingVertical="s"

@@ -3,6 +3,7 @@ import { ScrollView, Switch, TouchableOpacity, Image, Alert, Linking } from "rea
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons, FontAwesome, FontAwesome5 } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import { Theme } from "@/theme";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -47,7 +48,13 @@ const MenuItem = ({
   const textColor = isDestructive ? "destructive" : "foreground";
 
   return (
-    <TouchableOpacity activeOpacity={0.7} onPress={onPress}>
+    <TouchableOpacity
+      activeOpacity={0.7}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onPress?.();
+      }}
+    >
       <Box
         flexDirection="row"
         alignItems="center"
@@ -177,7 +184,13 @@ export default function ProfileScreen() {
               </Text>
 
               <Box flexDirection="row" alignItems="center">
-                <TouchableOpacity activeOpacity={0.8} onPress={() => router.push("/personal-info")}>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    router.push("/personal-info");
+                  }}
+                >
                   <ShadowBox padding="none" offset={3}>
                     <Box
                       backgroundColor="primary"
@@ -194,7 +207,10 @@ export default function ProfileScreen() {
 
                 <Box width={theme.spacing.m} />
 
-                <TouchableOpacity activeOpacity={0.8}>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+                >
                   <ShadowBox padding="none" offset={3}>
                     <Box
                       width={42}
@@ -292,7 +308,10 @@ export default function ProfileScreen() {
                 <TouchableOpacity
                   key={social.id}
                   activeOpacity={0.7}
-                  onPress={() => Linking.openURL(social.url)}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    Linking.openURL(social.url);
+                  }}
                 >
                   <Box
                     backgroundColor="card"
@@ -307,7 +326,13 @@ export default function ProfileScreen() {
               ))}
             </Box>
 
-            <TouchableOpacity activeOpacity={0.7} onPress={handleLogout}>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                handleLogout();
+              }}
+            >
               <Box flexDirection="row" alignItems="center" justifyContent="center" padding="m">
                 <MaterialIcons name="logout" size={20} color={theme.colors.mutedForeground} />
                 <Text variant="body" color="mutedForeground" marginLeft="s" fontWeight="600">

@@ -15,6 +15,7 @@ import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import * as Haptics from "expo-haptics";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Tabs } from "expo-router";
 
@@ -191,7 +192,10 @@ export default function Wardrobe() {
           />
           <TouchableOpacity
             style={{ position: "absolute", top: 8, right: 8 }}
-            onPress={() => handleDeleteItem(item.ID)}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              handleDeleteItem(item.ID);
+            }}
           >
             <Box
               backgroundColor="destructive"
@@ -229,7 +233,10 @@ export default function Wardrobe() {
             <ScreenHeader
               rightElement={
                 <TouchableOpacity
-                  onPress={() => setIsModalVisible(true)}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    setIsModalVisible(true);
+                  }}
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   style={{ marginRight: 8 }}
                 >
@@ -291,7 +298,13 @@ export default function Wardrobe() {
                     Start adding items you own to get better style advice.
                   </Text>
                   <Box marginTop="l">
-                    <Button label="Add First Item" onPress={() => setIsModalVisible(true)} />
+                    <Button
+                      label="Add First Item"
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                        setIsModalVisible(true);
+                      }}
+                    />
                   </Box>
                 </Box>
               )}
@@ -319,7 +332,12 @@ export default function Wardrobe() {
                     borderBottomWidth={3}
                     borderBottomColor="border"
                   >
-                    <TouchableOpacity onPress={() => setIsModalVisible(false)}>
+                    <TouchableOpacity
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        setIsModalVisible(false);
+                      }}
+                    >
                       <MaterialIcons name="close" size={28} color={theme.colors.foreground} />
                     </TouchableOpacity>
                   </Box>
@@ -332,7 +350,12 @@ export default function Wardrobe() {
                     showsVerticalScrollIndicator={false}
                   >
                     <Box width="100%" maxWidth={400}>
-                      <TouchableOpacity onPress={pickImage}>
+                      <TouchableOpacity
+                        onPress={() => {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                          pickImage();
+                        }}
+                      >
                         <Box position="relative" marginBottom="m" marginRight="s">
                           <Box
                             position="absolute"
@@ -395,7 +418,10 @@ export default function Wardrobe() {
                             return (
                               <TouchableOpacity
                                 key={cat}
-                                onPress={() => setNewCategory(cat)}
+                                onPress={() => {
+                                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                  setNewCategory(cat);
+                                }}
                                 style={{ marginRight: 8, marginBottom: 8 }}
                               >
                                 <ShadowBox

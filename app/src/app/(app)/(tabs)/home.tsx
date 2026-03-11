@@ -11,6 +11,7 @@ import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import * as Haptics from "expo-haptics";
 import http from "@/utils/http";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -99,7 +100,7 @@ export default function Home() {
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: theme.colors.background }}
-      edges={["left", "right", "bottom"]}
+      edges={["top", "left", "right", "bottom"]}
     >
       <DesktopContainer>
         <Box flex={1} backgroundColor="background">
@@ -153,14 +154,15 @@ export default function Home() {
             renderItem={({ item }) => (
               <Box padding="s">
                 <TouchableOpacity
-                  onPress={() =>
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     router.push({
                       pathname: `/product/[id]`,
                       params: {
                         id: item.ID.toString(),
                       },
-                    })
-                  }
+                    });
+                  }}
                   activeOpacity={0.8}
                 >
                   <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">

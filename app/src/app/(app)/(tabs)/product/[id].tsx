@@ -7,7 +7,7 @@ import {
   Platform,
   Linking,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams, router } from "expo-router";
@@ -60,7 +60,12 @@ const ActionButtons = memo(
         >
           {/* Left side - Like/Dislike/Save */}
           <Box flexDirection="row" gap="m">
-            <TouchableOpacity onPress={() => onAction("liked")}>
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                onAction("liked");
+              }}
+            >
               <Box
                 width={56}
                 height={56}
@@ -79,7 +84,12 @@ const ActionButtons = memo(
               </Box>
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={() => onAction("disliked")}>
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                onAction("disliked");
+              }}
+            >
               <Box
                 width={56}
                 height={56}
@@ -98,7 +108,12 @@ const ActionButtons = memo(
               </Box>
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={() => onAction("saved")}>
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                onAction("saved");
+              }}
+            >
               <Box
                 width={56}
                 height={56}
@@ -119,7 +134,12 @@ const ActionButtons = memo(
           </Box>
 
           {/* Right side - Share */}
-          <TouchableOpacity onPress={onShare}>
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              onShare();
+            }}
+          >
             <Box
               width={56}
               height={56}
@@ -135,7 +155,12 @@ const ActionButtons = memo(
           </TouchableOpacity>
         </Box>
 
-        <TouchableOpacity onPress={onAIChat}>
+        <TouchableOpacity
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            onAIChat();
+          }}
+        >
           <Box
             paddingVertical="m"
             paddingHorizontal="l"
@@ -167,6 +192,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
 
   const handleOpenURL = () => {
     if (p.URL) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       Linking.openURL(p.URL);
     }
   };
@@ -280,7 +306,12 @@ const CommentInputArea = memo(
             <Text variant="caption" color="primary" fontWeight="700">
               Replying...
             </Text>
-            <TouchableOpacity onPress={onCancelReply}>
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                onCancelReply();
+              }}
+            >
               <MaterialIcons name="close" size={16} color={theme.colors.primary} />
             </TouchableOpacity>
           </Box>
@@ -335,6 +366,7 @@ const CommentInputArea = memo(
           </Box>
           <TouchableOpacity
             onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               onSend(txt);
               setTxt("");
             }}
@@ -367,6 +399,7 @@ export default function ProductDetails() {
   const queryClient = useQueryClient();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width: windowWidth } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [replyTo, setReplyTo] = useState<number | null>(null);
 
   const {
@@ -542,13 +575,13 @@ export default function ProductDetails() {
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: theme.colors.background }}
-      edges={["left", "right", "bottom"]}
+      edges={["top", "left", "right", "bottom"]}
     >
       <Box flex={1} backgroundColor="background">
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "padding"}
           style={{ flex: 1 }}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+          keyboardVerticalOffset={Platform.OS === "ios" ? insets.bottom + 90 : 0}
         >
           <FlashList
             data={comments}

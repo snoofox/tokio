@@ -1,5 +1,6 @@
 import React from "react";
 import { Pressable, ActivityIndicator, StyleProp, ViewStyle } from "react-native";
+import * as Haptics from "expo-haptics";
 import {
   useRestyle,
   spacing,
@@ -113,7 +114,13 @@ export const Button = ({
 
   if (variant === "link") {
     return (
-      <Pressable onPress={onPress} disabled={disabled || isLoading}>
+      <Pressable
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onPress();
+        }}
+        disabled={disabled || isLoading}
+      >
         {isLoading ? (
           <ActivityIndicator color={theme.colors[textColor]} />
         ) : (

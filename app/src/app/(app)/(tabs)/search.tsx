@@ -16,6 +16,7 @@ import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
+import * as Haptics from "expo-haptics";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
@@ -84,7 +85,12 @@ const FilterChip = ({
   onPress: () => void;
 }) => {
   return (
-    <Pressable onPress={onPress}>
+    <Pressable
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onPress();
+      }}
+    >
       <ShadowBox
         padding="none"
         offset={selected ? 3 : 0}
@@ -206,7 +212,12 @@ export default function Search() {
             marginBottom="l"
           >
             <Text variant="subheader">Refine Results</Text>
-            <TouchableOpacity onPress={() => setFilterModalVisible(false)}>
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setFilterModalVisible(false);
+              }}
+            >
               <MaterialIcons name="close" size={24} color={theme.colors.foreground} />
             </TouchableOpacity>
           </Box>
@@ -242,7 +253,13 @@ export default function Search() {
           </ScrollView>
 
           <Box flexDirection="row" gap="m" paddingVertical="m">
-            <TouchableOpacity onPress={handleClearFilters} style={{ flex: 1 }}>
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                handleClearFilters();
+              }}
+              style={{ flex: 1 }}
+            >
               <Box
                 alignItems="center"
                 padding="m"
@@ -256,6 +273,7 @@ export default function Search() {
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                 setFilterModalVisible(false);
               }}
               style={{ flex: 1 }}
@@ -322,7 +340,12 @@ export default function Search() {
                 returnKeyType="search"
               />
               {searchQuery.length > 0 && (
-                <TouchableOpacity onPress={() => setSearchQuery("")}>
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setSearchQuery("");
+                  }}
+                >
                   <MaterialIcons name="cancel" size={18} color={theme.colors.mutedForeground} />
                 </TouchableOpacity>
               )}
@@ -330,7 +353,12 @@ export default function Search() {
           </Box>
 
           {/* Filter Button */}
-          <TouchableOpacity onPress={() => setFilterModalVisible(true)}>
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setFilterModalVisible(true);
+            }}
+          >
             <ShadowBox padding="none" offset={3}>
               <Box
                 width={48}
@@ -366,7 +394,13 @@ export default function Search() {
           {CATEGORIES.map((category) => {
             const isSelected = selectedCategory === category;
             return (
-              <Pressable key={category} onPress={() => handleCategoryChange(category)}>
+              <Pressable
+                key={category}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  handleCategoryChange(category);
+                }}
+              >
                 <Box marginRight="s" marginBottom="s">
                   <ShadowBox
                     padding="none"
@@ -410,14 +444,15 @@ export default function Search() {
     return (
       <Box padding="s" flex={1}>
         <TouchableOpacity
-          onPress={() =>
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             router.push({
               pathname: `/product/[id]`,
               params: {
                 id: item.ID.toString(),
               },
-            })
-          }
+            });
+          }}
           activeOpacity={0.8}
         >
           <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">
@@ -510,6 +545,7 @@ export default function Search() {
             <TouchableOpacity
               key={tag}
               onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 setSearchQuery(tag);
                 setActiveQuery(tag);
               }}

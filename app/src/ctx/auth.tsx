@@ -190,8 +190,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const login = async ({ email, password }: LoginParams): Promise<AuthResult> => {
     try {
-      const response = await http.post("/auth/login", { email, password });
-      await save(response.data as TokenPair);
+      const response = await http.post<{ access: string; refresh: string; user: User }>(
+        "/auth/login",
+        { email, password },
+      );
+      await save(response.data);
       return { ok: true };
     } catch (error) {
       const err = error as {
@@ -233,8 +236,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (pics) payload.pics = pics;
       if (pref) payload.pref = pref;
 
-      const response = await http.post("/auth/register", payload);
-      await save(response.data as TokenPair);
+      const response = await http.post<{ access: string; refresh: string; user: User }>(
+        "/auth/register",
+        payload,
+      );
+      await save(response.data);
       return { ok: true };
     } catch (error) {
       const err = error as {

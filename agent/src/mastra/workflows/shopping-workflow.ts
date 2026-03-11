@@ -4,9 +4,16 @@ import { searchTool } from "../tools/tokio-tools";
 import { sql } from "../../db/postgres";
 import { qd } from "../../db/qdrant";
 import { tokioAgent } from "../agents/tokio-agent";
+import { v5 as uuidv5 } from "uuid";
+
+const NAMESPACE_DNS = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
+
+function getQdrantId(productId: string): string {
+  return uuidv5(productId, NAMESPACE_DNS);
+}
 
 const ProductSchema = z.object({
-  id: z.number(),
+  id: z.string(),
   url: z.string(),
   title: z.string(),
   brand: z.string(),
@@ -57,15 +64,15 @@ const initialSearchStep = createStep({
   }),
   outputSchema: z.object({
     products: z.array(ProductSchema),
-    selectedProductId: z.number().optional(),
+    selectedProductId: z.string().optional(),
   }),
   resumeSchema: z.object({
-    selectedProductId: z.number(),
+    selectedProductId: z.string(),
   }),
   execute: async ({ inputData, requestContext, suspend, resumeData }) => {
     if (!resumeData?.selectedProductId) {
       const { queries, currency, gender, minPrice, maxPrice } = inputData;
-      const seen = new Set<number>();
+      const seen = new Set<string>();
       const results: Product[] = [];
 
       for (const q of queries) {
@@ -94,6 +101,10 @@ const initialSearchStep = createStep({
         if (results.length >= 12) break;
       }
 
+      if (results.length === 0) {
+        throw new Error("No products found for your search");
+      }
+
       return await suspend({
         products: results,
       });
@@ -109,7 +120,7 @@ const initialSearchStep = createStep({
 const deepSearchStep = createStep({
   id: "deep-search",
   inputSchema: z.object({
-    selectedProductId: z.number(),
+    selectedProductId: z.string(),
   }),
   outputSchema: z.object({
     recommendations: z.array(ProductSchema),
@@ -117,8 +128,10 @@ const deepSearchStep = createStep({
   execute: async ({ inputData }) => {
     const { selectedProductId } = inputData;
 
+    const qdrantId = getQdrantId(selectedProductId);
+
     const productVector = await qd.retrieve("products", {
-      ids: [selectedProductId],
+      ids: [qdrantId],
       with_vector: true,
     });
 
@@ -126,23 +139,31 @@ const deepSearchStep = createStep({
       return { recommendations: [] };
     }
 
+    // Get the img vector from the named vector structure
+    const imgVector = (productVector[0].vector as any).img || (productVector[0].vector as any);
+
     const similar = await qd.search("products", {
-      vector: productVector[0].vector as any,
+      vector: { name: "img", vector: imgVector },
       limit: 50,
       with_payload: true,
     });
 
-    const ids = similar.map((s) => s.id);
+    // Get product IDs from payload (stored as "pid")
+    const productIds = similar.map((s) => (s.payload as any)?.pid).filter(Boolean);
+
+    if (productIds.length === 0) {
+      return { recommendations: [] };
+    }
 
     const res = await sql`
             SELECT p.*
-            FROM unnest(${ids}::bigint[]) WITH ORDINALITY AS t(id, ord)
+            FROM unnest(${productIds}::text[]) WITH ORDINALITY AS t(id, ord)
             JOIN products p ON p.id = t.id
             ORDER BY t.ord
         `;
 
     const products = res.map((r) => ({
-      id: Number(r.id),
+      id: String(r.id),
       url: r.url as string,
       title: r.title as string,
       brand: r.brand as string,
@@ -153,11 +174,7 @@ const deepSearchStep = createStep({
       fit: (r.fit as string) || undefined,
       gender: (r.gender as string) || undefined,
       category: (r.category as string) || undefined,
-      images: r.images
-        ? typeof r.images === "string"
-          ? JSON.parse(r.images)
-          : r.images
-        : undefined,
+      images: r.images || undefined,
     }));
 
     return { recommendations: products };
@@ -195,7 +212,7 @@ shoppingWorkflow
   .map(async ({ getStepResult }) => {
     const searchResult = getStepResult(initialSearchStep);
     return {
-      selectedProductId: (searchResult as any).resumeData?.selectedProductId,
+      selectedProductId: (searchResult as any).selectedProductId,
     };
   })
   .then(deepSearchStep)

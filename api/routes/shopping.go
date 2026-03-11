@@ -3,7 +3,6 @@ package routes
 import (
 	"api/config"
 	"api/util"
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -71,7 +70,8 @@ func StartShoppingWorkflow(c *gin.Context) {
 		return
 	}
 	if req.InputData.Currency == "" {
-		req.InputData.Currency = "USD"
+		c.JSON(http.StatusBadRequest, gin.H{"error": "currency required"})
+		return 
 	}
 	if req.InputData.Gender == "" {
 		req.InputData.Gender = "unisex"
@@ -79,8 +79,7 @@ func StartShoppingWorkflow(c *gin.Context) {
 
 	base := fmt.Sprintf(workflowBase, config.Get().AgentURL)
 
-	// step 1 — create run
-	createResp, err := mastraClient(10 * time.Second).Post(base+"/create-run", "application/json", nil)
+	createResp, err := mastraClient(10*time.Second).Post(base+"/create-run", "application/json", nil)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create workflow run"})
 		return
@@ -95,11 +94,10 @@ func StartShoppingWorkflow(c *gin.Context) {
 		return
 	}
 
-	// step 2 — stream
 	inputData := map[string]any{
 		"userPrompt": req.InputData.UserPrompt,
 		"currency":   req.InputData.Currency,
-		"gender":     req.InputData.Gender,
+		"gender":     util.NormalizeGender(req.InputData.Gender),
 	}
 	if req.InputData.MinPrice != nil {
 		inputData["minPrice"] = *req.InputData.MinPrice
@@ -108,44 +106,55 @@ func StartShoppingWorkflow(c *gin.Context) {
 		inputData["maxPrice"] = *req.InputData.MaxPrice
 	}
 
-	jsonData, _ := json.Marshal(map[string]any{"inputData": inputData})
-	streamURL := fmt.Sprintf("%s/stream?runId=%s", base, runResult.RunID)
-	streamReq, err := http.NewRequest("POST", streamURL, bytes.NewBuffer(jsonData))
+	jsonData, err := json.Marshal(map[string]any{"inputData": inputData})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create stream request"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to encode request"})
 		return
 	}
-	streamReq.Header.Set("Content-Type", "application/json")
 
-	streamResp, err := mastraClient(0).Do(streamReq) // no timeout for streaming
+	execURL := fmt.Sprintf("%s/start-async?runId=%s", base, runResult.RunID)
+	execReq, err := http.NewRequest("POST", execURL, bytes.NewBuffer(jsonData))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to start workflow stream"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create execute request"})
 		return
 	}
-	defer streamResp.Body.Close()
+	execReq.Header.Set("Content-Type", "application/json")
 
-	c.Header("Content-Type", "text/event-stream")
-	c.Header("Cache-Control", "no-cache")
-	c.Header("Connection", "keep-alive")
-	c.Header("X-Accel-Buffering", "no")
+	execResp, err := mastraClient(60 * time.Second).Do(execReq)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to start workflow", "details": err.Error()})
+		return
+	}
+	defer execResp.Body.Close()
 
-	flusher, ok := c.Writer.(http.Flusher)
-	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Streaming not supported"})
+	body, err := io.ReadAll(execResp.Body)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to read response"})
 		return
 	}
 
-	scanner := bufio.NewReader(streamResp.Body)
-	for {
-		line, err := scanner.ReadString('\n')
-		if len(line) > 0 {
-			fmt.Fprint(c.Writer, line)
-			flusher.Flush()
-		}
-		if err != nil {
-			break
-		}
+	fmt.Printf("Workflow response status: %d, body: %s\n", execResp.StatusCode, string(body))
+
+	if execResp.StatusCode != http.StatusOK {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Workflow failed", "status": execResp.StatusCode, "body": string(body)})
+		return
 	}
+
+	var result map[string]any
+	if err := json.Unmarshal(body, &result); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid workflow response"})
+		return
+	}
+
+	status, _ := result["status"].(string)
+	if status != "suspended" {
+		limiter.Rollback(userIDUint, "deep_search")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Workflow did not suspend", "status": status})
+		return
+	}
+
+	result["runId"] = runResult.RunID
+	c.JSON(http.StatusOK, result)
 }
 
 func ResumeShoppingWorkflow(c *gin.Context) {
@@ -166,13 +175,18 @@ func ResumeShoppingWorkflow(c *gin.Context) {
 	}
 
 	base := fmt.Sprintf(workflowBase, config.Get().AgentURL)
-	jsonData, _ := json.Marshal(map[string]any{
-		"runId":      req.RunID,
+	jsonData, err := json.Marshal(map[string]any{
 		"stepId":     req.StepID,
 		"resumeData": req.ResumeData,
 	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to encode request"})
+		return
+	}
 
-	resumeReq, err := http.NewRequest("POST", base+"/resume", bytes.NewBuffer(jsonData))
+	// Resume the workflow
+	resumeURL := fmt.Sprintf("%s/resume?runId=%s", base, req.RunID)
+	resumeReq, err := http.NewRequest("POST", resumeURL, bytes.NewBuffer(jsonData))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create resume request"})
 		return
@@ -186,8 +200,34 @@ func ResumeShoppingWorkflow(c *gin.Context) {
 	}
 	defer resp.Body.Close()
 
-	body, _ := io.ReadAll(resp.Body)
-	c.Data(resp.StatusCode, "application/json", body)
+	// Poll for the final result
+	var result map[string]any
+	for i := 0; i < 30; i++ {
+		time.Sleep(2 * time.Second)
+
+		getReq, _ := http.NewRequest("GET", fmt.Sprintf("%s/runs/%s", base, req.RunID), nil)
+		getResp, err := mastraClient(10 * time.Second).Do(getReq)
+		if err != nil || getResp.StatusCode != http.StatusOK {
+			continue
+		}
+
+		body, _ := io.ReadAll(getResp.Body)
+		getResp.Body.Close()
+
+		if err := json.Unmarshal(body, &result); err != nil {
+			continue
+		}
+
+		// Check if workflow is no longer suspended
+		status, _ := result["status"].(string)
+		if status != "suspended" && status != "waiting" {
+			c.JSON(http.StatusOK, result)
+			return
+		}
+	}
+
+	// If we timed out, return the last known state
+	c.JSON(http.StatusOK, result)
 }
 
 func GetShoppingWorkflowResult(c *gin.Context) {
@@ -211,96 +251,10 @@ func GetShoppingWorkflowResult(c *gin.Context) {
 	}
 	defer resp.Body.Close()
 
-	body, _ := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to read response"})
+		return
+	}
 	c.Data(resp.StatusCode, "application/json", body)
-}
-
-func CreateShoppingWorkflowRun(c *gin.Context) {
-	_, ok := c.Get("uid")
-	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
-		return
-	}
-
-	url := fmt.Sprintf(workflowBase+"/create-run", config.Get().AgentURL)
-	resp, err := mastraClient(10 * time.Second).Post(url, "application/json", nil)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create workflow run"})
-		return
-	}
-	defer resp.Body.Close()
-
-	body, _ := io.ReadAll(resp.Body)
-	c.Data(resp.StatusCode, "application/json", body)
-}
-
-func StreamShoppingWorkflow(c *gin.Context) {
-	_, ok := c.Get("uid")
-	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
-		return
-	}
-
-	runID := c.Query("runId")
-	if runID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "runId required"})
-		return
-	}
-
-	var req StartWorkflowRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
-		return
-	}
-
-	inputData := map[string]any{
-		"userPrompt": req.InputData.UserPrompt,
-		"currency":   req.InputData.Currency,
-		"gender":     req.InputData.Gender,
-	}
-	if req.InputData.MinPrice != nil {
-		inputData["minPrice"] = *req.InputData.MinPrice
-	}
-	if req.InputData.MaxPrice != nil {
-		inputData["maxPrice"] = *req.InputData.MaxPrice
-	}
-
-	jsonData, _ := json.Marshal(map[string]any{"inputData": inputData})
-	streamURL := fmt.Sprintf(workflowBase+"/stream?runId=%s", config.Get().AgentURL, runID)
-	streamReq, err := http.NewRequest("POST", streamURL, bytes.NewBuffer(jsonData))
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create stream request"})
-		return
-	}
-	streamReq.Header.Set("Content-Type", "application/json")
-
-	resp, err := mastraClient(0).Do(streamReq)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to start workflow stream"})
-		return
-	}
-	defer resp.Body.Close()
-
-	c.Header("Content-Type", "text/event-stream")
-	c.Header("Cache-Control", "no-cache")
-	c.Header("Connection", "keep-alive")
-	c.Header("X-Accel-Buffering", "no")
-
-	flusher, ok := c.Writer.(http.Flusher)
-	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Streaming not supported"})
-		return
-	}
-
-	scanner := bufio.NewReader(resp.Body)
-	for {
-		line, err := scanner.ReadString('\n')
-		if len(line) > 0 {
-			fmt.Fprint(c.Writer, line)
-			flusher.Flush()
-		}
-		if err != nil {
-			break
-		}
-	}
 }

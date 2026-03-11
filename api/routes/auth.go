@@ -46,10 +46,18 @@ func Login(c *gin.Context) {
 		"access":  access,
 		"refresh": refresh,
 		"user": gin.H{
-			"ID":    user.ID,
-			"Name":  user.Name,
-			"Email": user.Email,
-			"Role":  user.Role,
+			"ID":        user.ID,
+			"Name":      user.Name,
+			"Email":     user.Email,
+			"Role":      user.Role,
+			"Age":       user.Age,
+			"Gender":    util.DenormalizeGender(user.Gender),
+			"Region":    user.Region,
+			"Avatar":    user.Avatar,
+			"Pics":      user.Pics,
+			"Pref":      user.Pref,
+			"CreatedAt": user.CreatedAt,
+			"UpdatedAt": user.UpdatedAt,
 		},
 	})
 }
@@ -78,7 +86,7 @@ func Register(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
 	}
-	gender := normalizeGender(in.Gender)
+	gender := util.NormalizeGender(in.Gender)
 	if gender == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid gender value"})
 		return
@@ -133,7 +141,20 @@ func Register(c *gin.Context) {
 		c.JSON(500, gin.H{"error": "token failed"})
 		return
 	}
-	c.JSON(201, gin.H{"access": access, "refresh": refresh, "user": user})
+	c.JSON(201, gin.H{"access": access, "refresh": refresh, "user": gin.H{
+		"ID":        user.ID,
+		"Name":      user.Name,
+		"Email":     user.Email,
+		"Role":      user.Role,
+		"Age":       user.Age,
+		"Gender":    util.DenormalizeGender(user.Gender),
+		"Region":    user.Region,
+		"Avatar":    user.Avatar,
+		"Pics":      user.Pics,
+		"Pref":      user.Pref,
+		"CreatedAt": user.CreatedAt,
+		"UpdatedAt": user.UpdatedAt,
+	}})
 }
 
 func Refresh(c *gin.Context) {
@@ -177,7 +198,7 @@ func Me(c *gin.Context) {
 	user.Stats = &stats
 
 	// Convert gender back to display format
-	displayGender := denormalizeGender(user.Gender)
+	displayGender := util.DenormalizeGender(user.Gender)
 
 	c.JSON(200, gin.H{
 		"ID":        user.ID,
@@ -227,7 +248,7 @@ func UpdateMe(c *gin.Context) {
 		user.Age = in.Age
 	}
 	if in.Gender != "" {
-		gender := normalizeGender(in.Gender)
+		gender := util.NormalizeGender(in.Gender)
 		if gender == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid gender value"})
 			return
@@ -327,28 +348,4 @@ func DeleteMe(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "account deleted successfully"})
 }
 
-func normalizeGender(g string) string {
-	switch strings.ToLower(g) {
-	case "male", "men":
-		return "men"
-	case "female", "women":
-		return "women"
-	case "other", "unisex":
-		return "unisex"
-	default:
-		return ""
-	}
-}
 
-func denormalizeGender(g string) string {
-	switch g {
-	case "men":
-		return "male"
-	case "women":
-		return "female"
-	case "unisex":
-		return "other"
-	default:
-		return g
-	}
-}

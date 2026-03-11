@@ -350,7 +350,7 @@ func Chat(c *gin.Context) {
 			requestContext["userAge"] = user.Age
 		}
 		if user.Gender != "" {
-			requestContext["userGender"] = user.Gender
+			requestContext["userGender"] = util.DenormalizeGender(user.Gender)
 		}
 		if user.Region != "" {
 			requestContext["userCurrency"] = user.Region

@@ -1,5 +1,13 @@
 import React from "react";
-import { View, TouchableOpacity, Image, Dimensions, StyleSheet, Modal } from "react-native";
+import {
+  View,
+  TouchableOpacity,
+  Image,
+  Dimensions,
+  StyleSheet,
+  Modal,
+  ScrollView,
+} from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -19,6 +27,7 @@ interface DeepSearchSheetProps {
   visible: boolean;
   products: Product[];
   isSearching: boolean;
+  isSelecting: boolean;
   onSelect: (productId: number) => void;
   onClose: () => void;
   onRetry?: () => void;
@@ -29,6 +38,7 @@ export function DeepSearchSheet({
   visible,
   products,
   isSearching,
+  isSelecting,
   onSelect,
   onClose,
   onRetry,
@@ -131,7 +141,7 @@ export function DeepSearchSheet({
             <Text variant="caption" color="mutedForeground">
               {products.length === 0
                 ? "Try different keywords or adjust your search criteria"
-                : "Select a product to discover similar items using AI-powered visual search"}
+                : "Select a product"}
             </Text>
           </Box>
 
@@ -184,65 +194,65 @@ export function DeepSearchSheet({
               )}
             </Box>
           ) : (
-            <View style={styles.grid}>
-              {products.map((item) => {
-                const imageUri = getImageUri(item);
-                return (
-                  <TouchableOpacity
-                    key={item.id}
-                    onPress={() => onSelect(item.id)}
-                    activeOpacity={0.8}
-                    style={styles.cardContainer}
-                  >
-                    <Box
-                      backgroundColor="card"
-                      borderRadius="m"
-                      borderWidth={1}
-                      borderColor="border"
-                      overflow="hidden"
+            <ScrollView
+              style={styles.scrollContainer}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.scrollContent}
+            >
+              <View style={styles.grid}>
+                {products.map((item) => {
+                  const imageUri = getImageUri(item);
+                  return (
+                    <TouchableOpacity
+                      key={item.id}
+                      onPress={() => onSelect(item.id)}
+                      activeOpacity={0.8}
+                      style={styles.cardContainer}
                     >
-                      {imageUri ? (
-                        <Image
-                          source={{ uri: imageUri }}
-                          style={styles.cardImage}
-                          resizeMode="cover"
-                        />
-                      ) : (
-                        <View
-                          style={[
-                            styles.cardImage,
-                            {
-                              backgroundColor: theme.colors.muted,
-                              alignItems: "center",
-                              justifyContent: "center",
-                            },
-                          ]}
-                        >
-                          <MaterialIcons
-                            name="image"
-                            size={32}
-                            color={theme.colors.mutedForeground}
+                      <Box backgroundColor="card" borderRadius="m" overflow="hidden">
+                        {imageUri ? (
+                          <Image
+                            source={{ uri: imageUri }}
+                            style={styles.cardImage}
+                            resizeMode="cover"
                           />
-                        </View>
-                      )}
-                      <Box padding="s">
-                        <Text variant="caption" numberOfLines={2} fontSize={12} marginBottom="xs">
-                          {item.title}
-                        </Text>
-                        <Box flexDirection="row" alignItems="center">
-                          <Text variant="caption" fontWeight="700" color="primary" fontSize={11}>
-                            {item.currency} {item.price?.toFixed(0)}
+                        ) : (
+                          <View
+                            style={[
+                              styles.cardImage,
+                              {
+                                backgroundColor: theme.colors.muted,
+                                alignItems: "center",
+                                justifyContent: "center",
+                              },
+                            ]}
+                          >
+                            <MaterialIcons
+                              name="image"
+                              size={32}
+                              color={theme.colors.mutedForeground}
+                            />
+                          </View>
+                        )}
+                        <Box padding="s">
+                          <Text variant="caption" numberOfLines={2} fontSize={12} marginBottom="xs">
+                            {item.title}
                           </Text>
+                          <Box flexDirection="row" alignItems="center">
+                            <Text variant="caption" fontWeight="700" color="primary" fontSize={11}>
+                              {item.currency} {item.price?.toFixed(0)}
+                            </Text>
+                          </Box>
                         </Box>
                       </Box>
-                    </Box>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
           )}
 
-          {isSearching && (
+          {(isSearching || isSelecting) && (
             <Box
               position="absolute"
               top={0}
@@ -253,11 +263,12 @@ export function DeepSearchSheet({
               opacity={0.9}
               alignItems="center"
               justifyContent="center"
+              zIndex={10}
             >
               <Box alignItems="center">
                 <MaterialIcons name="auto-awesome" size={40} color={theme.colors.primary} />
                 <Text variant="body" color="primary" marginTop="s">
-                  Finding similar items...
+                  {isSelecting ? "Finding similar items..." : "Searching..."}
                 </Text>
               </Box>
             </Box>
@@ -296,6 +307,12 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     alignSelf: "center",
     marginBottom: 12,
+  },
+  scrollContainer: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 20,
   },
   grid: {
     flexDirection: "row",

@@ -131,8 +131,6 @@ func main() {
 		protected.POST("/api/workflow/start", routes.StartShoppingWorkflow)
 		protected.POST("/api/workflow/resume", routes.ResumeShoppingWorkflow)
 		protected.GET("/api/workflow/runs/:runId", routes.GetShoppingWorkflowResult)
-		protected.POST("/api/workflow/runs", routes.CreateShoppingWorkflowRun)
-		protected.POST("/api/workflow/stream", routes.StreamShoppingWorkflow)
 		protected.GET("/wardrobe", routes.GetWardrobeItems)
 		protected.POST("/wardrobe", routes.AddWardrobeItem)
 		protected.DELETE("/wardrobe/:id", routes.DeleteWardrobeItem)

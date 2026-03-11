@@ -75,7 +75,8 @@ export default function Spotlight() {
     products: Product[];
     visible: boolean;
     isResuming: boolean;
-  }>({ runId: null, products: [], visible: false, isResuming: false });
+    isSelecting: boolean;
+  }>({ runId: null, products: [], visible: false, isResuming: false, isSelecting: false });
 
   const flashListRef = useRef<FlashListRef<Message>>(null);
   const abortController = useRef<AbortController | null>(null);
@@ -107,7 +108,13 @@ export default function Spotlight() {
     if (!threadId) {
       setMessages([]);
       setIsTyping(false);
-      setWorkflow({ runId: null, products: [], visible: false, isResuming: false });
+      setWorkflow({
+        runId: null,
+        products: [],
+        visible: false,
+        isResuming: false,
+        isSelecting: false,
+      });
       navigation.setOptions({ title: "Spotlight" });
     }
   }, [threadId, navigation]);
@@ -150,13 +157,19 @@ export default function Spotlight() {
         const res = await http.post("/api/workflow/start", {
           inputData: { userPrompt: userMsg.content, currency: user?.Region, gender: user?.Gender },
         });
-        if (res.data.status === "suspended") {
+        if (
+          res.data.status === "suspended" &&
+          res.data.suspendPayload?.["initial-search"]?.products
+        ) {
           setWorkflow({
             runId: res.data.runId,
-            products: res.data.suspendPayload?.products || [],
+            products: res.data.suspendPayload["initial-search"].products,
             visible: true,
             isResuming: false,
+            isSelecting: false,
           });
+        } else {
+          setError("Failed to start deep search");
         }
       } catch (err: any) {
         if (err.response?.status === 429) {
@@ -397,34 +410,55 @@ export default function Spotlight() {
         visible={workflow.visible}
         products={workflow.products}
         isSearching={workflow.isResuming}
+        isSelecting={workflow.isSelecting}
         onSelect={async (id) => {
-          setWorkflow((p) => ({ ...p, isResuming: true }));
+          console.log("DeepSearch onSelect called with:", { id, runId: workflow.runId });
+          if (!workflow.runId) {
+            console.error("No runId available for workflow resume");
+            setError("Workflow session expired. Please try again.");
+            return;
+          }
+          setWorkflow((p) => ({ ...p, isSelecting: true }));
           try {
             const res = await http.post("/api/workflow/resume", {
               runId: workflow.runId,
               stepId: "initial-search",
               resumeData: { selectedProductId: id },
             });
-            if (res.data.status === "success") {
+            if (res.data.status === "success" || res.data.status === "completed") {
+              const recommendations =
+                res.data.result?.recommendations || res.data.payload?.result?.recommendations || [];
               setMessages((prev) => [
                 ...prev,
                 {
                   id: Date.now().toString(),
                   role: "assistant",
                   content: "I found these for you:",
-                  products: res.data.result.recommendations,
+                  products: recommendations,
                 },
               ]);
-              setWorkflow({ runId: null, products: [], visible: false, isResuming: false });
+              setWorkflow({
+                runId: null,
+                products: [],
+                visible: false,
+                isResuming: false,
+                isSelecting: false,
+              });
             }
           } catch (err) {
             setError(parseApiError(err).message);
           } finally {
-            setWorkflow((p) => ({ ...p, isResuming: false }));
+            setWorkflow((p) => ({ ...p, isSelecting: false }));
           }
         }}
         onClose={() =>
-          setWorkflow({ runId: null, products: [], visible: false, isResuming: false })
+          setWorkflow({
+            runId: null,
+            products: [],
+            visible: false,
+            isResuming: false,
+            isSelecting: false,
+          })
         }
         theme={theme}
       />

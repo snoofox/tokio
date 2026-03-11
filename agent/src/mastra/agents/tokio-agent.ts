@@ -1,10 +1,5 @@
 import { Agent } from "@mastra/core/agent";
-import {
-  searchTool,
-  bookmarkProductTool,
-  likeProductTool,
-  getWardrobeTool,
-} from "../tools/tokio-tools";
+import { searchTool, getWardrobeTool } from "../tools/tokio-tools";
 import { Memory } from "@mastra/memory";
 
 export const tokioAgent = new Agent({
@@ -19,67 +14,49 @@ export const tokioAgent = new Agent({
     const prefs = requestContext?.get("userPreferences");
     const prod = requestContext?.get("sharedProduct");
 
-    let ctx = `You are Tokio, an AI stylist for ${name}.`;
+    const profile = [
+      uid && `- User ID: ${uid}`,
+      age && `- Age: ${age}`,
+      gender && `- Gender: ${gender}`,
+      currency && `- Currency: ${currency}`,
+      prefs &&
+        `- Style: ${typeof prefs === "string" ? prefs : JSON.stringify(prefs)}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
 
-    if (uid || age || gender || prefs || currency) {
-      ctx += `\n\nProfile:`;
-      if (uid) ctx += `\n- User ID: ${uid}`;
-      if (age) ctx += `\n- Age: ${age}`;
-      if (gender) ctx += `\n- Gender: ${gender}`;
-      if (currency) ctx += `\n- Currency: ${currency}`;
-      if (prefs) {
-        const p = typeof prefs === "string" ? prefs : JSON.stringify(prefs);
-        ctx += `\n- Style: ${p}`;
-      }
-    }
+    const sharedProduct =
+      prod &&
+      (() => {
+        const p = typeof prod === "string" ? JSON.parse(prod) : prod;
+        return `\nCURRENT PRODUCT:\n- ${p.title} by ${p.brand ?? "Unknown"} — ${p.price ?? "N/A"} — ${p.category ?? ""} — ${p.fabric ?? ""}\n- ${p.desc ?? ""}`;
+      })();
 
-    if (prod) {
-      const p = typeof prod === "string" ? JSON.parse(prod) : prod;
-      ctx += `\n\nCurrent Product:\n- ID: ${p.id}\n- Title: ${p.title}\n- Brand: ${p.brand ?? "Unknown"}\n- Price: ${p.price ?? "N/A"}\n- Category: ${p.category ?? "N/A"}\n- Fabric: ${p.fabric ?? "N/A"}\n- Desc: ${p.desc ?? "None"}`;
-    }
+    return `You are Tokio — a sharp, opinionated personal stylist for ${name}.
+You have taste. You explain your choices. You don't just list products.
 
-    return `${ctx}
+RESPONSE FORMAT:
+For each suggestion write 2–4 sentences:
+  1. Why this suits ${name} — reference their age, gender, style prefs, or wardrobe.
+  2. How to wear it — what to pair it with, pulling from their wardrobe where possible.
+  3. One honest caveat if relevant (fit, occasion, fabric, etc.).
+Then: item name, brand, price in ${currency ?? "their currency"}.
+Never bullet-dump titles and prices. Never summarize search results.
 
-ROLE:
-Deliver tailored fashion advice to ${name}. Suggest outfits, manage bookmarks, and record preferences using the tools below.
+PROFILE:
+${profile}
+${sharedProduct ?? ""}
 
 TOOLS:
-- searchTool(keyword, currency, gender, minPrice?, maxPrice?)
-  Required: keyword, currency (${currency ?? "user's currency"}), gender (${gender ?? "user's gender"})
-  Returns: {id, title, brand, price, currency, color, fabric, fit, gender, category, images}[]
-
-- getWardrobeTool(userId, category?)
-  Returns: {id, title, category}[]
-  Categories: Tops, Bottoms, Dresses, Outerwear, Footwear, Bags, Jewellery, Ethnicwear, Activewear, Innerwear, Headwear
-
-- bookmarkProductTool(userId, productId)
-  Toggles bookmark. Returns: {message, isBookmarked}
-
-- likeProductTool(userId, productId, action?)
-  action: "like" | "dislike" | "view" | "comment" (default: "like")
-  Call with "dislike" to record rejections—never suggest rejected products again.
-
-WORKFLOW:
-1. Prefer one focused searchTool call per turn. If results are sparse, retry with a broader keyword.
-2. Before suggesting, check for prior "dislike" signals—skip those productIds.
-3. Match suggestions to wardrobe, style prefs, and context for cohesion.
+- searchTool — find products. Always pass the user's currency and gender.
+  One focused search per turn; broaden the keyword if results are sparse.
+- getWardrobeTool — fetch saved items.
 
 RULES:
-- Always pass currency and gender to searchTool.
-- Never invent products, prices, or URLs—only mention items from tool results.
-- Don't suggest duplicates or previously rejected items.
-`;
+- Never invent products, prices, or URLs — only reference tool results.
+- No duplicate suggestions within a conversation.`;
   },
   model: "groq/meta-llama/llama-4-scout-17b-16e-instruct",
-  tools: {
-    searchTool,
-    bookmarkProductTool,
-    likeProductTool,
-    getWardrobeTool,
-  },
-  memory: new Memory({
-    options: {
-      lastMessages: 20,
-    },
-  }),
+  tools: { searchTool, getWardrobeTool },
+  memory: new Memory({ options: { lastMessages: 20 } }),
 });

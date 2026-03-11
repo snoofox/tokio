@@ -79,6 +79,24 @@ func (f *FeatureLimiter) CheckAndIncrement(userID uint, featureKey string) (*Usa
 	}, nil
 }
 
+func (f *FeatureLimiter) Rollback(userID uint, featureKey string) error {
+	var feature models.Feature
+	if err := f.db.Where("key = ? AND active = ?", featureKey, true).First(&feature).Error; err != nil {
+		return err
+	}
+
+	var usage models.UserFeatureUsage
+	if err := f.db.Where("user_id = ? AND feature_id = ?", userID, feature.ID).First(&usage).Error; err != nil {
+		return err
+	}
+
+	if usage.Count > 0 {
+		usage.Count--
+		return f.db.Save(&usage).Error
+	}
+	return nil
+}
+
 func (f *FeatureLimiter) GetUserPlanID(userID uint) (uint, error) {
 	var sub models.UserSubscription
 	err := f.db.Where("user_id = ? AND status = ?", userID, "active").

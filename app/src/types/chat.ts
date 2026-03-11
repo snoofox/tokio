@@ -29,4 +29,5 @@ export interface Message {
   images?: string[];
   products?: Product[];
   sharedProduct?: SharedProduct;
+  deepSearchId?: string;
 }

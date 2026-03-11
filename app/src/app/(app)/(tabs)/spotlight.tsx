@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from "react";
-import { TextInput, StyleSheet, Alert, TouchableOpacity } from "react-native";
+import { TextInput, StyleSheet, TouchableOpacity } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { FlashList, FlashListRef } from "@shopify/flash-list";
@@ -27,6 +27,13 @@ import ChatSkeleton from "@/components/skeletons/chat-skeleton";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 import EventSource from "react-native-sse";
 import { DesktopContainer } from "@/components/desktop-container";
+
+interface DeepSearchState {
+  id: string;
+  runId: string;
+  products: Product[];
+  stage: "initial" | "similar";
+}
 
 const EmptyState = memo(({ theme, setInput }: { theme: Theme; setInput: (v: string) => void }) => (
   <Box flex={1} alignItems="center" justifyContent="center" padding="xl" style={{ marginTop: 60 }}>
@@ -71,13 +78,9 @@ export default function Spotlight() {
   const [useDeepSearch, setUseDeepSearch] = useState(false);
   const [inputHeight, setInputHeight] = useState(48);
 
-  const [workflow, setWorkflow] = useState<{
-    runId: string | null;
-    products: Product[];
-    visible: boolean;
-    isResuming: boolean;
-    isSelecting: boolean;
-  }>({ runId: null, products: [], visible: false, isResuming: false, isSelecting: false });
+  const [deepSearch, setDeepSearch] = useState<DeepSearchState | null>(null);
+  const [sheetVisible, setSheetVisible] = useState(false);
+  const [sheetLoading, setSheetLoading] = useState(false);
 
   const flashListRef = useRef<FlashListRef<Message>>(null);
   const abortController = useRef<AbortController | null>(null);
@@ -109,13 +112,8 @@ export default function Spotlight() {
     if (!threadId) {
       setMessages([]);
       setIsTyping(false);
-      setWorkflow({
-        runId: null,
-        products: [],
-        visible: false,
-        isResuming: false,
-        isSelecting: false,
-      });
+      setDeepSearch(null);
+      setSheetVisible(false);
       navigation.setOptions({ title: "Spotlight" });
     }
   }, [threadId, navigation]);
@@ -153,7 +151,8 @@ export default function Spotlight() {
     setInputHeight(48);
 
     if (useDeepSearch) {
-      setIsTyping(true);
+      setSheetLoading(true);
+      setSheetVisible(true);
       try {
         const res = await http.post("/api/workflow/start", {
           inputData: { userPrompt: userMsg.content, currency: user?.Region, gender: user?.Gender },
@@ -162,15 +161,25 @@ export default function Spotlight() {
           res.data.status === "suspended" &&
           res.data.suspendPayload?.["initial-search"]?.products
         ) {
-          setWorkflow({
+          const dsId = `ds-${Date.now()}`;
+          setDeepSearch({
+            id: dsId,
             runId: res.data.runId,
             products: res.data.suspendPayload["initial-search"].products,
-            visible: true,
-            isResuming: false,
-            isSelecting: false,
+            stage: "initial",
           });
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: (Date.now() + 1).toString(),
+              role: "assistant",
+              content: "I found these products. Select one to find similar items:",
+              deepSearchId: dsId,
+            },
+          ]);
         } else {
           setError("Failed to start deep search");
+          setSheetVisible(false);
         }
       } catch (err: any) {
         if (err.response?.status === 429) {
@@ -178,8 +187,9 @@ export default function Spotlight() {
         } else {
           setError(parseApiError(err).message);
         }
+        setSheetVisible(false);
       } finally {
-        setIsTyping(false);
+        setSheetLoading(false);
       }
       return;
     }
@@ -252,6 +262,39 @@ export default function Spotlight() {
     }
   };
 
+  const handleDeepSearchSelect = async (productId: number) => {
+    if (!deepSearch) return;
+
+    setSheetLoading(true);
+    try {
+      const res = await http.post("/api/workflow/resume", {
+        runId: deepSearch.runId,
+        stepId: "initial-search",
+        resumeData: { selectedProductId: productId },
+      });
+
+      if (res.data.status === "success" || res.data.status === "completed") {
+        const recommendations =
+          res.data.result?.recommendations || res.data.payload?.result?.recommendations || [];
+        setDeepSearch((prev) =>
+          prev ? { ...prev, products: recommendations, stage: "similar" } : null,
+        );
+      } else {
+        setError("Failed to get recommendations");
+      }
+    } catch (err) {
+      setError(parseApiError(err).message);
+    } finally {
+      setSheetLoading(false);
+    }
+  };
+
+  const handleOpenDeepSearch = (id: string) => {
+    if (deepSearch?.id === id) {
+      setSheetVisible(true);
+    }
+  };
+
   if (loading && !messages.length) return <ChatSkeleton />;
 
   return (
@@ -263,7 +306,9 @@ export default function Spotlight() {
         <FlashList
           ref={flashListRef}
           data={messages}
-          renderItem={({ item }) => <MessageBubble item={item} theme={theme} />}
+          renderItem={({ item }) => (
+            <MessageBubble item={item} theme={theme} onOpenDeepSearch={handleOpenDeepSearch} />
+          )}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingBottom: 100, paddingTop: 20 }}
           onContentSizeChange={scrollToBottom}
@@ -412,59 +457,12 @@ export default function Spotlight() {
       </KeyboardStickyView>
 
       <DeepSearchSheet
-        visible={workflow.visible}
-        products={workflow.products}
-        isSearching={workflow.isResuming}
-        isSelecting={workflow.isSelecting}
-        onSelect={async (id) => {
-          console.log("DeepSearch onSelect called with:", { id, runId: workflow.runId });
-          if (!workflow.runId) {
-            console.error("No runId available for workflow resume");
-            setError("Workflow session expired. Please try again.");
-            return;
-          }
-          setWorkflow((p) => ({ ...p, isSelecting: true }));
-          try {
-            const res = await http.post("/api/workflow/resume", {
-              runId: workflow.runId,
-              stepId: "initial-search",
-              resumeData: { selectedProductId: id },
-            });
-            if (res.data.status === "success" || res.data.status === "completed") {
-              const recommendations =
-                res.data.result?.recommendations || res.data.payload?.result?.recommendations || [];
-              setMessages((prev) => [
-                ...prev,
-                {
-                  id: Date.now().toString(),
-                  role: "assistant",
-                  content: "I found these for you:",
-                  products: recommendations,
-                },
-              ]);
-              setWorkflow({
-                runId: null,
-                products: [],
-                visible: false,
-                isResuming: false,
-                isSelecting: false,
-              });
-            }
-          } catch (err) {
-            setError(parseApiError(err).message);
-          } finally {
-            setWorkflow((p) => ({ ...p, isSelecting: false }));
-          }
-        }}
-        onClose={() =>
-          setWorkflow({
-            runId: null,
-            products: [],
-            visible: false,
-            isResuming: false,
-            isSelecting: false,
-          })
-        }
+        visible={sheetVisible}
+        products={deepSearch?.products || []}
+        loading={sheetLoading}
+        stage={deepSearch?.stage || "initial"}
+        onSelect={handleDeepSearchSelect}
+        onClose={() => setSheetVisible(false)}
         theme={theme}
       />
     </SafeAreaView>

@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Modal,
   ScrollView,
+  ActivityIndicator,
 } from "react-native";
 import Animated, {
   useSharedValue,
@@ -26,37 +27,34 @@ const CARD_WIDTH = (SCREEN_WIDTH - 48) / 2;
 interface DeepSearchSheetProps {
   visible: boolean;
   products: Product[];
-  isSearching: boolean;
-  isSelecting: boolean;
+  loading: boolean;
+  stage: "initial" | "similar";
   onSelect: (productId: number) => void;
   onClose: () => void;
-  onRetry?: () => void;
   theme: Theme;
 }
 
 export function DeepSearchSheet({
   visible,
   products,
-  isSearching,
-  isSelecting,
+  loading,
+  stage,
   onSelect,
   onClose,
-  onRetry,
   theme,
 }: DeepSearchSheetProps) {
-  const translateY = useSharedValue(400);
+  const translateY = useSharedValue(600);
   const backdropOpacity = useSharedValue(0);
 
   React.useEffect(() => {
     if (visible) {
-      translateY.value = withSpring(0, { damping: 25, stiffness: 300 });
-      backdropOpacity.value = withTiming(0.5, { duration: 200 });
+      translateY.value = withTiming(0, { duration: 250 });
+      backdropOpacity.value = withTiming(0.5, { duration: 250 });
     } else {
-      translateY.value = withTiming(400, { duration: 200 });
+      translateY.value = withTiming(600, { duration: 200 });
       backdropOpacity.value = withTiming(0, { duration: 200 });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }, [visible, translateY, backdropOpacity]);
 
   const sheetStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
@@ -82,10 +80,14 @@ export function DeepSearchSheet({
     return null;
   };
 
-  if (!visible && products.length === 0) return null;
+  if (!visible) return null;
+
+  const title = stage === "initial" ? "Choose a product" : "Similar Products";
+  const subtitle =
+    stage === "initial" ? "Select one to find similar items" : "Tap any product to view details";
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <Animated.View style={[styles.backdrop, backdropStyle]}>
           <TouchableOpacity activeOpacity={1} onPress={onClose} style={StyleSheet.absoluteFill} />
@@ -101,17 +103,16 @@ export function DeepSearchSheet({
             alignItems="center"
             justifyContent="space-between"
             paddingHorizontal="m"
-            marginBottom="m"
+            marginBottom="s"
           >
-            <Box flexDirection="row" alignItems="center">
+            <Box flexDirection="row" alignItems="center" gap="s">
               <Box
                 backgroundColor="primary"
-                paddingHorizontal="s"
-                paddingVertical="xs"
-                borderRadius="full"
-                flexDirection="row"
+                width={28}
+                height={28}
+                borderRadius="m"
                 alignItems="center"
-                marginRight="s"
+                justifyContent="center"
               >
                 <MaterialIcons
                   name="auto-awesome"
@@ -119,79 +120,37 @@ export function DeepSearchSheet({
                   color={theme.colors.primaryForeground}
                 />
               </Box>
-              <Text variant="body" fontWeight="700" color="foreground">
-                Deep Search
+              <Text variant="body" fontWeight="700">
+                {title}
               </Text>
             </Box>
             <TouchableOpacity onPress={onClose}>
-              <Box
-                width={28}
-                height={28}
-                borderRadius="full"
-                backgroundColor="muted"
-                alignItems="center"
-                justifyContent="center"
-              >
-                <MaterialIcons name="close" size={16} color={theme.colors.mutedForeground} />
-              </Box>
+              <MaterialIcons name="close" size={22} color={theme.colors.mutedForeground} />
             </TouchableOpacity>
           </Box>
 
           <Box paddingHorizontal="m" marginBottom="m">
             <Text variant="caption" color="mutedForeground">
-              {products.length === 0
-                ? "Try different keywords or adjust your search criteria"
-                : "Select a product"}
+              {subtitle}
             </Text>
           </Box>
 
-          {products.length === 0 ? (
-            <Box
-              flex={1}
-              alignItems="center"
-              justifyContent="center"
-              paddingHorizontal="xl"
-              paddingVertical="xl"
-            >
+          {loading ? (
+            <Box flex={1} alignItems="center" justifyContent="center" paddingVertical="xl">
+              <ActivityIndicator size="large" color={theme.colors.primary} />
+              <Text variant="caption" color="mutedForeground" marginTop="m">
+                {stage === "initial" ? "Searching..." : "Finding similar items..."}
+              </Text>
+            </Box>
+          ) : products.length === 0 ? (
+            <Box flex={1} alignItems="center" justifyContent="center" paddingVertical="xl">
               <MaterialIcons name="search-off" size={48} color={theme.colors.mutedForeground} />
-              <Text
-                variant="body"
-                fontWeight="700"
-                color="foreground"
-                marginTop="m"
-                textAlign="center"
-              >
+              <Text variant="body" fontWeight="700" marginTop="m">
                 No results found
               </Text>
               <Text variant="caption" color="mutedForeground" marginTop="s" textAlign="center">
-                We couldn&apos;t find anything for your search. Try different keywords.
+                Try different keywords
               </Text>
-              {onRetry && (
-                <TouchableOpacity onPress={onRetry} style={{ marginTop: 16 }}>
-                  <Box
-                    backgroundColor="primary"
-                    paddingHorizontal="m"
-                    paddingVertical="s"
-                    borderRadius="full"
-                    flexDirection="row"
-                    alignItems="center"
-                  >
-                    <MaterialIcons
-                      name="refresh"
-                      size={16}
-                      color={theme.colors.primaryForeground}
-                    />
-                    <Text
-                      variant="caption"
-                      fontWeight="700"
-                      color="primaryForeground"
-                      marginLeft="xs"
-                    >
-                      Edit Search
-                    </Text>
-                  </Box>
-                </TouchableOpacity>
-              )}
             </Box>
           ) : (
             <ScrollView
@@ -208,6 +167,7 @@ export function DeepSearchSheet({
                       onPress={() => onSelect(item.id)}
                       activeOpacity={0.8}
                       style={styles.cardContainer}
+                      disabled={loading}
                     >
                       <Box backgroundColor="card" borderRadius="m" overflow="hidden">
                         {imageUri ? (
@@ -238,11 +198,9 @@ export function DeepSearchSheet({
                           <Text variant="caption" numberOfLines={2} fontSize={12} marginBottom="xs">
                             {item.title}
                           </Text>
-                          <Box flexDirection="row" alignItems="center">
-                            <Text variant="caption" fontWeight="700" color="primary" fontSize={11}>
-                              {item.currency} {item.price?.toFixed(0)}
-                            </Text>
-                          </Box>
+                          <Text variant="caption" fontWeight="700" color="primary" fontSize={11}>
+                            {item.currency} {item.price?.toFixed(0)}
+                          </Text>
                         </Box>
                       </Box>
                     </TouchableOpacity>
@@ -250,28 +208,6 @@ export function DeepSearchSheet({
                 })}
               </View>
             </ScrollView>
-          )}
-
-          {(isSearching || isSelecting) && (
-            <Box
-              position="absolute"
-              top={0}
-              left={0}
-              right={0}
-              bottom={0}
-              backgroundColor="background"
-              opacity={0.9}
-              alignItems="center"
-              justifyContent="center"
-              zIndex={10}
-            >
-              <Box alignItems="center">
-                <MaterialIcons name="auto-awesome" size={40} color={theme.colors.primary} />
-                <Text variant="body" color="primary" marginTop="s">
-                  {isSelecting ? "Finding similar items..." : "Searching..."}
-                </Text>
-              </Box>
-            </Box>
           )}
         </Animated.View>
       </View>

@@ -22,6 +22,7 @@ import { SharedProduct, Product, Message } from "@/types/chat";
 import { MessageBubble } from "@/components/spotlight/message-bubble";
 import { TypingDots } from "@/components/spotlight/typing-dots";
 import { DeepSearchSheet } from "@/components/spotlight/deep-search-sheet";
+import { Paywall } from "@/components/ui/paywall";
 import ChatSkeleton from "@/components/skeletons/chat-skeleton";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 import EventSource from "react-native-sse";
@@ -63,6 +64,7 @@ export default function Spotlight() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showPaywall, setShowPaywall] = useState(false);
   const [input, setInput] = useState("");
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [useDeepSearch, setUseDeepSearch] = useState(false);
@@ -156,8 +158,12 @@ export default function Spotlight() {
             isResuming: false,
           });
         }
-      } catch (err) {
-        setError(parseApiError(err).message);
+      } catch (err: any) {
+        if (err.response?.status === 429) {
+          setShowPaywall(true);
+        } else {
+          setError(parseApiError(err).message);
+        }
       } finally {
         setIsTyping(false);
       }
@@ -215,7 +221,7 @@ export default function Spotlight() {
           setMessages((prev) => prev.filter((m) => m.id !== assistantId));
 
           if (e.status === 429 || e.xhrStatus === 429) {
-            setError("Daily chat limit exceeded. Please try again tomorrow.");
+            setShowPaywall(true);
           } else if (e.status === 401 || e.xhrStatus === 401) {
             setError("Session expired. Please log in again.");
           } else {
@@ -251,6 +257,8 @@ export default function Spotlight() {
       />
 
       <ErrorBanner message={error || ""} visible={!!error} onDismiss={() => setError(null)} />
+
+      <Paywall isVisible={showPaywall} onClose={() => setShowPaywall(false)} />
 
       <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom + 50 }}>
         <Box backgroundColor="background" padding="m">

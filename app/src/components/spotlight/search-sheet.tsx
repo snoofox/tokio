@@ -37,27 +37,27 @@ export function SearchSheet({
 }: SearchSheetProps) {
   const { width, height: SCREEN_HEIGHT } = useWindowDimensions();
   const isDesktop = width >= 768;
-  const containerWidth = isDesktop ? Math.min(width * 0.8, 1100) : width;
-  const numColumns = isDesktop ? 6 : 2;
+  const containerWidth = isDesktop ? 550 : width;
+  const numColumns = isDesktop ? 3 : 2;
   const gap = 12;
-  const horizontalPadding = 24;
+  const horizontalPadding = 16;
   const cardWidth = (containerWidth - horizontalPadding * 2 - gap * (numColumns - 1)) / numColumns;
 
-  const translateY = useSharedValue(SCREEN_HEIGHT);
+  const offset = useSharedValue(isDesktop ? containerWidth : SCREEN_HEIGHT);
   const backdropOpacity = useSharedValue(0);
 
   React.useEffect(() => {
     if (visible) {
-      translateY.value = withTiming(0, { duration: 300 });
+      offset.value = withTiming(0, { duration: 300 });
       backdropOpacity.value = withTiming(0.5, { duration: 300 });
     } else {
-      translateY.value = withTiming(SCREEN_HEIGHT, { duration: 250 });
+      offset.value = withTiming(isDesktop ? containerWidth : SCREEN_HEIGHT, { duration: 250 });
       backdropOpacity.value = withTiming(0, { duration: 250 });
     }
-  }, [visible, translateY, backdropOpacity, SCREEN_HEIGHT]);
+  }, [visible, isDesktop, containerWidth, SCREEN_HEIGHT]);
 
   const sheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }],
+    transform: [isDesktop ? { translateX: offset.value } : { translateY: offset.value }],
   }));
 
   const backdropStyle = useAnimatedStyle(() => ({
@@ -88,7 +88,9 @@ export function SearchSheet({
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <View
+        style={[styles.overlay, isDesktop && { flexDirection: "row", justifyContent: "flex-end" }]}
+      >
         <Animated.View style={[styles.backdrop, backdropStyle]}>
           <TouchableOpacity activeOpacity={1} onPress={onClose} style={StyleSheet.absoluteFill} />
         </Animated.View>
@@ -98,13 +100,17 @@ export function SearchSheet({
             styles.sheet,
             {
               backgroundColor: theme.colors.background,
-              alignSelf: "center",
               width: containerWidth,
-              maxHeight: isDesktop ? "85%" : "90%",
-              bottom: isDesktop ? (SCREEN_HEIGHT - SCREEN_HEIGHT * 0.85) / 2 : 0,
-              borderRadius: isDesktop ? 24 : 0,
+              height: isDesktop ? "100%" : undefined,
+              maxHeight: isDesktop ? "100%" : "90%",
+              bottom: 0,
+              top: isDesktop ? 0 : undefined,
+              right: isDesktop ? 0 : undefined,
+              alignSelf: isDesktop ? undefined : "center",
+              borderRadius: 0,
               borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderBottomLeftRadius: isDesktop ? 24 : 0,
+              borderTopRightRadius: isDesktop ? 0 : 24,
             },
             sheetStyle,
           ]}
@@ -185,13 +191,7 @@ export function SearchSheet({
                       style={{ width: cardWidth }}
                       disabled={loading}
                     >
-                      <Box
-                        backgroundColor="card"
-                        borderRadius="m"
-                        overflow="hidden"
-                        borderWidth={1}
-                        borderColor="border"
-                      >
+                      <Box backgroundColor="card" borderRadius="m" overflow="hidden">
                         {imageUri ? (
                           <Image
                             source={{ uri: imageUri }}

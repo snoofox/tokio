@@ -6,18 +6,18 @@ import React, { memo, useMemo } from "react";
 import { ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import Markdown from "react-native-markdown-display";
-import { ProductCarousel } from "./product-carousel";
-import { DeepSearchArtifact } from "./deep-search-artifact";
+import { Artifact } from "./artifact";
+import { MaterialIcons } from "@expo/vector-icons";
 
 export const MessageBubble = memo(
   ({
     item,
     theme,
-    onOpenDeepSearch,
+    onOpenArtifact,
   }: {
     item: Message;
     theme: Theme;
-    onOpenDeepSearch?: (id: string) => void;
+    onOpenArtifact?: (id: string) => void;
   }) => {
     const isUser = item.role === "user";
 
@@ -37,6 +37,11 @@ export const MessageBubble = memo(
       }),
       [isUser, theme],
     );
+
+    const artifactTitle =
+      item.deepSearchId || item.deepSearchRunId ? "Deep Search Results" : "Search Results";
+    const artifactIcon: React.ComponentProps<typeof MaterialIcons>["name"] =
+      item.deepSearchId || item.deepSearchRunId ? "auto-awesome" : "shopping-bag";
 
     return (
       <Box marginVertical="s" paddingHorizontal="m" alignItems={isUser ? "flex-end" : "flex-start"}>
@@ -83,18 +88,15 @@ export const MessageBubble = memo(
           {item.content ? <Markdown style={mdStyles}>{item.content}</Markdown> : null}
         </Box>
 
-        {!isUser && (item.deepSearchId || item.deepSearchRunId) && onOpenDeepSearch && (
+        {!isUser && item.products && item.products.length > 0 && onOpenArtifact && (
           <Box marginTop="s" width="85%">
-            <DeepSearchArtifact
-              onOpen={() => onOpenDeepSearch(item.deepSearchId || item.deepSearchRunId!)}
+            <Artifact
+              onOpen={() => onOpenArtifact(item.deepSearchId || item.deepSearchRunId || item.id)}
               theme={theme}
+              title={artifactTitle}
+              icon={artifactIcon}
+              products={item.products}
             />
-          </Box>
-        )}
-
-        {!isUser && item.products && item.products.length > 0 && (
-          <Box marginTop="s" width="100%">
-            <ProductCarousel products={item.products} theme={theme} />
           </Box>
         )}
       </Box>

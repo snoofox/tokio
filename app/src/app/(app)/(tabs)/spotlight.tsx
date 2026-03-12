@@ -21,7 +21,7 @@ import { parseApiError } from "@/components/errors";
 import { SharedProduct, Product, Message } from "@/types/chat";
 import { MessageBubble } from "@/components/spotlight/message-bubble";
 import { TypingDots } from "@/components/spotlight/typing-dots";
-import { DeepSearchSheet } from "@/components/spotlight/deep-search-sheet";
+import { SearchSheet } from "@/components/spotlight/search-sheet";
 import { Paywall } from "@/components/ui/paywall";
 import ChatSkeleton from "@/components/skeletons/chat-skeleton";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
@@ -295,13 +295,15 @@ export default function Spotlight() {
     }
   };
 
-  const handleOpenDeepSearch = (id: string) => {
+  const handleOpenArtifact = (id: string) => {
     if (deepSearch?.id === id) {
       setSheetVisible(true);
       return;
     }
 
-    const msg = messages.find((m) => m.deepSearchId === id || m.deepSearchRunId === id);
+    const msg = messages.find(
+      (m) => m.id === id || m.deepSearchId === id || m.deepSearchRunId === id,
+    );
     if (msg?.products?.length) {
       setDeepSearch({
         id: id,
@@ -325,7 +327,7 @@ export default function Spotlight() {
           ref={flashListRef}
           data={messages}
           renderItem={({ item }) => (
-            <MessageBubble item={item} theme={theme} onOpenDeepSearch={handleOpenDeepSearch} />
+            <MessageBubble item={item} theme={theme} onOpenArtifact={handleOpenArtifact} />
           )}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingBottom: 100, paddingTop: 20 }}
@@ -474,7 +476,7 @@ export default function Spotlight() {
         </DesktopContainer>
       </KeyboardStickyView>
 
-      <DeepSearchSheet
+      <SearchSheet
         visible={sheetVisible}
         products={deepSearch?.products || []}
         loading={sheetLoading}

@@ -3,28 +3,20 @@ import {
   View,
   TouchableOpacity,
   Image,
-  Dimensions,
   StyleSheet,
   Modal,
   ScrollView,
   ActivityIndicator,
+  useWindowDimensions,
 } from "react-native";
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { Product } from "@/types/chat";
 import { IMAGE_CDN } from "@/utils/cfg";
 import { MaterialIcons } from "@expo/vector-icons";
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const CARD_WIDTH = (SCREEN_WIDTH - 48) / 2;
-
-interface DeepSearchSheetProps {
+interface SearchSheetProps {
   visible: boolean;
   products: Product[];
   loading: boolean;
@@ -34,7 +26,7 @@ interface DeepSearchSheetProps {
   theme: Theme;
 }
 
-export function DeepSearchSheet({
+export function SearchSheet({
   visible,
   products,
   loading,
@@ -42,19 +34,27 @@ export function DeepSearchSheet({
   onSelect,
   onClose,
   theme,
-}: DeepSearchSheetProps) {
-  const translateY = useSharedValue(600);
+}: SearchSheetProps) {
+  const { width, height: SCREEN_HEIGHT } = useWindowDimensions();
+  const isDesktop = width >= 768;
+  const containerWidth = isDesktop ? Math.min(width * 0.8, 1100) : width;
+  const numColumns = isDesktop ? 6 : 2;
+  const gap = 12;
+  const horizontalPadding = 24;
+  const cardWidth = (containerWidth - horizontalPadding * 2 - gap * (numColumns - 1)) / numColumns;
+
+  const translateY = useSharedValue(SCREEN_HEIGHT);
   const backdropOpacity = useSharedValue(0);
 
   React.useEffect(() => {
     if (visible) {
-      translateY.value = withTiming(0, { duration: 250 });
-      backdropOpacity.value = withTiming(0.5, { duration: 250 });
+      translateY.value = withTiming(0, { duration: 300 });
+      backdropOpacity.value = withTiming(0.5, { duration: 300 });
     } else {
-      translateY.value = withTiming(600, { duration: 200 });
-      backdropOpacity.value = withTiming(0, { duration: 200 });
+      translateY.value = withTiming(SCREEN_HEIGHT, { duration: 250 });
+      backdropOpacity.value = withTiming(0, { duration: 250 });
     }
-  }, [visible, translateY, backdropOpacity]);
+  }, [visible, translateY, backdropOpacity, SCREEN_HEIGHT]);
 
   const sheetStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
@@ -94,15 +94,29 @@ export function DeepSearchSheet({
         </Animated.View>
 
         <Animated.View
-          style={[styles.sheet, { backgroundColor: theme.colors.background }, sheetStyle]}
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.colors.background,
+              alignSelf: "center",
+              width: containerWidth,
+              maxHeight: isDesktop ? "85%" : "90%",
+              bottom: isDesktop ? (SCREEN_HEIGHT - SCREEN_HEIGHT * 0.85) / 2 : 0,
+              borderRadius: isDesktop ? 24 : 0,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+            },
+            sheetStyle,
+          ]}
         >
-          <View style={styles.handle} />
+          {!isDesktop && <View style={styles.handle} />}
 
           <Box
             flexDirection="row"
             alignItems="center"
             justifyContent="space-between"
-            paddingHorizontal="m"
+            paddingHorizontal="l"
+            paddingTop="m"
             marginBottom="s"
           >
             <Box flexDirection="row" alignItems="center" gap="s">
@@ -125,11 +139,11 @@ export function DeepSearchSheet({
               </Text>
             </Box>
             <TouchableOpacity onPress={onClose}>
-              <MaterialIcons name="close" size={22} color={theme.colors.mutedForeground} />
+              <MaterialIcons name="close" size={24} color={theme.colors.mutedForeground} />
             </TouchableOpacity>
           </Box>
 
-          <Box paddingHorizontal="m" marginBottom="m">
+          <Box paddingHorizontal="l" marginBottom="m">
             <Text variant="caption" color="mutedForeground">
               {subtitle}
             </Text>
@@ -155,10 +169,12 @@ export function DeepSearchSheet({
           ) : (
             <ScrollView
               style={styles.scrollContainer}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.scrollContent}
+              contentContainerStyle={[
+                styles.scrollContent,
+                { paddingHorizontal: horizontalPadding },
+              ]}
             >
-              <View style={styles.grid}>
+              <View style={[styles.grid, { gap }]}>
                 {products.map((item) => {
                   const imageUri = getImageUri(item);
                   return (
@@ -166,26 +182,31 @@ export function DeepSearchSheet({
                       key={item.id}
                       onPress={() => onSelect(item.id)}
                       activeOpacity={0.8}
-                      style={styles.cardContainer}
+                      style={{ width: cardWidth }}
                       disabled={loading}
                     >
-                      <Box backgroundColor="card" borderRadius="m" overflow="hidden">
+                      <Box
+                        backgroundColor="card"
+                        borderRadius="m"
+                        overflow="hidden"
+                        borderWidth={1}
+                        borderColor="border"
+                      >
                         {imageUri ? (
                           <Image
                             source={{ uri: imageUri }}
-                            style={styles.cardImage}
+                            style={{ width: "100%", height: cardWidth * 1.3 }}
                             resizeMode="cover"
                           />
                         ) : (
                           <View
-                            style={[
-                              styles.cardImage,
-                              {
-                                backgroundColor: theme.colors.muted,
-                                alignItems: "center",
-                                justifyContent: "center",
-                              },
-                            ]}
+                            style={{
+                              width: "100%",
+                              height: cardWidth * 1.3,
+                              backgroundColor: theme.colors.muted,
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
                           >
                             <MaterialIcons
                               name="image"
@@ -195,11 +216,20 @@ export function DeepSearchSheet({
                           </View>
                         )}
                         <Box padding="s">
-                          <Text variant="caption" numberOfLines={2} fontSize={12} marginBottom="xs">
+                          <Text variant="caption" numberOfLines={1} fontSize={12} fontWeight="600">
+                            {item.brand}
+                          </Text>
+                          <Text
+                            variant="caption"
+                            numberOfLines={1}
+                            fontSize={11}
+                            color="mutedForeground"
+                            marginBottom="xs"
+                          >
                             {item.title}
                           </Text>
                           <Text variant="caption" fontWeight="700" color="primary" fontSize={11}>
-                            {item.currency} {item.price?.toFixed(0)}
+                            {item.currency} {item.price?.toLocaleString()}
                           </Text>
                         </Box>
                       </Box>
@@ -225,16 +255,14 @@ const styles = StyleSheet.create({
     backgroundColor: "#000",
   },
   sheet: {
-    maxHeight: "70%",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 12,
+    position: "absolute",
     paddingBottom: 34,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.15,
     shadowRadius: 12,
     elevation: 24,
+    overflow: "hidden",
   },
   handle: {
     width: 40,
@@ -242,25 +270,16 @@ const styles = StyleSheet.create({
     backgroundColor: "#ccc",
     borderRadius: 2,
     alignSelf: "center",
-    marginBottom: 12,
+    marginTop: 12,
   },
   scrollContainer: {
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 20,
+    paddingBottom: 40,
   },
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    paddingHorizontal: 12,
-    gap: 12,
-  },
-  cardContainer: {
-    width: CARD_WIDTH,
-  },
-  cardImage: {
-    width: "100%",
-    height: CARD_WIDTH * 1.2,
   },
 });

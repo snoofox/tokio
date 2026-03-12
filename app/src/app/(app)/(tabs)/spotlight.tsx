@@ -83,6 +83,10 @@ export default function Spotlight() {
   const [sheetLoading, setSheetLoading] = useState(false);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(params.threadId || null);
 
+  useEffect(() => {
+    setActiveThreadId(params.threadId || null);
+  }, [params.threadId]);
+
   const flashListRef = useRef<FlashListRef<Message>>(null);
   const abortController = useRef<AbortController | null>(null);
   const sharedProductAnim = useSharedValue(0);
@@ -180,6 +184,7 @@ export default function Spotlight() {
               role: "assistant",
               content: "I found these products. Select one to find similar items:",
               deepSearchId: dsId,
+              products: res.data.suspendPayload["initial-search"].products,
             },
           ]);
         } else {

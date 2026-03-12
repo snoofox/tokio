@@ -3,7 +3,7 @@ import { Theme } from "@/theme";
 import { Message } from "@/types/chat";
 import { IMAGE_CDN } from "@/utils/cfg";
 import React, { memo, useMemo } from "react";
-import { ViewStyle } from "react-native";
+import { ViewStyle, TouchableOpacity } from "react-native";
 import { Image } from "expo-image";
 import Markdown from "react-native-markdown-display";
 import { Artifact } from "./artifact";
@@ -86,6 +86,36 @@ export const MessageBubble = memo(
             />
           ))}
           {item.content ? <Markdown style={mdStyles}>{item.content}</Markdown> : null}
+
+          {!isUser && item.deepSearchId && onOpenArtifact && (
+            <TouchableOpacity
+              onPress={() => onOpenArtifact(item.deepSearchId!)}
+              activeOpacity={0.8}
+              style={{ marginTop: 8 }}
+            >
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                gap="xs"
+                backgroundColor="primary"
+                paddingHorizontal="m"
+                paddingVertical="xs"
+                borderRadius="full"
+                alignSelf="flex-start"
+              >
+                <MaterialIcons name="grid-view" size={14} color={theme.colors.primaryForeground} />
+                <Text
+                  variant="caption"
+                  color="primaryForeground"
+                  fontWeight="700"
+                  fontSize={11}
+                  style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
+                >
+                  Show Artifact
+                </Text>
+              </Box>
+            </TouchableOpacity>
+          )}
         </Box>
 
         {!isUser && item.products && item.products.length > 0 && onOpenArtifact && (

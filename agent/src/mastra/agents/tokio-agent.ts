@@ -1,6 +1,6 @@
 import { Agent } from "@mastra/core/agent";
 import { searchTool, getWardrobeTool } from "../tools/tokio-tools";
-import { Memory } from "@mastra/memory";
+import { memory } from "../memory";
 
 export const tokioAgent = new Agent({
   id: "tokio-agent",
@@ -58,5 +58,5 @@ RULES:
   },
   model: "groq/meta-llama/llama-4-scout-17b-16e-instruct",
   tools: { searchTool, getWardrobeTool },
-  memory: new Memory({ options: { lastMessages: 20 } }),
+  memory,
 });

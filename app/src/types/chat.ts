@@ -30,4 +30,5 @@ export interface Message {
   products?: Product[];
   sharedProduct?: SharedProduct;
   deepSearchId?: string;
+  deepSearchRunId?: string;
 }

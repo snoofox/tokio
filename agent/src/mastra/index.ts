@@ -1,6 +1,5 @@
 import { Mastra } from "@mastra/core/mastra";
 import { PinoLogger } from "@mastra/loggers";
-import { PostgresStore } from "@mastra/pg";
 import {
   Observability,
   DefaultExporter,
@@ -9,15 +8,12 @@ import {
 } from "@mastra/observability";
 import { tokioAgent } from "./agents/tokio-agent";
 import { shoppingWorkflow } from "./workflows/shopping-workflow";
-import { cfg } from "../config";
+import { store } from "./memory";
 
 export const mastra = new Mastra({
   agents: { tokioAgent },
   workflows: { shoppingWorkflow },
-  storage: new PostgresStore({
-    id: "tokio-agent-store",
-    connectionString: cfg.db.url,
-  }),
+  storage: store,
   logger: new PinoLogger({
     name: "Mastra",
     level: "info",

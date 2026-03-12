@@ -53,13 +53,21 @@ func GetConversations(c *gin.Context) {
 	db.Where("\"resourceId\" = ?", userIDStr).Order("\"updatedAt\" DESC").Find(&threads)
 
 	type ConvResp struct {
-		ID        string    `json:"id"`
-		Title     string    `json:"title"`
-		CreatedAt time.Time `json:"createdAt"`
+		ID        string         `json:"id"`
+		Title     string         `json:"title"`
+		CreatedAt time.Time      `json:"createdAt"`
+		Metadata  map[string]any `json:"metadata,omitempty"`
 	}
 	res := make([]ConvResp, len(threads))
 	for i, t := range threads {
-		res[i] = ConvResp{ID: t.ID, Title: t.Title, CreatedAt: t.CreatedAt}
+		cr := ConvResp{ID: t.ID, Title: t.Title, CreatedAt: t.CreatedAt}
+		if len(t.Metadata) > 0 {
+			var md map[string]any
+			if json.Unmarshal(t.Metadata, &md) == nil {
+				cr.Metadata = md
+			}
+		}
+		res[i] = cr
 	}
 	c.JSON(200, res)
 }
@@ -113,6 +121,7 @@ func GetChatHistory(c *gin.Context) {
 		SharedProduct   any       `json:"sharedProduct,omitempty"`
 		Images          []string  `json:"images,omitempty"`
 		SharedProductId *string   `json:"sharedProductId,omitempty"`
+		DeepSearchRunID string    `json:"deepSearchRunId,omitempty"`
 		CreatedAt       time.Time `json:"createdAt"`
 	}
 
@@ -219,6 +228,61 @@ func GetChatHistory(c *gin.Context) {
 					} else if id, ok := spid.(float64); ok {
 						s := fmt.Sprintf("%.0f", id)
 						sharedProductId = &s
+					}
+				}
+
+				var rawProducts []any
+				if p, ok := metadata["products"].([]any); ok {
+					rawProducts = p
+				} else if p, ok := metadata["recommendations"].([]any); ok {
+					rawProducts = p
+				}
+				for _, r := range rawProducts {
+					if rMap, ok := r.(map[string]any); ok {
+						prod := Product{}
+						if id, ok := rMap["id"].(float64); ok {
+							prod.ID = fmt.Sprintf("%.0f", id)
+						} else if id, ok := rMap["id"].(string); ok {
+							prod.ID = id
+						}
+						if prod.ID != "" && !seenProducts[prod.ID] {
+							if title, ok := rMap["title"].(string); ok {
+								prod.Title = title
+							}
+							if url, ok := rMap["url"].(string); ok {
+								prod.URL = url
+							}
+							if brand, ok := rMap["brand"].(string); ok {
+								prod.Brand = brand
+							}
+							if price, ok := rMap["price"].(float64); ok {
+								prod.Price = price
+							}
+							if currency, ok := rMap["currency"].(string); ok {
+								prod.Currency = currency
+							}
+							if category, ok := rMap["category"].(string); ok {
+								prod.Category = category
+							}
+							if color, ok := rMap["color"].(string); ok {
+								prod.Color = color
+							}
+							if fabric, ok := rMap["fabric"].(string); ok {
+								prod.Fabric = fabric
+							}
+							if fit, ok := rMap["fit"].(string); ok {
+								prod.Fit = fit
+							}
+							if imagesArr, ok := rMap["images"].([]any); ok {
+								for _, img := range imagesArr {
+									if imgStr, ok := img.(string); ok {
+										prod.Images = append(prod.Images, imgStr)
+									}
+								}
+							}
+							products = append(products, prod)
+							seenProducts[prod.ID] = true
+						}
 					}
 				}
 			}

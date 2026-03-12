@@ -81,6 +81,7 @@ export default function Spotlight() {
   const [deepSearch, setDeepSearch] = useState<DeepSearchState | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [sheetLoading, setSheetLoading] = useState(false);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(params.threadId || null);
 
   const flashListRef = useRef<FlashListRef<Message>>(null);
   const abortController = useRef<AbortController | null>(null);
@@ -95,12 +96,10 @@ export default function Spotlight() {
     }
   }, [params.sharedProduct]);
 
-  const threadId = params.threadId || null;
-
   const { data: history, isLoading: loading } = useQuery({
-    queryKey: ["chat-history", threadId],
-    queryFn: async () => (await http.get(`/api/chat/history?id=${threadId}`)).data,
-    enabled: !!threadId && messages.length === 0,
+    queryKey: ["chat-history", activeThreadId],
+    queryFn: async () => (await http.get(`/api/chat/history?id=${activeThreadId}`)).data,
+    enabled: !!activeThreadId && messages.length === 0,
   });
 
   useEffect(() => {
@@ -109,14 +108,14 @@ export default function Spotlight() {
   }, [history, navigation]);
 
   useEffect(() => {
-    if (!threadId) {
+    if (!activeThreadId) {
       setMessages([]);
       setIsTyping(false);
       setDeepSearch(null);
       setSheetVisible(false);
       navigation.setOptions({ title: "Spotlight" });
     }
-  }, [threadId, navigation]);
+  }, [activeThreadId, navigation]);
 
   useEffect(() => {
     sharedProductAnim.value = withSpring(sharedProduct ? 1 : 0);
@@ -155,6 +154,7 @@ export default function Spotlight() {
       setSheetVisible(true);
       try {
         const res = await http.post("/api/workflow/start", {
+          threadId: activeThreadId || "",
           inputData: { userPrompt: userMsg.content, currency: user?.Region, gender: user?.Gender },
         });
         if (
@@ -162,12 +162,17 @@ export default function Spotlight() {
           res.data.suspendPayload?.["initial-search"]?.products
         ) {
           const dsId = `ds-${Date.now()}`;
+          const dsThreadId = res.data.threadId;
           setDeepSearch({
             id: dsId,
             runId: res.data.runId,
             products: res.data.suspendPayload["initial-search"].products,
             stage: "initial",
           });
+          if (!activeThreadId && dsThreadId) {
+            setActiveThreadId(dsThreadId);
+            router.replace(`/spotlight?threadId=${dsThreadId}`);
+          }
           setMessages((prev) => [
             ...prev,
             {
@@ -208,7 +213,7 @@ export default function Spotlight() {
         method: "POST",
         body: JSON.stringify({
           messages: [{ role: "user", content: userMsg.content, images: userMsg.images }],
-          threadId: threadId || `t-${Date.now()}`,
+          threadId: activeThreadId || `t-${Date.now()}`,
           sharedProduct: userMsg.sharedProduct,
         }),
       });
@@ -255,7 +260,7 @@ export default function Spotlight() {
       });
       abortController.current = { abort: () => es.close() } as any;
 
-      if (!threadId) router.replace(`/spotlight?threadId=t-${Date.now()}`);
+      if (!activeThreadId) router.replace(`/spotlight?threadId=t-${Date.now()}`);
     } catch (err) {
       setError(parseApiError(err).message);
       setIsTyping(false);
@@ -269,6 +274,7 @@ export default function Spotlight() {
     try {
       const res = await http.post("/api/workflow/resume", {
         runId: deepSearch.runId,
+        threadId: activeThreadId || "",
         stepId: "initial-search",
         resumeData: { selectedProductId: productId },
       });
@@ -291,6 +297,18 @@ export default function Spotlight() {
 
   const handleOpenDeepSearch = (id: string) => {
     if (deepSearch?.id === id) {
+      setSheetVisible(true);
+      return;
+    }
+
+    const msg = messages.find((m) => m.deepSearchId === id || m.deepSearchRunId === id);
+    if (msg?.products?.length) {
+      setDeepSearch({
+        id: id,
+        runId: msg.deepSearchRunId || id,
+        products: msg.products,
+        stage: "similar",
+      });
       setSheetVisible(true);
     }
   };

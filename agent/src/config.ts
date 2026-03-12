@@ -4,7 +4,7 @@ import { fileURLToPath } from "url";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 if (process.env.APP_ENV === "dev") {
-  dotenv.config({ path: join(dir, "../../../.env") });
+  dotenv.config({ path: join(dir, "../../.env") });
   dotenv.config();
 } else {
   console.log("Non-dev mode: skipping .env loading");

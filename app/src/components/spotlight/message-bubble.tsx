@@ -83,9 +83,12 @@ export const MessageBubble = memo(
           {item.content ? <Markdown style={mdStyles}>{item.content}</Markdown> : null}
         </Box>
 
-        {!isUser && item.deepSearchId && onOpenDeepSearch && (
+        {!isUser && (item.deepSearchId || item.deepSearchRunId) && onOpenDeepSearch && (
           <Box marginTop="s" width="85%">
-            <DeepSearchArtifact onOpen={() => onOpenDeepSearch(item.deepSearchId!)} theme={theme} />
+            <DeepSearchArtifact
+              onOpen={() => onOpenDeepSearch(item.deepSearchId || item.deepSearchRunId!)}
+              theme={theme}
+            />
           </Box>
         )}
 

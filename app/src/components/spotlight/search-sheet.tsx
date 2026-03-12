@@ -37,11 +37,8 @@ export function SearchSheet({
 }: SearchSheetProps) {
   const { width, height: SCREEN_HEIGHT } = useWindowDimensions();
   const isDesktop = width >= 768;
-  const containerWidth = isDesktop ? 550 : width;
-  const numColumns = isDesktop ? 3 : 2;
-  const gap = 12;
+  const containerWidth = isDesktop ? 450 : width;
   const horizontalPadding = 16;
-  const cardWidth = (containerWidth - horizontalPadding * 2 - gap * (numColumns - 1)) / numColumns;
 
   const offset = useSharedValue(isDesktop ? containerWidth : SCREEN_HEIGHT);
   const backdropOpacity = useSharedValue(0);
@@ -180,7 +177,7 @@ export function SearchSheet({
                 { paddingHorizontal: horizontalPadding },
               ]}
             >
-              <View style={[styles.grid, { gap }]}>
+              <View style={[styles.grid, { justifyContent: "space-between" }]}>
                 {products.map((item) => {
                   const imageUri = getImageUri(item);
                   return (
@@ -188,21 +185,21 @@ export function SearchSheet({
                       key={item.id}
                       onPress={() => onSelect(item.id)}
                       activeOpacity={0.8}
-                      style={{ width: cardWidth }}
+                      style={{ width: "48%", marginBottom: 16 }}
                       disabled={loading}
                     >
                       <Box backgroundColor="card" borderRadius="m" overflow="hidden">
                         {imageUri ? (
                           <Image
                             source={{ uri: imageUri }}
-                            style={{ width: "100%", height: cardWidth * 1.3 }}
+                            style={{ width: "100%", aspectRatio: 0.8 }}
                             resizeMode="cover"
                           />
                         ) : (
                           <View
                             style={{
                               width: "100%",
-                              height: cardWidth * 1.3,
+                              aspectRatio: 0.8,
                               backgroundColor: theme.colors.muted,
                               alignItems: "center",
                               justifyContent: "center",

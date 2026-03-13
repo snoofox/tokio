@@ -117,8 +117,6 @@ func StartShoppingWorkflow(c *gin.Context) {
 		return
 	}
 
-	fmt.Printf("Deep search response status: %d, body: %s\n", resp.StatusCode, string(body))
-
 	if resp.StatusCode != http.StatusOK {
 		limiter.Rollback(userIDUint, "deep_search")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Deep search failed", "status": resp.StatusCode, "body": string(body)})

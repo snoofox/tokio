@@ -116,10 +116,6 @@ func Feed(c *gin.Context) {
 	offset := uint64((page - 1) * 10)
 	ctx := c.Request.Context()
 
-	slog.Info("feed request started", "uid", uid, "page", page)
-
-	slog.Info("user filter values", "uid", user.ID, "region", user.Region, "gender", user.Gender)
-
 	filter := &qdrant.Filter{
 		Must: []*qdrant.Condition{
 			qdrant.NewMatchBool("available", true),
@@ -129,8 +125,6 @@ func Feed(c *gin.Context) {
 			qdrant.NewMatchKeyword("currency", user.Region),
 		},
 	}
-
-	slog.Info("constructed filter", "filter", filter)
 
 	var pts []*qdrant.ScoredPoint
 

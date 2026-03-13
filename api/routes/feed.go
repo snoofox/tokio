@@ -69,6 +69,25 @@ func ProductDetails(c *gin.Context) {
 	})
 }
 
+func ProductPriceHistory(c *gin.Context) {
+	d, ok := c.Get("db")
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not in context"})
+		return
+	}
+	db := d.(*gorm.DB)
+
+	pid := c.Param("id")
+
+	var history []models.PriceHistory
+	if err := db.Where("product_id = ?", pid).Order("seen_at asc").Find(&history).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to fetch price history"})
+		return
+	}
+
+	c.JSON(http.StatusOK, history)
+}
+
 func Feed(c *gin.Context) {
 	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
 	if err != nil || page < 1 {

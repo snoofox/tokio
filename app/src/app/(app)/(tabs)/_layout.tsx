@@ -93,7 +93,7 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="spotlight"
+        name="spotlight/index"
         options={{
           title: "Spotlight",
           headerShown: true,
@@ -102,7 +102,7 @@ export default function TabLayout() {
               rightElement={
                 <Box flexDirection="row" alignItems="center" gap={"m"}>
                   <TouchableOpacity
-                    onPress={() => router.push("/(app)/history")}
+                    onPress={() => router.push("/(tabs)/spotlight/history")}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
                     <Box
@@ -165,7 +165,7 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="profile"
+        name="profile/index"
         options={{
           title: "Profile",
           headerShown: false,
@@ -175,7 +175,7 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="product/[id]"
+        name="product/[id]/index"
         options={{
           href: null, // Hide from tab bar
           headerShown: true,
@@ -198,6 +198,37 @@ export default function TabLayout() {
               />
             </TouchableOpacity>
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="product/[id]/price-history"
+        options={{
+          href: null,
+          headerShown: true,
+          header: () => <ScreenHeader showBackButton />,
+        }}
+      />
+      <Tabs.Screen
+        name="product/[id]/try-on"
+        options={{
+          href: null,
+          headerShown: false,
+        }}
+      />
+      <Tabs.Screen
+        name="profile/personal-info"
+        options={{
+          href: null,
+          headerShown: true,
+          header: () => <ScreenHeader showBackButton />,
+        }}
+      />
+      <Tabs.Screen
+        name="spotlight/history"
+        options={{
+          href: null,
+          headerShown: true,
+          header: () => <ScreenHeader showBackButton />,
         }}
       />
     </Tabs>

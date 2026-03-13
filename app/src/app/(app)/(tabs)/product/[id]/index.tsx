@@ -223,6 +223,19 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
     }
   };
 
+  const handlePriceHistory = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push({
+      pathname: "/(tabs)/product/[id]/price-history",
+      params: {
+        id: p.ID,
+        title: p.Title,
+        currentPrice: p.Price,
+        currency: p.Currency,
+      },
+    });
+  };
+
   return (
     <Box paddingHorizontal="l">
       {p.Brand && (
@@ -243,6 +256,39 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
           </Text>
         </Box>
       </Box>
+
+      <TouchableOpacity onPress={handlePriceHistory}>
+        <Box
+          flexDirection="row"
+          alignItems="center"
+          padding="m"
+          backgroundColor="card"
+          borderRadius="m"
+          marginBottom="l"
+        >
+          <Box
+            width={40}
+            height={40}
+            borderRadius="full"
+            backgroundColor="accent"
+            justifyContent="center"
+            alignItems="center"
+            marginRight="m"
+          >
+            <MaterialIcons name="trending-down" size={24} color={theme.colors.primary} />
+          </Box>
+          <Box flex={1}>
+            <Text variant="body" fontWeight="700">
+              Price Tracking
+            </Text>
+            <Text variant="caption" color="mutedForeground">
+              View price history and insights
+            </Text>
+          </Box>
+          <MaterialIcons name="chevron-right" size={24} color={theme.colors.mutedForeground} />
+        </Box>
+      </TouchableOpacity>
+
       <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
         {[
           { label: "Fabric", val: p.Fabric },
@@ -559,7 +605,7 @@ export default function ProductDetails() {
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push({
-      pathname: "/spotlight",
+      pathname: "/(tabs)/spotlight",
       params: {
         sharedProduct: JSON.stringify({
           id: data.product.ID,
@@ -584,7 +630,7 @@ export default function ProductDetails() {
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push({
-      pathname: "/try-on",
+      pathname: "/(tabs)/product/[id]/try-on",
       params: {
         productId: data.product.ID,
         productImage: data.product.Images?.[0],

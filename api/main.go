@@ -123,6 +123,7 @@ func main() {
 		protected.POST("/bookmark", routes.ToggleBookmark)
 		protected.POST("/comment", routes.AddComment)
 		protected.GET("/product/:id/comments", routes.GetComments)
+		protected.GET("/product/:id/price-history", routes.ProductPriceHistory)
 		protected.GET("/api/conversations", routes.GetConversations)
 		protected.DELETE("/api/conversations/:id", routes.DeleteConversation)
 		protected.GET("/api/chat/history", routes.GetChatHistory)

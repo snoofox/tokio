@@ -188,7 +188,7 @@ export default function ProfileScreen() {
                   activeOpacity={0.8}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    router.push("/personal-info");
+                    router.push("/(tabs)/profile/personal-info");
                   }}
                 >
                   <ShadowBox padding="none" offset={3}>

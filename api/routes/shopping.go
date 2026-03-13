@@ -29,11 +29,8 @@ type StartWorkflowRequest struct {
 type ResumeWorkflowRequest struct {
 	RunID      string         `json:"runId"`
 	ThreadID   string         `json:"threadId"`
-	StepID     string         `json:"stepId"`
 	ResumeData map[string]any `json:"resumeData"`
 }
-
-const workflowBase = "%s/api/workflows/shopping-search"
 
 func mastraClient(timeout time.Duration) *http.Client {
 	return &http.Client{Timeout: timeout}
@@ -164,9 +161,10 @@ func ResumeShoppingWorkflow(c *gin.Context) {
 	userIDUint, _ := convertUserID(userID)
 	userIDStr := fmt.Sprintf("%d", userIDUint)
 
-	base := fmt.Sprintf(workflowBase, config.Get().AgentURL)
 	jsonData, err := json.Marshal(map[string]any{
-		"stepId":     req.StepID,
+		"runId":      req.RunID,
+		"threadId":   req.ThreadID,
+		"resourceId": userIDStr,
 		"resumeData": req.ResumeData,
 	})
 	if err != nil {
@@ -174,128 +172,10 @@ func ResumeShoppingWorkflow(c *gin.Context) {
 		return
 	}
 
-	resumeURL := fmt.Sprintf("%s/resume?runId=%s", base, req.RunID)
-	resumeReq, err := http.NewRequest("POST", resumeURL, bytes.NewBuffer(jsonData))
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create resume request"})
-		return
-	}
-	resumeReq.Header.Set("Content-Type", "application/json")
-
-	resp, err := mastraClient(60 * time.Second).Do(resumeReq)
+	resumeURL := fmt.Sprintf("%s/api/workflow/deep-search/resume", config.Get().AgentURL)
+	resp, err := mastraClient(90*time.Second).Post(resumeURL, "application/json", bytes.NewBuffer(jsonData))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to resume workflow"})
-		return
-	}
-	defer resp.Body.Close()
-
-	var result map[string]any
-	for i := 0; i < 30; i++ {
-		time.Sleep(2 * time.Second)
-
-		getReq, _ := http.NewRequest("GET", fmt.Sprintf("%s/runs/%s", base, req.RunID), nil)
-		getResp, err := mastraClient(10 * time.Second).Do(getReq)
-		if err != nil || getResp.StatusCode != http.StatusOK {
-			continue
-		}
-
-		body, _ := io.ReadAll(getResp.Body)
-		getResp.Body.Close()
-
-		if err := json.Unmarshal(body, &result); err != nil {
-			continue
-		}
-
-		status, _ := result["status"].(string)
-		if status != "suspended" && status != "waiting" {
-			go saveDeepSearchResult(req.ThreadID, userIDStr, result)
-			c.JSON(http.StatusOK, result)
-			return
-		}
-	}
-
-	c.JSON(http.StatusOK, result)
-}
-
-func saveDeepSearchResult(threadID, userIDStr string, result map[string]any) {
-	if threadID == "" {
-		return
-	}
-
-	var recommendations []any
-
-	if r, ok := result["result"].(map[string]any); ok {
-		if recs, ok := r["recommendations"].([]any); ok {
-			recommendations = recs
-		}
-	}
-
-	if recommendations == nil {
-		if payload, ok := result["payload"].(map[string]any); ok {
-			if r, ok := payload["result"].(map[string]any); ok {
-				if recs, ok := r["recommendations"].([]any); ok {
-					recommendations = recs
-				}
-			}
-		}
-	}
-
-	if recommendations == nil {
-		if resultStr, ok := result["result"].(string); ok {
-			var parsed map[string]any
-			if json.Unmarshal([]byte(resultStr), &parsed) == nil {
-				if recs, ok := parsed["recommendations"].([]any); ok {
-					recommendations = recs
-				}
-			}
-		}
-	}
-
-	if len(recommendations) == 0 {
-		fmt.Printf("saveDeepSearchResult: no recommendations found in result for thread %s\n", threadID)
-		return
-	}
-
-	content := fmt.Sprintf("Here are %d similar products.", len(recommendations))
-
-	saveReq := map[string]any{
-		"threadId":        threadID,
-		"resourceId":      userIDStr,
-		"content":         content,
-		"recommendations": recommendations,
-	}
-	jsonData, _ := json.Marshal(saveReq)
-
-	agentURL := fmt.Sprintf("%s/api/workflow/deep-search/save-result", config.Get().AgentURL)
-	resp, err := mastraClient(10*time.Second).Post(agentURL, "application/json", bytes.NewBuffer(jsonData))
-	if err != nil {
-		fmt.Printf("saveDeepSearchResult: failed to call save endpoint: %v\n", err)
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		fmt.Printf("saveDeepSearchResult: save endpoint returned %d: %s\n", resp.StatusCode, string(body))
-	}
-}
-
-func GetShoppingWorkflowResult(c *gin.Context) {
-	_, ok := c.Get("uid")
-	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
-		return
-	}
-
-	runID := c.Param("runId")
-	if runID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "runId required"})
-		return
-	}
-
-	url := fmt.Sprintf(workflowBase+"/runs/%s", config.Get().AgentURL, runID)
-	resp, err := mastraClient(10 * time.Second).Get(url)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get workflow result"})
 		return
 	}
 	defer resp.Body.Close()
@@ -305,5 +185,6 @@ func GetShoppingWorkflowResult(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to read response"})
 		return
 	}
+
 	c.Data(resp.StatusCode, "application/json", body)
 }

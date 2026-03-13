@@ -13,7 +13,6 @@ import { memory } from "./mastra/memory.js";
 import type { MastraDBMessage } from "@mastra/core/agent";
 
 const app = new Hono<{ Bindings: HonoBindings; Variables: HonoVariables }>();
-
 app.use("*", logger());
 app.use(
   "*",
@@ -27,14 +26,14 @@ app.use(
 const server = new MastraServer({ app, mastra });
 await server.init();
 
-app.get("/", (c) => c.text("Hello Hono!"));
+app.get("/", (c) => c.text("OK"));
 
 function saveMsg(
   threadId: string,
   resourceId: string,
   role: "user" | "assistant",
   text: string,
-  metadata?: Record<string, unknown>
+  metadata?: Record<string, unknown>,
 ): Promise<void> {
   return memory
     .saveMessages({
@@ -69,8 +68,8 @@ app.post("/api/workflow/deep-search", async (c) => {
     };
   }>();
 
-  let threadId = body.threadId || "";
   const { resourceId, inputData } = body;
+  let threadId = body.threadId || "";
 
   if (!threadId) {
     const thread = await memory.createThread({
@@ -82,61 +81,66 @@ app.post("/api/workflow/deep-search", async (c) => {
 
   await saveMsg(threadId, resourceId, "user", inputData.userPrompt);
 
-  const workflow = mastra.getWorkflow("shoppingWorkflow");
-  const run = await workflow.createRun();
+  const wf = mastra.getWorkflow("shoppingWorkflow");
+  const run = await wf.createRun({ resourceId });
   const result = await run.start({ inputData });
 
   if (result.status === "suspended") {
     const products: Array<Record<string, unknown>> =
-      result.suspendPayload?.["initial-search"]?.products ?? [];
-
+      (result.suspendPayload as any)?.["initial-search"]?.products ?? [];
     await saveMsg(
       threadId,
       resourceId,
       "assistant",
       `I found ${products.length} products for "${inputData.userPrompt}". Select one to find similar items.`,
-      { products, deepSearchRunId: run.runId }
+      { products },
     );
-
     return c.json({ ...result, runId: run.runId, threadId });
   }
 
-  const recommendations: Array<Record<string, unknown>> =
-    result.status === "success" ? result.result.recommendations : [];
-
+  const recommendations =
+    result.status === "success" ? (result.result as any).recommendations : [];
   await saveMsg(
     threadId,
     resourceId,
     "assistant",
     `Found ${recommendations.length} products for "${inputData.userPrompt}".`,
-    { recommendations }
+    { recommendations },
   );
-
   return c.json({ ...result, runId: run.runId, threadId });
 });
 
-app.post("/api/workflow/deep-search/save-result", async (c) => {
+app.post("/api/workflow/deep-search/resume", async (c) => {
   const body = await c.req.json<{
+    runId: string;
     threadId: string;
     resourceId: string;
-    content: string;
-    recommendations: Array<Record<string, unknown>>;
+    resumeData: { selectedProductId: string };
   }>();
 
-  const { threadId, resourceId, content, recommendations } = body;
+  const { runId, threadId, resourceId, resumeData } = body;
+  if (!runId) return c.json({ error: "runId required" }, 400);
+  if (!resumeData?.selectedProductId)
+    return c.json({ error: "selectedProductId required" }, 400);
 
-  await saveMsg(
-    threadId,
-    resourceId,
-    "assistant",
-    content,
-    { recommendations }
-  );
+  const wf = mastra.getWorkflow("shoppingWorkflow");
+  const run = await wf.createRun({ runId });
+  const result = await run.resume({ resumeData });
 
-  return c.json({ success: true });
+  if (result.status === "success") {
+    const recommendations = (result.result as any).recommendations ?? [];
+    await saveMsg(
+      threadId,
+      resourceId,
+      "assistant",
+      `Here are ${recommendations.length} similar products.`,
+      { recommendations },
+    );
+  }
+
+  return c.json({ ...result, runId, threadId });
 });
 
-const port = cfg.port;
-serve({ fetch: app.fetch, port }, (info) => {
-  console.log(`Server running on http://localhost:${port}`);
+serve({ fetch: app.fetch, port: cfg.port }, () => {
+  console.log(`listening on :${cfg.port}`);
 });

@@ -275,21 +275,39 @@ export default function Spotlight() {
   const handleDeepSearchSelect = async (productId: number) => {
     if (!deepSearch) return;
 
+    if (deepSearch.stage === "similar") {
+      const p = deepSearch.products.find((p) => p.id === productId);
+      if (p?.url) {
+        router.push(p.url as any);
+      }
+      return;
+    }
+
     setSheetLoading(true);
     try {
       const res = await http.post("/api/workflow/resume", {
         runId: deepSearch.runId,
         threadId: activeThreadId || "",
-        stepId: "initial-search",
-        resumeData: { selectedProductId: productId },
+        resumeData: { selectedProductId: String(productId) },
       });
 
       if (res.data.status === "success" || res.data.status === "completed") {
-        const recommendations =
-          res.data.result?.recommendations || res.data.payload?.result?.recommendations || [];
+        const recommendations = res.data.result?.recommendations ?? [];
         setDeepSearch((prev) =>
           prev ? { ...prev, products: recommendations, stage: "similar" } : null,
         );
+
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: (Date.now() + 1).toString(),
+            role: "assistant",
+            content: "I found 50 similar items for you:",
+            deepSearchId: deepSearch.id,
+            products: recommendations,
+          },
+        ]);
+        setSheetVisible(false);
       } else {
         setError("Failed to get recommendations");
       }
@@ -306,13 +324,11 @@ export default function Spotlight() {
       return;
     }
 
-    const msg = messages.find(
-      (m) => m.id === id || m.deepSearchId === id || m.deepSearchRunId === id,
-    );
+    const msg = messages.find((m) => m.id === id || m.deepSearchId === id);
     if (msg?.products?.length) {
       setDeepSearch({
         id: id,
-        runId: msg.deepSearchRunId || id,
+        runId: id,
         products: msg.products,
         stage: "similar",
       });

@@ -38,10 +38,10 @@ export const MessageBubble = memo(
       [isUser, theme],
     );
 
-    const artifactTitle =
-      item.deepSearchId || item.deepSearchRunId ? "Deep Search Results" : "Search Results";
-    const artifactIcon: React.ComponentProps<typeof MaterialIcons>["name"] =
-      item.deepSearchId || item.deepSearchRunId ? "auto-awesome" : "shopping-bag";
+    const artifactTitle = item.deepSearchId ? "Deep Search Results" : "Search Results";
+    const artifactIcon: React.ComponentProps<typeof MaterialIcons>["name"] = item.deepSearchId
+      ? "auto-awesome"
+      : "shopping-bag";
 
     return (
       <Box marginVertical="s" paddingHorizontal="m" alignItems={isUser ? "flex-end" : "flex-start"}>
@@ -121,7 +121,7 @@ export const MessageBubble = memo(
         {!isUser && item.products && item.products.length > 0 && onOpenArtifact && (
           <Box marginTop="s" width="85%">
             <Artifact
-              onOpen={() => onOpenArtifact(item.deepSearchId || item.deepSearchRunId || item.id)}
+              onOpen={() => onOpenArtifact(item.deepSearchId || item.id)}
               theme={theme}
               title={artifactTitle}
               icon={artifactIcon}

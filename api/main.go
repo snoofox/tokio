@@ -130,7 +130,6 @@ func main() {
 		protected.POST("/api/chat", routes.Chat)
 		protected.POST("/api/workflow/start", routes.StartShoppingWorkflow)
 		protected.POST("/api/workflow/resume", routes.ResumeShoppingWorkflow)
-		protected.GET("/api/workflow/runs/:runId", routes.GetShoppingWorkflowResult)
 		protected.GET("/wardrobe", routes.GetWardrobeItems)
 		protected.POST("/wardrobe", routes.AddWardrobeItem)
 		protected.DELETE("/wardrobe/:id", routes.DeleteWardrobeItem)

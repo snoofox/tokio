@@ -41,11 +41,13 @@ const ActionButtons = memo(
     onAction,
     onShare,
     onAIChat,
+    onTryOn,
   }: {
     actions: ProductActions;
     onAction: (type: ActionType) => void;
     onShare: () => void;
     onAIChat: () => void;
+    onTryOn: () => void;
   }) => {
     const theme = useTheme<Theme>();
 
@@ -155,31 +157,55 @@ const ActionButtons = memo(
           </TouchableOpacity>
         </Box>
 
-        <TouchableOpacity
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            onAIChat();
-          }}
-        >
-          <Box
-            paddingVertical="m"
-            paddingHorizontal="l"
-            borderRadius="m"
-            flexDirection="row"
-            alignItems="center"
-            justifyContent="center"
-            borderWidth={2}
-            backgroundColor="primary"
-            overflow="hidden"
-            position="relative"
+        <Box flexDirection="row" gap="m">
+          <TouchableOpacity
+            style={{ flex: 1 }}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              onTryOn();
+            }}
           >
-            <MaterialIcons name="auto-awesome" size={20} color="white" />
-            <Text variant="body" fontWeight="700" color="white" marginLeft="s">
-              Ask AI
-            </Text>
-            <MaterialIcons name="arrow-forward" size={18} color="white" marginLeft="s" />
-          </Box>
-        </TouchableOpacity>
+            <Box
+              paddingVertical="m"
+              paddingHorizontal="m"
+              borderRadius="m"
+              flexDirection="row"
+              alignItems="center"
+              justifyContent="center"
+              borderWidth={2}
+              backgroundColor="secondary"
+            >
+              <MaterialIcons name="auto-fix-high" size={20} color="black" />
+              <Text variant="body" fontWeight="700" color="black" marginLeft="s">
+                Try-On
+              </Text>
+            </Box>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={{ flex: 1 }}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              onAIChat();
+            }}
+          >
+            <Box
+              paddingVertical="m"
+              paddingHorizontal="m"
+              borderRadius="m"
+              flexDirection="row"
+              alignItems="center"
+              justifyContent="center"
+              borderWidth={2}
+              backgroundColor="primary"
+            >
+              <MaterialIcons name="auto-awesome" size={20} color="white" />
+              <Text variant="body" fontWeight="700" color="white" marginLeft="s">
+                Ask AI
+              </Text>
+            </Box>
+          </TouchableOpacity>
+        </Box>
       </Box>
     );
   },
@@ -553,6 +579,20 @@ export default function ProductDetails() {
     });
   }, [data]);
 
+  const handleTryOn = useCallback(() => {
+    if (!data?.product) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push({
+      pathname: "/try-on",
+      params: {
+        productId: data.product.ID,
+        productImage: data.product.Images?.[0],
+        productTitle: data.product.Title,
+      },
+    });
+  }, [data]);
+
   const renderComment = (c: Comment, level = 0) => (
     <CommentItem
       key={c.ID}
@@ -613,6 +653,7 @@ export default function ProductDetails() {
                     onAction={handleAction}
                     onShare={handleShare}
                     onAIChat={handleAIChat}
+                    onTryOn={handleTryOn}
                   />
                   <ProductInfo p={data?.product} />
                   <Text variant="subheader" px="l" mb="m">

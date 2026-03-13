@@ -36,7 +36,6 @@ export default function Home() {
   const theme = useTheme<Theme>();
   const { width } = useWindowDimensions();
   const cols = getCols(width);
-  const isDesktop = width >= 768;
 
   const getCurrencySymbol = (currency: string) => {
     switch (currency) {
@@ -55,7 +54,6 @@ export default function Home() {
     data,
     fetchNextPage,
     hasNextPage,
-    isFetching,
     isFetchingNextPage,
     isRefetching,
     error,
@@ -71,11 +69,11 @@ export default function Home() {
     getNextPageParam: (lastPage, allPages) => {
       return lastPage.next ? allPages.length + 1 : undefined;
     },
+    staleTime: 1000 * 60 * 5, // 5 minutes
+    refetchOnWindowFocus: false,
   });
 
   const products = data ? data.pages.flatMap((page) => page?.products ?? []) : [];
-  const isEmpty = data?.pages?.[0]?.products?.length === 0;
-  const isEndReached = !hasNextPage;
   const hasError = !!error;
   const errorType = error ? getErrorType(error) : null;
 

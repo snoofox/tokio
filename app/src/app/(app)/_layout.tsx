@@ -37,6 +37,12 @@ export default function AppLayout() {
           header: () => <ScreenHeader showBackButton />,
         }}
       />
+      <Stack.Screen
+        name="try-on"
+        options={{
+          headerShown: false,
+        }}
+      />
     </Stack>
   );
 }

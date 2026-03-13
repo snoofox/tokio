@@ -32,7 +32,8 @@ interface DeepSearchState {
   id: string;
   runId: string;
   products: Product[];
-  stage: "initial" | "similar";
+  stage: "pick" | "attribute" | "similar";
+  round: number; // 1-3
 }
 
 const EmptyState = memo(({ theme, setInput }: { theme: Theme; setInput: (v: string) => void }) => (
@@ -163,15 +164,17 @@ export default function Spotlight() {
         });
         if (
           res.data.status === "suspended" &&
-          res.data.suspendPayload?.["initial-search"]?.products
+          res.data.suspendPayload?.["discovery"]?.phase === "pick"
         ) {
+          const disc = res.data.suspendPayload["discovery"];
           const dsId = `ds-${Date.now()}`;
           const dsThreadId = res.data.threadId;
           setDeepSearch({
             id: dsId,
             runId: res.data.runId,
-            products: res.data.suspendPayload["initial-search"].products,
-            stage: "initial",
+            products: disc.products ?? [],
+            stage: "pick",
+            round: disc.round,
           });
           if (!activeThreadId && dsThreadId) {
             setActiveThreadId(dsThreadId);
@@ -182,9 +185,9 @@ export default function Spotlight() {
             {
               id: (Date.now() + 1).toString(),
               role: "assistant",
-              content: "I found these products. Select one to find similar items:",
+              content: `Round 1 of 3: Here are some products. Pick one you like, or tap Skip.`,
               deepSearchId: dsId,
-              products: res.data.suspendPayload["initial-search"].products,
+              products: disc.products ?? [],
             },
           ]);
         } else {
@@ -272,14 +275,31 @@ export default function Spotlight() {
     }
   };
 
-  const handleDeepSearchSelect = async (productId: number) => {
+  const applyDiscoverySuspend = (payload: {
+    phase: string;
+    round: number;
+    products?: Product[];
+    pendingProductId?: string;
+  }) => {
+    if (payload.phase === "attribute") {
+      setDeepSearch((prev) =>
+        prev ? { ...prev, stage: "attribute", round: payload.round } : null,
+      );
+    } else {
+      setDeepSearch((prev) =>
+        prev
+          ? { ...prev, stage: "pick", products: payload.products ?? [], round: payload.round }
+          : null,
+      );
+    }
+  };
+
+  const handleDeepSearchSelectProduct = async (productId: number) => {
     if (!deepSearch) return;
 
     if (deepSearch.stage === "similar") {
       const p = deepSearch.products.find((p) => p.id === productId);
-      if (p?.url) {
-        router.push(p.url as any);
-      }
+      if (p?.url) router.push(p.url as any);
       return;
     }
 
@@ -288,21 +308,157 @@ export default function Spotlight() {
       const res = await http.post("/api/workflow/resume", {
         runId: deepSearch.runId,
         threadId: activeThreadId || "",
-        resumeData: { selectedProductId: String(productId) },
+        resumeData: { action: "select", productId: String(productId) },
       });
+      const disc = res.data.suspendPayload?.["discovery"];
 
-      if (res.data.status === "success" || res.data.status === "completed") {
+      if (res.data.status === "suspended" && disc) {
+        applyDiscoverySuspend(disc);
+        if (disc.phase === "attribute") {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: (Date.now() + 1).toString(),
+              role: "assistant",
+              content: "What do you like about this product?",
+            },
+          ]);
+        } else {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: (Date.now() + 1).toString(),
+              role: "assistant",
+              content: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
+              deepSearchId: deepSearch.id,
+              products: disc.products,
+            },
+          ]);
+        }
+      } else if (res.data.status === "success") {
         const recommendations = res.data.result?.recommendations ?? [];
         setDeepSearch((prev) =>
           prev ? { ...prev, products: recommendations, stage: "similar" } : null,
         );
-
         setMessages((prev) => [
           ...prev,
           {
             id: (Date.now() + 1).toString(),
             role: "assistant",
-            content: "I found 50 similar items for you:",
+            content: `I found ${recommendations.length} similar items for you:`,
+            deepSearchId: deepSearch.id,
+            products: recommendations,
+          },
+        ]);
+        setSheetVisible(false);
+      } else {
+        setError("Workflow ended unexpectedly.");
+        setSheetVisible(false);
+      }
+    } catch (err) {
+      setError(parseApiError(err).message);
+    } finally {
+      setSheetLoading(false);
+    }
+  };
+
+  const handleDeepSearchSkip = async () => {
+    if (!deepSearch) return;
+
+    setSheetLoading(true);
+    try {
+      const res = await http.post("/api/workflow/resume", {
+        runId: deepSearch.runId,
+        threadId: activeThreadId || "",
+        resumeData: { action: "skip" },
+      });
+      const disc = res.data.suspendPayload?.["discovery"];
+
+      if (res.data.status === "suspended" && disc) {
+        applyDiscoverySuspend(disc);
+        if (disc.phase === "pick") {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: (Date.now() + 1).toString(),
+              role: "assistant",
+              content: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
+              deepSearchId: deepSearch.id,
+              products: disc.products,
+            },
+          ]);
+        }
+      } else if (res.data.status === "success") {
+        const recommendations = res.data.result?.recommendations ?? [];
+        setDeepSearch((prev) =>
+          prev ? { ...prev, products: recommendations, stage: "similar" } : null,
+        );
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: (Date.now() + 1).toString(),
+            role: "assistant",
+            content: `I found ${recommendations.length} similar items for you:`,
+            deepSearchId: deepSearch.id,
+            products: recommendations,
+          },
+        ]);
+        setSheetVisible(false);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: (Date.now() + 1).toString(),
+            role: "assistant",
+            content: "Sorry, I couldn't find the perfect match this time.",
+          },
+        ]);
+        setSheetVisible(false);
+      }
+    } catch (err) {
+      setError(parseApiError(err).message);
+    } finally {
+      setSheetLoading(false);
+    }
+  };
+
+  const handleDeepSearchAttribute = async (attr: string) => {
+    if (!deepSearch) return;
+
+    setSheetLoading(true);
+    try {
+      const res = await http.post("/api/workflow/resume", {
+        runId: deepSearch.runId,
+        threadId: activeThreadId || "",
+        resumeData: { action: "attribute", attribute: attr },
+      });
+      const disc = res.data.suspendPayload?.["discovery"];
+
+      if (res.data.status === "suspended" && disc) {
+        applyDiscoverySuspend(disc);
+        if (disc.phase === "pick") {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: (Date.now() + 1).toString(),
+              role: "assistant",
+              content: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
+              deepSearchId: deepSearch.id,
+              products: disc.products,
+            },
+          ]);
+        }
+      } else if (res.data.status === "success") {
+        const recommendations = res.data.result?.recommendations ?? [];
+        setDeepSearch((prev) =>
+          prev ? { ...prev, products: recommendations, stage: "similar" } : null,
+        );
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: (Date.now() + 1).toString(),
+            role: "assistant",
+            content: `I found ${recommendations.length} similar items for you:`,
             deepSearchId: deepSearch.id,
             products: recommendations,
           },
@@ -331,6 +487,7 @@ export default function Spotlight() {
         runId: id,
         products: msg.products,
         stage: "similar",
+        round: 3,
       });
       setSheetVisible(true);
     }
@@ -501,8 +658,17 @@ export default function Spotlight() {
         visible={sheetVisible}
         products={deepSearch?.products || []}
         loading={sheetLoading}
-        stage={deepSearch?.stage || "initial"}
-        onSelect={handleDeepSearchSelect}
+        stage={
+          deepSearch?.stage === "similar"
+            ? "similar"
+            : deepSearch?.stage === "attribute"
+              ? "attribute"
+              : "initial"
+        }
+        round={deepSearch?.round ?? 1}
+        onSelectProduct={handleDeepSearchSelectProduct}
+        onSelectSkip={handleDeepSearchSkip}
+        onSelectAttribute={handleDeepSearchAttribute}
         onClose={() => setSheetVisible(false)}
         theme={theme}
       />

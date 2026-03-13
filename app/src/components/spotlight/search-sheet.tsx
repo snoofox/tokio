@@ -20,8 +20,11 @@ interface SearchSheetProps {
   visible: boolean;
   products: Product[];
   loading: boolean;
-  stage: "initial" | "similar";
-  onSelect: (productId: number) => void;
+  stage: "initial" | "attribute" | "similar";
+  round: number;
+  onSelectProduct: (productId: number) => void;
+  onSelectSkip: () => void;
+  onSelectAttribute: (attr: string) => void;
   onClose: () => void;
   theme: Theme;
 }
@@ -31,7 +34,10 @@ export function SearchSheet({
   products,
   loading,
   stage,
-  onSelect,
+  round,
+  onSelectProduct,
+  onSelectSkip,
+  onSelectAttribute,
   onClose,
   theme,
 }: SearchSheetProps) {
@@ -79,9 +85,17 @@ export function SearchSheet({
 
   if (!visible) return null;
 
-  const title = stage === "initial" ? "Choose a product" : "Similar Products";
-  const subtitle =
-    stage === "initial" ? "Select one to find similar items" : "Tap any product to view details";
+  let title = "Pick a product";
+  let subtitle = "Select one you like, or Skip to see different options";
+  if (stage === "attribute") {
+    title = "What do you like?";
+    subtitle = "Tell me what to match for similar items";
+  } else if (stage === "similar") {
+    title = "Similar Items";
+    subtitle = "Tap any product to view details";
+  }
+
+  const attributes = ["Color", "Fabric", "Fit", "Something else"];
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
@@ -146,7 +160,27 @@ export function SearchSheet({
             </TouchableOpacity>
           </Box>
 
-          <Box paddingHorizontal="l" marginBottom="m">
+          <Box paddingHorizontal="l" marginBottom="m" gap="xs">
+            {/* Step indicator for pick/attribute phases */}
+            {stage !== "similar" && (
+              <Box flexDirection="row" gap="xs" marginBottom="xs">
+                {[1, 2, 3].map((step) => {
+                  const stepRound = stage === "attribute" ? round : round;
+                  const filled = step < stepRound || (step === stepRound && stage === "attribute");
+                  const active = step === stepRound;
+                  return (
+                    <Box
+                      key={step}
+                      height={4}
+                      flex={1}
+                      borderRadius="full"
+                      backgroundColor={filled ? "primary" : active ? "primary" : "border"}
+                      style={{ opacity: filled ? 1 : active ? 0.5 : 0.25 }}
+                    />
+                  );
+                })}
+              </Box>
+            )}
             <Text variant="caption" color="mutedForeground">
               {subtitle}
             </Text>
@@ -156,8 +190,37 @@ export function SearchSheet({
             <Box flex={1} alignItems="center" justifyContent="center" paddingVertical="xl">
               <ActivityIndicator size="large" color={theme.colors.primary} />
               <Text variant="caption" color="mutedForeground" marginTop="m">
-                {stage === "initial" ? "Searching..." : "Finding similar items..."}
+                Working on it...
               </Text>
+            </Box>
+          ) : stage === "attribute" ? (
+            <Box paddingHorizontal="l" paddingBottom="xl">
+              {attributes.map((attr) => (
+                <TouchableOpacity
+                  key={attr}
+                  onPress={() => onSelectAttribute(attr)}
+                  style={styles.attributeButton}
+                >
+                  <Box
+                    backgroundColor="card"
+                    padding="m"
+                    borderRadius="m"
+                    marginBottom="s"
+                    flexDirection="row"
+                    alignItems="center"
+                    justifyContent="space-between"
+                  >
+                    <Text variant="body" fontWeight="500">
+                      {attr}
+                    </Text>
+                    <MaterialIcons
+                      name="chevron-right"
+                      size={20}
+                      color={theme.colors.mutedForeground}
+                    />
+                  </Box>
+                </TouchableOpacity>
+              ))}
             </Box>
           ) : products.length === 0 ? (
             <Box flex={1} alignItems="center" justifyContent="center" paddingVertical="xl">
@@ -170,71 +233,102 @@ export function SearchSheet({
               </Text>
             </Box>
           ) : (
-            <ScrollView
-              style={styles.scrollContainer}
-              contentContainerStyle={[
-                styles.scrollContent,
-                { paddingHorizontal: horizontalPadding },
-              ]}
-            >
-              <View style={[styles.grid, { justifyContent: "space-between" }]}>
-                {products.map((item) => {
-                  const imageUri = getImageUri(item);
-                  return (
-                    <TouchableOpacity
-                      key={item.id}
-                      onPress={() => onSelect(item.id)}
-                      activeOpacity={0.8}
-                      style={{ width: "48%", marginBottom: 16 }}
-                      disabled={loading}
-                    >
-                      <Box backgroundColor="card" borderRadius="m" overflow="hidden">
-                        {imageUri ? (
-                          <Image
-                            source={{ uri: imageUri }}
-                            style={{ width: "100%", aspectRatio: 0.8 }}
-                            resizeMode="cover"
-                          />
-                        ) : (
-                          <View
-                            style={{
-                              width: "100%",
-                              aspectRatio: 0.8,
-                              backgroundColor: theme.colors.muted,
-                              alignItems: "center",
-                              justifyContent: "center",
-                            }}
-                          >
-                            <MaterialIcons
-                              name="image"
-                              size={32}
-                              color={theme.colors.mutedForeground}
+            <>
+              <ScrollView
+                style={styles.scrollContainer}
+                contentContainerStyle={[
+                  styles.scrollContent,
+                  { paddingHorizontal: horizontalPadding },
+                ]}
+              >
+                <View style={[styles.grid, { justifyContent: "space-between" }]}>
+                  {products.map((item) => {
+                    const imageUri = getImageUri(item);
+                    return (
+                      <TouchableOpacity
+                        key={item.id}
+                        onPress={() => onSelectProduct(item.id)}
+                        activeOpacity={0.8}
+                        style={{ width: "48%", marginBottom: 16 }}
+                        disabled={loading}
+                      >
+                        <Box backgroundColor="card" borderRadius="m" overflow="hidden">
+                          {imageUri ? (
+                            <Image
+                              source={{ uri: imageUri }}
+                              style={{ width: "100%", aspectRatio: 0.8 }}
+                              resizeMode="cover"
                             />
-                          </View>
-                        )}
-                        <Box padding="s">
-                          <Text variant="caption" numberOfLines={1} fontSize={12} fontWeight="600">
-                            {item.brand}
-                          </Text>
-                          <Text
-                            variant="caption"
-                            numberOfLines={1}
-                            fontSize={11}
-                            color="mutedForeground"
-                            marginBottom="xs"
-                          >
-                            {item.title}
-                          </Text>
-                          <Text variant="caption" fontWeight="700" color="primary" fontSize={11}>
-                            {item.currency} {item.price?.toLocaleString()}
-                          </Text>
+                          ) : (
+                            <View
+                              style={{
+                                width: "100%",
+                                aspectRatio: 0.8,
+                                backgroundColor: theme.colors.muted,
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                            >
+                              <MaterialIcons
+                                name="image"
+                                size={32}
+                                color={theme.colors.mutedForeground}
+                              />
+                            </View>
+                          )}
+                          <Box padding="s">
+                            <Text
+                              variant="caption"
+                              numberOfLines={1}
+                              fontSize={12}
+                              fontWeight="600"
+                            >
+                              {item.brand}
+                            </Text>
+                            <Text
+                              variant="caption"
+                              numberOfLines={1}
+                              fontSize={11}
+                              color="mutedForeground"
+                              marginBottom="xs"
+                            >
+                              {item.title}
+                            </Text>
+                            <Text variant="caption" fontWeight="700" color="primary" fontSize={11}>
+                              {item.currency} {item.price?.toLocaleString()}
+                            </Text>
+                          </Box>
                         </Box>
-                      </Box>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </ScrollView>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+              {stage === "initial" && (
+                <Box
+                  padding="m"
+                  backgroundColor="background"
+                  borderTopWidth={1}
+                  borderTopColor="border"
+                  style={styles.footer}
+                >
+                  <TouchableOpacity onPress={onSelectSkip} disabled={loading}>
+                    <Box
+                      backgroundColor="card"
+                      padding="m"
+                      borderRadius="full"
+                      alignItems="center"
+                      borderWidth={1}
+                      borderColor="border"
+                    >
+                      <Text variant="body" fontWeight="600">
+                        Skip
+                      </Text>
+                    </Box>
+                  </TouchableOpacity>
+                </Box>
+              )}
+            </>
           )}
         </Animated.View>
       </View>
@@ -278,5 +372,11 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
+  },
+  attributeButton: {
+    width: "100%",
+  },
+  footer: {
+    paddingBottom: 40,
   },
 });

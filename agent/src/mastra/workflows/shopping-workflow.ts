@@ -12,6 +12,9 @@ function getQdrantId(productId: string): string {
   return uuidv5(productId, NAMESPACE_DNS);
 }
 
+const AttributeEnum = z.enum(["Color", "Fabric", "Fit", "Something else"]);
+type Attribute = z.infer<typeof AttributeEnum>;
+
 const ProductSchema = z.object({
   id: z.string(),
   url: z.string(),
@@ -24,143 +27,196 @@ const ProductSchema = z.object({
   fit: z.string().optional(),
   gender: z.string().optional(),
   category: z.string().optional(),
-  images: z.any().optional(),
+  images: z.unknown().optional(),
 });
 
 type Product = z.infer<typeof ProductSchema>;
 
-const generateQueriesStep = createStep({
-  id: "generate-queries",
-  inputSchema: z.object({
-    userPrompt: z.string(),
-  }),
-  outputSchema: z.object({
-    queries: z.array(z.string()),
-  }),
-  execute: async ({ inputData }) => {
-    const prompt = `Generate 4 short, distinct search queries (2–5 words max) for: "${inputData.userPrompt}". Focus on color, material, and garment type only—no gender, price, or qualifiers. Return only a JSON array of strings.`;
-
-    const response = await tokioAgent.generate(prompt, {
-      activeTools: [],
-      structuredOutput: {
-        schema: z.object({
-          queries: z.array(z.string()).max(4),
-        }),
-      },
-    });
-
-    return { queries: response.object?.queries || [inputData.userPrompt] };
-  },
+const PickSchema = z.object({
+  productId: z.string(),
+  attribute: AttributeEnum,
 });
 
-const initialSearchStep = createStep({
-  id: "initial-search",
+interface DiscoverySuspendData {
+  phase: "pick" | "attribute";
+  round: number;
+  triedKeywords: string[];
+  picks: Array<{ productId: string; attribute: Attribute }>;
+  pendingProductId?: string;
+}
+
+const discoveryStep = createStep({
+  id: "discovery",
   inputSchema: z.object({
-    queries: z.array(z.string()),
+    userPrompt: z.string(),
     currency: z.string(),
     gender: z.enum(["men", "women", "unisex"]),
     minPrice: z.number().optional(),
     maxPrice: z.number().optional(),
   }),
   outputSchema: z.object({
-    products: z.array(ProductSchema),
-    selectedProductId: z.string().optional(),
+    status: z.enum(["success", "gave_up"]),
+    picks: z.array(PickSchema).optional(),
   }),
   resumeSchema: z.object({
-    selectedProductId: z.string(),
+    action: z.enum(["select", "skip", "attribute"]),
+    productId: z.string().optional(),
+    attribute: AttributeEnum.optional(),
   }),
-  execute: async ({ inputData, requestContext, suspend, resumeData }) => {
-    if (!resumeData?.selectedProductId) {
-      const { queries, currency, gender, minPrice, maxPrice } = inputData;
-      const seen = new Set<string>();
-      const results: Product[] = [];
+  execute: async ({ inputData, requestContext, suspend, resumeData, suspendData }) => {
+    const sd = suspendData as DiscoverySuspendData | undefined;
 
-      for (const q of queries) {
-        if (!searchTool.execute) continue;
+    let phase: "pick" | "attribute" = sd?.phase ?? "pick";
+    let round = sd?.round ?? 1;
+    let triedKeywords: string[] = sd?.triedKeywords ?? [];
+    let picks: Array<{ productId: string; attribute: Attribute }> = sd?.picks ?? [];
+    let pendingProductId: string | undefined = sd?.pendingProductId;
 
-        const products = await searchTool.execute(
-          {
-            keyword: q,
-            currency,
-            gender,
-            minPrice,
-            maxPrice,
-          },
-          { requestContext },
-        );
-
-        if (Array.isArray(products)) {
-          for (const p of products) {
-            if (!seen.has(p.id)) {
-              seen.add(p.id);
-              results.push(p);
-            }
-            if (results.length >= 12) break;
-          }
-        }
-        if (results.length >= 12) break;
+    if (resumeData) {
+      if (resumeData.action === "attribute" && resumeData.attribute && pendingProductId) {
+        picks = [...picks, { productId: pendingProductId, attribute: resumeData.attribute }];
+        pendingProductId = undefined;
+        round += 1;
+        phase = "pick";
+      } else if (resumeData.action === "select" && resumeData.productId) {
+        pendingProductId = resumeData.productId;
+        phase = "attribute";
+      } else if (resumeData.action === "skip") {
+        round += 1;
+        phase = "pick";
       }
+    }
 
-      if (results.length === 0) {
-        throw new Error("No products found for your search");
-      }
-
+    if (phase === "attribute" && pendingProductId) {
       return await suspend({
-        products: results,
+        phase: "attribute",
+        round,
+        picks,
+        pendingProductId,
+        triedKeywords,
       });
     }
 
-    return {
-      products: [],
-      selectedProductId: resumeData.selectedProductId,
-    };
+    if (round > 3) {
+      if (picks.length === 0) return { status: "gave_up" as const };
+      return { status: "success" as const, picks };
+    }
+
+    const avoidText = triedKeywords.length > 0 ? ` Avoid: ${triedKeywords.join(", ")}.` : "";
+    const prompt = `Generate 4 short, distinct search queries (2–5 words max) for: "${inputData.userPrompt}".${avoidText} Focus on color, material, garment type only. Return JSON array of strings.`;
+
+    const response = await tokioAgent.generate(prompt, {
+      activeTools: [],
+      structuredOutput: { schema: z.object({ queries: z.array(z.string()).max(4) }) },
+    });
+
+    const queries = response.object?.queries || [inputData.userPrompt];
+    const newTriedKeywords = [...triedKeywords, ...queries];
+
+    const { currency, gender, minPrice, maxPrice } = inputData;
+    const seen = new Set<string>();
+    const results: Product[] = [];
+
+    for (const q of queries) {
+      if (!searchTool.execute) continue;
+      const products = await searchTool.execute(
+        { keyword: q, currency, gender, minPrice, maxPrice },
+        { requestContext },
+      );
+      if (Array.isArray(products)) {
+        for (const p of products) {
+          if (!seen.has(p.id)) {
+            seen.add(p.id);
+            results.push(p);
+          }
+          if (results.length >= 4) break;
+        }
+      }
+      if (results.length >= 4) break;
+    }
+
+    return await suspend({
+      phase: "pick",
+      round,
+      products: results,
+      triedKeywords: newTriedKeywords,
+      picks,
+    });
   },
 });
 
 const deepSearchStep = createStep({
   id: "deep-search",
   inputSchema: z.object({
-    selectedProductId: z.string(),
+    status: z.enum(["success", "gave_up"]),
+    picks: z.array(PickSchema).optional(),
   }),
   outputSchema: z.object({
     recommendations: z.array(ProductSchema),
   }),
   execute: async ({ inputData }) => {
-    const { selectedProductId } = inputData;
-
-    const qdrantId = getQdrantId(selectedProductId);
-
-    const productVector = await qd.retrieve("products", {
-      ids: [qdrantId],
-      with_vector: true,
-    });
-
-    if (!productVector.length || !productVector[0].vector) {
+    if (inputData.status === "gave_up" || !inputData.picks || inputData.picks.length === 0) {
       return { recommendations: [] };
     }
 
-    // Get the img vector from the named vector structure
-    const imgVector = (productVector[0].vector as any).img || (productVector[0].vector as any);
+    const { picks } = inputData;
+    const qdrantIds = picks.map((p) => getQdrantId(p.productId));
 
-    const similar = await qd.search("products", {
-      vector: { name: "img", vector: imgVector },
+    const productVectors = await qd.retrieve("products", {
+      ids: qdrantIds,
+      with_payload: true,
+      with_vector: true,
+    });
+
+    if (!productVectors.length) return { recommendations: [] };
+
+    const attrValues: Record<string, Set<string>> = {};
+    for (let i = 0; i < picks.length; i++) {
+      const { attribute } = picks[i];
+      if (attribute === "Something else") continue;
+      const fieldName = attribute.toLowerCase();
+      const payload = productVectors[i]?.payload as Record<string, string> | undefined;
+      const val = payload?.[fieldName];
+      if (val) {
+        if (!attrValues[fieldName]) attrValues[fieldName] = new Set();
+        attrValues[fieldName].add(val);
+      }
+    }
+
+    const mustClauses: Array<Record<string, unknown>> = [];
+    for (const [key, valSet] of Object.entries(attrValues)) {
+      const values = Array.from(valSet);
+      if (values.length === 1) {
+        mustClauses.push({ key, match: { value: values[0] } });
+      } else {
+        mustClauses.push({
+          should: values.map((v) => ({ key, match: { value: v } })),
+        });
+      }
+    }
+
+    const filter = mustClauses.length > 0 ? { must: mustClauses } : undefined;
+
+    const similar = await qd.recommend("products", {
+      using: "img",
+      positive: qdrantIds,
+      filter,
       limit: 50,
       with_payload: true,
     });
 
-    // Get product IDs from payload (stored as "pid")
-    const productIds = similar.map((s) => (s.payload as any)?.pid).filter(Boolean);
+    const productIds = similar
+      .map((s) => (s.payload as { pid?: string } | undefined)?.pid)
+      .filter((id): id is string => !!id);
 
-    if (productIds.length === 0) {
-      return { recommendations: [] };
-    }
+    if (productIds.length === 0) return { recommendations: [] };
 
     const res = await sql`
-            SELECT p.*
-            FROM unnest(${productIds}::text[]) WITH ORDINALITY AS t(id, ord)
-            JOIN products p ON p.id = t.id
-            ORDER BY t.ord
-        `;
+      SELECT p.*
+      FROM unnest(${productIds}::text[]) WITH ORDINALITY AS t(id, ord)
+      JOIN products p ON p.id = t.id
+      ORDER BY t.ord
+    `;
 
     const products = res.map((r) => ({
       id: String(r.id),
@@ -195,25 +251,4 @@ export const shoppingWorkflow = createWorkflow({
   }),
 });
 
-shoppingWorkflow
-  .then(generateQueriesStep)
-  .map(async ({ getStepResult, getInitData }) => {
-    const queryResult = getStepResult(generateQueriesStep);
-    const initData = getInitData<any>();
-    return {
-      queries: queryResult.queries,
-      currency: initData.currency,
-      gender: initData.gender,
-      minPrice: initData.minPrice,
-      maxPrice: initData.maxPrice,
-    };
-  })
-  .then(initialSearchStep)
-  .map(async ({ getStepResult }) => {
-    const searchResult = getStepResult(initialSearchStep);
-    return {
-      selectedProductId: (searchResult as any).selectedProductId,
-    };
-  })
-  .then(deepSearchStep)
-  .commit();
+shoppingWorkflow.then(discoveryStep).then(deepSearchStep).commit();

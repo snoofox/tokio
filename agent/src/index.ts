@@ -52,7 +52,23 @@ function saveMsg(
         } satisfies MastraDBMessage,
       ],
     })
-    .then(() => {});
+    .then(() => { });
+}
+
+interface DiscoverySuspend {
+  phase: "pick" | "attribute";
+  round: number;
+  products?: Array<Record<string, unknown>>;
+  picks: Array<{ productId: string; attribute: string }>;
+  pendingProductId?: string;
+}
+
+interface SuspendPayload {
+  discovery?: DiscoverySuspend;
+}
+
+interface WorkflowResult {
+  recommendations: Array<Record<string, unknown>>;
 }
 
 app.post("/api/workflow/deep-search", async (c) => {
@@ -86,20 +102,27 @@ app.post("/api/workflow/deep-search", async (c) => {
   const result = await run.start({ inputData });
 
   if (result.status === "suspended") {
-    const products: Array<Record<string, unknown>> =
-      (result.suspendPayload as any)?.["initial-search"]?.products ?? [];
-    await saveMsg(
-      threadId,
-      resourceId,
-      "assistant",
-      `I found ${products.length} products for "${inputData.userPrompt}". Select one to find similar items.`,
-      { products },
-    );
+    const sp = result.suspendPayload as SuspendPayload;
+    const disc = sp.discovery!;
+    if (disc.phase === "pick") {
+      const products = disc.products ?? [];
+      await saveMsg(
+        threadId, resourceId, "assistant",
+        `Round 1 of 3: Here are some products. Pick one you like, or tap Skip.`,
+        { products, round: disc.round, phase: "pick" },
+      );
+    } else {
+      await saveMsg(
+        threadId, resourceId, "assistant",
+        `What do you like about this product?`,
+        { round: disc.round, phase: "attribute" },
+      );
+    }
     return c.json({ ...result, runId: run.runId, threadId });
   }
 
   const recommendations =
-    result.status === "success" ? (result.result as any).recommendations : [];
+    result.status === "success" ? (result.result as WorkflowResult).recommendations : [];
   await saveMsg(
     threadId,
     resourceId,
@@ -115,26 +138,44 @@ app.post("/api/workflow/deep-search/resume", async (c) => {
     runId: string;
     threadId: string;
     resourceId: string;
-    resumeData: { selectedProductId: string };
+    resumeData: { action?: "select" | "skip" | "attribute"; productId?: string; attribute?: string };
   }>();
 
   const { runId, threadId, resourceId, resumeData } = body;
   if (!runId) return c.json({ error: "runId required" }, 400);
-  if (!resumeData?.selectedProductId)
-    return c.json({ error: "selectedProductId required" }, 400);
 
   const wf = mastra.getWorkflow("shoppingWorkflow");
   const run = await wf.createRun({ runId });
   const result = await run.resume({ resumeData });
 
   if (result.status === "success") {
-    const recommendations = (result.result as any).recommendations ?? [];
+    const recommendations = (result.result as WorkflowResult).recommendations ?? [];
     await saveMsg(
-      threadId,
-      resourceId,
-      "assistant",
+      threadId, resourceId, "assistant",
       `Here are ${recommendations.length} similar products.`,
       { recommendations },
+    );
+  } else if (result.status === "suspended") {
+    const sp = result.suspendPayload as SuspendPayload;
+    const disc = sp.discovery;
+    if (disc?.phase === "pick") {
+      const products = disc.products ?? [];
+      await saveMsg(
+        threadId, resourceId, "assistant",
+        `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
+        { products, round: disc.round, phase: "pick" },
+      );
+    } else if (disc?.phase === "attribute") {
+      await saveMsg(
+        threadId, resourceId, "assistant",
+        `What do you like about this product?`,
+        { round: disc.round, phase: "attribute" },
+      );
+    }
+  } else {
+    await saveMsg(
+      threadId, resourceId, "assistant",
+      `Sorry, I couldn't find the perfect match this time.`,
     );
   }
 

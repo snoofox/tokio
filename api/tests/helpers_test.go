@@ -124,7 +124,6 @@ func createTestUser(email, password string) *models.User {
 		Age:      25,
 		Gender:   "male",
 		Pics:     datatypes.JSON(`["pic1.jpg"]`),
-		Pref:     datatypes.JSON(`{}`),
 		Region:   "USD",
 	}
 	testDB.Create(user)

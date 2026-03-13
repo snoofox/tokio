@@ -55,7 +55,6 @@ func Login(c *gin.Context) {
 			"Region":    user.Region,
 			"Avatar":    user.Avatar,
 			"Pics":      user.Pics,
-			"Pref":      user.Pref,
 			"CreatedAt": user.CreatedAt,
 			"UpdatedAt": user.UpdatedAt,
 		},
@@ -72,7 +71,6 @@ func Register(c *gin.Context) {
 		Gender   string   `json:"gender" binding:"required"`
 		Region   string   `json:"region" binding:"required"`
 		Pics     []string `json:"pics" binding:"required,min=1,max=5"`
-		Pref     string   `json:"pref"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok {
@@ -103,18 +101,6 @@ func Register(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pics format"})
 		return
 	}
-	var prefJSON datatypes.JSON
-	if in.Pref != "" {
-		prefData, err := json.Marshal(map[string]string{"preferences": in.Pref})
-		if err != nil {
-			slog.Error("Pref marshaling failed", "error", err)
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pref format"})
-			return
-		}
-		prefJSON = datatypes.JSON(prefData)
-	} else {
-		prefJSON = datatypes.JSON("{}")
-	}
 	user := &models.User{
 		Name:     in.Name,
 		Email:    in.Email,
@@ -123,7 +109,6 @@ func Register(c *gin.Context) {
 		Gender:   gender,
 		Region:   in.Region,
 		Pics:     datatypes.JSON(picsJSON),
-		Pref:     prefJSON,
 	}
 	result := db.Create(user)
 	if result.Error != nil {
@@ -151,7 +136,6 @@ func Register(c *gin.Context) {
 		"Region":    user.Region,
 		"Avatar":    user.Avatar,
 		"Pics":      user.Pics,
-		"Pref":      user.Pref,
 		"CreatedAt": user.CreatedAt,
 		"UpdatedAt": user.UpdatedAt,
 	}})
@@ -210,7 +194,6 @@ func Me(c *gin.Context) {
 		"Region":    user.Region,
 		"Avatar":    user.Avatar,
 		"Pics":      user.Pics,
-		"Pref":      user.Pref,
 		"Stats":     user.Stats,
 		"CreatedAt": user.CreatedAt,
 		"UpdatedAt": user.UpdatedAt,

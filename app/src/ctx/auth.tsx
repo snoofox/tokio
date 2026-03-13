@@ -46,7 +46,6 @@ export interface RegisterParams {
   gender?: string;
   region?: string;
   pics?: string[];
-  pref?: string;
 }
 
 interface AuthContextType {
@@ -214,7 +213,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     gender,
     region,
     pics,
-    pref,
   }: RegisterParams): Promise<AuthResult> => {
     try {
       interface RegisterPayload {
@@ -225,7 +223,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         gender?: string;
         region?: string;
         pics?: string[];
-        pref?: string;
       }
 
       const payload: RegisterPayload = { name, email, password };
@@ -234,7 +231,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (gender) payload.gender = gender;
       if (region) payload.region = region;
       if (pics) payload.pics = pics;
-      if (pref) payload.pref = pref;
 
       const response = await http.post<{ access: string; refresh: string; user: User }>(
         "/auth/register",

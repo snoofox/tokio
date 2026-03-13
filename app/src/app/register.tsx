@@ -36,7 +36,7 @@ const profileSchema = z.object({
   region: z.string().min(1, "Region is required"),
 });
 
-type Step = "account" | "profile" | "photos" | "preferences";
+type Step = "account" | "profile" | "photos";
 
 interface OnboardingData {
   name: string;
@@ -46,8 +46,6 @@ interface OnboardingData {
   gender: "male" | "female" | "other" | "";
   region: string;
   pics: string[];
-  likes: string[];
-  dislikes: string[];
 }
 
 export default function Register() {
@@ -69,8 +67,6 @@ export default function Register() {
     gender: "",
     region: "",
     pics: [],
-    likes: [],
-    dislikes: [],
   });
 
   const updateData = (key: keyof OnboardingData, value: string | string[]) => {
@@ -166,12 +162,6 @@ export default function Register() {
         return;
       }
       setStep("photos");
-    } else if (step === "photos") {
-      if (data.pics.length === 0) {
-        setError("Please upload at least one photo");
-        return;
-      }
-      setStep("preferences");
     }
   };
 
@@ -179,7 +169,6 @@ export default function Register() {
     setError(null);
     if (step === "profile") setStep("account");
     else if (step === "photos") setStep("profile");
-    else if (step === "preferences") setStep("photos");
   };
 
   const handleSubmit = async () => {
@@ -203,10 +192,6 @@ export default function Register() {
         gender: genderValue,
         region: data.region,
         pics: data.pics,
-        pref: JSON.stringify({
-          likes: data.likes,
-          dislikes: data.dislikes,
-        }),
       });
 
       if (!resp.ok) {
@@ -235,7 +220,7 @@ export default function Register() {
   };
 
   const renderStepIndicator = () => {
-    const steps: Step[] = ["account", "profile", "photos", "preferences"];
+    const steps: Step[] = ["account", "profile", "photos"];
     const currentIndex = steps.indexOf(step);
 
     return (
@@ -463,123 +448,6 @@ export default function Register() {
     </>
   );
 
-  const preferenceOptions = [
-    "Casual",
-    "Formal",
-    "Streetwear",
-    "Vintage",
-    "Minimalist",
-    "Sporty",
-    "Bohemian",
-    "Preppy",
-    "Punk",
-    "Classic",
-    "Trendy",
-    "Comfortable",
-    "Sustainable",
-    "Luxury",
-    "Affordable",
-  ];
-
-  const togglePreference = (type: "likes" | "dislikes", option: string) => {
-    setError(null);
-    setData((prev) => {
-      const current = prev[type];
-      const isSelected = current.includes(option);
-
-      if (isSelected) {
-        return { ...prev, [type]: current.filter((item) => item !== option) };
-      } else {
-        const otherType = type === "likes" ? "dislikes" : "likes";
-        const otherCurrent = prev[otherType];
-        if (otherCurrent.includes(option)) {
-          return {
-            ...prev,
-            [type]: [...current, option],
-            [otherType]: otherCurrent.filter((item) => item !== option),
-          };
-        }
-        return { ...prev, [type]: [...current, option] };
-      }
-    });
-  };
-
-  const renderChip = (option: string, type: "likes" | "dislikes") => {
-    const isSelected = data[type].includes(option);
-    const isInOther =
-      type === "likes" ? data.dislikes.includes(option) : data.likes.includes(option);
-
-    let backgroundColor: keyof Theme["colors"] = "muted";
-    let borderColor: keyof Theme["colors"] = "border";
-    let textColor: keyof Theme["colors"] = "foreground";
-
-    if (isSelected) {
-      backgroundColor = type === "likes" ? "primary" : "destructive";
-      borderColor = type === "likes" ? "primary" : "destructive";
-      textColor = "background";
-    } else if (isInOther) {
-      backgroundColor = "muted";
-      borderColor = "muted";
-      textColor = "mutedForeground";
-    }
-
-    return (
-      <Pressable
-        key={option}
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          togglePreference(type, option);
-        }}
-      >
-        <Box
-          paddingHorizontal="m"
-          paddingVertical="s"
-          borderRadius="full"
-          borderWidth={2}
-          borderColor={borderColor}
-          backgroundColor={backgroundColor}
-          marginRight="s"
-          marginBottom="s"
-        >
-          <Text variant="body" color={textColor} fontWeight={isSelected ? "700" : "400"}>
-            {option}
-          </Text>
-        </Box>
-      </Pressable>
-    );
-  };
-
-  const renderPreferencesStep = () => (
-    <>
-      <Box marginBottom="xl">
-        <Text variant="header" marginBottom="s">
-          Your style preferences
-        </Text>
-        <Text variant="body" color="mutedForeground">
-          Tap to select what you like and dislike
-        </Text>
-      </Box>
-
-      <Box marginBottom="l">
-        <Text variant="body" marginBottom="s" fontWeight="700">
-          I Like
-        </Text>
-        <Box flexDirection="row" flexWrap="wrap">
-          {preferenceOptions.map((option) => renderChip(option, "likes"))}
-        </Box>
-      </Box>
-
-      <Box marginBottom="xxl">
-        <Text variant="body" marginBottom="s" fontWeight="700">
-          I Dislike
-        </Text>
-        <Box flexDirection="row" flexWrap="wrap">
-          {preferenceOptions.map((option) => renderChip(option, "dislikes"))}
-        </Box>
-      </Box>
-    </>
-  );
-
   // If regions are still loading and we don't have them in cache yet,
   // show a simple loading state to avoid UI jump
   if (regionsLoading && regions.length === 0) {
@@ -613,7 +481,6 @@ export default function Register() {
               {step === "account" && renderAccountStep()}
               {step === "profile" && renderProfileStep()}
               {step === "photos" && renderPhotosStep()}
-              {step === "preferences" && renderPreferencesStep()}
 
               {error && (
                 <Box marginBottom="m">
@@ -631,8 +498,8 @@ export default function Register() {
                 )}
                 <Box style={{ flex: 1 }}>
                   <Button
-                    label={step === "preferences" ? "Complete" : "Next"}
-                    onPress={step === "preferences" ? handleSubmit : handleNext}
+                    label={step === "photos" ? "Complete" : "Next"}
+                    onPress={step === "photos" ? handleSubmit : handleNext}
                     isLoading={loading}
                     variant="primary"
                     block

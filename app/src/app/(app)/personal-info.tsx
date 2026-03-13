@@ -474,7 +474,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
             </ShadowBox>
           </Box>
 
-          {/* Preferences Section */}
+          {/* Location & Region Section */}
           <Box>
             <Box flexDirection="row" alignItems="center" marginBottom="m" gap="s">
               <Box

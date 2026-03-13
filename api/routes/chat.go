@@ -419,9 +419,6 @@ func Chat(c *gin.Context) {
 		if user.Region != "" {
 			requestContext["userCurrency"] = user.Region
 		}
-		if user.Pref != nil {
-			requestContext["userPreferences"] = string(user.Pref)
-		}
 	}
 
 	if req.SharedProduct != nil {

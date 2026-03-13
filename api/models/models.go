@@ -24,7 +24,6 @@ type User struct {
 	Pics         datatypes.JSON `gorm:"type:jsonb"`
 	Age          uint8
 	Gender       string
-	Pref         datatypes.JSON    `gorm:"type:jsonb"`
 	PushToken    string            `gorm:"index"`
 	Subscription *UserSubscription `gorm:"foreignKey:UserID"`
 	Stats        *UserStats        `json:"stats,omitempty" gorm:"-"`

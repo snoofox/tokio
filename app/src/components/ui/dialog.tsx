@@ -32,10 +32,10 @@ export const Dialog = ({
           <Box position="relative" margin="m">
             <Box
               position="absolute"
-              top={6}
-              left={6}
-              right={-6}
-              bottom={-6}
+              top={3}
+              left={3}
+              right={-3}
+              bottom={-3}
               backgroundColor="shadow"
               borderRadius="l"
             />

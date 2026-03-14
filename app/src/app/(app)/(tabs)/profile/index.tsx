@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useAuth } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
-import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
+import { BASE_URL } from "@/utils/cfg";
 import ProfileSkeleton from "@/components/skeletons/profile-skeleton";
 import { ShadowBox } from "@/components/ui/shadow-box";
 import { DesktopContainer } from "@/components/desktop-container";
@@ -387,7 +387,7 @@ export default function ProfileScreen() {
               </Text>
               <Box flexDirection="row" gap="m">
                 <Button
-                  label="Keep Enabled"
+                  label="Keep"
                   variant="primary"
                   flex={1}
                   onPress={() => setNotifyModalVisible(false)}

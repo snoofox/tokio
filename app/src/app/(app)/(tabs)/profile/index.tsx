@@ -107,11 +107,14 @@ export default function ProfileScreen() {
   const [notifyModalVisible, setNotifyModalVisible] = useState(false);
   const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
 
-  const handleNotifyToggle = (value: boolean) => {
+  const handleNotifyToggle = async (value: boolean) => {
     if (!value) {
       setNotifyModalVisible(true);
     } else {
-      updateProfile({ Notify: true });
+      const result = await updateProfile({ Notify: true });
+      if (!result.ok) {
+        Alert.alert("Error", result.error || "Failed to update notification settings");
+      }
     }
   };
 

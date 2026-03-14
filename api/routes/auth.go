@@ -262,7 +262,28 @@ func UpdateMe(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update profile"})
 		return
 	}
-	c.JSON(200, user)
+
+	var stats models.UserStats
+	db.Model(&models.Event{}).Where("user_id = ? AND action = ?", user.ID, "like").Count(&stats.Likes)
+	db.Model(&models.Comment{}).Where("user_id = ?", user.ID).Count(&stats.Comments)
+	db.Model(&models.Bookmark{}).Where("user_id = ?", user.ID).Count(&stats.Saved)
+	user.Stats = &stats
+
+	c.JSON(200, gin.H{
+		"ID":        user.ID,
+		"Name":      user.Name,
+		"Email":     user.Email,
+		"Role":      user.Role,
+		"Age":       user.Age,
+		"Gender":    util.DenormalizeGender(user.Gender),
+		"Region":    user.Region,
+		"Notify":    user.Notify,
+		"Avatar":    user.Avatar,
+		"Pics":      user.Pics,
+		"Stats":     user.Stats,
+		"CreatedAt": user.CreatedAt,
+		"UpdatedAt": user.UpdatedAt,
+	})
 }
 
 func UpdatePushToken(c *gin.Context) {

@@ -15,19 +15,19 @@ type UserStats struct {
 
 type User struct {
 	gorm.Model
-	Name         string         `gorm:"not null"`
-	Email        string         `gorm:"uniqueIndex;not null"`
+	Name         string         `gorm:"not null" json:"Name"`
+	Email        string         `gorm:"uniqueIndex;not null" json:"Email"`
 	Password     string         `gorm:"not null" json:"-"`
-	Role         string         `gorm:"default:'user'"`
-	Region       string         `gorm:"default:'USD'"`
-	Avatar       string         `gorm:"default:''"`
-	Pics         datatypes.JSON `gorm:"type:jsonb"`
-	Age          uint8
-	Gender       string
-	PushToken    string            `gorm:"index"`
-	Notify       bool              `gorm:"default:true"`
-	Subscription *UserSubscription `gorm:"foreignKey:UserID"`
-	Stats        *UserStats        `json:"stats,omitempty" gorm:"-"`
+	Role         string         `gorm:"default:'user'" json:"Role"`
+	Region       string         `gorm:"default:'USD'" json:"Region"`
+	Avatar       string         `gorm:"default:''" json:"Avatar"`
+	Pics         datatypes.JSON `gorm:"type:jsonb" json:"Pics"`
+	Age          uint8          `json:"Age"`
+	Gender       string         `json:"Gender"`
+	PushToken    string         `gorm:"index" json:"PushToken"`
+	Notify       bool           `gorm:"default:true" json:"Notify"`
+	Subscription *UserSubscription `gorm:"foreignKey:UserID" json:"Subscription,omitempty"`
+	Stats        *UserStats        `json:"Stats,omitempty" gorm:"-"`
 }
 
 type Region struct {

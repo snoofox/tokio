@@ -10,7 +10,6 @@ import { Theme } from "@/theme";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import HistorySkeleton from "@/components/skeletons/history-skeleton";
 import { ErrorHandler } from "@/components/errors";
-import { ShadowBox } from "@/components/ui/shadow-box";
 
 interface Conversation {
   id: number;
@@ -66,47 +65,60 @@ export default function HistoryScreen() {
       activeOpacity={0.7}
       onPress={() => router.push(`/spotlight?threadId=${item.id}`)}
     >
-      <Box marginHorizontal="m" marginVertical="s">
-        <ShadowBox padding="none" offset={3}>
-          <Box backgroundColor="card" padding="m" flexDirection="row" alignItems="center">
-            <Box
-              width={40}
-              height={40}
-              borderRadius="full"
-              backgroundColor="accent"
-              alignItems="center"
-              justifyContent="center"
-              marginRight="m"
-              borderWidth={2}
-              borderColor="border"
-            >
-              <MaterialIcons name="chat-bubble-outline" size={20} color={theme.colors.primary} />
-            </Box>
+      <Box
+        marginHorizontal="l"
+        marginVertical="xs"
+        backgroundColor="card"
+        padding="m"
+        flexDirection="row"
+        alignItems="center"
+        borderRadius="l"
+        borderWidth={1}
+        borderColor="muted"
+      >
+        <Box
+          width={42}
+          height={42}
+          borderRadius="m"
+          backgroundColor="accent"
+          alignItems="center"
+          justifyContent="center"
+          marginRight="m"
+        >
+          <MaterialIcons name="auto-awesome" size={18} color={theme.colors.primary} />
+        </Box>
 
-            <Box flex={1}>
-              <Text variant="body" fontWeight="700" numberOfLines={1}>
-                {item.title || `Conversation #${item.id}`}
-              </Text>
-              <Text variant="caption" color="mutedForeground" marginTop="xs">
-                {new Date(item.createdAt).toLocaleDateString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </Text>
-            </Box>
+        <Box flex={1}>
+          <Text variant="body" fontWeight="700" fontSize={15} numberOfLines={1}>
+            {item.title || `Session #${item.id}`}
+          </Text>
+          <Text variant="caption" color="mutedForeground" fontSize={11} style={{ marginTop: 2 }}>
+            {new Date(item.createdAt).toLocaleDateString(undefined, {
+              month: "short",
+              day: "numeric",
+            })}{" "}
+            •{" "}
+            {new Date(item.createdAt).toLocaleTimeString(undefined, {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </Text>
+        </Box>
 
-            <TouchableOpacity
-              onPress={() => handleDelete(item.id)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Box padding="s">
-                <MaterialIcons name="delete-outline" size={22} color={theme.colors.destructive} />
-              </Box>
-            </TouchableOpacity>
-          </Box>
-        </ShadowBox>
+        <Box flexDirection="row" alignItems="center" gap="s">
+          <TouchableOpacity
+            onPress={() => handleDelete(item.id)}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <MaterialIcons
+              name="close"
+              size={18}
+              color={theme.colors.mutedForeground}
+              opacity={0.5}
+            />
+          </TouchableOpacity>
+          <MaterialIcons name="chevron-right" size={20} color={theme.colors.mutedForeground} />
+        </Box>
       </Box>
     </TouchableOpacity>
   );
@@ -125,8 +137,13 @@ export default function HistoryScreen() {
       edges={["left", "right", "bottom"]}
     >
       <Box flex={1} backgroundColor="background">
-        <Box paddingHorizontal="m" paddingTop="l" paddingBottom="m">
-          <Text variant="caption">Manage your past spotlight sessions</Text>
+        <Box paddingHorizontal="l" paddingTop="l" paddingBottom="m">
+          <Text variant="subheader" fontSize={22} fontWeight="800">
+            History
+          </Text>
+          <Text variant="caption" color="mutedForeground" marginTop="xs">
+            Your personal styling archive
+          </Text>
         </Box>
 
         <FlatList
@@ -144,10 +161,20 @@ export default function HistoryScreen() {
           }
           ListEmptyComponent={
             !isLoading ? (
-              <Box paddingVertical="xxl" alignItems="center">
-                <MaterialIcons name="history" size={48} color={theme.colors.muted} />
-                <Text variant="body" color="mutedForeground" marginTop="m">
-                  No conversations yet.
+              <Box paddingVertical="xxl" alignItems="center" px="xl">
+                <Box
+                  width={56}
+                  height={56}
+                  borderRadius="full"
+                  backgroundColor="accent"
+                  alignItems="center"
+                  justifyContent="center"
+                  marginBottom="m"
+                >
+                  <MaterialIcons name="history" size={28} color={theme.colors.mutedForeground} />
+                </Box>
+                <Text variant="body" fontWeight="700" color="mutedForeground">
+                  No sessions yet
                 </Text>
               </Box>
             ) : null

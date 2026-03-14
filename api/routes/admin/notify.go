@@ -41,11 +41,15 @@ func SendNotification(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 			return
 		}
+		if !user.Notify {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "user has disabled notifications"})
+			return
+		}
 		if user.PushToken != "" {
 			tokens = append(tokens, user.PushToken)
 		}
 	} else {
-		db.Model(&models.User{}).Where("push_token IS NOT NULL AND push_token != ?", "").Pluck("push_token", &tokens)
+		db.Model(&models.User{}).Where("push_token IS NOT NULL AND push_token != ? AND notify = ?", "", true).Pluck("push_token", &tokens)
 	}
 
 	if len(tokens) == 0 {

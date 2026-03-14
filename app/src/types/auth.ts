@@ -7,6 +7,7 @@ export interface User {
   Age: number;
   Gender: string;
   Region: string;
+  Notify: boolean;
   Stats?: {
     Likes: number;
     Comments: number;

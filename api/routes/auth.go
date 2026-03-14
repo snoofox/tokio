@@ -53,6 +53,7 @@ func Login(c *gin.Context) {
 			"Age":       user.Age,
 			"Gender":    util.DenormalizeGender(user.Gender),
 			"Region":    user.Region,
+			"Notify":    user.Notify,
 			"Avatar":    user.Avatar,
 			"Pics":      user.Pics,
 			"CreatedAt": user.CreatedAt,
@@ -134,6 +135,7 @@ func Register(c *gin.Context) {
 		"Age":       user.Age,
 		"Gender":    util.DenormalizeGender(user.Gender),
 		"Region":    user.Region,
+		"Notify":    user.Notify,
 		"Avatar":    user.Avatar,
 		"Pics":      user.Pics,
 		"CreatedAt": user.CreatedAt,
@@ -192,6 +194,7 @@ func Me(c *gin.Context) {
 		"Age":       user.Age,
 		"Gender":    displayGender,
 		"Region":    user.Region,
+		"Notify":    user.Notify,
 		"Avatar":    user.Avatar,
 		"Pics":      user.Pics,
 		"Stats":     user.Stats,
@@ -217,6 +220,7 @@ func UpdateMe(c *gin.Context) {
 		Age    uint8    `json:"age"`
 		Gender string   `json:"gender"`
 		Region string   `json:"region"`
+		Notify *bool    `json:"notify"`
 		Avatar string   `json:"avatar"`
 		Pics   []string `json:"pics"`
 	}
@@ -240,6 +244,9 @@ func UpdateMe(c *gin.Context) {
 	}
 	if in.Region != "" {
 		user.Region = in.Region
+	}
+	if in.Notify != nil {
+		user.Notify = *in.Notify
 	}
 	if in.Avatar != "" {
 		user.Avatar = in.Avatar

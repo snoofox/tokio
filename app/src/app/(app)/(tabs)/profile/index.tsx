@@ -99,12 +99,30 @@ const StatItem = ({ label, value }: { label: string; value: string }) => (
 );
 
 export default function ProfileScreen() {
-  const { user, handleLogout, refreshUser, deleteAccount } = useAuth();
+  const { user, handleLogout, refreshUser, deleteAccount, updateProfile } = useAuth();
   const theme = useTheme<Theme>();
   const { theme: currentTheme, toggle: toggleTheme } = useCustomTheme();
 
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [notifyModalVisible, setNotifyModalVisible] = useState(false);
   const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
+
+  const handleNotifyToggle = (value: boolean) => {
+    if (!value) {
+      setNotifyModalVisible(true);
+    } else {
+      updateProfile({ Notify: true });
+    }
+  };
+
+  const confirmDisableNotify = async () => {
+    const result = await updateProfile({ Notify: false });
+    if (result.ok) {
+      setNotifyModalVisible(false);
+    } else {
+      Alert.alert("Error", result.error || "Failed to update notification settings");
+    }
+  };
 
   const handleDeleteAccount = async () => {
     if (deleteConfirmationText.toLowerCase() === "delete my account") {
@@ -250,7 +268,13 @@ export default function ProfileScreen() {
                 backgroundColor="card"
                 variant="flat"
               >
-                <MenuItem icon="notifications" label="Notifications" hasSwitch />
+                <MenuItem
+                  icon="notifications"
+                  label="Notifications"
+                  hasSwitch
+                  switchValue={user.Notify}
+                  onSwitchChange={handleNotifyToggle}
+                />
                 <Separator />
                 <MenuItem
                   icon="delete-forever"
@@ -347,6 +371,33 @@ export default function ProfileScreen() {
               </Text>
             </Box>
           </ScrollView>
+
+          <Dialog
+            visible={notifyModalVisible}
+            onClose={() => setNotifyModalVisible(false)}
+            title="Disable Notifications?"
+          >
+            <Box>
+              <Text variant="body" marginBottom="l" textAlign="center">
+                Are you sure? You&apos;ll miss out on price drop alerts, personalized style
+                recommendations, and exclusive drops.
+              </Text>
+              <Box flexDirection="row" gap="m">
+                <Button
+                  label="Keep Enabled"
+                  variant="primary"
+                  flex={1}
+                  onPress={() => setNotifyModalVisible(false)}
+                />
+                <Button
+                  label="Turn Off"
+                  variant="outline"
+                  flex={1}
+                  onPress={confirmDisableNotify}
+                />
+              </Box>
+            </Box>
+          </Dialog>
 
           <Dialog
             visible={deleteModalVisible}

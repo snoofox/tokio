@@ -25,6 +25,7 @@ type User struct {
 	Age          uint8
 	Gender       string
 	PushToken    string            `gorm:"index"`
+	Notify       bool              `gorm:"default:true"`
 	Subscription *UserSubscription `gorm:"foreignKey:UserID"`
 	Stats        *UserStats        `json:"stats,omitempty" gorm:"-"`
 }

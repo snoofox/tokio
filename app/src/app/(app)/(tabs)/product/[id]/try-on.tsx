@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { ScrollView, TouchableOpacity, useWindowDimensions, Alert, StyleSheet } from "react-native";
+import { ScrollView, TouchableOpacity, Alert, StyleSheet } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Image } from "expo-image";
 import { useTheme } from "@shopify/restyle";
@@ -17,7 +17,6 @@ export default function VisualTryOn() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { width, height } = useWindowDimensions();
   const params = useLocalSearchParams<{ productImage?: string }>();
 
   const photos = useMemo(() => {
@@ -63,116 +62,117 @@ export default function VisualTryOn() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={["top"]}>
       <Box flex={1} backgroundColor="background">
-        <Box position="absolute" top={10} left={20} zIndex={10}>
+        {/* Header Area */}
+        <Box
+          paddingHorizontal="l"
+          paddingVertical="l"
+          flexDirection="row"
+          justifyContent="space-between"
+          alignItems="center"
+          borderBottomWidth={1}
+          borderColor="muted"
+        >
           <TouchableOpacity
             onPress={() => router.back()}
-            style={[
-              styles.btn,
-              {
-                backgroundColor: theme.colors.card,
-                borderWidth: 1.5,
-                borderColor: theme.colors.border,
-              },
-            ]}
+            style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
           >
-            <MaterialIcons name="close" size={24} color={theme.colors.foreground} />
+            <MaterialIcons name="arrow-back" size={24} color={theme.colors.foreground} />
+            <Text variant="buttonLabel" fontSize={14} letterSpacing={0.5}>
+              BACK
+            </Text>
           </TouchableOpacity>
+
+          <Box flexDirection="row" alignItems="center" gap="s">
+            <MaterialIcons name="auto-fix-high" size={18} color={theme.colors.primary} />
+            <Text
+              variant="subheader"
+              fontSize={16}
+              fontWeight="800"
+              letterSpacing={1}
+              textTransform="uppercase"
+            >
+              VIRTUAL STUDIO
+            </Text>
+          </Box>
+
+          <Box width={40} />
         </Box>
 
-        <Box flex={1} justifyContent="center" alignItems="center">
+        {/* Studio Workspace */}
+        <Box flex={1} justifyContent="center" alignItems="center" padding="m">
           {isGenerating ? (
-            <Box alignItems="center" px="xl">
-              <MaterialCommunityIcons
-                name="face-recognition"
-                size={64}
-                color={theme.colors.primary}
-                style={{ marginBottom: 24 }}
-              />
-              <Text variant="subheader" fontSize={24} textAlign="center">
-                VIRTUAL FITTING...
-              </Text>
-              <Text
-                variant="caption"
-                color="mutedForeground"
-                mt="m"
-                textAlign="center"
-                fontSize={12}
-                letterSpacing={0.5}
+            <Box alignItems="center" justifyContent="center">
+              <Box
+                width={100}
+                height={100}
+                borderRadius="full"
+                backgroundColor="accent"
+                alignItems="center"
+                justifyContent="center"
+                borderWidth={1.5}
+                borderColor="primary"
               >
-                AI GENERATION IN PROGRESS
+                <MaterialCommunityIcons name="auto-fix" size={48} color={theme.colors.primary} />
+              </Box>
+              <Text variant="subheader" mt="l" letterSpacing={2} color="primary">
+                GENERATING...
               </Text>
             </Box>
           ) : (
-            <Box width={width} height={height * 0.7} style={{ overflow: "hidden" }}>
-              <Image
-                source={{ uri: result || (params.productImage as string) }}
-                style={{ width: "100%", height: "100%" }}
-                contentFit="contain"
-                transition={400}
-              />
+            <Box width="100%" height="100%" padding="s">
+              <Box
+                flex={1}
+                backgroundColor="card"
+                borderRadius="l"
+                borderWidth={1}
+                borderColor="muted"
+                overflow="hidden"
+              >
+                <Image
+                  source={{ uri: result || (params.productImage as string) }}
+                  style={{ width: "100%", height: "100%" }}
+                  contentFit="contain"
+                  transition={400}
+                />
+              </Box>
             </Box>
           )}
         </Box>
 
+        {/* Sidebar Actions */}
         {!isGenerating && (
-          <Box position="absolute" right={20} top={height * 0.4} gap="m" zIndex={5}>
-            <TouchableOpacity
-              style={[
-                styles.fab,
-                {
-                  backgroundColor: theme.colors.card,
-                  borderWidth: 1.5,
-                  borderColor: theme.colors.border,
-                },
-              ]}
-              onPress={() => {}}
-            >
-              <MaterialIcons name="share" size={22} color={theme.colors.foreground} />
+          <Box position="absolute" right={25} top="35%" gap="l" zIndex={5}>
+            <TouchableOpacity style={styles.actionBtn}>
+              <MaterialIcons name="file-download" size={24} color="white" />
             </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.fab,
-                {
-                  backgroundColor: theme.colors.card,
-                  borderWidth: 1.5,
-                  borderColor: theme.colors.border,
-                },
-              ]}
-              onPress={() => {}}
-            >
-              <MaterialIcons name="bookmark-border" size={22} color={theme.colors.foreground} />
+            <TouchableOpacity style={styles.actionBtn}>
+              <MaterialIcons name="share" size={24} color="white" />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.actionBtn}>
+              <MaterialIcons name="bookmark-border" size={24} color="white" />
             </TouchableOpacity>
           </Box>
         )}
 
+        {/* Controls Section */}
         <Box
           backgroundColor="card"
-          borderTopLeftRadius="xl"
-          borderTopRightRadius="xl"
-          borderTopWidth={2}
-          borderColor="border"
-          paddingTop="m"
-          style={{ minHeight: 200, paddingBottom: insets.bottom + 10 }}
+          borderTopWidth={1}
+          borderColor="muted"
+          paddingTop="l"
+          style={{ minHeight: 220, paddingBottom: insets.bottom + 10 }}
         >
-          <Box
-            width={40}
-            height={4}
-            backgroundColor="muted"
-            borderRadius="full"
-            alignSelf="center"
-            marginBottom="l"
-          />
-
-          <Box px="l" marginBottom="m">
+          <Box px="l" marginBottom="l" flexDirection="row" alignItems="center" gap="s">
+            <MaterialIcons name="person" size={20} color={theme.colors.mutedForeground} />
             <Text
-              variant="caption"
+              variant="subheader"
               color="foreground"
+              fontSize={14}
               fontWeight="800"
               textTransform="uppercase"
-              fontSize={11}
               letterSpacing={1}
             >
-              Select Your Profile Photo
+              Select Your Photo
             </Text>
           </Box>
 
@@ -191,28 +191,43 @@ export default function VisualTryOn() {
                 }}
                 activeOpacity={0.8}
               >
-                <Box
-                  width={80}
-                  height={110}
-                  borderRadius="m"
-                  marginRight="m"
-                  overflow="hidden"
-                  backgroundColor="accent"
-                  borderWidth={selected === uri ? 2.5 : 1}
-                  borderColor={selected === uri ? "primary" : "muted"}
-                  style={{ opacity: selected === uri ? 1 : 0.7 }}
-                >
-                  <Image
-                    source={{ uri: uri.startsWith("http") ? uri : `${IMAGE_CDN}${uri}` }}
-                    style={{ width: "100%", height: "100%" }}
-                    contentFit="cover"
-                  />
+                <Box position="relative" marginRight="m" marginBottom="s">
+                  <Box
+                    width={84}
+                    height={110}
+                    borderRadius="m"
+                    overflow="hidden"
+                    borderWidth={selected === uri ? 2 : 1}
+                    borderColor={selected === uri ? "primary" : "muted"}
+                    backgroundColor="muted"
+                  >
+                    <Image
+                      source={{ uri: uri.startsWith("http") ? uri : `${IMAGE_CDN}${uri}` }}
+                      style={{ width: "100%", height: "100%" }}
+                      contentFit="cover"
+                    />
+                  </Box>
+                  {selected === uri && (
+                    <Box
+                      position="absolute"
+                      top={-6}
+                      right={-6}
+                      backgroundColor="primary"
+                      borderRadius="full"
+                      padding="xs"
+                      borderWidth={2}
+                      borderColor="card"
+                    >
+                      <MaterialIcons name="check" size={12} color="white" />
+                    </Box>
+                  )}
                 </Box>
               </TouchableOpacity>
             ))}
+
             <TouchableOpacity onPress={pick}>
               <Box
-                width={80}
+                width={84}
                 height={110}
                 borderRadius="m"
                 justifyContent="center"
@@ -222,21 +237,32 @@ export default function VisualTryOn() {
                 borderColor="border"
                 borderStyle="dashed"
               >
-                <MaterialIcons name="add-a-photo" size={28} color={theme.colors.mutedForeground} />
+                <MaterialIcons name="add-a-photo" size={32} color={theme.colors.mutedForeground} />
               </Box>
             </TouchableOpacity>
           </ScrollView>
-          <Text
-            variant="caption"
-            color="mutedForeground"
-            fontSize={10}
-            textAlign="center"
-            marginTop="m"
-            textTransform="uppercase"
-            letterSpacing={0.5}
+
+          <Box
+            px="l"
+            marginTop="l"
+            flexDirection="row"
+            justifyContent="center"
+            alignItems="center"
+            gap="xs"
+            style={{ opacity: 0.5 }}
           >
-            Virtual Fit is an AI estimation
-          </Text>
+            <MaterialIcons name="info" size={14} color={theme.colors.mutedForeground} />
+            <Text
+              variant="caption"
+              color="mutedForeground"
+              fontSize={11}
+              fontWeight="600"
+              textTransform="uppercase"
+              letterSpacing={0.5}
+            >
+              AI Generated Image • Results May Vary
+            </Text>
+          </Box>
         </Box>
       </Box>
     </SafeAreaView>
@@ -244,28 +270,19 @@ export default function VisualTryOn() {
 }
 
 const styles = StyleSheet.create({
-  btn: {
-    width: 44,
-    height: 44,
+  actionBtn: {
+    width: 52,
+    height: 52,
     borderRadius: 12,
+    backgroundColor: "#000",
     justifyContent: "center",
     alignItems: "center",
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-  },
-  fab: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#333",
     elevation: 4,
     shadowColor: "#000",
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
   },
 });

@@ -1,6 +1,6 @@
-import React, { useMemo } from "react";
-import { ScrollView, TouchableOpacity, useWindowDimensions } from "react-native";
-import { useLocalSearchParams, router } from "expo-router";
+import React, { useMemo, useState, useCallback } from "react";
+import { ScrollView, useWindowDimensions, RefreshControl } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
@@ -30,8 +30,13 @@ export default function PriceHistoryScreen() {
   }>();
   const theme = useTheme<Theme>();
   const { width } = useWindowDimensions();
+  const [refreshing, setRefreshing] = useState(false);
 
-  const { data: history, isLoading } = useQuery<PriceHistory[]>({
+  const {
+    data: history,
+    isLoading,
+    refetch,
+  } = useQuery<PriceHistory[]>({
     queryKey: [`/product/${id}/price-history`],
     queryFn: async () => {
       const res = await http.get(`/product/${id}/price-history`);
@@ -40,26 +45,21 @@ export default function PriceHistoryScreen() {
     enabled: !!id,
   });
 
-  const mockHistory: PriceHistory[] = useMemo(() => {
-    const now = new Date();
-    return Array.from({ length: 7 }).map((_, i) => ({
-      ID: i,
-      ProductID: id || "1",
-      Price: Number(currentPrice || 1000) * (0.8 + Math.random() * 0.4),
-      Available: true,
-      SeenAt: new Date(now.getTime() - (6 - i) * 24 * 60 * 60 * 1000).toISOString(),
-    }));
-  }, [id, currentPrice]);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  }, [refetch]);
 
-  const displayData = history && history.length > 1 ? history : mockHistory;
+  const displayData = useMemo(() => history || [], [history]);
 
   const chartData = useMemo(() => {
-    if (!displayData.length) return null;
+    if (displayData.length < 2) return null;
 
     const prices = displayData.map((d) => d.Price);
     const minPrice = Math.min(...prices) * 0.95;
     const maxPrice = Math.max(...prices) * 1.05;
-    const range = maxPrice - minPrice;
+    const range = maxPrice - minPrice || 1;
 
     const chartWidth = width - 40; // Horizontal padding
     const stepX = (chartWidth - CHART_PADDING * 2) / (displayData.length - 1);
@@ -84,7 +84,15 @@ export default function PriceHistoryScreen() {
   }, [displayData, width]);
 
   const stats = useMemo(() => {
-    if (!displayData.length) return null;
+    if (!displayData.length) {
+      const currentValue = Number(currentPrice) || 0;
+      return {
+        lowest: currentValue,
+        highest: currentValue,
+        average: currentValue,
+        current: currentValue,
+      };
+    }
     const prices = displayData.map((d) => d.Price);
     const lowest = Math.min(...prices);
     const highest = Math.max(...prices);
@@ -92,61 +100,84 @@ export default function PriceHistoryScreen() {
     const current = displayData[displayData.length - 1].Price;
 
     return { lowest, highest, average, current };
-  }, [displayData]);
+  }, [displayData, currentPrice]);
 
   if (isLoading && !history) {
     return <PriceHistorySkeleton />;
   }
 
+  const statItems: { label: string; val: number | string; color: keyof Theme["colors"] }[] = [
+    { label: "Lowest", val: stats.lowest, color: "green" },
+    { label: "Highest", val: stats.highest, color: "destructive" },
+    { label: "Average", val: stats.average, color: "foreground" },
+    {
+      label: "Volatility",
+      val:
+        stats.lowest === stats.highest
+          ? "0%"
+          : `${((((stats.highest || 0) - (stats.lowest || 0)) / (stats.lowest || 1)) * 100).toFixed(1)}%`,
+      color: "foreground",
+    },
+  ];
+
   return (
     <Box flex={1} backgroundColor="background">
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
-        <Box marginBottom="l">
+      <ScrollView
+        contentContainerStyle={{ padding: 20 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.colors.primary}
+          />
+        }
+      >
+        <Box marginBottom="xl">
           <Text
             variant="caption"
-            color="mutedForeground"
+            color="primary"
             textTransform="uppercase"
-            fontWeight="700"
+            fontWeight="800"
+            letterSpacing={1.5}
+            fontSize={12}
+            marginBottom="xs"
           >
-            Price Insights
+            Price Analytics
           </Text>
-          <Text variant="header" fontSize={24} marginBottom="xs">
+          <Text variant="subheader" fontSize={24} marginBottom="xs">
             {title}
           </Text>
           <Box flexDirection="row" alignItems="center">
-            <Text variant="subheader" color="primary">
-              {currency} {stats?.current.toFixed(2)}
+            <Text variant="header" color="foreground" fontSize={28}>
+              {currency}
+              {stats.current.toFixed(0)}
             </Text>
-            {history && history.length === 0 && (
-              <Box backgroundColor="accent" px="s" py="xs" borderRadius="s" marginLeft="s">
-                <Text variant="caption" color="primary" fontWeight="700">
-                  Mock Data
-                </Text>
-              </Box>
-            )}
           </Box>
         </Box>
 
-        <Box marginBottom="l">
-          <ShadowBox padding="none" backgroundColor="card" borderWidth={0}>
-            <Box height={CHART_HEIGHT} width="100%">
-              {chartData && (
+        <Box marginBottom="xl">
+          <ShadowBox
+            backgroundColor="card"
+            borderRadius="m"
+            borderWidth={1.5}
+            borderColor="border"
+            padding="none"
+            offset={3}
+          >
+            <Box padding="m" borderBottomWidth={1} borderColor="muted">
+              <Text variant="caption" fontWeight="700" color="foreground">
+                PRICE TREND
+              </Text>
+            </Box>
+            <Box height={CHART_HEIGHT} width="100%" justifyContent="center" alignItems="center">
+              {chartData ? (
                 <Svg height={CHART_HEIGHT} width={width - 40}>
                   <Defs>
                     <LinearGradient id="gradient" x1="0" y1="0" x2="0" y2="1">
-                      <Stop offset="0" stopColor={theme.colors.primary} stopOpacity="0.3" />
+                      <Stop offset="0" stopColor={theme.colors.primary} stopOpacity="0.15" />
                       <Stop offset="1" stopColor={theme.colors.primary} stopOpacity="0" />
                     </LinearGradient>
                   </Defs>
-
-                  {/* Grid Lines (Simple) */}
-                  <Path
-                    d={`M ${CHART_PADDING} ${CHART_HEIGHT - CHART_PADDING} L ${
-                      width - 40 - CHART_PADDING
-                    } ${CHART_HEIGHT - CHART_PADDING}`}
-                    stroke={theme.colors.border}
-                    strokeWidth="1"
-                  />
 
                   {/* Area under line */}
                   <Path d={chartData.areaPath} fill="url(#gradient)" />
@@ -155,7 +186,7 @@ export default function PriceHistoryScreen() {
                   <Path
                     d={chartData.path}
                     stroke={theme.colors.primary}
-                    strokeWidth="3"
+                    strokeWidth="2.5"
                     fill="none"
                   />
 
@@ -173,74 +204,89 @@ export default function PriceHistoryScreen() {
                   ))}
 
                   <Box position="absolute" left={CHART_PADDING} bottom={10}>
-                    <Text variant="caption" color="mutedForeground">
-                      {formatDate(displayData[0].SeenAt)}
+                    <Text variant="caption" color="mutedForeground" fontSize={10} fontWeight="700">
+                      {formatDate(displayData[0].SeenAt).toUpperCase()}
                     </Text>
                   </Box>
 
                   <Box position="absolute" right={CHART_PADDING} bottom={10}>
-                    <Text variant="caption" color="mutedForeground">
-                      {formatDate(displayData[displayData.length - 1].SeenAt)}
+                    <Text variant="caption" color="mutedForeground" fontSize={10} fontWeight="700">
+                      {formatDate(displayData[displayData.length - 1].SeenAt).toUpperCase()}
                     </Text>
                   </Box>
                 </Svg>
+              ) : (
+                <Box alignItems="center" px="xl">
+                  <MaterialIcons name="insights" size={40} color={theme.colors.mutedForeground} />
+                  <Text variant="caption" mt="s" textAlign="center">
+                    More data needed to show trend
+                  </Text>
+                </Box>
               )}
             </Box>
           </ShadowBox>
         </Box>
 
-        <Box flexDirection="row" flexWrap="wrap" gap="m" marginBottom="l">
-          <Box flex={1} minWidth="45%" backgroundColor="card" p="m" borderRadius="m">
-            <Text variant="caption" color="mutedForeground">
-              Lowest Price
-            </Text>
-            <Text variant="body" fontWeight="700" color="green">
-              {currency} {stats?.lowest.toFixed(2)}
-            </Text>
-          </Box>
-          <Box flex={1} minWidth="45%" backgroundColor="card" p="m" borderRadius="m">
-            <Text variant="caption" color="mutedForeground">
-              Highest Price
-            </Text>
-            <Text variant="body" fontWeight="700" color="destructive">
-              {currency} {stats?.highest.toFixed(2)}
-            </Text>
-          </Box>
-          <Box flex={1} minWidth="45%" backgroundColor="card" p="m" borderRadius="m">
-            <Text variant="caption" color="mutedForeground">
-              Average Price
-            </Text>
-            <Text variant="body" fontWeight="700">
-              {currency} {stats?.average.toFixed(2)}
-            </Text>
-          </Box>
-          <Box flex={1} minWidth="45%" backgroundColor="card" p="m" borderRadius="m">
-            <Text variant="caption" color="mutedForeground">
-              Price Volatility
-            </Text>
-            <Text variant="body" fontWeight="700">
-              {(
-                (((stats?.highest || 0) - (stats?.lowest || 0)) / (stats?.lowest || 1)) *
-                100
-              ).toFixed(1)}
-              %
-            </Text>
-          </Box>
+        <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="xl">
+          {statItems.map((item) => (
+            <Box
+              key={item.label}
+              flex={1}
+              minWidth="45%"
+              backgroundColor="card"
+              p="m"
+              borderRadius="m"
+              borderWidth={1}
+              borderColor="muted"
+            >
+              <Text
+                variant="caption"
+                color="mutedForeground"
+                fontSize={11}
+                textTransform="uppercase"
+                fontWeight="700"
+                marginBottom="xs"
+              >
+                {item.label}
+              </Text>
+              <Text variant="body" fontWeight="800" color={item.color} fontSize={18}>
+                {typeof item.val === "number" ? `${currency}${item.val.toFixed(0)}` : item.val}
+              </Text>
+            </Box>
+          ))}
         </Box>
 
-        <Box backgroundColor="secondary" p="l" borderRadius="l" marginBottom="xl">
+        <ShadowBox
+          backgroundColor="secondary"
+          padding="l"
+          borderRadius="m"
+          borderWidth={1.5}
+          borderColor="border"
+          offset={3}
+          marginBottom="xl"
+        >
           <Box flexDirection="row" alignItems="center" marginBottom="s">
             <MaterialIcons name="lightbulb" size={20} color="black" />
-            <Text variant="body" fontWeight="700" marginLeft="s" color="black">
+            <Text
+              variant="body"
+              fontWeight="800"
+              marginLeft="s"
+              color="black"
+              textTransform="uppercase"
+              fontSize={14}
+              letterSpacing={0.5}
+            >
               Tokio Insight
             </Text>
           </Box>
-          <Text variant="body" color="black" opacity={0.8}>
-            {stats && stats.current <= stats.lowest * 1.05
-              ? "This is a great time to buy! The price is currently near its all-time low."
-              : "The price has been lower in the past. You might want to wait for a drop or set an alert."}
+          <Text variant="body" color="black" fontSize={15} lineHeight={22}>
+            {displayData.length < 2
+              ? "We've just started tracking this product. Check back soon for price drop insights!"
+              : stats.current <= stats.lowest * 1.05
+                ? "The price is near its all-time low. This is the optimal time to buy."
+                : "Prices have been lower previously. We recommend waiting for a drop or setting an alert."}
           </Text>
-        </Box>
+        </ShadowBox>
       </ScrollView>
     </Box>
   );

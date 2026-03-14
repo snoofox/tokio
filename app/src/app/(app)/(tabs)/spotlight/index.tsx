@@ -36,6 +36,10 @@ interface DeepSearchState {
   round: number; // 1-3
 }
 
+interface AbortRef {
+  abort: () => void;
+}
+
 const EmptyState = memo(({ theme, setInput }: { theme: Theme; setInput: (v: string) => void }) => (
   <Box flex={1} alignItems="center" justifyContent="center" padding="xl" style={{ marginTop: 60 }}>
     <CatSvg width={180} height={180} />
@@ -89,7 +93,7 @@ export default function Spotlight() {
   }, [params.threadId]);
 
   const flashListRef = useRef<FlashListRef<Message>>(null);
-  const abortController = useRef<AbortController | null>(null);
+  const abortController = useRef<AbortRef | null>(null);
   const sharedProductAnim = useSharedValue(0);
 
   const sharedProduct = useMemo(() => {
@@ -116,9 +120,15 @@ export default function Spotlight() {
     if (!activeThreadId) {
       setMessages([]);
       setIsTyping(false);
+      setError(null);
       setDeepSearch(null);
       setSheetVisible(false);
+      setInput("");
+      setPendingImage(null);
       navigation.setOptions({ title: "Spotlight" });
+      if (abortController.current) {
+        abortController.current.abort();
+      }
     }
   }, [activeThreadId, navigation]);
 
@@ -154,12 +164,18 @@ export default function Spotlight() {
     setPendingImage(null);
     setInputHeight(48);
 
+    let currentThreadId = activeThreadId;
+    if (!currentThreadId) {
+      currentThreadId = `t-${Date.now()}`;
+      router.replace(`/spotlight?threadId=${currentThreadId}`);
+    }
+
     if (useDeepSearch) {
       setSheetLoading(true);
       setSheetVisible(true);
       try {
         const res = await http.post("/api/workflow/start", {
-          threadId: activeThreadId || "",
+          threadId: currentThreadId,
           inputData: { userPrompt: userMsg.content, currency: user?.Region, gender: user?.Gender },
         });
         if (
@@ -176,7 +192,7 @@ export default function Spotlight() {
             stage: "pick",
             round: disc.round,
           });
-          if (!activeThreadId && dsThreadId) {
+          if (dsThreadId && dsThreadId !== currentThreadId) {
             setActiveThreadId(dsThreadId);
             router.replace(`/spotlight?threadId=${dsThreadId}`);
           }
@@ -221,7 +237,7 @@ export default function Spotlight() {
         method: "POST",
         body: JSON.stringify({
           messages: [{ role: "user", content: userMsg.content, images: userMsg.images }],
-          threadId: activeThreadId || `t-${Date.now()}`,
+          threadId: currentThreadId,
           sharedProduct: userMsg.sharedProduct,
         }),
       });
@@ -250,25 +266,24 @@ export default function Spotlight() {
         } catch {}
       });
 
-      es.addEventListener("error", (e: any) => {
+      es.addEventListener("error", (e) => {
         es.close();
         setIsTyping(false);
 
         if (content === "") {
           setMessages((prev) => prev.filter((m) => m.id !== assistantId));
 
-          if (e.status === 429 || e.xhrStatus === 429) {
+          const status = (e as any).status || (e as any).xhrStatus;
+          if (status === 429) {
             setShowPaywall(true);
-          } else if (e.status === 401 || e.xhrStatus === 401) {
+          } else if (status === 401) {
             setError("Session expired. Please log in again.");
           } else {
             setError("Connection failed. Please check your internet and try again.");
           }
         }
       });
-      abortController.current = { abort: () => es.close() } as any;
-
-      if (!activeThreadId) router.replace(`/spotlight?threadId=t-${Date.now()}`);
+      abortController.current = { abort: () => es.close() };
     } catch (err) {
       setError(parseApiError(err).message);
       setIsTyping(false);

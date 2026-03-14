@@ -6,6 +6,7 @@ import {
   Share,
   Platform,
   Linking,
+  RefreshControl,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -14,7 +15,7 @@ import { useLocalSearchParams, router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
@@ -26,6 +27,8 @@ import RenderHtml from "@/components/render-html";
 import { ErrorHandler } from "@/components/errors";
 import { ShadowBox } from "@/components/ui/shadow-box";
 import { ProductCarousel } from "@/components/carousel/product-carousel";
+
+type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
 type ActionType = "liked" | "disliked" | "saved";
 
@@ -53,111 +56,7 @@ const ActionButtons = memo(
 
     return (
       <Box paddingHorizontal="l" paddingVertical="l" testID="action-buttons">
-        {/* Main Action Buttons Row */}
-        <Box
-          flexDirection="row"
-          justifyContent="space-between"
-          alignItems="center"
-          marginBottom="l"
-        >
-          {/* Left side - Like/Dislike/Save */}
-          <Box flexDirection="row" gap="m">
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                onAction("liked");
-              }}
-            >
-              <Box
-                width={56}
-                height={56}
-                borderRadius="full"
-                backgroundColor={actions.liked ? "primary" : "card"}
-                justifyContent="center"
-                alignItems="center"
-                borderWidth={1}
-                borderColor={actions.liked ? "primary" : "border"}
-              >
-                <MaterialIcons
-                  name={actions.liked ? "favorite" : "favorite-border"}
-                  size={24}
-                  color={actions.liked ? "white" : theme.colors.foreground}
-                />
-              </Box>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                onAction("disliked");
-              }}
-            >
-              <Box
-                width={56}
-                height={56}
-                borderRadius="full"
-                backgroundColor={actions.disliked ? "destructive" : "card"}
-                justifyContent="center"
-                alignItems="center"
-                borderWidth={1}
-                borderColor={actions.disliked ? "destructive" : "border"}
-              >
-                <MaterialIcons
-                  name={actions.disliked ? "thumb-down" : "thumb-down-off-alt"}
-                  size={24}
-                  color={actions.disliked ? "white" : theme.colors.foreground}
-                />
-              </Box>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                onAction("saved");
-              }}
-            >
-              <Box
-                width={56}
-                height={56}
-                borderRadius="full"
-                backgroundColor={actions.saved ? "secondary" : "card"}
-                justifyContent="center"
-                alignItems="center"
-                borderWidth={1}
-                borderColor={actions.saved ? "secondary" : "border"}
-              >
-                <MaterialIcons
-                  name={actions.saved ? "bookmark" : "bookmark-border"}
-                  size={24}
-                  color={actions.saved ? "black" : theme.colors.foreground}
-                />
-              </Box>
-            </TouchableOpacity>
-          </Box>
-
-          {/* Right side - Share */}
-          <TouchableOpacity
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              onShare();
-            }}
-          >
-            <Box
-              width={56}
-              height={56}
-              borderRadius="full"
-              backgroundColor="card"
-              justifyContent="center"
-              alignItems="center"
-              borderWidth={1}
-              borderColor="border"
-            >
-              <MaterialIcons name="share" size={24} color={theme.colors.foreground} />
-            </Box>
-          </TouchableOpacity>
-        </Box>
-
-        <Box flexDirection="row" gap="m">
+        <Box flexDirection="row" gap="m" marginBottom="l">
           <TouchableOpacity
             style={{ flex: 1 }}
             onPress={() => {
@@ -165,21 +64,21 @@ const ActionButtons = memo(
               onTryOn();
             }}
           >
-            <Box
-              paddingVertical="m"
-              paddingHorizontal="m"
-              borderRadius="m"
-              flexDirection="row"
-              alignItems="center"
-              justifyContent="center"
-              borderWidth={2}
+            <ShadowBox
               backgroundColor="secondary"
+              padding="m"
+              borderRadius="m"
+              borderWidth={1.5}
+              borderColor="border"
+              offset={3}
             >
-              <MaterialIcons name="auto-fix-high" size={20} color="black" />
-              <Text variant="body" fontWeight="700" color="black" marginLeft="s">
-                Try-On
-              </Text>
-            </Box>
+              <Box flexDirection="row" alignItems="center" justifyContent="center" gap="s">
+                <MaterialIcons name="auto-fix-high" size={18} color="black" />
+                <Text variant="buttonLabel" color="black" fontSize={13} letterSpacing={0.5}>
+                  TRY-ON
+                </Text>
+              </Box>
+            </ShadowBox>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -189,20 +88,83 @@ const ActionButtons = memo(
               onAIChat();
             }}
           >
-            <Box
-              paddingVertical="m"
-              paddingHorizontal="m"
-              borderRadius="m"
-              flexDirection="row"
-              alignItems="center"
-              justifyContent="center"
-              borderWidth={2}
+            <ShadowBox
               backgroundColor="primary"
+              padding="m"
+              borderRadius="m"
+              borderWidth={1.5}
+              borderColor="border"
+              offset={3}
             >
-              <MaterialIcons name="auto-awesome" size={20} color="white" />
-              <Text variant="body" fontWeight="700" color="white" marginLeft="s">
-                Ask AI
-              </Text>
+              <Box flexDirection="row" alignItems="center" justifyContent="center" gap="s">
+                <MaterialIcons name="auto-awesome" size={18} color="white" />
+                <Text variant="buttonLabel" color="white" fontSize={13} letterSpacing={0.5}>
+                  ASK AI
+                </Text>
+              </Box>
+            </ShadowBox>
+          </TouchableOpacity>
+        </Box>
+
+        <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+          <Box flexDirection="row" gap="s">
+            {[
+              {
+                type: "liked" as const,
+                icon: (actions.liked ? "favorite" : "favorite-border") as IconName,
+                color: actions.liked ? theme.colors.primary : theme.colors.foreground,
+              },
+              {
+                type: "disliked" as const,
+                icon: (actions.disliked ? "thumb-down" : "thumb-down-off-alt") as IconName,
+                color: actions.disliked ? theme.colors.destructive : theme.colors.foreground,
+              },
+              {
+                type: "saved" as const,
+                icon: (actions.saved ? "bookmark" : "bookmark-border") as IconName,
+                color: actions.saved ? theme.colors.secondary : theme.colors.foreground,
+              },
+            ].map((btn) => (
+              <TouchableOpacity
+                key={btn.type}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  onAction(btn.type);
+                }}
+              >
+                <Box
+                  width={48}
+                  height={48}
+                  borderRadius="full"
+                  backgroundColor="card"
+                  justifyContent="center"
+                  alignItems="center"
+                  borderWidth={1.5}
+                  borderColor="border"
+                >
+                  <MaterialIcons name={btn.icon} size={22} color={btn.color} />
+                </Box>
+              </TouchableOpacity>
+            ))}
+          </Box>
+
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              onShare();
+            }}
+          >
+            <Box
+              width={48}
+              height={48}
+              borderRadius="full"
+              backgroundColor="card"
+              justifyContent="center"
+              alignItems="center"
+              borderWidth={1.5}
+              borderColor="border"
+            >
+              <MaterialIcons name="share" size={22} color={theme.colors.foreground} />
             </Box>
           </TouchableOpacity>
         </Box>
@@ -238,63 +200,85 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
 
   return (
     <Box paddingHorizontal="l">
-      {p.Brand && (
-        <Text variant="body" color="primary" fontWeight="700" textTransform="uppercase">
-          {p.Brand}
-        </Text>
-      )}
-      <Text variant="subheader" marginBottom="s">
-        {p.Title}
-      </Text>
-      <Box flexDirection="row" alignItems="center" marginBottom="l">
-        <Text variant="header" color="primary" marginRight="m">
-          {p.Currency} {p.Price}
-        </Text>
-        <Box backgroundColor="muted" px="m" py="xs" borderRadius="m">
-          <Text variant="caption" fontWeight="600" color="foreground">
-            {p.Category}
+      <Box marginBottom="l">
+        {p.Brand && (
+          <Text
+            variant="caption"
+            color="primary"
+            fontWeight="700"
+            textTransform="uppercase"
+            letterSpacing={1.5}
+            fontSize={12}
+            marginBottom="xs"
+          >
+            {p.Brand}
           </Text>
+        )}
+        <Text variant="subheader" fontSize={26} lineHeight={32} marginBottom="s">
+          {p.Title}
+        </Text>
+        <Box flexDirection="row" alignItems="baseline" gap="s">
+          <Text variant="header" color="foreground" fontSize={32}>
+            {p.Currency}
+            {p.Price}
+          </Text>
+          <Box backgroundColor="muted" px="s" py="xs" borderRadius="s">
+            <Text
+              variant="caption"
+              fontWeight="700"
+              color="mutedForeground"
+              fontSize={11}
+              textTransform="uppercase"
+            >
+              {p.Category}
+            </Text>
+          </Box>
         </Box>
       </Box>
 
-      <TouchableOpacity onPress={handlePriceHistory}>
-        <Box
-          flexDirection="row"
-          alignItems="center"
-          padding="m"
+      <TouchableOpacity onPress={handlePriceHistory} activeOpacity={0.7}>
+        <ShadowBox
           backgroundColor="card"
           borderRadius="m"
+          borderWidth={1.5}
+          borderColor="border"
+          padding="m"
           marginBottom="l"
+          offset={3}
         >
-          <Box
-            width={40}
-            height={40}
-            borderRadius="full"
-            backgroundColor="accent"
-            justifyContent="center"
-            alignItems="center"
-            marginRight="m"
-          >
-            <MaterialIcons name="trending-down" size={24} color={theme.colors.primary} />
+          <Box flexDirection="row" alignItems="center">
+            <Box
+              width={40}
+              height={40}
+              borderRadius="full"
+              backgroundColor="accent"
+              justifyContent="center"
+              alignItems="center"
+              marginRight="m"
+              borderWidth={1}
+              borderColor="border"
+            >
+              <MaterialIcons name="trending-down" size={20} color={theme.colors.primary} />
+            </Box>
+            <Box flex={1}>
+              <Text variant="body" fontWeight="700" fontSize={15}>
+                Price Insights
+              </Text>
+              <Text variant="caption" color="mutedForeground" fontSize={13}>
+                History & Trends
+              </Text>
+            </Box>
+            <MaterialIcons name="chevron-right" size={20} color={theme.colors.mutedForeground} />
           </Box>
-          <Box flex={1}>
-            <Text variant="body" fontWeight="700">
-              Price Tracking
-            </Text>
-            <Text variant="caption" color="mutedForeground">
-              View price history and insights
-            </Text>
-          </Box>
-          <MaterialIcons name="chevron-right" size={24} color={theme.colors.mutedForeground} />
-        </Box>
+        </ShadowBox>
       </TouchableOpacity>
 
       <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
         {[
-          { label: "Fabric", val: p.Fabric },
-          { label: "Fit", val: p.Fit },
-          { label: "Gender", val: p.Gender },
-          { label: "Color", val: p.Color },
+          { label: "Fabric", val: p.Fabric, icon: "texture" as IconName },
+          { label: "Fit", val: p.Fit, icon: "straighten" as IconName },
+          { label: "Gender", val: p.Gender, icon: "person" as IconName },
+          { label: "Color", val: p.Color, icon: "palette" as IconName },
         ]
           .filter((i) => {
             if (!i.val) return false;
@@ -303,22 +287,48 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
             return true;
           })
           .map((item) => (
-            <Box key={item.label} backgroundColor="card" p="m" borderRadius="m" flexBasis="48%">
-              <Text variant="caption" color="mutedForeground">
-                {item.label}
-              </Text>
-              <Text variant="body" fontWeight="500">
+            <Box
+              key={item.label}
+              backgroundColor="card"
+              p="m"
+              borderRadius="m"
+              flexBasis="48%"
+              borderWidth={1}
+              borderColor="muted"
+            >
+              <Box flexDirection="row" alignItems="center" gap="xs" marginBottom="xs">
+                <MaterialIcons name={item.icon} size={12} color={theme.colors.mutedForeground} />
+                <Text
+                  variant="caption"
+                  color="mutedForeground"
+                  fontSize={11}
+                  textTransform="uppercase"
+                >
+                  {item.label}
+                </Text>
+              </Box>
+              <Text variant="body" fontWeight="600" fontSize={14}>
                 {item.val}
               </Text>
             </Box>
           ))}
       </Box>
+
       {p.Desc && (
-        <Box backgroundColor="card" p="m" borderRadius="m" marginBottom="l">
-          <Text variant="body" fontWeight="600" marginBottom="xs">
-            Description
+        <Box marginBottom="l">
+          <Text
+            variant="body"
+            fontWeight="700"
+            marginBottom="s"
+            fontSize={16}
+            textTransform="uppercase"
+            letterSpacing={0.5}
+          >
+            The Story
           </Text>
-          <RenderHtml html={p.Desc} />
+          <Box borderTopWidth={1} borderColor="muted" paddingTop="m">
+            <RenderHtml html={p.Desc} />
+          </Box>
         </Box>
       )}
 
@@ -329,15 +339,21 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
             alignItems="center"
             justifyContent="center"
             padding="m"
-            borderWidth={1}
+            borderWidth={1.5}
             borderColor="border"
             borderRadius="m"
-            marginBottom="l"
+            marginBottom="xl"
             backgroundColor="card"
           >
-            <MaterialIcons name="open-in-new" size={18} color={theme.colors.primary} />
-            <Text variant="body" color="primary" fontWeight="600" marginLeft="s">
-              View on Seller&apos;s Site
+            <MaterialIcons name="shopping-bag" size={18} color={theme.colors.primary} />
+            <Text
+              variant="buttonLabel"
+              color="primary"
+              marginLeft="s"
+              fontSize={14}
+              letterSpacing={0.5}
+            >
+              SHOP AT STORE
             </Text>
           </Box>
         </TouchableOpacity>
@@ -473,6 +489,7 @@ export default function ProductDetails() {
   const { width: windowWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [replyTo, setReplyTo] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const {
     data,
@@ -519,6 +536,12 @@ export default function ProductDetails() {
     },
     enabled: !!id,
   });
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await Promise.all([refetchProduct(), refetchComments()]);
+    setRefreshing(false);
+  }, [refetchProduct, refetchComments]);
 
   const handleAction = useCallback(
     async (type: "liked" | "disliked" | "saved") => {
@@ -673,6 +696,13 @@ export default function ProductDetails() {
             data={comments}
             keyExtractor={(item) => item.ID.toString()}
             keyboardDismissMode="on-drag"
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={theme.colors.primary}
+              />
+            }
             onEndReached={() => {
               if (hasNextPage && !isFetchingNextPage) {
                 fetchNextPage();

@@ -1,5 +1,5 @@
 import React from "react";
-import { View, StyleSheet } from "react-native";
+import { View, StyleSheet, ViewStyle, DimensionValue } from "react-native";
 import { Theme } from "@/theme";
 import { Box } from "./primitives";
 
@@ -12,6 +12,12 @@ export interface ShadowBoxProps {
   borderColor?: keyof Theme["colors"];
   borderWidth?: number;
   padding?: keyof Theme["spacing"];
+  marginBottom?: keyof Theme["spacing"] | number;
+  marginTop?: keyof Theme["spacing"] | number;
+  marginHorizontal?: keyof Theme["spacing"] | number;
+  marginVertical?: keyof Theme["spacing"] | number;
+  flex?: number;
+  width?: DimensionValue;
 }
 
 export const ShadowBox = ({
@@ -23,28 +29,50 @@ export const ShadowBox = ({
   borderColor = "border",
   borderWidth = 2,
   padding = "m",
+  marginBottom,
+  marginTop,
+  marginHorizontal,
+  marginVertical,
+  flex,
+  width,
 }: ShadowBoxProps) => {
+  const containerStyle: ViewStyle = {
+    marginBottom: typeof marginBottom === "number" ? marginBottom : 0,
+    marginTop: typeof marginTop === "number" ? marginTop : 0,
+    marginHorizontal: typeof marginHorizontal === "number" ? marginHorizontal : 0,
+    marginVertical: typeof marginVertical === "number" ? marginVertical : 0,
+    flex,
+    width,
+  };
+
   return (
-    <View style={styles.container}>
-      {/* Shadow Layer */}
+    <View style={[styles.container, containerStyle]}>
       <Box
-        position="absolute"
-        top={offset}
-        left={offset}
-        right={-offset}
-        bottom={-offset}
-        backgroundColor={shadowColor}
-        borderRadius={borderRadius}
-      />
-      {/* Content Layer */}
-      <Box
-        backgroundColor={backgroundColor}
-        borderWidth={borderWidth}
-        borderColor={borderColor}
-        borderRadius={borderRadius}
-        padding={padding}
+        marginBottom={typeof marginBottom === "string" ? (marginBottom as any) : undefined}
+        marginTop={typeof marginTop === "string" ? (marginTop as any) : undefined}
+        marginHorizontal={typeof marginHorizontal === "string" ? (marginHorizontal as any) : undefined}
+        marginVertical={typeof marginVertical === "string" ? (marginVertical as any) : undefined}
       >
-        {children}
+        {/* Shadow Layer */}
+        <Box
+          position="absolute"
+          top={offset}
+          left={offset}
+          right={-offset}
+          bottom={-offset}
+          backgroundColor={shadowColor}
+          borderRadius={borderRadius}
+        />
+        {/* Content Layer */}
+        <Box
+          backgroundColor={backgroundColor}
+          borderWidth={borderWidth}
+          borderColor={borderColor}
+          borderRadius={borderRadius}
+          padding={padding}
+        >
+          {children}
+        </Box>
       </Box>
     </View>
   );

@@ -328,7 +328,6 @@ export default function Wardrobe() {
                   >
                     <TouchableOpacity
                       onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                         setIsModalVisible(false);
                       }}
                     >
@@ -413,7 +412,6 @@ export default function Wardrobe() {
                               <TouchableOpacity
                                 key={cat}
                                 onPress={() => {
-                                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                                   setNewCategory(cat);
                                 }}
                                 style={{ marginRight: 8, marginBottom: 8 }}

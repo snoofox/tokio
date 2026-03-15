@@ -153,7 +153,7 @@ export default function Home() {
               <Box padding="s">
                 <TouchableOpacity
                   onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    
                     router.push({
                       pathname: `/product/[id]`,
                       params: {

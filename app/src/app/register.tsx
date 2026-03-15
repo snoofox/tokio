@@ -289,7 +289,7 @@ export default function Register() {
         />
         <Pressable
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            
             setSecureTextEntry(!secureTextEntry);
           }}
           style={{
@@ -338,7 +338,7 @@ export default function Register() {
             <Pressable
               key={g}
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                
                 updateData("gender", g);
               }}
               style={{ flex: 1 }}

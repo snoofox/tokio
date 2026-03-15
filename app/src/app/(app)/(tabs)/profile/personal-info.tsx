@@ -57,7 +57,7 @@ function GenderOption({
   return (
     <TouchableOpacity
       onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        
         onPress();
       }}
       style={{ flex: 1 }}

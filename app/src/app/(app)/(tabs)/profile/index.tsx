@@ -51,7 +51,6 @@ const MenuItem = ({
     <TouchableOpacity
       activeOpacity={0.7}
       onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onPress?.();
       }}
     >
@@ -336,7 +335,6 @@ export default function ProfileScreen() {
                   key={social.id}
                   activeOpacity={0.7}
                   onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     Linking.openURL(social.url);
                   }}
                 >

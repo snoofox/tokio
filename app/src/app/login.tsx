@@ -114,7 +114,6 @@ export default function Login() {
                   />
                   <Pressable
                     onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       setSecureTextEntry(!secureTextEntry);
                     }}
                     style={{

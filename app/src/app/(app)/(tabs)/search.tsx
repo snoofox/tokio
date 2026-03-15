@@ -87,7 +87,6 @@ const FilterChip = ({
   return (
     <Pressable
       onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onPress();
       }}
     >
@@ -214,7 +213,6 @@ export default function Search() {
             <Text variant="subheader">Refine Results</Text>
             <TouchableOpacity
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 setFilterModalVisible(false);
               }}
             >
@@ -255,7 +253,6 @@ export default function Search() {
           <Box flexDirection="row" gap="m" paddingVertical="m">
             <TouchableOpacity
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 handleClearFilters();
               }}
               style={{ flex: 1 }}
@@ -342,7 +339,6 @@ export default function Search() {
               {searchQuery.length > 0 && (
                 <TouchableOpacity
                   onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setSearchQuery("");
                   }}
                 >
@@ -355,7 +351,6 @@ export default function Search() {
           {/* Filter Button */}
           <TouchableOpacity
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               setFilterModalVisible(true);
             }}
           >
@@ -397,7 +392,6 @@ export default function Search() {
               <Pressable
                 key={category}
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   handleCategoryChange(category);
                 }}
               >
@@ -445,7 +439,6 @@ export default function Search() {
       <Box padding="s" flex={1}>
         <TouchableOpacity
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             router.push({
               pathname: `/product/[id]`,
               params: {
@@ -545,7 +538,6 @@ export default function Search() {
             <TouchableOpacity
               key={tag}
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 setSearchQuery(tag);
                 setActiveQuery(tag);
               }}
@@ -565,64 +557,29 @@ export default function Search() {
   );
 
   return (
-    <Box flex={1} backgroundColor="background">
-      <SafeAreaView
-        style={{ flex: 1, backgroundColor: theme.colors.background }}
-        edges={["left", "right", "bottom"]}
-      >
-        <DesktopContainer>
-          {renderHeader()}
-
-          {!hasSearched ? (
-            <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{renderEmptyState()}</ScrollView>
-          ) : error && isEmpty ? (
-            <ErrorHandler error={error} onRetry={() => refetch()} />
-          ) : (
-            <Box flex={1}>
-              {isLoading && isEmpty ? (
-                <SearchSkeleton />
-              ) : isEmpty ? (
-                renderEmptyState()
-              ) : (
-                <FlashList
-                  data={products}
-                  numColumns={cols}
-                  key={cols}
-                  masonry={true}
-                  keyboardDismissMode="on-drag"
-                  overScrollMode="never"
-                  contentContainerStyle={{
-                    paddingHorizontal: theme.spacing.s,
-                    paddingTop: 16,
-                    paddingBottom: 100,
-                  }}
-                  keyExtractor={(item) => item.ID.toString()}
-                  refreshControl={
-                    <RefreshControl
-                      refreshing={isRefetching}
-                      onRefresh={() => refetch()}
-                      tintColor={theme.colors.primary}
-                      colors={[theme.colors.primary]}
-                    />
-                  }
-                  ListFooterComponent={() =>
-                    isRefetching && products.length > 0 ? (
-                      <Box padding="l" alignItems="center">
-                        <ActivityIndicator size="small" color={theme.colors.primary} />
-                      </Box>
-                    ) : (
-                      <Box height={40} />
-                    )
-                  }
-                  renderItem={renderProductItem}
-                />
-              )}
-            </Box>
-          )}
-
-          {renderFilterModal()}
-        </DesktopContainer>
-      </SafeAreaView>
-    </Box>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["top", "left", "right"]}
+    >
+      <Box flex={1} backgroundColor="background">
+        <FlashList
+          data={products}
+          renderItem={renderProductItem}
+          numColumns={cols}
+          key={cols}
+          ListHeaderComponent={renderHeader}
+          ListEmptyComponent={isLoading ? <SearchSkeleton /> : renderEmptyState}
+          contentContainerStyle={{ paddingBottom: 20 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefetching}
+              onRefresh={refetch}
+              tintColor={theme.colors.primary}
+            />
+          }
+        />
+        {renderFilterModal()}
+      </Box>
+    </SafeAreaView>
   );
 }

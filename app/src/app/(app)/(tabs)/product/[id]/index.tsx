@@ -150,7 +150,6 @@ const ActionButtons = memo(
 
           <TouchableOpacity
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               onShare();
             }}
           >
@@ -180,7 +179,6 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
 
   const handleOpenURL = () => {
     if (p.URL) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       Linking.openURL(p.URL);
     }
   };
@@ -396,7 +394,6 @@ const CommentInputArea = memo(
             </Text>
             <TouchableOpacity
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 onCancelReply();
               }}
             >

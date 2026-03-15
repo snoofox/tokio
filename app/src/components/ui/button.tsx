@@ -115,10 +115,7 @@ export const Button = ({
   if (variant === "link") {
     return (
       <Pressable
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          onPress();
-        }}
+        onPress={onPress}
         disabled={disabled || isLoading}
       >
         {isLoading ? (

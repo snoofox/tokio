@@ -55,7 +55,7 @@ const EmptyState = memo(({ theme, setInput }: { theme: Theme; setInput: (v: stri
         <TouchableOpacity
           key={t}
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            
             setInput(t);
           }}
         >

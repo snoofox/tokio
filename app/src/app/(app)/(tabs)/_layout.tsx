@@ -102,6 +102,28 @@ export default function TabLayout() {
               rightElement={
                 <Box flexDirection="row" alignItems="center" gap={"m"}>
                   <TouchableOpacity
+                    onPress={() => router.push("/(tabs)/spotlight/wardrobe")}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  >
+                    <Box
+                      width={40}
+                      height={40}
+                      borderRadius="full"
+                      backgroundColor="card"
+                      alignItems="center"
+                      justifyContent="center"
+                      style={{
+                        shadowColor: theme.colors.shadow,
+                        shadowOffset: { width: 0, height: 2 },
+                        shadowOpacity: 0.1,
+                        shadowRadius: 4,
+                        elevation: 2,
+                      }}
+                    >
+                      <MaterialIcons name="checkroom" size={24} color={theme.colors.primary} />
+                    </Box>
+                  </TouchableOpacity>
+                  <TouchableOpacity
                     onPress={() => router.push("/(tabs)/spotlight/history")}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
@@ -155,12 +177,12 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="wardrobe"
+        name="alerts"
         options={{
-          title: "Wardrobe",
-          headerShown: true,
+          title: "Alerts",
+          headerShown: false,
           tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="checkroom" size={size} color={color} />
+            <MaterialIcons name="notifications-active" size={size} color={color} />
           ),
         }}
       />
@@ -172,6 +194,13 @@ export default function TabLayout() {
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="person" size={size} color={color} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="spotlight/wardrobe"
+        options={{
+          href: null,
+          headerShown: false,
         }}
       />
       <Tabs.Screen

@@ -14,6 +14,7 @@ type SearchResult struct {
 	Title    string  `json:"Title"`
 	Brand    string  `json:"Brand"`
 	Price    float64 `json:"PriceRaw"`
+	Currency string  `json:"Currency"`
 	Category string  `json:"Category"`
 	Image    string  `json:"Image"`
 }
@@ -23,6 +24,7 @@ type SearchResponse struct {
 	Title    string `json:"Title"`
 	Brand    string `json:"Brand"`
 	Price    string `json:"Price"`
+	Currency string `json:"Currency"`
 	Category string `json:"Category"`
 	Image    string `json:"Image"`
 }
@@ -50,7 +52,7 @@ func Search(c *gin.Context) {
 	offset := (page - 1) * limit
 
 	query := db.Table("products").
-		Select("id, title, brand, price, category, COALESCE(images->>0, '') as image")
+		Select("id, title, brand, price, currency, category, COALESCE(images->>0, '') as image")
 
 	if q != "" {
 		search := "%" + q + "%"
@@ -98,6 +100,7 @@ func Search(c *gin.Context) {
 			Title:    r.Title,
 			Brand:    r.Brand,
 			Price:    fmt.Sprintf("%.2f", r.Price),
+			Currency: r.Currency,
 			Category: r.Category,
 			Image:    r.Image,
 		}

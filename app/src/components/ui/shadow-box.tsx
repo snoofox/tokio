@@ -48,10 +48,10 @@ export const ShadowBox = ({
   return (
     <View style={[styles.container, containerStyle]}>
       <Box
-        marginBottom={typeof marginBottom === "string" ? (marginBottom as any) : undefined}
-        marginTop={typeof marginTop === "string" ? (marginTop as any) : undefined}
-        marginHorizontal={typeof marginHorizontal === "string" ? (marginHorizontal as any) : undefined}
-        marginVertical={typeof marginVertical === "string" ? (marginVertical as any) : undefined}
+        marginBottom={typeof marginBottom === "string" ? (marginBottom as keyof Theme["spacing"]) : undefined}
+        marginTop={typeof marginTop === "string" ? (marginTop as keyof Theme["spacing"]) : undefined}
+        marginHorizontal={typeof marginHorizontal === "string" ? (marginHorizontal as keyof Theme["spacing"]) : undefined}
+        marginVertical={typeof marginVertical === "string" ? (marginVertical as keyof Theme["spacing"]) : undefined}
       >
         {/* Shadow Layer */}
         <Box

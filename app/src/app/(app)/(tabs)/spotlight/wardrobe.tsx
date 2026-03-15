@@ -17,7 +17,6 @@ import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Tabs } from "expo-router";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
@@ -227,41 +226,36 @@ export default function Wardrobe() {
       style={{ flex: 1, backgroundColor: theme.colors.background }}
       edges={["left", "right", "bottom"]}
     >
-      <Tabs.Screen
-        options={{
-          header: () => (
-            <ScreenHeader
-              rightElement={
-                <TouchableOpacity
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    setIsModalVisible(true);
-                  }}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  style={{ marginRight: 8 }}
-                >
-                  <Box
-                    width={40}
-                    height={40}
-                    borderRadius="full"
-                    backgroundColor="primary"
-                    alignItems="center"
-                    justifyContent="center"
-                    style={{
-                      shadowColor: theme.colors.primary,
-                      shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.3,
-                      shadowRadius: 4,
-                      elevation: 4,
-                    }}
-                  >
-                    <MaterialIcons name="add" size={24} color={theme.colors.primaryForeground} />
-                  </Box>
-                </TouchableOpacity>
-              }
-            />
-          ),
-        }}
+      <ScreenHeader
+        showBackButton
+        rightElement={
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setIsModalVisible(true);
+            }}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={{ marginRight: 8 }}
+          >
+            <Box
+              width={40}
+              height={40}
+              borderRadius="full"
+              backgroundColor="primary"
+              alignItems="center"
+              justifyContent="center"
+              style={{
+                shadowColor: theme.colors.primary,
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.3,
+                shadowRadius: 4,
+                elevation: 4,
+              }}
+            >
+              <MaterialIcons name="add" size={24} color={theme.colors.primaryForeground} />
+            </Box>
+          </TouchableOpacity>
+        }
       />
       <DesktopContainer>
         <Box flex={1} backgroundColor="background">

@@ -6,6 +6,7 @@ import (
 	"api/middleware"
 	"api/routes"
 	"api/routes/admin"
+	"api/util"
 	"context"
 	"fmt"
 	"os"
@@ -87,6 +88,8 @@ func main() {
 		c.Next()
 	})
 
+	util.AlertWorker(database, fcmClient)
+
 	r.Static("/uploads", "./uploads")
 
 	auth := r.Group("/auth")
@@ -121,9 +124,14 @@ func main() {
 		protected.GET("/product/:id", routes.ProductDetails)
 		protected.GET("/search", routes.Search)
 		protected.POST("/bookmark", routes.ToggleBookmark)
+		protected.GET("/bookmarks", routes.GetBookmarks)
 		protected.POST("/comment", routes.AddComment)
 		protected.GET("/product/:id/comments", routes.GetComments)
 		protected.GET("/product/:id/price-history", routes.ProductPriceHistory)
+		protected.POST("/product/:id/alert", routes.CreatePriceAlert)
+		protected.GET("/product/:id/alert", routes.GetProductAlert)
+		protected.GET("/alerts", routes.GetPriceAlerts)
+		protected.DELETE("/alerts/:id", routes.DeletePriceAlert)
 		protected.GET("/api/conversations", routes.GetConversations)
 		protected.DELETE("/api/conversations/:id", routes.DeleteConversation)
 		protected.GET("/api/chat/history", routes.GetChatHistory)

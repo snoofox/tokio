@@ -86,7 +86,7 @@ function GenderOption({
           justifyContent="center"
         >
           <MaterialIcons
-            name={icon as any}
+            name={icon as React.ComponentProps<typeof MaterialIcons>["name"]}
             size={28}
             color={isSelected ? theme.colors.primaryForeground : theme.colors.foreground}
           />

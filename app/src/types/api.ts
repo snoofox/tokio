@@ -1,5 +1,5 @@
 export interface Product {
-  ID: number;
+  ID: string;
   Title: string;
   Brand?: string;
   Price: number;
@@ -19,6 +19,16 @@ export interface Product {
   CreatedAt?: string;
   UpdatedAt?: string;
   DeletedAt?: string | null;
+}
+
+export interface SearchProduct {
+  ID: string;
+  Title: string;
+  Brand: string;
+  Price: string;
+  Currency: string;
+  Category: string;
+  Image: string;
 }
 
 export interface FeedProduct {
@@ -93,4 +103,12 @@ export interface PriceHistory {
   CompareAtPrice?: number;
   Available: boolean;
   SeenAt: string;
+}
+
+export interface PriceAlert {
+  ID: number;
+  UserID: number;
+  ProductID: string;
+  TargetPrice: number;
+  IsActive: boolean;
 }

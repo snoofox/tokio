@@ -75,4 +75,29 @@ func ToggleBookmark(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "database error"})
 		return
 	}
-}
+	}
+
+	func GetBookmarks(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+	uidStr, ok := c.Get("uid")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthenticated"})
+		return
+	}
+
+	u64, _ := strconv.ParseUint(uidStr.(string), 10, 32)
+	uid := uint(u64)
+
+	var bs []models.Bookmark
+	if err := db.Preload("Product").Where("user_id = ?", uid).Find(&bs).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to fetch"})
+		return
+	}
+
+	ps := make([]models.Product, len(bs))
+	for i, b := range bs {
+		ps[i] = b.Product
+	}
+
+	c.JSON(http.StatusOK, ps)
+	}

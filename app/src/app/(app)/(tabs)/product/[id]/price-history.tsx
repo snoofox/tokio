@@ -1,17 +1,28 @@
 import React, { useMemo, useState, useCallback } from "react";
-import { ScrollView, useWindowDimensions, RefreshControl } from "react-native";
+import {
+  ScrollView,
+  useWindowDimensions,
+  RefreshControl,
+  Alert as RNAlert,
+  TextInput,
+  TouchableOpacity,
+} from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import Svg, { Path, Circle, Defs, LinearGradient, Stop } from "react-native-svg";
+import { AxiosError } from "axios";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import http from "@/utils/http";
-import { PriceHistory } from "@/types/api";
+import { PriceHistory, PriceAlert } from "@/types/api";
 import { ShadowBox } from "@/components/ui/shadow-box";
 import PriceHistorySkeleton from "@/components/skeletons/price-history-skeleton";
+import { Button } from "@/components/ui/button";
+import { Paywall } from "@/components/ui/paywall";
+import { Dialog } from "@/components/ui/dialog";
 
 const CHART_HEIGHT = 220;
 const CHART_PADDING = 40;
@@ -31,6 +42,11 @@ export default function PriceHistoryScreen() {
   const theme = useTheme<Theme>();
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
+  const queryClient = useQueryClient();
+
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [targetPrice, setTargetPrice] = useState("");
+  const [showPaywall, setShowPaywall] = useState(false);
 
   const {
     data: history,
@@ -45,26 +61,85 @@ export default function PriceHistoryScreen() {
     enabled: !!id,
   });
 
+  const { data: alertData } = useQuery<PriceAlert | null>({
+    queryKey: [`/product/${id}/alert`],
+    queryFn: async () => {
+      const res = await http.get(`/product/${id}/alert`);
+      return res.data.alert;
+    },
+    enabled: !!id,
+  });
+
+  const createAlert = useMutation({
+    mutationFn: async (price: number) => {
+      const res = await http.post(`/product/${id}/alert`, { target_price: price });
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/product/${id}/alert`] });
+      setIsModalVisible(false);
+      RNAlert.alert("Success", "Price alert set successfully!");
+    },
+    onError: (error: AxiosError<{ message?: string }>) => {
+      if (error.response?.status === 403) {
+        setShowPaywall(true);
+      } else {
+        RNAlert.alert("Error", error.response?.data?.message || "Failed to set price alert");
+      }
+    },
+  });
+
+  const deleteAlert = useMutation({
+    mutationFn: async () => {
+      if (!alertData?.ID) return;
+      await http.delete(`/alerts/${alertData.ID}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/product/${id}/alert`] });
+      RNAlert.alert("Success", "Price alert removed");
+    },
+  });
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await refetch();
+    await Promise.all([
+      refetch(),
+      queryClient.invalidateQueries({ queryKey: [`/product/${id}/alert`] }),
+    ]);
     setRefreshing(false);
-  }, [refetch]);
+  }, [refetch, queryClient, id]);
 
-  const displayData = useMemo(() => history || [], [history]);
+  const stats = useMemo(() => {
+    if (!history?.length) {
+      const currentValue = Number(currentPrice) || 0;
+      return {
+        lowest: currentValue,
+        highest: currentValue,
+        average: currentValue,
+        current: currentValue,
+      };
+    }
+    const prices = history.map((d) => d.Price);
+    const lowest = Math.min(...prices);
+    const highest = Math.max(...prices);
+    const average = prices.reduce((a, b) => a + b, 0) / prices.length;
+    const current = history[history.length - 1].Price;
+
+    return { lowest, highest, average, current };
+  }, [history, currentPrice]);
 
   const chartData = useMemo(() => {
-    if (displayData.length < 2) return null;
+    if (!history || history.length < 2) return null;
 
-    const prices = displayData.map((d) => d.Price);
+    const prices = history.map((d) => d.Price);
     const minPrice = Math.min(...prices) * 0.95;
     const maxPrice = Math.max(...prices) * 1.05;
     const range = maxPrice - minPrice || 1;
 
     const chartWidth = width - 40; // Horizontal padding
-    const stepX = (chartWidth - CHART_PADDING * 2) / (displayData.length - 1);
+    const stepX = (chartWidth - CHART_PADDING * 2) / (history.length - 1);
 
-    const points = displayData.map((d, i) => {
+    const points = history.map((d, i) => {
       const x = CHART_PADDING + i * stepX;
       const y =
         CHART_HEIGHT -
@@ -81,26 +156,7 @@ export default function PriceHistoryScreen() {
     const areaPath = `${path} L ${points[points.length - 1].x} ${CHART_HEIGHT} L ${points[0].x} ${CHART_HEIGHT} Z`;
 
     return { points, path, areaPath, minPrice, maxPrice };
-  }, [displayData, width]);
-
-  const stats = useMemo(() => {
-    if (!displayData.length) {
-      const currentValue = Number(currentPrice) || 0;
-      return {
-        lowest: currentValue,
-        highest: currentValue,
-        average: currentValue,
-        current: currentValue,
-      };
-    }
-    const prices = displayData.map((d) => d.Price);
-    const lowest = Math.min(...prices);
-    const highest = Math.max(...prices);
-    const average = prices.reduce((a, b) => a + b, 0) / prices.length;
-    const current = displayData[displayData.length - 1].Price;
-
-    return { lowest, highest, average, current };
-  }, [displayData, currentPrice]);
+  }, [history, width]);
 
   if (isLoading && !history) {
     return <PriceHistorySkeleton />;
@@ -148,12 +204,86 @@ export default function PriceHistoryScreen() {
             {title}
           </Text>
           <Box flexDirection="row" alignItems="center">
-            <Text variant="header" color="foreground" fontSize={28}>
+            <Text variant="header" color="foreground" fontSize={32}>
               {currency}
               {stats.current.toFixed(0)}
             </Text>
           </Box>
         </Box>
+
+        <ShadowBox
+          backgroundColor="card"
+          padding="m"
+          borderRadius="m"
+          borderWidth={1.5}
+          borderColor="border"
+          offset={3}
+          marginBottom="xl"
+        >
+          <Box flexDirection="row" alignItems="center" justifyContent="space-between">
+            <Box flexDirection="row" alignItems="center" flex={1}>
+              <Box
+                width={40}
+                height={40}
+                borderRadius="full"
+                backgroundColor={alertData ? "primary" : "secondary"}
+                justifyContent="center"
+                alignItems="center"
+                marginRight="m"
+              >
+                <MaterialIcons
+                  name={alertData ? "notifications-active" : "notifications-none"}
+                  size={22}
+                  color={alertData ? theme.colors.primaryForeground : theme.colors.primary}
+                />
+              </Box>
+              <Box flex={1}>
+                <Text variant="subheader" fontSize={16} fontWeight="900">
+                  Price Alerts
+                </Text>
+                <Text variant="caption" color="mutedForeground" numberOfLines={1}>
+                  {alertData
+                    ? `Notifying at ${currency}${alertData.TargetPrice.toFixed(0)}`
+                    : "Tap to set target price"}
+                </Text>
+              </Box>
+            </Box>
+
+            <TouchableOpacity
+              onPress={() => {
+                if (alertData) {
+                  setTargetPrice(alertData.TargetPrice.toFixed(0));
+                } else {
+                  setTargetPrice((stats.current * 0.9).toFixed(0));
+                }
+                setIsModalVisible(true);
+              }}
+              activeOpacity={0.7}
+            >
+              <Box
+                width={44}
+                height={44}
+                borderRadius="full"
+                backgroundColor="primary"
+                alignItems="center"
+                justifyContent="center"
+                style={{
+                  shadowColor: theme.colors.primary,
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: 0.3,
+                  shadowRadius: 4,
+                  elevation: 4,
+                }}
+              >
+                <MaterialIcons
+                  name={alertData ? "edit" : "add"}
+                  size={24}
+                  color={theme.colors.primaryForeground}
+                />
+              </Box>
+            </TouchableOpacity>
+          </Box>
+        </ShadowBox>
 
         <Box marginBottom="xl">
           <ShadowBox
@@ -205,13 +335,13 @@ export default function PriceHistoryScreen() {
 
                   <Box position="absolute" left={CHART_PADDING} bottom={10}>
                     <Text variant="caption" color="mutedForeground" fontSize={10} fontWeight="700">
-                      {formatDate(displayData[0].SeenAt).toUpperCase()}
+                      {history ? formatDate(history[0].SeenAt).toUpperCase() : ""}
                     </Text>
                   </Box>
 
                   <Box position="absolute" right={CHART_PADDING} bottom={10}>
                     <Text variant="caption" color="mutedForeground" fontSize={10} fontWeight="700">
-                      {formatDate(displayData[displayData.length - 1].SeenAt).toUpperCase()}
+                      {history ? formatDate(history[history.length - 1].SeenAt).toUpperCase() : ""}
                     </Text>
                   </Box>
                 </Svg>
@@ -280,7 +410,7 @@ export default function PriceHistoryScreen() {
             </Text>
           </Box>
           <Text variant="body" color="black" fontSize={15} lineHeight={22}>
-            {displayData.length < 2
+            {history && history.length < 2
               ? "We've just started tracking this product. Check back soon for price drop insights!"
               : stats.current <= stats.lowest * 1.05
                 ? "The price is near its all-time low. This is the optimal time to buy."
@@ -288,6 +418,84 @@ export default function PriceHistoryScreen() {
           </Text>
         </ShadowBox>
       </ScrollView>
+
+      {/* Price Alert Dialog */}
+      <Dialog
+        visible={isModalVisible}
+        onClose={() => setIsModalVisible(false)}
+        title="Set Price Alert"
+      >
+        <Text variant="body" color="mutedForeground" marginBottom="l">
+          We&apos;ll notify you when the price drops below your target price.
+        </Text>
+
+        <Box
+          flexDirection="row"
+          alignItems="center"
+          borderWidth={2}
+          borderColor="border"
+          borderRadius="m"
+          paddingHorizontal="m"
+          marginBottom="xl"
+          height={56}
+        >
+          <Text variant="subheader" marginRight="s">
+            {currency}
+          </Text>
+          <TextInput
+            style={{
+              flex: 1,
+              fontSize: 20,
+              fontWeight: "800",
+              color: theme.colors.foreground,
+            }}
+            keyboardType="numeric"
+            value={targetPrice}
+            onChangeText={setTargetPrice}
+            placeholder="Target price"
+            placeholderTextColor={theme.colors.mutedForeground}
+            autoFocus
+          />
+        </Box>
+
+        <Box gap="s">
+          <Button
+            label={alertData ? "Update Alert" : "Set Alert"}
+            onPress={() => createAlert.mutate(Number(targetPrice))}
+            isLoading={createAlert.isPending}
+            block
+          />
+          {alertData && (
+            <Button
+              variant="ghost"
+              label="Stop Tracking"
+              onPress={() => {
+                RNAlert.alert("Remove Alert", "Are you sure?", [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Remove",
+                    style: "destructive",
+                    onPress: () => {
+                      deleteAlert.mutate();
+                      setIsModalVisible(false);
+                    },
+                  },
+                ]);
+              }}
+              block
+            />
+          )}
+
+          <Button variant="ghost" label="Cancel" onPress={() => setIsModalVisible(false)} block />
+        </Box>
+      </Dialog>
+
+      <Paywall
+        isVisible={showPaywall}
+        onClose={() => setShowPaywall(false)}
+        title="Price Alert Limit Reached"
+        description="Free users can set limited price alerts. Upgrade to Tokio Pro for unlimited alerts."
+      />
     </Box>
   );
 }

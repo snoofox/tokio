@@ -8,7 +8,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
-import { useLocalSearchParams, router, useNavigation } from "expo-router";
+import { useLocalSearchParams, router, useNavigation, Href } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -25,8 +25,9 @@ import { SearchSheet } from "@/components/spotlight/search-sheet";
 import { Paywall } from "@/components/ui/paywall";
 import ChatSkeleton from "@/components/skeletons/chat-skeleton";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
-import EventSource from "react-native-sse";
+import EventSource, { ErrorEvent } from "react-native-sse";
 import { DesktopContainer } from "@/components/desktop-container";
+import { AxiosError } from "axios";
 
 interface DeepSearchState {
   id: string;
@@ -210,8 +211,8 @@ export default function Spotlight() {
           setError("Failed to start deep search");
           setSheetVisible(false);
         }
-      } catch (err: any) {
-        if (err.response?.status === 429) {
+      } catch (err: unknown) {
+        if (err instanceof AxiosError && err.response?.status === 429) {
           setShowPaywall(true);
         } else {
           setError(parseApiError(err).message);
@@ -273,7 +274,8 @@ export default function Spotlight() {
         if (content === "") {
           setMessages((prev) => prev.filter((m) => m.id !== assistantId));
 
-          const status = (e as any).status || (e as any).xhrStatus;
+          const err = e as ErrorEvent;
+          const status = err.xhrStatus;
           if (status === 429) {
             setShowPaywall(true);
           } else if (status === 401) {
@@ -314,7 +316,7 @@ export default function Spotlight() {
 
     if (deepSearch.stage === "similar") {
       const p = deepSearch.products.find((p) => p.id === productId);
-      if (p?.url) router.push(p.url as any);
+      if (p?.url) router.push(p.url as Href);
       return;
     }
 

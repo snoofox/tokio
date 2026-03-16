@@ -663,30 +663,6 @@ export default function ProductDetails() {
                       </TouchableOpacity>
                     )}
                   </Box>
-
-                  {hasReviewed && myReview?.review && (
-                    <Box paddingHorizontal="l" marginBottom="s">
-                      <Box
-                        backgroundColor="accent"
-                        borderRadius="m"
-                        borderWidth={1}
-                        borderColor="border"
-                        padding="m"
-                      >
-                        <Text
-                          variant="caption"
-                          color="primary"
-                          fontWeight="700"
-                          fontSize={12}
-                          marginBottom="xs"
-                        >
-                          Your Review
-                        </Text>
-                        <ReviewItem review={myReview.review} isOwn onDelete={handleDeleteReview} />
-                      </Box>
-                    </Box>
-                  )}
-
                   {showReviewForm && !hasReviewed && (
                     <ReviewForm
                       productId={id}

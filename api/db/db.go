@@ -26,7 +26,6 @@ func GetDB() *gorm.DB {
 		&models.Product{},
 		&models.Event{},
 		&models.Bookmark{},
-		&models.Comment{},
 		&models.Feature{},
 		&models.PlanFeatureLimit{},
 		&models.UserFeatureUsage{},
@@ -36,6 +35,9 @@ func GetDB() *gorm.DB {
 		&models.PaymentHistory{},
 		&models.PriceHistory{},
 		&models.PriceAlert{},
+		&models.Review{},
+		&models.ReviewImage{},
+		&models.ReviewReply{},
 	)
 
 	ensureTriggers(db)

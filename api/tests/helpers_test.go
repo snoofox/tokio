@@ -99,8 +99,8 @@ func TestMain(m *testing.M) {
 		panic("failed to connect test database")
 	}
 
-	testDB.Exec("DROP TABLE IF EXISTS events, bookmarks, comments, price_history, products, user_feature_usages, plan_feature_limits, features, mastra_messages, mastra_threads, wardrobe_items, user_subscriptions, subscription_plans, users CASCADE")
-	testDB.AutoMigrate(&models.User{}, &routes.MastraThread{}, &routes.MastraMessage{}, &models.Feature{}, &models.PlanFeatureLimit{}, &models.UserFeatureUsage{}, &models.Product{}, &models.Comment{}, &models.WardrobeItem{}, &models.Bookmark{}, &models.Event{}, &models.PriceHistory{}, &models.UserSubscription{}, &models.SubscriptionPlan{})
+	testDB.Exec("DROP TABLE IF EXISTS events, bookmarks, reviews, review_images, price_history, products, user_feature_usages, plan_feature_limits, features, mastra_messages, mastra_threads, wardrobe_items, user_subscriptions, subscription_plans, users CASCADE")
+	testDB.AutoMigrate(&models.User{}, &routes.MastraThread{}, &routes.MastraMessage{}, &models.Feature{}, &models.PlanFeatureLimit{}, &models.UserFeatureUsage{}, &models.Product{}, &models.Review{}, &models.ReviewImage{}, &models.WardrobeItem{}, &models.Bookmark{}, &models.Event{}, &models.PriceHistory{}, &models.UserSubscription{}, &models.SubscriptionPlan{})
 
 	createDefaultPlan()
 

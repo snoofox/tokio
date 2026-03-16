@@ -85,7 +85,7 @@ func Event(c *gin.Context) {
 		score = 10
 	case "view":
 		score = 1
-	case "comment":
+	case "review":
 		score = 20
 	case "dislike":
 		score = 5

@@ -179,7 +179,7 @@ func Me(c *gin.Context) {
 	}
 	var stats models.UserStats
 	db.Model(&models.Event{}).Where("user_id = ? AND action = ?", user.ID, "like").Count(&stats.Likes)
-	db.Model(&models.Comment{}).Where("user_id = ?", user.ID).Count(&stats.Comments)
+	db.Model(&models.Review{}).Where("user_id = ?", user.ID).Count(&stats.Reviews)
 	db.Model(&models.Bookmark{}).Where("user_id = ?", user.ID).Count(&stats.Saved)
 	user.Stats = &stats
 
@@ -265,7 +265,7 @@ func UpdateMe(c *gin.Context) {
 
 	var stats models.UserStats
 	db.Model(&models.Event{}).Where("user_id = ? AND action = ?", user.ID, "like").Count(&stats.Likes)
-	db.Model(&models.Comment{}).Where("user_id = ?", user.ID).Count(&stats.Comments)
+	db.Model(&models.Review{}).Where("user_id = ?", user.ID).Count(&stats.Reviews)
 	db.Model(&models.Bookmark{}).Where("user_id = ?", user.ID).Count(&stats.Saved)
 	user.Stats = &stats
 
@@ -340,7 +340,8 @@ func DeleteMe(c *gin.Context) {
 		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.Event{})
 		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.Bookmark{})
 		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.WardrobeItem{})
-		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.Comment{})
+		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.Review{})
+		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.ReviewImage{})
 		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.UserFeatureUsage{})
 		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.UserSubscription{})
 
@@ -358,5 +359,3 @@ func DeleteMe(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"message": "account deleted successfully"})
 }
-
-

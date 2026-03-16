@@ -47,28 +47,57 @@ export interface FeedResponse {
   products: FeedProduct[];
 }
 
-export interface Comment {
+export interface ReviewImage {
   ID: number;
+  URL: string;
+}
+
+export interface ReviewReply {
+  ID: number;
+  UserID: number;
+  ReviewID: number;
   Text: string;
-  CreatedAt: string;
   ParentID?: number;
+  CreatedAt: string;
   User: {
     ID: number;
     Name: string;
     Avatar?: string;
   };
-  Replies?: Comment[];
+  Replies?: ReviewReply[];
 }
 
-export interface ProductComment {
-  id: number;
-  user: string;
-  text: string;
-  timestamp: string;
+export interface Review {
+  ID: number;
+  UserID: number;
+  ProductID: string;
+  Rating: number;
+  Text: string;
+  Status: string;
+  CreatedAt: string;
+  ReplyCount: number;
+  User: {
+    ID: number;
+    Name: string;
+    Avatar?: string;
+  };
+  Images?: ReviewImage[];
 }
 
-export interface CommentsResponse {
-  comments: Comment[];
+export interface ReviewsResponse {
+  reviews: Review[];
+  summary: {
+    average: number;
+    total: number;
+    counts: Record<number, number>;
+  };
+  page: number;
+  next: boolean;
+  total: number;
+}
+
+export interface RepliesResponse {
+  replies: ReviewReply[];
   page: number;
   next: boolean;
   total: number;
@@ -78,6 +107,10 @@ export interface ProductDetailsResponse {
   product: Product;
   user_action: string;
   is_bookmarked: boolean;
+}
+
+export interface MyReviewResponse {
+  review: Review | null;
 }
 
 export interface WardrobeItem {

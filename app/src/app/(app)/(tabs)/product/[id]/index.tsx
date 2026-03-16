@@ -1,7 +1,6 @@
 import React, { useState, useCallback, memo } from "react";
 import {
   TouchableOpacity,
-  TextInput,
   useWindowDimensions,
   Share,
   Platform,
@@ -20,13 +19,15 @@ import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-quer
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import http from "@/utils/http";
-import { ProductDetailsResponse, CommentsResponse, Comment, Product } from "@/types/api";
+import { ProductDetailsResponse, ReviewsResponse, Review, Product } from "@/types/api";
 import ProductSkeleton from "@/components/skeletons/product-skeleton";
-import CommentItem from "@/components/comment-item";
 import RenderHtml from "@/components/render-html";
 import { ErrorHandler } from "@/components/errors";
 import { ShadowBox } from "@/components/ui/shadow-box";
 import { ProductCarousel } from "@/components/carousel/product-carousel";
+import RatingSummary from "@/components/rating-summary";
+import ReviewForm from "@/components/review-form";
+import ReviewItem from "@/components/review-item";
 
 type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
@@ -361,132 +362,14 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
 });
 ProductInfo.displayName = "ProductInfo";
 
-const CommentInputArea = memo(
-  ({
-    onSend,
-    replyTo,
-    onCancelReply,
-  }: {
-    onSend: (text: string) => void;
-    replyTo: number | null;
-    onCancelReply: () => void;
-  }) => {
-    const theme = useTheme<Theme>();
-    const [txt, setTxt] = useState("");
-    const [h, setH] = useState(48);
-    const [isFocused, setIsFocused] = useState(false);
-
-    return (
-      <Box paddingHorizontal="l" paddingBottom="l">
-        {replyTo && (
-          <Box
-            flexDirection="row"
-            justifyContent="space-between"
-            p="s"
-            backgroundColor="accent"
-            borderRadius="s"
-            mb="s"
-            borderWidth={3}
-            borderColor="border"
-          >
-            <Text variant="caption" color="primary" fontWeight="700">
-              Replying...
-            </Text>
-            <TouchableOpacity
-              onPress={() => {
-                onCancelReply();
-              }}
-            >
-              <MaterialIcons name="close" size={16} color={theme.colors.primary} />
-            </TouchableOpacity>
-          </Box>
-        )}
-        <Box flexDirection="row" alignItems="flex-end" gap="s">
-          <Box flex={1} position="relative" marginBottom="s" marginRight="s">
-            <Box
-              position="absolute"
-              top={3}
-              left={3}
-              right={-3}
-              bottom={-3}
-              backgroundColor={isFocused ? "primary" : "shadow"}
-              borderRadius="s"
-            />
-            <Box
-              backgroundColor="input"
-              borderRadius="s"
-              borderWidth={3}
-              borderColor={isFocused ? "primary" : "border"}
-              style={{
-                minHeight: 48,
-                justifyContent: "center",
-              }}
-            >
-              <TextInput
-                value={txt}
-                onChangeText={setTxt}
-                multiline
-                onFocus={() => setIsFocused(true)}
-                onBlur={() => setIsFocused(false)}
-                onContentSizeChange={(e) =>
-                  setH(Math.max(48, Math.min(120, e.nativeEvent.contentSize.height + 20)))
-                }
-                placeholder="Add a comment..."
-                placeholderTextColor={theme.colors.mutedForeground}
-                style={[
-                  {
-                    color: theme.colors.foreground,
-                    fontSize: 16,
-                    paddingHorizontal: 16,
-                    paddingVertical: 12,
-                    height: h,
-                    fontFamily: "Poppins_500Medium",
-                  },
-                  Platform.select({
-                    web: { outlineStyle: "none" } as never,
-                  }),
-                ]}
-              />
-            </Box>
-          </Box>
-          <TouchableOpacity
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              onSend(txt);
-              setTxt("");
-            }}
-            disabled={!txt.trim()}
-          >
-            <ShadowBox
-              padding="none"
-              offset={txt.trim() ? 3 : 0}
-              backgroundColor={txt.trim() ? "primary" : "muted"}
-              borderColor="border"
-            >
-              <Box width={48} height={48} justifyContent="center" alignItems="center">
-                <MaterialIcons
-                  name="arrow-upward"
-                  size={24}
-                  color={txt.trim() ? "white" : theme.colors.foreground}
-                />
-              </Box>
-            </ShadowBox>
-          </TouchableOpacity>
-        </Box>
-      </Box>
-    );
-  },
-);
-CommentInputArea.displayName = "CommentInputArea";
-
 export default function ProductDetails() {
   const theme = useTheme<Theme>();
   const queryClient = useQueryClient();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width: windowWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const [replyTo, setReplyTo] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [showReviewForm, setShowReviewForm] = useState(false);
 
   const {
     data,
@@ -516,15 +399,15 @@ export default function ProductDetails() {
   }
 
   const {
-    data: commentPages,
+    data: reviewPages,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-    refetch: refetchComments,
-  } = useInfiniteQuery<CommentsResponse>({
-    queryKey: [`/product/${id}/comments`],
+    refetch: refetchReviews,
+  } = useInfiniteQuery<ReviewsResponse>({
+    queryKey: [`/product/${id}/reviews`],
     queryFn: async ({ pageParam = 1 }) => {
-      const res = await http.get(`/product/${id}/comments?page=${pageParam}`);
+      const res = await http.get(`/product/${id}/reviews?page=${pageParam}`);
       return res.data;
     },
     initialPageParam: 1,
@@ -534,11 +417,21 @@ export default function ProductDetails() {
     enabled: !!id,
   });
 
+  const { data: myReview } = useQuery<{ review: Review | null }>({
+    queryKey: [`/product/${id}/my-review`],
+    queryFn: async () => {
+      const res = await http.get(`/product/${id}/my-review`);
+      return res.data;
+    },
+    enabled: !!id,
+    retry: false,
+  });
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([refetchProduct(), refetchComments()]);
+    await Promise.all([refetchProduct(), refetchReviews()]);
     setRefreshing(false);
-  }, [refetchProduct, refetchComments]);
+  }, [refetchProduct, refetchReviews]);
 
   const handleAction = useCallback(
     async (type: "liked" | "disliked" | "saved") => {
@@ -571,22 +464,23 @@ export default function ProductDetails() {
     [data, actions, id, queryClient, setActions],
   );
 
-  const handleCommentSubmit = useCallback(
-    async (text: string) => {
-      if (!data?.product) return;
+  const handleReviewSubmit = useCallback(() => {
+    setShowReviewForm(false);
+    queryClient.invalidateQueries({ queryKey: [`/product/${id}/reviews`] });
+    queryClient.invalidateQueries({ queryKey: [`/product/${id}/my-review`] });
+  }, [id, queryClient]);
+
+  const handleDeleteReview = useCallback(
+    async (reviewId: number) => {
       try {
-        await http.post("/comment", {
-          product_id: data.product.ID,
-          text,
-          parent_id: replyTo,
-        });
-        setReplyTo(null);
-        queryClient.invalidateQueries({ queryKey: [`/product/${id}/comments`] });
+        await http.delete(`/review/${reviewId}`);
+        queryClient.setQueryData([`/product/${id}/my-review`], { review: null });
+        queryClient.invalidateQueries({ queryKey: [`/product/${id}/reviews`] });
       } catch (err) {
-        console.error("Comment submission failed:", err);
+        console.error("Delete review failed:", err);
       }
     },
-    [data, replyTo, id, queryClient],
+    [id, queryClient],
   );
 
   const handleShare = useCallback(async () => {
@@ -659,16 +553,6 @@ export default function ProductDetails() {
     });
   }, [data]);
 
-  const renderComment = (c: Comment, level = 0) => (
-    <CommentItem
-      key={c.ID}
-      comment={c}
-      level={level}
-      onReplyPress={setReplyTo}
-      renderComment={renderComment}
-    />
-  );
-
   if (error) {
     return <ErrorHandler error={error} onBack={() => router.back()} />;
   }
@@ -676,7 +560,10 @@ export default function ProductDetails() {
   if (isLoading && !data) return <ProductSkeleton />;
 
   const isDesktop = windowWidth > 768;
-  const comments = commentPages?.pages?.flatMap((p) => p?.comments ?? []) ?? [];
+  const reviews = reviewPages?.pages?.flatMap((p) => p?.reviews ?? []) ?? [];
+  const summary = reviewPages?.pages?.[0]?.summary;
+  const reviewTotal = reviewPages?.pages?.[0]?.total || 0;
+  const hasReviewed = !!myReview?.review;
 
   return (
     <SafeAreaView
@@ -690,7 +577,7 @@ export default function ProductDetails() {
           keyboardVerticalOffset={Platform.OS === "ios" ? insets.bottom + 90 : 0}
         >
           <FlashList
-            data={comments}
+            data={reviews}
             keyExtractor={(item) => item.ID.toString()}
             keyboardDismissMode="on-drag"
             refreshControl={
@@ -708,7 +595,11 @@ export default function ProductDetails() {
             renderItem={({ item }) => (
               <Box width="100%" alignItems="center">
                 <Box width="100%" style={{ maxWidth: 800 }}>
-                  {renderComment(item)}
+                  <ReviewItem
+                    review={item}
+                    isOwn={item.ID === myReview?.review?.ID}
+                    onDelete={handleDeleteReview}
+                  />
                 </Box>
               </Box>
             )}
@@ -729,16 +620,96 @@ export default function ProductDetails() {
                     onTryOn={handleTryOn}
                   />
                   <ProductInfo p={data?.product} />
-                  <Text variant="subheader" px="l" mb="m">
-                    Comments ({commentPages?.pages?.[0]?.total || 0})
-                  </Text>
-                  <CommentInputArea
-                    onSend={handleCommentSubmit}
-                    replyTo={replyTo}
-                    onCancelReply={() => setReplyTo(null)}
-                  />
+
+                  {summary && summary.total > 0 && (
+                    <RatingSummary
+                      average={summary.average}
+                      total={summary.total}
+                      counts={summary.counts}
+                    />
+                  )}
+
+                  <Box
+                    flexDirection="row"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    paddingHorizontal="l"
+                    marginBottom="m"
+                  >
+                    <Text variant="subheader" fontSize={20}>
+                      Reviews ({reviewTotal})
+                    </Text>
+                    {!hasReviewed && !showReviewForm && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                          setShowReviewForm(true);
+                        }}
+                      >
+                        <Box
+                          flexDirection="row"
+                          alignItems="center"
+                          gap="xs"
+                          backgroundColor="primary"
+                          px="m"
+                          py="s"
+                          borderRadius="m"
+                        >
+                          <MaterialIcons name="rate-review" size={16} color="white" />
+                          <Text variant="buttonLabel" color="white" fontSize={13}>
+                            Write Review
+                          </Text>
+                        </Box>
+                      </TouchableOpacity>
+                    )}
+                  </Box>
+
+                  {hasReviewed && myReview?.review && (
+                    <Box paddingHorizontal="l" marginBottom="s">
+                      <Box
+                        backgroundColor="accent"
+                        borderRadius="m"
+                        borderWidth={1}
+                        borderColor="border"
+                        padding="m"
+                      >
+                        <Text
+                          variant="caption"
+                          color="primary"
+                          fontWeight="700"
+                          fontSize={12}
+                          marginBottom="xs"
+                        >
+                          Your Review
+                        </Text>
+                        <ReviewItem review={myReview.review} isOwn onDelete={handleDeleteReview} />
+                      </Box>
+                    </Box>
+                  )}
+
+                  {showReviewForm && !hasReviewed && (
+                    <ReviewForm
+                      productId={id}
+                      onSubmit={handleReviewSubmit}
+                      onCancel={() => setShowReviewForm(false)}
+                    />
+                  )}
                 </Box>
               </Box>
+            }
+            ListEmptyComponent={
+              !showReviewForm && !hasReviewed ? (
+                <Box alignItems="center" paddingVertical="xl">
+                  <MaterialIcons
+                    name="rate-review"
+                    size={48}
+                    color={theme.colors.mutedForeground}
+                  />
+                  <Text variant="body" color="mutedForeground" marginTop="m" textAlign="center">
+                    No reviews yet. Be the first to review!
+                  </Text>
+                </Box>
+              ) : null
             }
           />
         </KeyboardAvoidingView>

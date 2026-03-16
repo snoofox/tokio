@@ -25,6 +25,7 @@ import RenderHtml from "@/components/render-html";
 import { ErrorHandler } from "@/components/errors";
 import { ShadowBox } from "@/components/ui/shadow-box";
 import { ProductCarousel } from "@/components/carousel/product-carousel";
+import { DesktopContainer } from "@/components/desktop-container";
 import RatingSummary from "@/components/rating-summary";
 import ReviewForm from "@/components/review-form";
 import ReviewItem from "@/components/review-item";
@@ -218,8 +219,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
         </Text>
         <Box flexDirection="row" alignItems="baseline" gap="s">
           <Text variant="header" color="foreground" fontSize={32}>
-            {p.Currency}
-            {p.Price}
+            {`${p.Currency} ${p.Price}`}
           </Text>
           <Box backgroundColor="muted" px="s" py="xs" borderRadius="s">
             <Text
@@ -236,15 +236,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
       </Box>
 
       <TouchableOpacity onPress={handlePriceHistory} activeOpacity={0.7}>
-        <ShadowBox
-          backgroundColor="card"
-          borderRadius="m"
-          borderWidth={1.5}
-          borderColor="border"
-          padding="m"
-          marginBottom="l"
-          offset={3}
-        >
+        <ShadowBox backgroundColor="card" borderRadius="m" padding="m" marginBottom="l" offset={3}>
           <Box flexDirection="row" alignItems="center">
             <Box
               width={40}
@@ -254,8 +246,6 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
               justifyContent="center"
               alignItems="center"
               marginRight="m"
-              borderWidth={1}
-              borderColor="border"
             >
               <MaterialIcons name="trending-down" size={20} color={theme.colors.primary} />
             </Box>
@@ -338,7 +328,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
             alignItems="center"
             justifyContent="center"
             padding="m"
-            borderWidth={1.5}
+            borderWidth={2}
             borderColor="border"
             borderRadius="m"
             marginBottom="xl"
@@ -576,118 +566,150 @@ export default function ProductDetails() {
           style={{ flex: 1 }}
           keyboardVerticalOffset={Platform.OS === "ios" ? insets.bottom + 90 : 0}
         >
-          <FlashList
-            data={reviews}
-            keyExtractor={(item) => item.ID.toString()}
-            keyboardDismissMode="on-drag"
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                tintColor={theme.colors.primary}
-              />
-            }
-            onEndReached={() => {
-              if (hasNextPage && !isFetchingNextPage) {
-                fetchNextPage();
-              }
-            }}
-            renderItem={({ item }) => (
-              <Box width="100%" alignItems="center">
-                <Box width="100%" style={{ maxWidth: 800 }}>
-                  <ReviewItem
-                    review={item}
-                    isOwn={item.ID === myReview?.review?.ID}
-                    onDelete={handleDeleteReview}
-                  />
+          <DesktopContainer maxWidth={800}>
+            <Box position="absolute" top={0} left={0} zIndex={10} padding="m">
+              <TouchableOpacity
+                onPress={() => {
+                  if (router.canGoBack()) {
+                    router.back();
+                  } else {
+                    router.replace("/home");
+                  }
+                }}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Box
+                  width={40}
+                  height={40}
+                  borderRadius="full"
+                  backgroundColor="card"
+                  alignItems="center"
+                  justifyContent="center"
+                  style={{
+                    shadowColor: theme.colors.shadow,
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.2,
+                    shadowRadius: 4,
+                    elevation: 4,
+                  }}
+                >
+                  <MaterialIcons name="arrow-back" size={24} color={theme.colors.foreground} />
                 </Box>
-              </Box>
-            )}
-            ListHeaderComponent={
-              <Box alignItems="center" width="100%">
-                <ProductCarousel
-                  images={data?.product?.Images}
-                  width={isDesktop ? 500 : windowWidth}
-                  height={isDesktop ? 650 : (isDesktop ? 500 : windowWidth) * 1.35}
-                  isDesktop={isDesktop}
+              </TouchableOpacity>
+            </Box>
+            <FlashList
+              data={reviews}
+              keyExtractor={(item) => item.ID.toString()}
+              keyboardDismissMode="on-drag"
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  tintColor={theme.colors.primary}
                 />
-                <Box width="100%" style={{ maxWidth: 800 }}>
-                  <ActionButtons
-                    actions={actions}
-                    onAction={handleAction}
-                    onShare={handleShare}
-                    onAIChat={handleAIChat}
-                    onTryOn={handleTryOn}
-                  />
-                  <ProductInfo p={data?.product} />
-
-                  {summary && summary.total > 0 && (
-                    <RatingSummary
-                      average={summary.average}
-                      total={summary.total}
-                      counts={summary.counts}
+              }
+              onEndReached={() => {
+                if (hasNextPage && !isFetchingNextPage) {
+                  fetchNextPage();
+                }
+              }}
+              renderItem={({ item }) => (
+                <Box width="100%" alignItems="center">
+                  <Box width="100%">
+                    <ReviewItem
+                      review={item}
+                      isOwn={item.ID === myReview?.review?.ID}
+                      onDelete={handleDeleteReview}
                     />
-                  )}
+                  </Box>
+                </Box>
+              )}
+              ListHeaderComponent={
+                <Box alignItems="center" width="100%">
+                  <ProductCarousel
+                    images={data?.product?.Images}
+                    width={isDesktop ? 500 : windowWidth}
+                    height={isDesktop ? 650 : (isDesktop ? 500 : windowWidth) * 1.35}
+                    isDesktop={isDesktop}
+                  />
+                  <Box width="100%">
+                    <ActionButtons
+                      actions={actions}
+                      onAction={handleAction}
+                      onShare={handleShare}
+                      onAIChat={handleAIChat}
+                      onTryOn={handleTryOn}
+                    />
+                    <ProductInfo p={data?.product} />
 
-                  <Box
-                    flexDirection="row"
-                    justifyContent="space-between"
-                    alignItems="center"
-                    paddingHorizontal="l"
-                    marginBottom="m"
-                  >
-                    <Text variant="subheader" fontSize={20}>
-                      Reviews ({reviewTotal})
-                    </Text>
-                    {!hasReviewed && !showReviewForm && (
-                      <TouchableOpacity
-                        onPress={() => {
-                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                          setShowReviewForm(true);
-                        }}
-                      >
-                        <Box
-                          flexDirection="row"
-                          alignItems="center"
-                          gap="xs"
-                          backgroundColor="primary"
-                          px="m"
-                          py="s"
-                          borderRadius="m"
+                    {summary && summary.total > 0 && (
+                      <RatingSummary
+                        average={summary.average}
+                        total={summary.total}
+                        counts={summary.counts}
+                      />
+                    )}
+
+                    <Box
+                      flexDirection="row"
+                      justifyContent="space-between"
+                      alignItems="center"
+                      paddingHorizontal="l"
+                      marginBottom="m"
+                    >
+                      <Text variant="subheader" fontSize={20}>
+                        Reviews ({reviewTotal})
+                      </Text>
+                      {!hasReviewed && !showReviewForm && (
+                        <TouchableOpacity
+                          onPress={() => {
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                            setShowReviewForm(true);
+                          }}
                         >
-                          <MaterialIcons name="rate-review" size={16} color="white" />
-                          <Text variant="buttonLabel" color="white" fontSize={13}>
-                            Write Review
-                          </Text>
-                        </Box>
-                      </TouchableOpacity>
+                          <Box
+                            flexDirection="row"
+                            alignItems="center"
+                            gap="xs"
+                            backgroundColor="primary"
+                            px="m"
+                            py="s"
+                            borderRadius="m"
+                          >
+                            <MaterialIcons name="rate-review" size={16} color="white" />
+                            <Text variant="buttonLabel" color="white" fontSize={13}>
+                              Write Review
+                            </Text>
+                          </Box>
+                        </TouchableOpacity>
+                      )}
+                    </Box>
+                    {showReviewForm && !hasReviewed && (
+                      <ReviewForm
+                        productId={id}
+                        onSubmit={handleReviewSubmit}
+                        onCancel={() => setShowReviewForm(false)}
+                      />
                     )}
                   </Box>
-                  {showReviewForm && !hasReviewed && (
-                    <ReviewForm
-                      productId={id}
-                      onSubmit={handleReviewSubmit}
-                      onCancel={() => setShowReviewForm(false)}
+                </Box>
+              }
+              ListEmptyComponent={
+                !showReviewForm && !hasReviewed ? (
+                  <Box alignItems="center" paddingVertical="xl">
+                    <MaterialIcons
+                      name="rate-review"
+                      size={48}
+                      color={theme.colors.mutedForeground}
                     />
-                  )}
-                </Box>
-              </Box>
-            }
-            ListEmptyComponent={
-              !showReviewForm && !hasReviewed ? (
-                <Box alignItems="center" paddingVertical="xl">
-                  <MaterialIcons
-                    name="rate-review"
-                    size={48}
-                    color={theme.colors.mutedForeground}
-                  />
-                  <Text variant="body" color="mutedForeground" marginTop="m" textAlign="center">
-                    No reviews yet. Be the first to review!
-                  </Text>
-                </Box>
-              ) : null
-            }
-          />
+                    <Text variant="body" color="mutedForeground" marginTop="m" textAlign="center">
+                      No reviews yet. Be the first to review!
+                    </Text>
+                  </Box>
+                ) : null
+              }
+            />
+          </DesktopContainer>
         </KeyboardAvoidingView>
       </Box>
     </SafeAreaView>

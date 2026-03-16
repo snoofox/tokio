@@ -207,34 +207,14 @@ export default function TabLayout() {
         name="product/[id]/index"
         options={{
           href: null, // Hide from tab bar
-          headerShown: true,
-          headerTitle: "",
-          headerLeft: () => (
-            <TouchableOpacity
-              onPress={() => {
-                if (router.canGoBack()) {
-                  router.back();
-                } else {
-                  router.replace("/home");
-                }
-              }}
-            >
-              <MaterialIcons
-                name="arrow-back"
-                size={24}
-                color={theme.colors.foreground}
-                style={{ marginLeft: 16 }}
-              />
-            </TouchableOpacity>
-          ),
+          headerShown: false,
         }}
       />
       <Tabs.Screen
         name="product/[id]/price-history"
         options={{
           href: null,
-          headerShown: true,
-          header: () => <ScreenHeader showBackButton />,
+          headerShown: false,
         }}
       />
       <Tabs.Screen
@@ -248,16 +228,14 @@ export default function TabLayout() {
         name="profile/personal-info"
         options={{
           href: null,
-          headerShown: true,
-          header: () => <ScreenHeader showBackButton />,
+          headerShown: false,
         }}
       />
       <Tabs.Screen
         name="spotlight/history"
         options={{
           href: null,
-          headerShown: true,
-          header: () => <ScreenHeader showBackButton />,
+          headerShown: false,
         }}
       />
     </Tabs>

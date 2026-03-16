@@ -3,7 +3,6 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
-  ActivityIndicator,
   useWindowDimensions,
   Pressable,
   Modal,
@@ -562,22 +561,24 @@ export default function Search() {
       edges={["top", "left", "right"]}
     >
       <Box flex={1} backgroundColor="background">
-        <FlashList
-          data={products}
-          renderItem={renderProductItem}
-          numColumns={cols}
-          key={cols}
-          ListHeaderComponent={renderHeader}
-          ListEmptyComponent={isLoading ? <SearchSkeleton /> : renderEmptyState}
-          contentContainerStyle={{ paddingBottom: 20 }}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching}
-              onRefresh={refetch}
-              tintColor={theme.colors.primary}
-            />
-          }
-        />
+        <DesktopContainer>
+          <FlashList
+            data={products}
+            renderItem={renderProductItem}
+            numColumns={cols}
+            key={cols}
+            ListHeaderComponent={renderHeader}
+            ListEmptyComponent={isLoading ? <SearchSkeleton /> : renderEmptyState}
+            contentContainerStyle={{ paddingBottom: 20 }}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefetching}
+                onRefresh={refetch}
+                tintColor={theme.colors.primary}
+              />
+            }
+          />
+        </DesktopContainer>
         {renderFilterModal()}
       </Box>
     </SafeAreaView>

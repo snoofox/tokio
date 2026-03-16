@@ -10,6 +10,8 @@ import { Theme } from "@/theme";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import HistorySkeleton from "@/components/skeletons/history-skeleton";
 import { ErrorHandler } from "@/components/errors";
+import { DesktopContainer } from "@/components/desktop-container";
+import { ScreenHeader } from "@/components/screen-header";
 
 interface Conversation {
   id: number;
@@ -136,51 +138,45 @@ export default function HistoryScreen() {
       style={{ flex: 1, backgroundColor: theme.colors.background }}
       edges={["left", "right", "bottom"]}
     >
-      <Box flex={1} backgroundColor="background">
-        <Box paddingHorizontal="l" paddingTop="l" paddingBottom="m">
-          <Text variant="subheader" fontSize={22} fontWeight="800">
-            History
-          </Text>
-          <Text variant="caption" color="mutedForeground" marginTop="xs">
-            Your personal styling archive
-          </Text>
-        </Box>
-
-        <FlatList
-          data={conversations}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={renderItem}
-          contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching}
-              onRefresh={onRefresh}
-              tintColor={theme.colors.primary}
-              colors={[theme.colors.primary]}
-            />
-          }
-          ListEmptyComponent={
-            !isLoading ? (
-              <Box paddingVertical="xxl" alignItems="center" px="xl">
-                <Box
-                  width={56}
-                  height={56}
-                  borderRadius="full"
-                  backgroundColor="accent"
-                  alignItems="center"
-                  justifyContent="center"
-                  marginBottom="m"
-                >
-                  <MaterialIcons name="history" size={28} color={theme.colors.mutedForeground} />
+      <DesktopContainer>
+        <ScreenHeader title="History" showBackButton />
+        <Box flex={1} backgroundColor="background">
+          <FlatList
+            data={conversations}
+            keyExtractor={(item) => item.id.toString()}
+            renderItem={renderItem}
+            contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefetching}
+                onRefresh={onRefresh}
+                tintColor={theme.colors.primary}
+                colors={[theme.colors.primary]}
+              />
+            }
+            ListEmptyComponent={
+              !isLoading ? (
+                <Box paddingVertical="xxl" alignItems="center" px="xl">
+                  <Box
+                    width={56}
+                    height={56}
+                    borderRadius="full"
+                    backgroundColor="accent"
+                    alignItems="center"
+                    justifyContent="center"
+                    marginBottom="m"
+                  >
+                    <MaterialIcons name="history" size={28} color={theme.colors.mutedForeground} />
+                  </Box>
+                  <Text variant="body" fontWeight="700" color="mutedForeground">
+                    No sessions yet
+                  </Text>
                 </Box>
-                <Text variant="body" fontWeight="700" color="mutedForeground">
-                  No sessions yet
-                </Text>
-              </Box>
-            ) : null
-          }
-        />
-      </Box>
+              ) : null
+            }
+          />
+        </Box>
+      </DesktopContainer>
     </SafeAreaView>
   );
 }

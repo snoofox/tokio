@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo } from "react";
 import {
   ScrollView,
   TouchableOpacity,
@@ -26,6 +26,8 @@ import PersonalInfoSkeleton from "@/components/skeletons/personal-skeleton";
 import { Region } from "@/types/api";
 import { ShadowBox } from "@/components/ui/shadow-box";
 import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
+import { DesktopContainer } from "@/components/desktop-container";
+import { ScreenHeader } from "@/components/screen-header";
 
 interface PersonalInfoFormProps {
   user: User;
@@ -57,7 +59,6 @@ function GenderOption({
   return (
     <TouchableOpacity
       onPress={() => {
-        
         onPress();
       }}
       style={{ flex: 1 }}
@@ -621,7 +622,8 @@ export default function PersonalInfoScreen() {
       edges={["left", "right", "bottom"]}
     >
       <Box flex={1} backgroundColor="background">
-        <Box flex={1} width="100%" maxWidth={600} alignSelf="center">
+        <DesktopContainer maxWidth={600}>
+          <ScreenHeader showBackButton />
           <PersonalInfoForm
             user={user}
             regions={regions}
@@ -629,7 +631,7 @@ export default function PersonalInfoScreen() {
             theme={theme}
             key={user.ID}
           />
-        </Box>
+        </DesktopContainer>
       </Box>
     </SafeAreaView>
   );

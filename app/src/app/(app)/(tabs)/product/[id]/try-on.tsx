@@ -77,9 +77,6 @@ export default function VisualTryOn() {
             style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
           >
             <MaterialIcons name="arrow-back" size={24} color={theme.colors.foreground} />
-            <Text variant="buttonLabel" fontSize={14} letterSpacing={0.5}>
-              BACK
-            </Text>
           </TouchableOpacity>
 
           <Box flexDirection="row" alignItems="center" gap="s">

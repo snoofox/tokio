@@ -9,11 +9,17 @@ import { Box, Text } from "./ui/primitives";
 
 interface ScreenHeaderProps {
   title?: string;
+  subtitle?: string;
   rightElement?: React.ReactNode;
   showBackButton?: boolean;
 }
 
-export const ScreenHeader = ({ title, rightElement, showBackButton }: ScreenHeaderProps) => {
+export const ScreenHeader = ({
+  title,
+  subtitle,
+  rightElement,
+  showBackButton,
+}: ScreenHeaderProps) => {
   const router = useRouter();
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
@@ -21,8 +27,8 @@ export const ScreenHeader = ({ title, rightElement, showBackButton }: ScreenHead
   return (
     <Box
       backgroundColor="background"
-      style={{ paddingTop: insets.top + 10 }}
-      paddingBottom="s"
+      style={{ paddingTop: insets.top + 16 }}
+      paddingBottom="m"
       paddingHorizontal="m"
       flexDirection="row"
       justifyContent="space-between"
@@ -33,7 +39,7 @@ export const ScreenHeader = ({ title, rightElement, showBackButton }: ScreenHead
           <TouchableOpacity
             onPress={() => router.back()}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            style={{ marginRight: 12 }}
+            style={{ marginRight: 16 }}
           >
             <MaterialIcons name="arrow-back" size={28} color={theme.colors.foreground} />
           </TouchableOpacity>
@@ -44,13 +50,11 @@ export const ScreenHeader = ({ title, rightElement, showBackButton }: ScreenHead
             <Text variant="subheader" letterSpacing={-1}>
               {title}
             </Text>
-            <Box
-              width={40}
-              height={4}
-              backgroundColor="secondary"
-              marginTop="xs"
-              borderRadius="full"
-            />
+            {subtitle && (
+              <Text variant="caption" color="mutedForeground" marginTop="s">
+                {subtitle}
+              </Text>
+            )}
           </Box>
         )}
       </Box>

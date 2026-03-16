@@ -68,6 +68,7 @@ const theme = createTheme({
     white: palette.white,
     black: palette.black,
     transparent: palette.transparent,
+    overlay: "rgba(0, 0, 0, 0.5)",
   },
   spacing: {
     xs: 4,
@@ -186,6 +187,7 @@ export const darkTheme: Theme = {
     white: palette.white,
     black: palette.black,
     transparent: palette.transparent,
+    overlay: "rgba(0, 0, 0, 0.5)",
   },
 };
 

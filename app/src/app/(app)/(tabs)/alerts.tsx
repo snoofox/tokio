@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import {
   RefreshControl,
   TouchableOpacity,
@@ -6,7 +6,11 @@ import {
   TextInput,
   ScrollView,
   ActivityIndicator,
+  useWindowDimensions,
+  StyleSheet,
+  View,
 } from "react-native";
+import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
@@ -34,12 +38,46 @@ interface AlertWithProduct extends PriceAlert {
 }
 
 export default function AlertsScreen() {
+  const { width, height: SCREEN_HEIGHT } = useWindowDimensions();
   const theme = useTheme<Theme>();
   const queryClient = useQueryClient();
+
+  const isDesktop = width >= 768;
+  const drawerWidth = isDesktop ? 450 : width;
 
   const [isTrackModalVisible, setIsTrackModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showPaywall, setShowPaywall] = useState(false);
+
+  // Animation values
+  const offset = useSharedValue(isDesktop ? drawerWidth : SCREEN_HEIGHT);
+  const backdropOpacity = useSharedValue(0);
+
+  useEffect(() => {
+    if (isTrackModalVisible) {
+      offset.value = withTiming(0, { duration: 300 });
+      backdropOpacity.value = withTiming(1, { duration: 300 });
+    } else {
+      offset.value = withTiming(isDesktop ? drawerWidth : SCREEN_HEIGHT, { duration: 250 });
+      backdropOpacity.value = withTiming(0, { duration: 250 });
+    }
+  }, [isTrackModalVisible, isDesktop, drawerWidth, SCREEN_HEIGHT]);
+
+  const drawerStyle = useAnimatedStyle(() => ({
+    transform: [isDesktop ? { translateX: offset.value } : { translateY: offset.value }],
+  }));
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
+
+  const closeDrawer = () => {
+    setIsTrackModalVisible(false);
+    setTimeout(() => {
+      setSelectedProduct(null);
+      setSearchQuery("");
+    }, 300);
+  };
 
   // For the second step of tracking
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -77,10 +115,7 @@ export default function AlertsScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/alerts"] });
-      setIsTrackModalVisible(false);
-      setSelectedProduct(null);
-      setTargetPrice("");
-      setSearchQuery("");
+      closeDrawer();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
     onError: (err: AxiosError) => {
@@ -284,242 +319,322 @@ export default function AlertsScreen() {
         </Box>
       </DesktopContainer>
 
-      {/* Quick Track Modal */}
+      {/* Quick Track Drawer */}
       <Modal
         visible={isTrackModalVisible}
-        animationType="slide"
-        onRequestClose={() => {
-          setIsTrackModalVisible(false);
-          setSelectedProduct(null);
-        }}
+        transparent={true}
+        animationType="none"
+        onRequestClose={closeDrawer}
       >
-        <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }}>
-          <Box
-            padding="m"
-            flexDirection="row"
-            justifyContent="space-between"
-            alignItems="center"
-            borderBottomWidth={1}
-            borderColor="border"
-          >
-            <Text variant="subheader">Track Product</Text>
-            <TouchableOpacity onPress={() => setIsTrackModalVisible(false)}>
-              <MaterialIcons name="close" size={28} color={theme.colors.foreground} />
-            </TouchableOpacity>
-          </Box>
+        <View
+          style={[
+            styles.overlay,
+            isDesktop && { flexDirection: "row", justifyContent: "flex-end" },
+          ]}
+        >
+          <Animated.View style={[styles.backdrop, backdropStyle]}>
+            <TouchableOpacity
+              activeOpacity={1}
+              onPress={closeDrawer}
+              style={StyleSheet.absoluteFill}
+            />
+          </Animated.View>
 
-          {!selectedProduct ? (
-            <Box flex={1} padding="m">
+          <Animated.View
+            style={[
+              styles.drawer,
+              {
+                backgroundColor: theme.colors.background,
+                width: drawerWidth,
+                height: isDesktop ? "100%" : "90%",
+                maxHeight: isDesktop ? "100%" : "90%",
+                bottom: 0,
+                top: isDesktop ? 0 : undefined,
+                right: isDesktop ? 0 : undefined,
+                borderTopLeftRadius: 24,
+                borderBottomLeftRadius: isDesktop ? 24 : 0,
+                borderTopRightRadius: isDesktop ? 0 : 24,
+              },
+              drawerStyle,
+            ]}
+          >
+            <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
+              {!isDesktop && <View style={styles.handle} />}
               <Box
+                padding="m"
                 flexDirection="row"
+                justifyContent="space-between"
                 alignItems="center"
-                backgroundColor="card"
-                borderRadius="m"
-                paddingHorizontal="m"
-                borderWidth={2}
-                borderColor="border"
-                marginBottom="m"
               >
-                <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
-                <TextInput
-                  style={{
-                    flex: 1,
-                    paddingVertical: 12,
-                    marginLeft: 8,
-                    color: theme.colors.foreground,
-                    fontSize: 16,
-                  }}
-                  placeholder="Search products to track..."
-                  placeholderTextColor={theme.colors.mutedForeground}
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                />
-                {isSearching && <ActivityIndicator size="small" color={theme.colors.primary} />}
+                <Text variant="subheader">Track Product</Text>
+                <TouchableOpacity onPress={closeDrawer}>
+                  <MaterialIcons name="close" size={28} color={theme.colors.foreground} />
+                </TouchableOpacity>
               </Box>
 
-              <ScrollView showsVerticalScrollIndicator={false}>
-                {searchQuery.length > 2 ? (
-                  <Box>
-                    <Text variant="caption" marginBottom="s" fontWeight="700">
-                      SEARCH RESULTS
-                    </Text>
-                    {searchResults && searchResults.length > 0 ? (
-                      searchResults.map((p) => (
-                        <TouchableOpacity
-                          key={p.ID}
-                          onPress={() => {
-                            setSelectedProduct({
-                              ID: p.ID,
-                              Title: p.Title,
-                              Brand: p.Brand,
-                              Price: Number(p.Price),
-                              Currency: p.Currency,
-                              Images: [p.Image],
-                              Category: p.Category,
-                              Available: true,
-                              FetchAt: new Date().toISOString(),
-                              URL: "",
-                            } as Product);
-                            setTargetPrice((Number(p.Price) * 0.9).toFixed(0));
-                          }}
-                        >
-                          <Box
-                            flexDirection="row"
-                            alignItems="center"
-                            paddingVertical="s"
-                            borderBottomWidth={1}
-                            borderColor="muted"
-                          >
-                            <Image
-                              source={`${IMAGE_CDN}${p.Image}`}
-                              style={{ width: 40, height: 40, borderRadius: 4 }}
+              <Box flex={1}>
+                {!selectedProduct ? (
+                  <Box flex={1} padding="m">
+                    <Box
+                      flexDirection="row"
+                      alignItems="center"
+                      backgroundColor="muted"
+                      borderRadius="m"
+                      paddingHorizontal="m"
+                      marginBottom="m"
+                    >
+                      <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
+                      <TextInput
+                        style={{
+                          flex: 1,
+                          paddingVertical: 12,
+                          marginLeft: 8,
+                          color: theme.colors.foreground,
+                          fontSize: 16,
+                        }}
+                        placeholder="Search products to track..."
+                        placeholderTextColor={theme.colors.mutedForeground}
+                        value={searchQuery}
+                        onChangeText={setSearchQuery}
+                      />
+                      {isSearching && (
+                        <ActivityIndicator size="small" color={theme.colors.primary} />
+                      )}
+                    </Box>
+
+                    <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
+                      {searchQuery.length > 2 ? (
+                        <Box>
+                          <Text variant="caption" marginBottom="s" fontWeight="700">
+                            SEARCH RESULTS
+                          </Text>
+                          {searchResults && searchResults.length > 0 ? (
+                            searchResults.map((p) => (
+                              <TouchableOpacity
+                                key={p.ID}
+                                onPress={() => {
+                                  setSelectedProduct({
+                                    ID: p.ID,
+                                    Title: p.Title,
+                                    Brand: p.Brand,
+                                    Price: Number(p.Price),
+                                    Currency: p.Currency,
+                                    Images: [p.Image],
+                                    Category: p.Category,
+                                    Available: true,
+                                    FetchAt: new Date().toISOString(),
+                                    URL: "",
+                                  } as Product);
+                                  setTargetPrice((Number(p.Price) * 0.9).toFixed(0));
+                                }}
+                              >
+                                <Box
+                                  flexDirection="row"
+                                  alignItems="center"
+                                  paddingVertical="s"
+                                  borderBottomWidth={1}
+                                  borderColor="muted"
+                                >
+                                  <Image
+                                    source={`${IMAGE_CDN}${p.Image}`}
+                                    style={{ width: 40, height: 40, borderRadius: 4 }}
+                                  />
+                                  <Box marginLeft="m" flex={1}>
+                                    <Text
+                                      variant="body"
+                                      fontSize={14}
+                                      fontWeight="700"
+                                      numberOfLines={1}
+                                    >
+                                      {p.Title}
+                                    </Text>
+                                    <Text variant="caption" color="primary">
+                                      {p.Currency}
+                                      {p.Price}
+                                    </Text>
+                                  </Box>
+                                </Box>
+                              </TouchableOpacity>
+                            ))
+                          ) : (
+                            <Text
+                              variant="body"
+                              color="mutedForeground"
+                              textAlign="center"
+                              marginTop="xl"
+                            >
+                              No products found for &quot;{searchQuery}&quot;
+                            </Text>
+                          )}
+                        </Box>
+                      ) : (
+                        <Box>
+                          <Text variant="caption" marginBottom="s" fontWeight="700">
+                            FROM YOUR BOOKMARKS
+                          </Text>
+                          {isLoadingBookmarks ? (
+                            <ActivityIndicator
+                              style={{ marginTop: 20 }}
+                              color={theme.colors.primary}
                             />
-                            <Box marginLeft="m" flex={1}>
-                              <Text variant="body" fontSize={14} fontWeight="700" numberOfLines={1}>
-                                {p.Title}
-                              </Text>
-                              <Text variant="caption" color="primary">
-                                {p.Currency}
-                                {p.Price}
+                          ) : bookmarks && bookmarks.length > 0 ? (
+                            bookmarks.map((p) => (
+                              <TouchableOpacity
+                                key={p.ID}
+                                onPress={() => {
+                                  setSelectedProduct(p);
+                                  setTargetPrice((p.Price * 0.9).toFixed(0));
+                                }}
+                              >
+                                <Box
+                                  flexDirection="row"
+                                  alignItems="center"
+                                  paddingVertical="s"
+                                  borderBottomWidth={1}
+                                  borderColor="muted"
+                                >
+                                  <Image
+                                    source={`${IMAGE_CDN}${p.Images?.[0]}`}
+                                    style={{ width: 40, height: 40, borderRadius: 4 }}
+                                  />
+                                  <Box marginLeft="m" flex={1}>
+                                    <Text
+                                      variant="body"
+                                      fontSize={14}
+                                      fontWeight="700"
+                                      numberOfLines={1}
+                                    >
+                                      {p.Title}
+                                    </Text>
+                                    <Text variant="caption" color="primary">
+                                      {p.Currency}
+                                      {p.Price}
+                                    </Text>
+                                  </Box>
+                                </Box>
+                              </TouchableOpacity>
+                            ))
+                          ) : (
+                            <Box alignItems="center" padding="xl" marginTop="l">
+                              <MaterialIcons
+                                name="bookmark-border"
+                                size={48}
+                                color={theme.colors.muted}
+                              />
+                              <Text
+                                variant="body"
+                                color="mutedForeground"
+                                textAlign="center"
+                                marginTop="m"
+                              >
+                                No bookmarked items found. Bookmark products you like to track them
+                                here.
                               </Text>
                             </Box>
-                          </Box>
-                        </TouchableOpacity>
-                      ))
-                    ) : (
-                      <Text
-                        variant="body"
-                        color="mutedForeground"
-                        textAlign="center"
-                        marginTop="xl"
-                      >
-                        No products found for &quot;{searchQuery}&quot;
-                      </Text>
-                    )}
+                          )}
+                        </Box>
+                      )}
+                    </ScrollView>
                   </Box>
                 ) : (
-                  <Box>
-                    <Text variant="caption" marginBottom="s" fontWeight="700">
-                      FROM YOUR BOOKMARKS
+                  <Box flex={1} padding="xl" alignItems="center" justifyContent="center">
+                    <Box
+                      width={120}
+                      height={120}
+                      borderRadius="m"
+                      overflow="hidden"
+                      marginBottom="l"
+                    >
+                      <Image
+                        source={`${IMAGE_CDN}${selectedProduct.Images?.[0]}`}
+                        style={{ width: "100%", height: "100%" }}
+                      />
+                    </Box>
+                    <Text variant="subheader" textAlign="center" marginBottom="s">
+                      {selectedProduct.Title}
                     </Text>
-                    {isLoadingBookmarks ? (
-                      <ActivityIndicator style={{ marginTop: 20 }} color={theme.colors.primary} />
-                    ) : bookmarks && bookmarks.length > 0 ? (
-                      bookmarks.map((p) => (
-                        <TouchableOpacity
-                          key={p.ID}
-                          onPress={() => {
-                            setSelectedProduct(p);
-                            setTargetPrice((p.Price * 0.9).toFixed(0));
-                          }}
-                        >
-                          <Box
-                            flexDirection="row"
-                            alignItems="center"
-                            paddingVertical="s"
-                            borderBottomWidth={1}
-                            borderColor="muted"
-                          >
-                            <Image
-                              source={`${IMAGE_CDN}${p.Images?.[0]}`}
-                              style={{ width: 40, height: 40, borderRadius: 4 }}
-                            />
-                            <Box marginLeft="m" flex={1}>
-                              <Text variant="body" fontSize={14} fontWeight="700" numberOfLines={1}>
-                                {p.Title}
-                              </Text>
-                              <Text variant="caption" color="primary">
-                                {p.Currency}
-                                {p.Price}
-                              </Text>
-                            </Box>
-                          </Box>
-                        </TouchableOpacity>
-                      ))
-                    ) : (
-                      <Box alignItems="center" padding="xl" marginTop="l">
-                        <MaterialIcons
-                          name="bookmark-border"
-                          size={48}
-                          color={theme.colors.muted}
-                        />
-                        <Text
-                          variant="body"
-                          color="mutedForeground"
-                          textAlign="center"
-                          marginTop="m"
-                        >
-                          No bookmarked items found. Bookmark products you like to track them here.
-                        </Text>
-                      </Box>
-                    )}
+                    <Text variant="body" color="mutedForeground" marginBottom="xl">
+                      Current Price: {selectedProduct.Currency}
+                      {selectedProduct.Price}
+                    </Text>
+
+                    <Box width="100%" maxWidth={300}>
+                      <Text variant="caption" fontWeight="700" marginBottom="s">
+                        TARGET PRICE ({selectedProduct.Currency})
+                      </Text>
+                      <TextInput
+                        style={{
+                          backgroundColor: theme.colors.muted,
+                          borderRadius: theme.borderRadii.m,
+                          padding: 16,
+                          fontSize: 20,
+                          fontWeight: "800",
+                          color: theme.colors.foreground,
+                          textAlign: "center",
+                          marginBottom: 24,
+                        }}
+                        keyboardType="numeric"
+                        value={targetPrice}
+                        onChangeText={setTargetPrice}
+                        autoFocus
+                      />
+
+                      <Button
+                        label="Start Tracking"
+                        onPress={() =>
+                          createAlert.mutate({
+                            pid: selectedProduct.ID,
+                            price: Number(targetPrice),
+                          })
+                        }
+                        isLoading={createAlert.isPending}
+                        block
+                      />
+                      <Button
+                        variant="ghost"
+                        label="Back to Search"
+                        onPress={() => setSelectedProduct(null)}
+                        marginTop="s"
+                        block
+                      />
+                    </Box>
                   </Box>
                 )}
-              </ScrollView>
-            </Box>
-          ) : (
-            <Box flex={1} padding="xl" alignItems="center">
-              <Box width={120} height={120} borderRadius="m" overflow="hidden" marginBottom="l">
-                <Image
-                  source={`${IMAGE_CDN}${selectedProduct.Images?.[0]}`}
-                  style={{ width: "100%", height: "100%" }}
-                />
               </Box>
-              <Text variant="subheader" textAlign="center" marginBottom="s">
-                {selectedProduct.Title}
-              </Text>
-              <Text variant="body" color="mutedForeground" marginBottom="xl">
-                Current Price: {selectedProduct.Currency}
-                {selectedProduct.Price}
-              </Text>
-
-              <Box width="100%" maxWidth={300}>
-                <Text variant="caption" fontWeight="700" marginBottom="s">
-                  TARGET PRICE ({selectedProduct.Currency})
-                </Text>
-                <TextInput
-                  style={{
-                    borderWidth: 2,
-                    borderColor: theme.colors.border,
-                    borderRadius: theme.borderRadii.m,
-                    padding: 16,
-                    fontSize: 20,
-                    fontWeight: "800",
-                    color: theme.colors.foreground,
-                    textAlign: "center",
-                    marginBottom: 24,
-                  }}
-                  keyboardType="numeric"
-                  value={targetPrice}
-                  onChangeText={setTargetPrice}
-                  autoFocus
-                />
-
-                <Button
-                  label="Start Tracking"
-                  onPress={() =>
-                    createAlert.mutate({
-                      pid: selectedProduct.ID,
-                      price: Number(targetPrice),
-                    })
-                  }
-                  isLoading={createAlert.isPending}
-                  block
-                />
-                <Button
-                  variant="ghost"
-                  label="Back to Search"
-                  onPress={() => setSelectedProduct(null)}
-                  marginTop="s"
-                  block
-                />
-              </Box>
-            </Box>
-          )}
-        </SafeAreaView>
+            </SafeAreaView>
+          </Animated.View>
+        </View>
       </Modal>
 
       <Paywall isVisible={showPaywall} onClose={() => setShowPaywall(false)} />
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.5)",
+  },
+  drawer: {
+    position: "absolute",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 24,
+    overflow: "hidden",
+  },
+  handle: {
+    width: 40,
+    height: 4,
+    backgroundColor: "#ccc",
+    borderRadius: 2,
+    alignSelf: "center",
+    marginTop: 12,
+  },
+});

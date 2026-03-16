@@ -74,7 +74,7 @@ func AddReview(c *gin.Context) {
 		ProductID: req.ProductID,
 		Rating:    req.Rating,
 		Text:      req.Text,
-		Status:    "pending",
+		Status:    "approved",
 	}
 	if err := db.Create(&rev).Error; err != nil {
 		slog.Error("create review", "err", err)
@@ -96,7 +96,7 @@ func AddReview(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to load review"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "review submitted for moderation", "review": rev})
+	c.JSON(http.StatusOK, gin.H{"message": "review added", "review": rev})
 }
 
 func GetReviews(c *gin.Context) {

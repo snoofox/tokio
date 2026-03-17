@@ -22,7 +22,7 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: theme.colors.card,
           borderTopColor: theme.colors.border,
-          borderTopWidth: Platform.OS === "android" ? 0 : 1,
+          borderTopWidth: 0,
           elevation: 0,
           paddingBottom: Platform.OS === "ios" ? theme.spacing.m : theme.spacing.xs,
           paddingTop: theme.spacing.xs,

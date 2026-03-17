@@ -25,6 +25,8 @@ type Config struct {
 	QdrantPort             int
 	QdrantHTTPS            bool
 	FirebaseServiceAccount string
+	CFAccountID            string
+	CFToken                string
 }
 
 var cfg *Config
@@ -49,6 +51,8 @@ func Load() (*Config, error) {
 		QdrantPort:             getEnvInt("QDRANT_PORT", 6333),
 		QdrantHTTPS:            getEnvBool("QDRANT_HTTPS", true),
 		FirebaseServiceAccount: os.Getenv("FIREBASE_SERVICE_ACCOUNT"),
+		CFAccountID:            os.Getenv("CF_ACC_ID"),
+		CFToken:                os.Getenv("CF_TOKEN"),
 	}
 
 	if err := cfg.Validate(); err != nil {

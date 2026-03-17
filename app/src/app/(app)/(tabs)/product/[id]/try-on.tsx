@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from "react";
-import { ScrollView, TouchableOpacity, Alert, StyleSheet } from "react-native";
+import React, { useState } from "react";
+import { ScrollView, TouchableOpacity, Alert, StyleSheet, Platform } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Image } from "expo-image";
 import { useTheme } from "@shopify/restyle";
@@ -7,60 +7,101 @@ import { MaterialIcons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets, SafeAreaView } from "react-native-safe-area-context";
+import { AxiosError } from "axios";
 import { Box, Text } from "@/components/ui/primitives";
-import { useAuth } from "@/ctx/auth";
-import { IMAGE_CDN } from "@/utils/cfg";
 import { Theme } from "@/theme";
+import http from "@/utils/http";
+import { Paywall } from "@/components/ui/paywall";
 
 export default function VisualTryOn() {
   const theme = useTheme<Theme>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
   const params = useLocalSearchParams<{ productImage?: string }>();
 
-  const photos = useMemo(() => {
-    const p = user?.Pics;
-    if (!p) return [];
-    if (Array.isArray(p)) return p;
-    try {
-      return typeof p === "string" && p.startsWith("[") ? JSON.parse(p) : [p];
-    } catch {
-      return [p];
-    }
-  }, [user?.Pics]);
-
-  const [selected, setSelected] = useState<string | null>(photos[0] || null);
+  const [selected, setSelected] = useState<string | null>(null);
   const [isGenerating, setGenerating] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  const [showPaywall, setShowPaywall] = useState(false);
+  const [remaining, setRemaining] = useState<number | null>(null);
 
   const pick = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      Alert.alert("Permission needed", "Allow photo access to select your image.");
+      return;
+    }
+
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsEditing: true,
       aspect: [3, 4],
       quality: 0.8,
     });
-    if (!res.canceled) {
+
+    if (!res.canceled && res.assets[0]) {
       setSelected(res.assets[0].uri);
       setResult(null);
     }
   };
 
-  const generate = () => {
+  const generate = async () => {
     if (!selected) return Alert.alert("Select photo first");
+    const productImage = params.productImage as string | undefined;
+    if (!productImage) return Alert.alert("No product image");
+
     setGenerating(true);
-    setTimeout(() => {
-      setGenerating(false);
-      setResult((params.productImage as string) || null);
+
+    try {
+      const formData = new FormData();
+
+      if (Platform.OS === "web") {
+        const userResp = await fetch(selected);
+        const userBlob = await userResp.blob();
+        const userExt = userBlob.type === "image/png" ? ".png" : ".jpg";
+        formData.append("user_image", userBlob, `user${userExt}`);
+      } else {
+        const userName = selected.split("/").pop() || "user.jpg";
+        formData.append("user_image", {
+          uri: selected,
+          name: userName.match(/\.(jpg|jpeg|png|webp)$/i) ? userName : `${userName}.jpg`,
+          type: "image/jpeg",
+        } as unknown as Blob);
+      }
+
+      formData.append("product_image_url", productImage);
+      formData.append("width", "512");
+      formData.append("height", "512");
+
+      const res = await http.post("/api/tryon", formData, {
+        timeout: 120000,
+      });
+
+      setResult(`data:image/png;base64,${res.data.image}`);
+      if (typeof res.data.remaining === "number") {
+        setRemaining(res.data.remaining);
+      }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }, 2000);
+    } catch (err) {
+      if (err instanceof AxiosError) {
+        const status = err.response?.status;
+        if (status === 429) {
+          setShowPaywall(true);
+        } else {
+          Alert.alert("Try-On Failed", err.response?.data?.error || "Something went wrong");
+        }
+      } else {
+        Alert.alert("Try-On Failed", "Network error. Please try again.");
+      }
+    } finally {
+      setGenerating(false);
+    }
   };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={["top"]}>
       <Box flex={1} backgroundColor="background">
-        {/* Header Area */}
+        {/* Header */}
         <Box
           paddingHorizontal="l"
           paddingVertical="l"
@@ -157,70 +198,53 @@ export default function VisualTryOn() {
           paddingTop="l"
           style={{ minHeight: 220, paddingBottom: insets.bottom + 10 }}
         >
-          <Box px="l" marginBottom="l" flexDirection="row" alignItems="center" gap="s">
-            <MaterialIcons name="person" size={20} color={theme.colors.mutedForeground} />
-            <Text
-              variant="subheader"
-              color="foreground"
-              fontSize={14}
-              fontWeight="800"
-              textTransform="uppercase"
-              letterSpacing={1}
-            >
-              Select Your Photo
-            </Text>
+          <Box
+            px="l"
+            marginBottom="l"
+            flexDirection="row"
+            alignItems="center"
+            justifyContent="space-between"
+          >
+            <Box flexDirection="row" alignItems="center" gap="s">
+              <MaterialIcons name="person" size={20} color={theme.colors.mutedForeground} />
+              <Text
+                variant="subheader"
+                color="foreground"
+                fontSize={14}
+                fontWeight="800"
+                textTransform="uppercase"
+                letterSpacing={1}
+              >
+                Select Your Photo
+              </Text>
+            </Box>
+            {remaining !== null && (
+              <Text variant="caption" color="mutedForeground" fontSize={11}>
+                {remaining} remaining
+              </Text>
+            )}
           </Box>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 20 }}
-          >
-            {photos.map((uri: string, i: number) => (
-              <TouchableOpacity
-                key={i}
-                onPress={() => {
-                  setSelected(uri);
-                  setResult(null);
-                  generate();
-                }}
-                activeOpacity={0.8}
+          {/* Selected photo preview + pick button */}
+          <Box px="l" flexDirection="row" alignItems="center" gap="m">
+            {selected && (
+              <Box
+                width={84}
+                height={110}
+                borderRadius="m"
+                overflow="hidden"
+                borderWidth={2}
+                borderColor="primary"
               >
-                <Box position="relative" marginRight="m" marginBottom="s">
-                  <Box
-                    width={84}
-                    height={110}
-                    borderRadius="m"
-                    overflow="hidden"
-                    borderWidth={selected === uri ? 2 : 1}
-                    borderColor={selected === uri ? "primary" : "muted"}
-                    backgroundColor="muted"
-                  >
-                    <Image
-                      source={{ uri: uri.startsWith("http") ? uri : `${IMAGE_CDN}${uri}` }}
-                      style={{ width: "100%", height: "100%" }}
-                      contentFit="cover"
-                    />
-                  </Box>
-                  {selected === uri && (
-                    <Box
-                      position="absolute"
-                      top={-6}
-                      right={-6}
-                      backgroundColor="primary"
-                      borderRadius="full"
-                      padding="xs"
-                      borderWidth={1}
-                      borderColor="muted"
-                    >
-                      <MaterialIcons name="check" size={12} color="white" />
-                    </Box>
-                  )}
-                </Box>
-              </TouchableOpacity>
-            ))}
+                <Image
+                  source={{ uri: selected }}
+                  style={{ width: "100%", height: "100%" }}
+                  contentFit="cover"
+                />
+              </Box>
+            )}
 
-            <TouchableOpacity onPress={pick}>
+            <TouchableOpacity onPress={pick} activeOpacity={0.7}>
               <Box
                 width={84}
                 height={110}
@@ -235,11 +259,38 @@ export default function VisualTryOn() {
                 <MaterialIcons name="add-a-photo" size={32} color={theme.colors.mutedForeground} />
               </Box>
             </TouchableOpacity>
-          </ScrollView>
+          </Box>
+
+          {/* Generate Button */}
+          <Box px="l" marginTop="m">
+            <TouchableOpacity
+              onPress={generate}
+              disabled={isGenerating || !selected}
+              activeOpacity={0.7}
+              style={{
+                backgroundColor:
+                  isGenerating || !selected ? theme.colors.muted : theme.colors.primary,
+                borderRadius: 12,
+                paddingVertical: 14,
+                alignItems: "center",
+                opacity: isGenerating || !selected ? 0.6 : 1,
+              }}
+            >
+              <Text
+                variant="subheader"
+                color="background"
+                fontSize={14}
+                fontWeight="800"
+                letterSpacing={1}
+              >
+                {isGenerating ? "GENERATING..." : "TRY ON"}
+              </Text>
+            </TouchableOpacity>
+          </Box>
 
           <Box
             px="l"
-            marginTop="l"
+            marginTop="m"
             flexDirection="row"
             justifyContent="center"
             alignItems="center"
@@ -259,6 +310,13 @@ export default function VisualTryOn() {
             </Text>
           </Box>
         </Box>
+
+        <Paywall
+          isVisible={showPaywall}
+          onClose={() => setShowPaywall(false)}
+          title="Try-On Limit Reached"
+          description="You've used all your daily try-ons. Upgrade to Tokio Pro for unlimited virtual try-ons, or wait until tomorrow."
+        />
       </Box>
     </SafeAreaView>
   );

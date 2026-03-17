@@ -18,7 +18,7 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import http from "@/utils/http";
 import { PriceHistory, PriceAlert } from "@/types/api";
-import { ShadowBox } from "@/components/ui/shadow-box";
+
 import PriceHistorySkeleton from "@/components/skeletons/price-history-skeleton";
 import { Button } from "@/components/ui/button";
 import { Paywall } from "@/components/ui/paywall";
@@ -214,20 +214,25 @@ export default function PriceHistoryScreen() {
               </Text>
               <Box flexDirection="row" alignItems="center">
                 <Text variant="header" color="foreground" fontSize={32}>
-                  {currency}
-                  {stats.current.toFixed(0)}
+                  {`${currency} ${stats.current.toFixed(0)}`}
                 </Text>
               </Box>
             </Box>
 
-            <ShadowBox
+            <Box
               backgroundColor="card"
               padding="m"
               borderRadius="m"
-              borderWidth={1.5}
-              borderColor="border"
-              offset={3}
+              borderWidth={1}
+              borderColor="muted"
               marginBottom="xl"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.05,
+                shadowRadius: 4,
+                elevation: 1,
+              }}
             >
               <Box flexDirection="row" alignItems="center" justifyContent="space-between">
                 <Box flexDirection="row" alignItems="center" flex={1}>
@@ -247,12 +252,12 @@ export default function PriceHistoryScreen() {
                     />
                   </Box>
                   <Box flex={1}>
-                    <Text variant="subheader" fontSize={16} fontWeight="900">
+                    <Text variant="subheader" fontSize={16}>
                       Price Alerts
                     </Text>
                     <Text variant="caption" color="mutedForeground" numberOfLines={1}>
                       {alertData
-                        ? `Notifying at ${currency}${alertData.TargetPrice.toFixed(0)}`
+                        ? `Notifying at ${currency} ${alertData.TargetPrice.toFixed(0)}`
                         : "Tap to set target price"}
                     </Text>
                   </Box>
@@ -277,11 +282,11 @@ export default function PriceHistoryScreen() {
                     alignItems="center"
                     justifyContent="center"
                     style={{
-                      shadowColor: theme.colors.primary,
-                      shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.3,
-                      shadowRadius: 4,
-                      elevation: 4,
+                      shadowColor: "#000",
+                      shadowOffset: { width: 0, height: 1 },
+                      shadowOpacity: 0.08,
+                      shadowRadius: 8,
+                      elevation: 2,
                     }}
                   >
                     <MaterialIcons
@@ -292,16 +297,22 @@ export default function PriceHistoryScreen() {
                   </Box>
                 </TouchableOpacity>
               </Box>
-            </ShadowBox>
+            </Box>
 
             <Box marginBottom="xl">
-              <ShadowBox
+              <Box
                 backgroundColor="card"
                 borderRadius="m"
-                borderWidth={1.5}
-                borderColor="border"
+                borderWidth={1}
+                borderColor="muted"
                 padding="none"
-                offset={3}
+                style={{
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.05,
+                  shadowRadius: 4,
+                  elevation: 1,
+                }}
               >
                 <Box padding="m" borderBottomWidth={1} borderColor="muted">
                   <Text variant="caption" fontWeight="700" color="foreground">
@@ -379,7 +390,7 @@ export default function PriceHistoryScreen() {
                     </Box>
                   )}
                 </Box>
-              </ShadowBox>
+              </Box>
             </Box>
 
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="xl">
@@ -405,20 +416,26 @@ export default function PriceHistoryScreen() {
                     {item.label}
                   </Text>
                   <Text variant="body" fontWeight="800" color={item.color} fontSize={18}>
-                    {typeof item.val === "number" ? `${currency}${item.val.toFixed(0)}` : item.val}
+                    {typeof item.val === "number" ? `${currency} ${item.val.toFixed(0)}` : item.val}
                   </Text>
                 </Box>
               ))}
             </Box>
 
-            <ShadowBox
+            <Box
               backgroundColor="secondary"
               padding="l"
               borderRadius="m"
-              borderWidth={1.5}
-              borderColor="border"
-              offset={3}
+              borderWidth={1}
+              borderColor="muted"
               marginBottom="xl"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.05,
+                shadowRadius: 4,
+                elevation: 1,
+              }}
             >
               <Box flexDirection="row" alignItems="center" marginBottom="s">
                 <MaterialIcons name="lightbulb" size={20} color="black" />
@@ -441,7 +458,7 @@ export default function PriceHistoryScreen() {
                     ? "The price is near its all-time low. This is the optimal time to buy."
                     : "Prices have been lower previously. We recommend waiting for a drop or setting an alert."}
               </Text>
-            </ShadowBox>
+            </Box>
           </ScrollView>
         </DesktopContainer>
 
@@ -458,8 +475,8 @@ export default function PriceHistoryScreen() {
           <Box
             flexDirection="row"
             alignItems="center"
-            borderWidth={2}
-            borderColor="border"
+            borderWidth={1}
+            borderColor="muted"
             borderRadius="m"
             paddingHorizontal="m"
             marginBottom="xl"

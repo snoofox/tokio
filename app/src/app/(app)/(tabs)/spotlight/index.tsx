@@ -55,7 +55,6 @@ const EmptyState = memo(({ theme, setInput }: { theme: Theme; setInput: (v: stri
         <TouchableOpacity
           key={t}
           onPress={() => {
-            
             setInput(t);
           }}
         >
@@ -625,7 +624,7 @@ export default function Spotlight() {
                 }}
                 style={[styles.iconButton, { backgroundColor: theme.colors.muted }]}
               >
-                <MaterialIcons name="add" size={24} color={theme.colors.foreground} />
+                <MaterialIcons name="add" size={22} color={theme.colors.foreground} />
               </TouchableOpacity>
 
               <Box

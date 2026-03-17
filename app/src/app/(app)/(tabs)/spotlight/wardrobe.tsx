@@ -23,7 +23,6 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Theme } from "@/theme";
-import { ShadowBox } from "@/components/ui/shadow-box";
 import { IMAGE_CDN } from "@/utils/cfg";
 import http from "@/utils/http";
 import { WardrobeItem } from "@/types/api";
@@ -199,9 +198,9 @@ export default function Wardrobe() {
             <Box
               backgroundColor="destructive"
               padding="xs"
-              borderRadius="s"
-              borderWidth={2}
-              borderColor="border"
+              borderRadius="m"
+              borderWidth={1}
+              borderColor="muted"
             >
               <MaterialIcons name="delete-outline" size={20} color="white" />
             </Box>
@@ -246,11 +245,11 @@ export default function Wardrobe() {
                 alignItems="center"
                 justifyContent="center"
                 style={{
-                  shadowColor: theme.colors.primary,
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: 0.3,
-                  shadowRadius: 4,
-                  elevation: 4,
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.08,
+                  shadowRadius: 6,
+                  elevation: 2,
                 }}
               >
                 <MaterialIcons name="add" size={24} color={theme.colors.primaryForeground} />
@@ -323,8 +322,8 @@ export default function Wardrobe() {
                     justifyContent="space-between"
                     alignItems="center"
                     padding="m"
-                    borderBottomWidth={3}
-                    borderBottomColor="border"
+                    borderBottomWidth={1}
+                    borderBottomColor="muted"
                   >
                     <TouchableOpacity
                       onPress={() => {
@@ -364,9 +363,9 @@ export default function Wardrobe() {
                             style={{ aspectRatio: 1 }}
                             backgroundColor="muted"
                             borderRadius="m"
-                            borderWidth={3}
+                            borderWidth={selectedImage ? 0 : 1}
                             borderStyle={selectedImage ? "solid" : "dashed"}
-                            borderColor="border"
+                            borderColor="muted"
                             justifyContent="center"
                             alignItems="center"
                             overflow="hidden"
@@ -416,11 +415,8 @@ export default function Wardrobe() {
                                 }}
                                 style={{ marginRight: 8, marginBottom: 8 }}
                               >
-                                <ShadowBox
-                                  padding="none"
-                                  offset={selected ? 3 : 0}
+                                <Box
                                   backgroundColor={selected ? "primary" : "muted"}
-                                  borderColor="border"
                                   borderRadius="full"
                                 >
                                   <Box paddingHorizontal="l" paddingVertical="s">
@@ -428,7 +424,7 @@ export default function Wardrobe() {
                                       {cat}
                                     </Text>
                                   </Box>
-                                </ShadowBox>
+                                </Box>
                               </TouchableOpacity>
                             );
                           })}

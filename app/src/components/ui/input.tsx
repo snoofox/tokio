@@ -27,70 +27,51 @@ export const Input = ({ label, error, onFocus, onBlur, ...rest }: InputProps) =>
 
   const props = useRestyle(restyleFunctions, rest);
 
-  const getBorderColor = () => {
-    if (error) return "destructive";
-    if (isFocused) return "ring";
-    return "border";
-  };
-
   return (
     <Box {...props}>
-      {/* Label */}
       {label && (
-        <Text variant="body" marginBottom="s" fontWeight="700">
+        <Text variant="body" marginBottom="s" fontWeight="600" fontSize={13}>
           {label}
         </Text>
       )}
 
-      {/* Input Container */}
-      <Box position="relative" marginBottom="s" marginRight="s">
-        {/* Shadow */}
-        <Box
-          position="absolute"
-          top={3}
-          left={3}
-          right={-3}
-          bottom={-3}
-          backgroundColor={error ? "destructive" : isFocused ? "ring" : "shadow"}
-          borderRadius="s"
+      <Box
+        borderWidth={1}
+        borderColor={error ? "destructive" : isFocused ? "primary" : "muted"}
+        borderRadius="m"
+        backgroundColor="input"
+        paddingHorizontal="m"
+        height={48}
+        justifyContent="center"
+        marginBottom="xs"
+      >
+        <TextInput
+          {...rest}
+          placeholderTextColor={theme.colors.mutedForeground}
+          cursorColor={theme.colors.primary}
+          selectionColor={theme.colors.primary}
+          selectionHandleColor={theme.colors.primary}
+          style={[
+            styles.input,
+            {
+              color: theme.colors.foreground,
+              fontWeight: "500",
+              fontFamily: "Poppins_500Medium",
+            },
+          ]}
+          onFocus={(e) => {
+            setIsFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setIsFocused(false);
+            onBlur?.(e);
+          }}
         />
-        <Box
-          borderWidth={2}
-          borderColor={getBorderColor()}
-          borderRadius="s"
-          backgroundColor="input"
-          paddingHorizontal="m"
-          height={52}
-          justifyContent="center"
-        >
-          <TextInput
-            {...rest}
-            placeholderTextColor={theme.colors.mutedForeground}
-            cursorColor={theme.colors.primary}
-            selectionColor={theme.colors.primary}
-            selectionHandleColor={theme.colors.primary}
-            style={[
-              styles.input,
-              {
-                color: theme.colors.foreground,
-                fontWeight: "500",
-                fontFamily: "Poppins_500Medium",
-              },
-            ]}
-            onFocus={(e) => {
-              setIsFocused(true);
-              onFocus?.(e);
-            }}
-            onBlur={(e) => {
-              setIsFocused(false);
-              onBlur?.(e);
-            }}
-          />
-        </Box>
       </Box>
 
       {error && (
-        <Text variant="caption" color="destructive" marginTop="s" fontWeight="600">
+        <Text variant="caption" color="destructive" marginTop="xs" fontSize={12}>
           {error}
         </Text>
       )}

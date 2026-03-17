@@ -59,43 +59,37 @@ export const Button = ({
 
   const getVariantStyles = (): {
     backgroundColor: ThemeColor;
-    borderWidth: number;
     borderColor: ThemeColor;
     textColor: ThemeColor;
   } => {
     switch (variant) {
       case "outline":
         return {
-          backgroundColor: "muted",
-          borderWidth: 2,
-          borderColor: "border",
+          backgroundColor: "transparent",
+          borderColor: "muted",
           textColor: "foreground",
         };
       case "secondary":
         return {
           backgroundColor: "secondary",
-          borderWidth: 2,
-          borderColor: "border",
+          borderColor: "secondary",
           textColor: "secondaryForeground",
         };
       case "ghost":
         return {
-          backgroundColor: "muted",
-          borderWidth: 0,
+          backgroundColor: "transparent",
           borderColor: "transparent",
           textColor: "foreground",
         };
       case "link":
         return {
           backgroundColor: "transparent",
-          borderWidth: 0,
           borderColor: "transparent",
           textColor: "primary",
         };
       case "unstyled":
         return {
           backgroundColor: "transparent",
-          borderWidth: 0,
           borderColor: "transparent",
           textColor: "foreground",
         };
@@ -103,21 +97,17 @@ export const Button = ({
       default:
         return {
           backgroundColor: "primary",
-          borderWidth: 2,
-          borderColor: "border",
+          borderColor: "primary",
           textColor: "primaryForeground",
         };
     }
   };
 
-  const { backgroundColor: bg, borderWidth, borderColor, textColor } = getVariantStyles();
+  const { backgroundColor: bg, borderColor, textColor } = getVariantStyles();
 
   if (variant === "link") {
     return (
-      <Pressable
-        onPress={onPress}
-        disabled={disabled || isLoading}
-      >
+      <Pressable onPress={onPress} disabled={disabled || isLoading}>
         {isLoading ? (
           <ActivityIndicator color={theme.colors[textColor]} />
         ) : (
@@ -144,52 +134,33 @@ export const Button = ({
       style={() => [
         {
           alignSelf: block ? "stretch" : "flex-start",
-          marginBottom: variant === "unstyled" ? 0 : 4,
-          marginRight: variant === "unstyled" ? 0 : 4,
         },
         style,
       ]}
     >
       {({ pressed }) => (
-        <Box position="relative">
-          {variant !== "unstyled" && (
-            <Box
-              position="absolute"
-              top={4}
-              left={4}
-              right={-4}
-              bottom={-4}
-              backgroundColor="shadow"
-              borderRadius="s"
-            />
+        <Box
+          {...props}
+          backgroundColor={bg}
+          borderWidth={variant === "outline" ? 1 : 0}
+          borderColor={variant === "outline" ? borderColor : "transparent"}
+          borderRadius="m"
+          paddingVertical="m"
+          paddingHorizontal="xl"
+          justifyContent="center"
+          alignItems="center"
+          flexDirection="row"
+          style={{
+            opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
+          }}
+        >
+          {isLoading ? (
+            <ActivityIndicator color={theme.colors[textColor]} />
+          ) : (
+            <Text variant="buttonLabel" color={textColor}>
+              {label}
+            </Text>
           )}
-          <Box
-            {...props}
-            backgroundColor={bg}
-            borderWidth={borderWidth}
-            borderColor={borderColor}
-            borderRadius="s"
-            paddingVertical="m"
-            paddingHorizontal="xl"
-            justifyContent="center"
-            alignItems="center"
-            flexDirection="row"
-            style={{
-              transform:
-                pressed && !disabled && variant !== "unstyled"
-                  ? [{ translateY: 2 }, { translateX: 2 }]
-                  : [],
-              opacity: disabled ? 0.6 : 1,
-            }}
-          >
-            {isLoading ? (
-              <ActivityIndicator color={theme.colors[textColor]} />
-            ) : (
-              <Text variant="buttonLabel" color={textColor}>
-                {label}
-              </Text>
-            )}
-          </Box>
         </Box>
       )}
     </Pressable>

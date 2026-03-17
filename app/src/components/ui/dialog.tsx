@@ -29,47 +29,35 @@ export const Dialog = ({
     >
       <Pressable style={styles.overlay} onPress={dismissable ? onClose : undefined}>
         <Pressable onPress={(e) => e.stopPropagation()}>
-          <Box position="relative" margin="m">
-            <Box
-              position="absolute"
-              top={3}
-              left={3}
-              right={-3}
-              bottom={-3}
-              backgroundColor="shadow"
-              borderRadius="l"
-            />
-            <Box
-              backgroundColor="popover"
-              borderWidth={2}
-              borderColor="border"
-              borderRadius="l"
-              padding="l"
-              maxWidth={400}
-              width="90%"
-            >
-              {title && (
-                <Box
-                  flexDirection="row"
-                  justifyContent="space-between"
-                  alignItems="center"
-                  marginBottom="m"
-                >
-                  <Text variant="subheader">{title}</Text>
-                  {dismissable && (
-                    <Pressable onPress={onClose} hitSlop={10}>
-                      <MaterialIcons name="close" size={20} color="#6B7280" />
-                    </Pressable>
-                  )}
-                </Box>
-              )}
-              <Box marginBottom={actions ? "l" : "none"}>{children}</Box>
-              {actions && (
-                <Box flexDirection="row" justifyContent="flex-end" gap="m">
-                  {actions}
-                </Box>
-              )}
-            </Box>
+          <Box
+            backgroundColor="popover"
+            borderRadius="l"
+            padding="l"
+            maxWidth={400}
+            width="90%"
+            style={styles.shadow}
+          >
+            {title && (
+              <Box
+                flexDirection="row"
+                justifyContent="space-between"
+                alignItems="center"
+                marginBottom="m"
+              >
+                <Text variant="subheader">{title}</Text>
+                {dismissable && (
+                  <Pressable onPress={onClose} hitSlop={10}>
+                    <MaterialIcons name="close" size={20} color="#6B7280" />
+                  </Pressable>
+                )}
+              </Box>
+            )}
+            <Box marginBottom={actions ? "l" : "none"}>{children}</Box>
+            {actions && (
+              <Box flexDirection="row" justifyContent="flex-end" gap="m">
+                {actions}
+              </Box>
+            )}
           </Box>
         </Pressable>
       </Pressable>
@@ -83,5 +71,12 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.5)",
     justifyContent: "center",
     alignItems: "center",
+  },
+  shadow: {
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 4,
   },
 });

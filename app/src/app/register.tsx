@@ -16,7 +16,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useRegions } from "@/hooks/use-regions";
-import { ShadowBox } from "@/components/ui/shadow-box";
 
 const accountSchema = z.object({
   name: z
@@ -230,8 +229,8 @@ export default function Register() {
             key={s}
             flex={1}
             height={4}
-            borderRadius="s"
-            backgroundColor={i <= currentIndex ? "secondary" : "muted"}
+            borderRadius="full"
+            backgroundColor={i <= currentIndex ? "primary" : "muted"}
           />
         ))}
       </Box>
@@ -289,7 +288,6 @@ export default function Register() {
         />
         <Pressable
           onPress={() => {
-            
             setSecureTextEntry(!secureTextEntry);
           }}
           style={{
@@ -330,7 +328,7 @@ export default function Register() {
       />
 
       <Box marginBottom="l">
-        <Text variant="body" marginBottom="s" fontWeight="700">
+        <Text variant="body" marginBottom="s" fontWeight="600" fontSize={13} color="foreground">
           Gender
         </Text>
         <Box flexDirection="row" gap="s" marginBottom="l">
@@ -338,29 +336,27 @@ export default function Register() {
             <Pressable
               key={g}
               onPress={() => {
-                
                 updateData("gender", g);
               }}
               style={{ flex: 1 }}
             >
-              <ShadowBox
-                padding="none"
-                offset={3}
+              <Box
+                paddingVertical="m"
+                alignItems="center"
+                borderRadius="m"
                 backgroundColor={data.gender === g ? "primary" : "card"}
-                borderColor={data.gender === g ? "primary" : "border"}
-                shadowColor={data.gender === g ? "primary" : "shadow"}
+                borderWidth={1}
+                borderColor={data.gender === g ? "primary" : "muted"}
               >
-                <Box paddingVertical="m" alignItems="center">
-                  <Text
-                    variant="body"
-                    fontWeight="700"
-                    color={data.gender === g ? "background" : "foreground"}
-                    style={{ textTransform: "capitalize" }}
-                  >
-                    {g}
-                  </Text>
-                </Box>
-              </ShadowBox>
+                <Text
+                  variant="body"
+                  fontWeight={data.gender === g ? "700" : "500"}
+                  color={data.gender === g ? "background" : "mutedForeground"}
+                  style={{ textTransform: "capitalize" }}
+                >
+                  {g}
+                </Text>
+              </Box>
             </Pressable>
           ))}
         </Box>
@@ -428,9 +424,9 @@ export default function Register() {
             <Box
               width={100}
               height={130}
-              borderWidth={3}
-              borderColor="border"
-              borderRadius="s"
+              borderWidth={1}
+              borderColor="muted"
+              borderRadius="m"
               borderStyle="dashed"
               backgroundColor="muted"
               alignItems="center"
@@ -439,7 +435,7 @@ export default function Register() {
               {uploadingImage ? (
                 <ActivityIndicator color={theme.colors.primary} />
               ) : (
-                <Ionicons name="add" size={32} color={theme.colors.mutedForeground} />
+                <Ionicons name="add" size={28} color={theme.colors.mutedForeground} />
               )}
             </Box>
           </Pressable>

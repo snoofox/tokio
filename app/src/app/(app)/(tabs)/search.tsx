@@ -25,7 +25,7 @@ import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import BrowsingSvg from "@/assets/svg/undraw_browsing_z5g5.svg";
 import SearchSkeleton from "@/components/skeletons/search-skeleton";
 import { ErrorHandler } from "@/components/errors";
-import { ShadowBox } from "@/components/ui/shadow-box";
+import { Button } from "@/components/ui/button";
 import { IMAGE_CDN } from "@/utils/cfg";
 import { DesktopContainer } from "@/components/desktop-container";
 
@@ -84,25 +84,24 @@ const FilterChip = ({
   onPress: () => void;
 }) => {
   return (
-    <Pressable
-      onPress={() => {
-        onPress();
-      }}
-    >
-      <ShadowBox
-        padding="none"
-        offset={selected ? 3 : 0}
-        backgroundColor={selected ? "foreground" : "card"}
-        borderColor={selected ? "foreground" : "border"}
-        borderRadius="s"
-        borderWidth={3}
+    <Pressable onPress={onPress}>
+      <Box
+        paddingHorizontal="m"
+        paddingVertical="s"
+        borderRadius="full"
+        backgroundColor={selected ? "foreground" : "transparent"}
+        borderWidth={1}
+        borderColor={selected ? "primary" : "muted"}
       >
-        <Box paddingHorizontal="m" paddingVertical="s">
-          <Text variant="caption" fontWeight="700" color={selected ? "background" : "foreground"}>
-            {label}
-          </Text>
-        </Box>
-      </ShadowBox>
+        <Text
+          variant="caption"
+          fontWeight="600"
+          fontSize={13}
+          color={selected ? "background" : "mutedForeground"}
+        >
+          {label}
+        </Text>
+      </Box>
     </Pressable>
   );
 };
@@ -199,9 +198,6 @@ export default function Search() {
           borderTopRightRadius="l"
           height="70%"
           padding="l"
-          borderWidth={3}
-          borderColor="border"
-          borderBottomWidth={0}
         >
           <Box
             flexDirection="row"
@@ -220,7 +216,13 @@ export default function Search() {
           </Box>
 
           <ScrollView showsVerticalScrollIndicator={false}>
-            <Text variant="body" fontWeight="700" marginBottom="m">
+            <Text
+              variant="body"
+              fontWeight="600"
+              marginBottom="m"
+              fontSize={13}
+              color="mutedForeground"
+            >
               Sort By
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
@@ -234,7 +236,13 @@ export default function Search() {
               ))}
             </Box>
 
-            <Text variant="body" fontWeight="700" marginBottom="m">
+            <Text
+              variant="body"
+              fontWeight="600"
+              marginBottom="m"
+              fontSize={13}
+              color="mutedForeground"
+            >
               Price Range
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
@@ -259,12 +267,14 @@ export default function Search() {
               <Box
                 alignItems="center"
                 padding="m"
-                borderRadius="s"
-                borderWidth={3}
-                borderColor="border"
-                backgroundColor="card"
+                borderRadius="m"
+                borderWidth={1}
+                borderColor="muted"
+                backgroundColor="transparent"
               >
-                <Text fontWeight="700">Reset</Text>
+                <Text fontWeight="600" color="mutedForeground">
+                  Reset
+                </Text>
               </Box>
             </TouchableOpacity>
             <TouchableOpacity
@@ -274,18 +284,11 @@ export default function Search() {
               }}
               style={{ flex: 1 }}
             >
-              <ShadowBox
-                padding="none"
-                offset={3}
-                backgroundColor="foreground"
-                borderColor="border"
-              >
-                <Box alignItems="center" padding="m">
-                  <Text color="background" fontWeight="800">
-                    Apply
-                  </Text>
-                </Box>
-              </ShadowBox>
+              <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
+                <Text color="primaryForeground" fontWeight="700">
+                  Apply
+                </Text>
+              </Box>
             </TouchableOpacity>
           </Box>
         </Box>
@@ -297,23 +300,14 @@ export default function Search() {
     <Box paddingBottom="s" backgroundColor="background">
       <Box paddingHorizontal="m" style={{ paddingTop: insets.top + 20 }}>
         <Box flexDirection="row" gap="s" alignItems="center" marginBottom="m">
-          <Box flex={1} position="relative" marginRight="s" marginBottom="s">
-            <Box
-              position="absolute"
-              top={3}
-              left={3}
-              right={-3}
-              bottom={-3}
-              backgroundColor="shadow"
-              borderRadius="s"
-            />
+          <Box flex={1}>
             <Box
               flexDirection="row"
               alignItems="center"
               backgroundColor="card"
-              borderWidth={3}
-              borderColor="border"
-              borderRadius="s"
+              borderWidth={1}
+              borderColor="muted"
+              borderRadius="m"
               height={48}
               paddingHorizontal="m"
             >
@@ -347,39 +341,37 @@ export default function Search() {
             </Box>
           </Box>
 
-          {/* Filter Button */}
           <TouchableOpacity
             onPress={() => {
               setFilterModalVisible(true);
             }}
           >
-            <ShadowBox padding="none" offset={3}>
-              <Box
-                width={48}
-                height={48}
-                borderRadius="s"
-                backgroundColor="card"
-                alignItems="center"
-                justifyContent="center"
-              >
-                <MaterialIcons name="tune" size={22} color={theme.colors.foreground} />
-                {(selectedPriceRange.min > 0 || selectedSort.value !== "relevance") && (
-                  <Box
-                    position="absolute"
-                    top={8}
-                    right={8}
-                    width={8}
-                    height={8}
-                    borderRadius="full"
-                    backgroundColor="primary"
-                  />
-                )}
-              </Box>
-            </ShadowBox>
+            <Box
+              width={48}
+              height={48}
+              borderRadius="m"
+              backgroundColor="card"
+              borderWidth={1}
+              borderColor="muted"
+              alignItems="center"
+              justifyContent="center"
+            >
+              <MaterialIcons name="tune" size={22} color={theme.colors.foreground} />
+              {(selectedPriceRange.min > 0 || selectedSort.value !== "relevance") && (
+                <Box
+                  position="absolute"
+                  top={8}
+                  right={8}
+                  width={8}
+                  height={8}
+                  borderRadius="full"
+                  backgroundColor="primary"
+                />
+              )}
+            </Box>
           </TouchableOpacity>
         </Box>
 
-        {/* Horizontal Categories */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -395,22 +387,22 @@ export default function Search() {
                 }}
               >
                 <Box marginRight="s" marginBottom="s">
-                  <ShadowBox
-                    padding="none"
-                    offset={isSelected ? 3 : 0}
-                    backgroundColor={isSelected ? "foreground" : "card"}
-                    borderColor="border"
-                    borderRadius="s"
+                  <Box
+                    paddingHorizontal="m"
+                    paddingVertical="s"
+                    borderRadius="full"
+                    backgroundColor={isSelected ? "foreground" : "transparent"}
+                    borderWidth={1}
+                    borderColor={isSelected ? "primary" : "muted"}
                   >
-                    <Box paddingHorizontal="l" paddingVertical="s">
-                      <Text
-                        fontWeight={isSelected ? "800" : "600"}
-                        color={isSelected ? "background" : "mutedForeground"}
-                      >
-                        {category}
-                      </Text>
-                    </Box>
-                  </ShadowBox>
+                    <Text
+                      fontWeight={isSelected ? "700" : "500"}
+                      fontSize={13}
+                      color={isSelected ? "background" : "mutedForeground"}
+                    >
+                      {category}
+                    </Text>
+                  </Box>
                 </Box>
               </Pressable>
             );
@@ -447,7 +439,13 @@ export default function Search() {
           }}
           activeOpacity={0.8}
         >
-          <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">
+          <Card
+            variant="flat"
+            padding="none"
+            overflow="hidden"
+            backgroundColor="card"
+            borderRadius="m"
+          >
             <Box
               width="100%"
               backgroundColor="muted"
@@ -471,16 +469,22 @@ export default function Search() {
                 backgroundColor="background"
                 paddingHorizontal="s"
                 paddingVertical="xs"
-                borderRadius="s"
+                borderRadius="m"
               >
-                <Text variant="caption" fontWeight="800">
+                <Text variant="caption" fontWeight="700" fontSize={12}>
                   {getCurrencySymbol()} {item.Price}
                 </Text>
               </Box>
             </Box>
 
             <Box padding="m">
-              <Text variant="body" fontWeight="700" marginBottom="xs" numberOfLines={2}>
+              <Text
+                variant="body"
+                fontWeight="600"
+                marginBottom="xs"
+                numberOfLines={2}
+                fontSize={14}
+              >
                 {item.Title}
               </Text>
 
@@ -488,7 +492,7 @@ export default function Search() {
                 variant="caption"
                 color="mutedForeground"
                 textTransform="capitalize"
-                fontWeight="600"
+                fontSize={12}
               >
                 {item.Category}
               </Text>
@@ -541,13 +545,16 @@ export default function Search() {
                 setActiveQuery(tag);
               }}
             >
-              <ShadowBox padding="none" offset={3} backgroundColor="card">
-                <Box paddingHorizontal="m" paddingVertical="s">
-                  <Text color="primary" fontWeight="700">
-                    {tag}
-                  </Text>
-                </Box>
-              </ShadowBox>
+              <Box
+                paddingHorizontal="m"
+                paddingVertical="s"
+                borderRadius="full"
+                backgroundColor="muted"
+              >
+                <Text color="primary" fontWeight="600" fontSize={13}>
+                  {tag}
+                </Text>
+              </Box>
             </TouchableOpacity>
           ))}
         </Box>

@@ -139,10 +139,10 @@ const theme = createTheme({
   },
   borderRadii: {
     none: 0,
-    s: 4,
-    m: 8,
-    l: 12,
-    xl: 16,
+    s: 8,
+    m: 12,
+    l: 16,
+    xl: 20,
     full: 9999,
   },
 });

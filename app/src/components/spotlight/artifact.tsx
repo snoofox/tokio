@@ -101,8 +101,8 @@ export function Artifact({
                     borderRadius="full"
                     backgroundColor="muted"
                     overflow="hidden"
-                    borderWidth={2}
-                    borderColor="card"
+                    borderWidth={1}
+                    borderColor="muted"
                     style={{ zIndex: i }}
                   >
                     {uri ? (
@@ -130,8 +130,8 @@ export function Artifact({
                   backgroundColor="muted"
                   alignItems="center"
                   justifyContent="center"
-                  borderWidth={2}
-                  borderColor="card"
+                  borderWidth={1}
+                  borderColor="muted"
                   style={{ zIndex: shown.length }}
                 >
                   <Text variant="caption" fontSize={10} color="mutedForeground" fontWeight="700">

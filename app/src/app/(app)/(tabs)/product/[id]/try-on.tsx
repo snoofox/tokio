@@ -212,8 +212,8 @@ export default function VisualTryOn() {
                       backgroundColor="primary"
                       borderRadius="full"
                       padding="xs"
-                      borderWidth={2}
-                      borderColor="card"
+                      borderWidth={1}
+                      borderColor="muted"
                     >
                       <MaterialIcons name="check" size={12} color="white" />
                     </Box>
@@ -230,8 +230,8 @@ export default function VisualTryOn() {
                 justifyContent="center"
                 alignItems="center"
                 backgroundColor="card"
-                borderWidth={1.5}
-                borderColor="border"
+                borderWidth={1}
+                borderColor="muted"
                 borderStyle="dashed"
               >
                 <MaterialIcons name="add-a-photo" size={32} color={theme.colors.mutedForeground} />
@@ -278,8 +278,8 @@ const styles = StyleSheet.create({
     borderColor: "#333",
     elevation: 4,
     shadowColor: "#000",
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 1 },
   },
 });

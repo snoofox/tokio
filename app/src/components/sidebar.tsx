@@ -108,7 +108,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 8,
     marginBottom: 4,
-    borderWidth: 2,
+    borderWidth: 1,
     borderColor: "transparent",
   },
   pressed: {

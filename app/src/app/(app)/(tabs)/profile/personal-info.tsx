@@ -24,7 +24,6 @@ import { router } from "expo-router";
 import { useRegions } from "@/hooks/use-regions";
 import PersonalInfoSkeleton from "@/components/skeletons/personal-skeleton";
 import { Region } from "@/types/api";
-import { ShadowBox } from "@/components/ui/shadow-box";
 import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
 import { DesktopContainer } from "@/components/desktop-container";
 import { ScreenHeader } from "@/components/screen-header";
@@ -80,8 +79,8 @@ function GenderOption({
           paddingVertical="l"
           paddingHorizontal="m"
           borderRadius="m"
-          borderWidth={3}
-          borderColor={isSelected ? "primary" : "border"}
+          borderWidth={isSelected ? 0 : 1}
+          borderColor={isSelected ? "transparent" : "muted"}
           backgroundColor={isSelected ? "primary" : "card"}
           alignItems="center"
           justifyContent="center"
@@ -223,29 +222,32 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
         {/* Header Section */}
         <Box marginBottom="xl" alignItems="center">
           <Box position="relative">
-            <ShadowBox borderRadius="full" padding="none" offset={6} shadowColor="primary">
-              <Box
-                width={120}
-                height={120}
-                borderRadius="full"
-                backgroundColor="accent"
-                alignItems="center"
-                justifyContent="center"
-                borderWidth={3}
-                borderColor="border"
-                overflow="hidden"
-              >
-                {profilePic ? (
-                  <Image
-                    source={{ uri: profilePic }}
-                    style={{ width: "100%", height: "100%" }}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <FontAwesome5 name="user-astronaut" size={50} color={theme.colors.primary} />
-                )}
-              </Box>
-            </ShadowBox>
+            <Box
+              width={120}
+              height={120}
+              borderRadius="full"
+              backgroundColor="accent"
+              alignItems="center"
+              justifyContent="center"
+              overflow="hidden"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.05,
+                shadowRadius: 4,
+                elevation: 1,
+              }}
+            >
+              {profilePic ? (
+                <Image
+                  source={{ uri: profilePic }}
+                  style={{ width: "100%", height: "100%" }}
+                  resizeMode="cover"
+                />
+              ) : (
+                <FontAwesome5 name="user-astronaut" size={50} color={theme.colors.primary} />
+              )}
+            </Box>
             <TouchableOpacity
               style={styles.editBadge}
               activeOpacity={0.8}
@@ -259,8 +261,8 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                 width={40}
                 height={40}
                 borderRadius="full"
-                borderWidth={3}
-                borderColor="border"
+                borderWidth={1}
+                borderColor="muted"
                 alignItems="center"
                 justifyContent="center"
               >
@@ -270,7 +272,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
           </Box>
 
           <Box marginTop="l" alignItems="center">
-            <Text variant="subheader" fontWeight="900" style={{ fontSize: 28 }}>
+            <Text variant="subheader" style={{ fontSize: 28 }}>
               {user.Name || "Your Profile"}
             </Text>
           </Box>
@@ -297,7 +299,18 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
               </Text>
             </Box>
 
-            <ShadowBox padding="l" borderRadius="m" offset={4}>
+            <Box
+              padding="l"
+              borderRadius="m"
+              backgroundColor="card"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.05,
+                shadowRadius: 4,
+                elevation: 1,
+              }}
+            >
               <Box flexDirection="row" flexWrap="wrap" gap="m">
                 {pics.map((pic, index) => (
                   <Box
@@ -308,22 +321,10 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                     marginBottom="s"
                     marginRight="s"
                   >
-                    {/* Shadow */}
-                    <Box
-                      position="absolute"
-                      top={3}
-                      left={3}
-                      right={-3}
-                      bottom={-3}
-                      backgroundColor="shadow"
-                      borderRadius="s"
-                    />
                     <Box
                       width={80}
                       height={80}
-                      borderRadius="s"
-                      borderWidth={2}
-                      borderColor="border"
+                      borderRadius="m"
                       overflow="hidden"
                       backgroundColor="card"
                     >
@@ -345,8 +346,6 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                         width={24}
                         height={24}
                         borderRadius="full"
-                        borderWidth={2}
-                        borderColor="border"
                         alignItems="center"
                         justifyContent="center"
                       >
@@ -362,22 +361,13 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                     pickImage();
                   }}
                 >
-                  <Box position="relative" width={80} height={80} marginBottom="s" marginRight="s">
-                    <Box
-                      position="absolute"
-                      top={3}
-                      left={3}
-                      right={-3}
-                      bottom={-3}
-                      backgroundColor="shadow"
-                      borderRadius="s"
-                    />
+                  <Box width={80} height={80} marginBottom="s" marginRight="s">
                     <Box
                       width={80}
                       height={80}
-                      borderRadius="s"
-                      borderWidth={2}
-                      borderColor="border"
+                      borderRadius="m"
+                      borderWidth={1}
+                      borderColor="muted"
                       borderStyle="dashed"
                       backgroundColor="muted"
                       alignItems="center"
@@ -401,7 +391,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                 These photos help Tokio understand your style and body type for better
                 recommendations.
               </Text>
-            </ShadowBox>
+            </Box>
           </Box>
 
           {/* Basic Info Section */}
@@ -424,7 +414,18 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
               </Text>
             </Box>
 
-            <ShadowBox padding="l" borderRadius="m" offset={4}>
+            <Box
+              padding="l"
+              borderRadius="m"
+              backgroundColor="card"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.05,
+                shadowRadius: 4,
+                elevation: 1,
+              }}
+            >
               <Input
                 label="DISPLAY NAME"
                 value={name}
@@ -472,7 +473,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                   />
                 </Box>
               </Box>
-            </ShadowBox>
+            </Box>
           </Box>
 
           {/* Location & Region Section */}
@@ -495,7 +496,18 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
               </Text>
             </Box>
 
-            <ShadowBox padding="l" borderRadius="m" offset={4}>
+            <Box
+              padding="l"
+              borderRadius="m"
+              backgroundColor="card"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.05,
+                shadowRadius: 4,
+                elevation: 1,
+              }}
+            >
               <Select
                 label="CURRENCY / REGION"
                 value={region}
@@ -507,7 +519,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
               <Text variant="caption" color="mutedForeground" fontStyle="italic">
                 Your feed will be personalized based on this region.
               </Text>
-            </ShadowBox>
+            </Box>
           </Box>
 
           {/* Locked Account Info Section */}
@@ -530,7 +542,18 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
               </Text>
             </Box>
 
-            <ShadowBox padding="l" borderRadius="m" offset={4} backgroundColor="muted">
+            <Box
+              padding="l"
+              borderRadius="m"
+              backgroundColor="muted"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.05,
+                shadowRadius: 4,
+                elevation: 1,
+              }}
+            >
               <Box marginBottom="s">
                 <Text
                   variant="body"
@@ -541,9 +564,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                   EMAIL ADDRESS
                 </Text>
                 <Box
-                  borderWidth={2}
-                  borderColor="border"
-                  borderRadius="s"
+                  borderRadius="m"
                   backgroundColor="input"
                   paddingHorizontal="m"
                   height={52}
@@ -566,7 +587,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                   Email is linked to your login provider and cannot be changed.
                 </Text>
               </Box>
-            </ShadowBox>
+            </Box>
           </Box>
 
           <Box marginTop="m" gap="m">

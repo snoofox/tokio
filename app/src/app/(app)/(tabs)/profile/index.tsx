@@ -16,7 +16,6 @@ import { useAuth } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
 import { BASE_URL } from "@/utils/cfg";
 import ProfileSkeleton from "@/components/skeletons/profile-skeleton";
-import { ShadowBox } from "@/components/ui/shadow-box";
 import { DesktopContainer } from "@/components/desktop-container";
 
 import { router } from "expo-router";
@@ -61,10 +60,14 @@ const MenuItem = ({
         paddingVertical="m"
       >
         <Box flexDirection="row" alignItems="center">
-          <Box backgroundColor="primary" padding="s" borderRadius="s" marginRight="m">
-            <MaterialIcons name={icon} size={18} color={theme.colors.white} />
+          <Box width={32} alignItems="center" marginRight="m">
+            <MaterialIcons
+              name={icon}
+              size={20}
+              color={isDestructive ? theme.colors.destructive : theme.colors.mutedForeground}
+            />
           </Box>
-          <Text variant="body" color={textColor} fontWeight="600">
+          <Text variant="body" color={textColor} fontWeight="500">
             {label}
           </Text>
         </Box>
@@ -79,7 +82,7 @@ const MenuItem = ({
             onValueChange={onSwitchChange}
           />
         ) : !hideArrow ? (
-          <MaterialIcons name="chevron-right" size={24} color={theme.colors.mutedForeground} />
+          <MaterialIcons name="chevron-right" size={20} color={theme.colors.mutedForeground} />
         ) : null}
       </Box>
     </TouchableOpacity>
@@ -88,7 +91,7 @@ const MenuItem = ({
 
 const StatItem = ({ label, value }: { label: string; value: string }) => (
   <Box alignItems="center" flex={1}>
-    <Text variant="subheader" color="primary" fontSize={24} fontWeight="900">
+    <Text variant="subheader" color="primary" fontSize={24}>
       {value}
     </Text>
     <Text variant="caption" marginTop="xs" fontWeight="600">
@@ -168,29 +171,34 @@ export default function ProfileScreen() {
             showsVerticalScrollIndicator={false}
           >
             <Box alignItems="center" paddingTop="xl" paddingBottom="l" paddingHorizontal="m">
-              <ShadowBox borderRadius="l" padding="none" offset={4}>
-                <Box
-                  width={100}
-                  height={100}
-                  borderRadius="l"
-                  backgroundColor="muted"
-                  alignItems="center"
-                  justifyContent="center"
-                  overflow="hidden"
-                >
-                  {profilePic ? (
-                    <Image
-                      source={{ uri: profilePic }}
-                      style={{ width: "100%", height: "100%" }}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <FontAwesome5 name="user-astronaut" size={40} color={theme.colors.primary} />
-                  )}
-                </Box>
-              </ShadowBox>
+              <Box
+                width={100}
+                height={100}
+                borderRadius="full"
+                backgroundColor="muted"
+                alignItems="center"
+                justifyContent="center"
+                overflow="hidden"
+                style={{
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: 0.08,
+                  shadowRadius: 8,
+                  elevation: 3,
+                }}
+              >
+                {profilePic ? (
+                  <Image
+                    source={{ uri: profilePic }}
+                    style={{ width: "100%", height: "100%" }}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <FontAwesome5 name="user-astronaut" size={40} color={theme.colors.primary} />
+                )}
+              </Box>
 
-              <Text variant="header" fontSize={28} fontWeight="900" marginTop="m">
+              <Text variant="header" fontSize={28} marginTop="m">
                 {user.Name || "Anonymous"}
               </Text>
               <Text
@@ -211,18 +219,16 @@ export default function ProfileScreen() {
                     router.push("/(tabs)/profile/personal-info");
                   }}
                 >
-                  <ShadowBox padding="none" offset={3}>
-                    <Box
-                      backgroundColor="primary"
-                      paddingVertical="s"
-                      paddingHorizontal="xl"
-                      borderRadius="s"
-                    >
-                      <Text variant="buttonLabel" color="primaryForeground" fontWeight="800">
-                        Edit Profile
-                      </Text>
-                    </Box>
-                  </ShadowBox>
+                  <Box
+                    backgroundColor="primary"
+                    paddingVertical="s"
+                    paddingHorizontal="xl"
+                    borderRadius="m"
+                  >
+                    <Text variant="buttonLabel" color="primaryForeground" fontWeight="700">
+                      Edit Profile
+                    </Text>
+                  </Box>
                 </TouchableOpacity>
 
                 <Box width={theme.spacing.m} />
@@ -231,18 +237,18 @@ export default function ProfileScreen() {
                   activeOpacity={0.8}
                   onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
                 >
-                  <ShadowBox padding="none" offset={3}>
-                    <Box
-                      width={42}
-                      height={42}
-                      alignItems="center"
-                      justifyContent="center"
-                      backgroundColor="card"
-                      borderRadius="s"
-                    >
-                      <MaterialIcons name="share" size={20} color={theme.colors.primary} />
-                    </Box>
-                  </ShadowBox>
+                  <Box
+                    width={42}
+                    height={42}
+                    alignItems="center"
+                    justifyContent="center"
+                    backgroundColor="card"
+                    borderRadius="m"
+                    borderWidth={1}
+                    borderColor="muted"
+                  >
+                    <MaterialIcons name="share" size={20} color={theme.colors.primary} />
+                  </Box>
                 </TouchableOpacity>
               </Box>
             </Box>
@@ -251,16 +257,16 @@ export default function ProfileScreen() {
               <Card variant="flat" padding="m" backgroundColor="card">
                 <Box flexDirection="row" justifyContent="space-between" alignItems="center">
                   <StatItem label="Likes" value={user.Stats?.Likes?.toString() || "0"} />
-                  <Box width={2} height={30} backgroundColor="border" />
+                  <Separator orientation="vertical" thickness={1} height={24} />
                   <StatItem label="Comments" value={user.Stats?.Comments?.toString() || "0"} />
-                  <Box width={2} height={30} backgroundColor="border" />
+                  <Separator orientation="vertical" thickness={1} height={24} />
                   <StatItem label="Saved" value={user.Stats?.Saved?.toString() || "0"} />
                 </Box>
               </Card>
             </Box>
 
             <Box paddingHorizontal="m">
-              <Text variant="subheader" marginBottom="s" fontSize={18} fontWeight="800">
+              <Text variant="subheader" marginBottom="s" fontSize={18}>
                 Account
               </Text>
 
@@ -290,7 +296,7 @@ export default function ProfileScreen() {
             <Box height={24} />
 
             <Box paddingHorizontal="m">
-              <Text variant="subheader" marginBottom="s" fontSize={18} fontWeight="800">
+              <Text variant="subheader" marginBottom="s" fontSize={18}>
                 App Settings
               </Text>
 
@@ -339,13 +345,14 @@ export default function ProfileScreen() {
                   }}
                 >
                   <Box
-                    backgroundColor="card"
-                    padding="m"
-                    borderRadius="s"
+                    width={44}
+                    height={44}
+                    borderRadius="full"
+                    backgroundColor="muted"
                     alignItems="center"
                     justifyContent="center"
                   >
-                    <FontAwesome name={social.id} size={20} color={theme.colors.foreground} />
+                    <FontAwesome name={social.id} size={18} color={theme.colors.mutedForeground} />
                   </Box>
                 </TouchableOpacity>
               ))}

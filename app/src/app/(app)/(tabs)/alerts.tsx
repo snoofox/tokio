@@ -23,7 +23,6 @@ import { AxiosError } from "axios";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import { ShadowBox } from "@/components/ui/shadow-box";
 import http from "@/utils/http";
 import { PriceAlert, Product, SearchProduct } from "@/types/api";
 import { IMAGE_CDN } from "@/utils/cfg";
@@ -149,24 +148,23 @@ export default function AlertsScreen() {
         }
         activeOpacity={0.8}
       >
-        <ShadowBox
+        <Box
           backgroundColor="card"
           marginBottom="m"
           borderRadius="m"
           padding="m"
-          offset={3}
-          borderColor={isTriggered ? "primary" : "border"}
+          borderWidth={isTriggered ? 1.5 : 0}
+          borderColor={isTriggered ? "primary" : "transparent"}
+          style={{
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 1 },
+            shadowOpacity: 0.05,
+            shadowRadius: 4,
+            elevation: 1,
+          }}
         >
           <Box flexDirection="row" alignItems="center">
-            <Box
-              width={60}
-              height={60}
-              borderRadius="s"
-              backgroundColor="muted"
-              overflow="hidden"
-              borderWidth={1}
-              borderColor="border"
-            >
+            <Box width={60} height={60} borderRadius="m" backgroundColor="muted" overflow="hidden">
               {firstImage && (
                 <Image
                   source={`${IMAGE_CDN}${firstImage}`}
@@ -182,8 +180,7 @@ export default function AlertsScreen() {
               </Text>
               <Box flexDirection="row" alignItems="center" marginTop="xs">
                 <Text variant="caption" fontWeight="800" color="primary">
-                  {p.Currency}
-                  {p.Price.toFixed(0)}
+                  {`${p.Currency} ${p.Price.toFixed(0)}`}
                 </Text>
                 <Box
                   width={4}
@@ -193,8 +190,7 @@ export default function AlertsScreen() {
                   marginHorizontal="s"
                 />
                 <Text variant="caption" color="mutedForeground">
-                  Target: {p.Currency}
-                  {item.TargetPrice.toFixed(0)}
+                  {`Target: ${p.Currency} ${item.TargetPrice.toFixed(0)}`}
                 </Text>
               </Box>
             </Box>
@@ -204,7 +200,7 @@ export default function AlertsScreen() {
                 backgroundColor="primary"
                 paddingHorizontal="s"
                 paddingVertical="xs"
-                borderRadius="s"
+                borderRadius="m"
               >
                 <Text variant="caption" color="primaryForeground" fontWeight="800" fontSize={10}>
                   DROP!
@@ -214,7 +210,7 @@ export default function AlertsScreen() {
               <MaterialIcons name="notifications-active" size={20} color={theme.colors.primary} />
             )}
           </Box>
-        </ShadowBox>
+        </Box>
       </TouchableOpacity>
     );
   };
@@ -254,13 +250,6 @@ export default function AlertsScreen() {
                 backgroundColor="primary"
                 alignItems="center"
                 justifyContent="center"
-                style={{
-                  shadowColor: theme.colors.primary,
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: 0.3,
-                  shadowRadius: 4,
-                  elevation: 4,
-                }}
               >
                 <MaterialIcons name="add" size={24} color={theme.colors.primaryForeground} />
               </Box>
@@ -449,8 +438,7 @@ export default function AlertsScreen() {
                                       {p.Title}
                                     </Text>
                                     <Text variant="caption" color="primary">
-                                      {p.Currency}
-                                      {p.Price}
+                                      {`${p.Currency} ${p.Price}`}
                                     </Text>
                                   </Box>
                                 </Box>
@@ -507,8 +495,7 @@ export default function AlertsScreen() {
                                       {p.Title}
                                     </Text>
                                     <Text variant="caption" color="primary">
-                                      {p.Currency}
-                                      {p.Price}
+                                      {`${p.Currency} ${p.Price}`}
                                     </Text>
                                   </Box>
                                 </Box>
@@ -554,8 +541,7 @@ export default function AlertsScreen() {
                       {selectedProduct.Title}
                     </Text>
                     <Text variant="body" color="mutedForeground" marginBottom="xl">
-                      Current Price: {selectedProduct.Currency}
-                      {selectedProduct.Price}
+                      {`Current Price: ${selectedProduct.Currency} ${selectedProduct.Price}`}
                     </Text>
 
                     <Box width="100%" maxWidth={300}>
@@ -623,10 +609,10 @@ const styles = StyleSheet.create({
   drawer: {
     position: "absolute",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 24,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
     overflow: "hidden",
   },
   handle: {

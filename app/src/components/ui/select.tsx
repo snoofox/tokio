@@ -38,42 +38,31 @@ export const Select = ({
   return (
     <Box marginBottom={marginBottom}>
       {label && (
-        <Text variant="body" fontWeight="700" marginBottom="s">
+        <Text variant="body" fontWeight="600" marginBottom="s" fontSize={13}>
           {label}
         </Text>
       )}
       <DropdownMenu
         trigger={
-          <Box position="relative" marginBottom="s" marginRight="s">
-            <Box
-              position="absolute"
-              top={4}
-              left={4}
-              right={-4}
-              bottom={-4}
-              backgroundColor="shadow"
-              borderRadius="s"
-            />
-            <Box
-              flexDirection="row"
-              alignItems="center"
-              justifyContent="space-between"
-              borderWidth={2}
-              borderColor="border"
-              borderRadius="s"
-              backgroundColor="card"
-              paddingVertical="m"
-              paddingHorizontal="m"
+          <Box
+            flexDirection="row"
+            alignItems="center"
+            justifyContent="space-between"
+            borderWidth={1}
+            borderColor="muted"
+            borderRadius="m"
+            backgroundColor="card"
+            paddingVertical="m"
+            paddingHorizontal="m"
+          >
+            <Text
+              variant="body"
+              fontWeight="500"
+              color={selectedOption ? "foreground" : "mutedForeground"}
             >
-              <Text
-                variant="body"
-                fontWeight="600"
-                color={selectedOption ? "foreground" : "mutedForeground"}
-              >
-                {selectedOption ? selectedOption.label : placeholder}
-              </Text>
-              <Ionicons name="chevron-down" size={20} color={theme.colors.mutedForeground} />
-            </Box>
+              {selectedOption ? selectedOption.label : placeholder}
+            </Text>
+            <Ionicons name="chevron-down" size={18} color={theme.colors.mutedForeground} />
           </Box>
         }
         items={dropdownItems}

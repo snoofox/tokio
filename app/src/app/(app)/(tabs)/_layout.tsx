@@ -157,11 +157,11 @@ export default function TabLayout() {
                       alignItems="center"
                       justifyContent="center"
                       style={{
-                        shadowColor: theme.colors.primary,
-                        shadowOffset: { width: 0, height: 4 },
-                        shadowOpacity: 0.3,
-                        shadowRadius: 4,
-                        elevation: 4,
+                        shadowColor: "#000",
+                        shadowOffset: { width: 0, height: 1 },
+                        shadowOpacity: 0.08,
+                        shadowRadius: 6,
+                        elevation: 2,
                       }}
                     >
                       <MaterialIcons name="add" size={24} color={theme.colors.primaryForeground} />

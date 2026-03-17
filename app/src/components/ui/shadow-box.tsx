@@ -1,33 +1,25 @@
 import React from "react";
-import { View, StyleSheet, ViewStyle, DimensionValue } from "react-native";
+import { View, StyleSheet, DimensionValue } from "react-native";
 import { Theme } from "@/theme";
 import { Box } from "./primitives";
 
 export interface ShadowBoxProps {
   children: React.ReactNode;
-  shadowColor?: keyof Theme["colors"];
-  offset?: number;
-  borderRadius?: keyof Theme["borderRadii"];
   backgroundColor?: keyof Theme["colors"];
-  borderColor?: keyof Theme["colors"];
-  borderWidth?: number;
+  borderRadius?: keyof Theme["borderRadii"];
   padding?: keyof Theme["spacing"];
-  marginBottom?: keyof Theme["spacing"] | number;
-  marginTop?: keyof Theme["spacing"] | number;
-  marginHorizontal?: keyof Theme["spacing"] | number;
-  marginVertical?: keyof Theme["spacing"] | number;
+  marginBottom?: keyof Theme["spacing"];
+  marginTop?: keyof Theme["spacing"];
+  marginHorizontal?: keyof Theme["spacing"];
+  marginVertical?: keyof Theme["spacing"];
   flex?: number;
   width?: DimensionValue;
 }
 
 export const ShadowBox = ({
   children,
-  shadowColor = "shadow",
-  offset = 4,
-  borderRadius = "s",
   backgroundColor = "card",
-  borderColor = "border",
-  borderWidth = 2,
+  borderRadius = "m",
   padding = "m",
   marginBottom,
   marginTop,
@@ -36,51 +28,30 @@ export const ShadowBox = ({
   flex,
   width,
 }: ShadowBoxProps) => {
-  const containerStyle: ViewStyle = {
-    marginBottom: typeof marginBottom === "number" ? marginBottom : 0,
-    marginTop: typeof marginTop === "number" ? marginTop : 0,
-    marginHorizontal: typeof marginHorizontal === "number" ? marginHorizontal : 0,
-    marginVertical: typeof marginVertical === "number" ? marginVertical : 0,
-    flex,
-    width,
-  };
-
   return (
-    <View style={[styles.container, containerStyle]}>
-      <Box
-        marginBottom={typeof marginBottom === "string" ? (marginBottom as keyof Theme["spacing"]) : undefined}
-        marginTop={typeof marginTop === "string" ? (marginTop as keyof Theme["spacing"]) : undefined}
-        marginHorizontal={typeof marginHorizontal === "string" ? (marginHorizontal as keyof Theme["spacing"]) : undefined}
-        marginVertical={typeof marginVertical === "string" ? (marginVertical as keyof Theme["spacing"]) : undefined}
-      >
-        {/* Shadow Layer */}
-        <Box
-          position="absolute"
-          top={offset}
-          left={offset}
-          right={-offset}
-          bottom={-offset}
-          backgroundColor={shadowColor}
-          borderRadius={borderRadius}
-        />
-        {/* Content Layer */}
-        <Box
-          backgroundColor={backgroundColor}
-          borderWidth={borderWidth}
-          borderColor={borderColor}
-          borderRadius={borderRadius}
-          padding={padding}
-        >
-          {children}
-        </Box>
-      </Box>
-    </View>
+    <Box
+      backgroundColor={backgroundColor}
+      borderRadius={borderRadius}
+      padding={padding}
+      marginBottom={marginBottom}
+      marginTop={marginTop}
+      marginHorizontal={marginHorizontal}
+      marginVertical={marginVertical}
+      flex={flex}
+      width={width}
+      style={styles.shadow}
+    >
+      {children}
+    </Box>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    marginBottom: 4,
-    marginRight: 4,
+  shadow: {
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
   },
 });

@@ -23,7 +23,6 @@ import { ProductDetailsResponse, ReviewsResponse, Review, Product } from "@/type
 import ProductSkeleton from "@/components/skeletons/product-skeleton";
 import RenderHtml from "@/components/render-html";
 import { ErrorHandler } from "@/components/errors";
-import { ShadowBox } from "@/components/ui/shadow-box";
 import { ProductCarousel } from "@/components/carousel/product-carousel";
 import { DesktopContainer } from "@/components/desktop-container";
 import RatingSummary from "@/components/rating-summary";
@@ -66,21 +65,14 @@ const ActionButtons = memo(
               onTryOn();
             }}
           >
-            <ShadowBox
-              backgroundColor="secondary"
-              padding="m"
-              borderRadius="m"
-              borderWidth={1.5}
-              borderColor="border"
-              offset={3}
-            >
+            <Box backgroundColor="secondary" padding="m" borderRadius="m">
               <Box flexDirection="row" alignItems="center" justifyContent="center" gap="s">
                 <MaterialIcons name="auto-fix-high" size={18} color="black" />
                 <Text variant="buttonLabel" color="black" fontSize={13} letterSpacing={0.5}>
                   TRY-ON
                 </Text>
               </Box>
-            </ShadowBox>
+            </Box>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -90,21 +82,14 @@ const ActionButtons = memo(
               onAIChat();
             }}
           >
-            <ShadowBox
-              backgroundColor="primary"
-              padding="m"
-              borderRadius="m"
-              borderWidth={1.5}
-              borderColor="border"
-              offset={3}
-            >
+            <Box backgroundColor="primary" padding="m" borderRadius="m">
               <Box flexDirection="row" alignItems="center" justifyContent="center" gap="s">
                 <MaterialIcons name="auto-awesome" size={18} color="white" />
                 <Text variant="buttonLabel" color="white" fontSize={13} letterSpacing={0.5}>
                   ASK AI
                 </Text>
               </Box>
-            </ShadowBox>
+            </Box>
           </TouchableOpacity>
         </Box>
 
@@ -141,8 +126,8 @@ const ActionButtons = memo(
                   backgroundColor="card"
                   justifyContent="center"
                   alignItems="center"
-                  borderWidth={1.5}
-                  borderColor="border"
+                  borderWidth={1}
+                  borderColor="muted"
                 >
                   <MaterialIcons name={btn.icon} size={22} color={btn.color} />
                 </Box>
@@ -162,8 +147,8 @@ const ActionButtons = memo(
               backgroundColor="card"
               justifyContent="center"
               alignItems="center"
-              borderWidth={1.5}
-              borderColor="border"
+              borderWidth={1}
+              borderColor="muted"
             >
               <MaterialIcons name="share" size={22} color={theme.colors.foreground} />
             </Box>
@@ -221,7 +206,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
           <Text variant="header" color="foreground" fontSize={32}>
             {`${p.Currency} ${p.Price}`}
           </Text>
-          <Box backgroundColor="muted" px="s" py="xs" borderRadius="s">
+          <Box backgroundColor="muted" px="s" py="xs" borderRadius="m">
             <Text
               variant="caption"
               fontWeight="700"
@@ -236,7 +221,19 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
       </Box>
 
       <TouchableOpacity onPress={handlePriceHistory} activeOpacity={0.7}>
-        <ShadowBox backgroundColor="card" borderRadius="m" padding="m" marginBottom="l" offset={3}>
+        <Box
+          backgroundColor="card"
+          borderRadius="m"
+          padding="m"
+          marginBottom="l"
+          style={{
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 1 },
+            shadowOpacity: 0.05,
+            shadowRadius: 4,
+            elevation: 1,
+          }}
+        >
           <Box flexDirection="row" alignItems="center">
             <Box
               width={40}
@@ -250,7 +247,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
               <MaterialIcons name="trending-down" size={20} color={theme.colors.primary} />
             </Box>
             <Box flex={1}>
-              <Text variant="body" fontWeight="700" fontSize={15}>
+              <Text variant="body" fontWeight="600" fontSize={15}>
                 Price Insights
               </Text>
               <Text variant="caption" color="mutedForeground" fontSize={13}>
@@ -259,7 +256,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
             </Box>
             <MaterialIcons name="chevron-right" size={20} color={theme.colors.mutedForeground} />
           </Box>
-        </ShadowBox>
+        </Box>
       </TouchableOpacity>
 
       <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
@@ -315,7 +312,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
           >
             The Story
           </Text>
-          <Box borderTopWidth={1} borderColor="muted" paddingTop="m">
+          <Box paddingTop="s">
             <RenderHtml html={p.Desc} />
           </Box>
         </Box>
@@ -328,11 +325,9 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
             alignItems="center"
             justifyContent="center"
             padding="m"
-            borderWidth={2}
-            borderColor="border"
+            backgroundColor="muted"
             borderRadius="m"
             marginBottom="xl"
-            backgroundColor="card"
           >
             <MaterialIcons name="shopping-bag" size={18} color={theme.colors.primary} />
             <Text
@@ -586,11 +581,11 @@ export default function ProductDetails() {
                   alignItems="center"
                   justifyContent="center"
                   style={{
-                    shadowColor: theme.colors.shadow,
-                    shadowOffset: { width: 0, height: 2 },
-                    shadowOpacity: 0.2,
+                    shadowColor: "#000",
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: 0.1,
                     shadowRadius: 4,
-                    elevation: 4,
+                    elevation: 2,
                   }}
                 >
                   <MaterialIcons name="arrow-back" size={24} color={theme.colors.foreground} />

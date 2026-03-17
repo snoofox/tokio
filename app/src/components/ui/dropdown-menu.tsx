@@ -70,63 +70,44 @@ export const DropdownMenu = ({ trigger, items }: DropdownMenuProps) => {
               animatedStyle,
             ]}
           >
-            <Box position="relative" marginRight="s">
-              <Box
-                position="absolute"
-                top={4}
-                left={4}
-                right={-4}
-                bottom={-4}
-                backgroundColor="shadow"
-                borderRadius="s"
-              />
-              <Box
-                backgroundColor="popover"
-                borderRadius="s"
-                borderWidth={2}
-                borderColor="border"
-                overflow="hidden"
-              >
-                {items.map((item, idx) => (
-                  <React.Fragment key={idx}>
-                    <Pressable
-                      onPress={() => handleItemPress(item)}
-                      disabled={item.disabled}
-                      style={({ pressed }) => ({
-                        backgroundColor: pressed ? theme.colors.muted : "transparent",
-                      })}
+            <Box backgroundColor="popover" borderRadius="s" overflow="hidden" style={styles.shadow}>
+              {items.map((item, idx) => (
+                <React.Fragment key={idx}>
+                  <Pressable
+                    onPress={() => handleItemPress(item)}
+                    disabled={item.disabled}
+                    style={({ pressed }) => ({
+                      backgroundColor: pressed ? theme.colors.muted : "transparent",
+                    })}
+                  >
+                    <Box
+                      flexDirection="row"
+                      alignItems="center"
+                      paddingVertical="m"
+                      paddingHorizontal="m"
+                      gap="m"
                     >
-                      <Box
-                        flexDirection="row"
-                        alignItems="center"
-                        paddingVertical="m"
-                        paddingHorizontal="m"
-                        gap="m"
-                      >
-                        {item.icon && (
-                          <Text
-                            variant="body"
-                            color={item.color || "popoverForeground"}
-                            style={{ fontSize: 18 }}
-                          >
-                            {item.icon}
-                          </Text>
-                        )}
+                      {item.icon && (
                         <Text
                           variant="body"
-                          fontWeight="600"
                           color={item.color || "popoverForeground"}
+                          style={{ fontSize: 18 }}
                         >
-                          {item.label}
+                          {item.icon}
                         </Text>
-                      </Box>
-                    </Pressable>
-                    {idx < items.length - 1 && (
-                      <Box height={1} backgroundColor="border" opacity={0.5} />
-                    )}
-                  </React.Fragment>
-                ))}
-              </Box>
+                      )}
+                      <Text
+                        variant="body"
+                        fontWeight="600"
+                        color={item.color || "popoverForeground"}
+                      >
+                        {item.label}
+                      </Text>
+                    </Box>
+                  </Pressable>
+                  {idx < items.length - 1 && <Box height={1} backgroundColor="muted" />}
+                </React.Fragment>
+              ))}
             </Box>
           </Animated.View>
         </Pressable>
@@ -141,5 +122,12 @@ const styles = StyleSheet.create({
   },
   menu: {
     position: "absolute",
+  },
+  shadow: {
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
   },
 });

@@ -17,7 +17,7 @@ const RatingSummary = memo(({ average, total, counts }: RatingSummaryProps) => {
     <Box paddingHorizontal="l" marginBottom="l">
       <Box flexDirection="row" alignItems="center" gap="l">
         <Box alignItems="center">
-          <Text variant="header" fontSize={42} fontWeight="800" color="foreground">
+          <Text variant="header" fontSize={42} color="foreground">
             {average.toFixed(1)}
           </Text>
           <StarRating rating={Math.round(average)} size={16} readonly />

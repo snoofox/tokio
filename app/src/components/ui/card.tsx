@@ -2,7 +2,6 @@ import React from "react";
 import { BoxProps } from "@shopify/restyle";
 import { Box } from "./primitives";
 import { Theme } from "@/theme";
-import { ShadowBox, ShadowBoxProps } from "./shadow-box";
 
 interface CardProps extends BoxProps<Theme> {
   children: React.ReactNode;
@@ -10,24 +9,29 @@ interface CardProps extends BoxProps<Theme> {
 }
 
 export const Card = ({ children, variant = "flat", ...props }: CardProps) => {
-  if (variant === "elevated") {
-    return <ShadowBox {...(props as ShadowBoxProps)}>{children}</ShadowBox>;
-  }
-
   const getVariantProps = () => {
     switch (variant) {
+      case "elevated":
+        return {
+          backgroundColor: "card" as const,
+          style: {
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.08,
+            shadowRadius: 8,
+            elevation: 3,
+          },
+        };
       case "outlined":
         return {
           backgroundColor: "transparent" as const,
-          borderWidth: 2,
-          borderColor: "border" as const,
+          borderWidth: 1,
+          borderColor: "muted" as const,
         };
       case "flat":
       default:
         return {
           backgroundColor: "card" as const,
-          borderWidth: 0,
-          borderColor: "transparent" as const,
         };
     }
   };
@@ -35,7 +39,7 @@ export const Card = ({ children, variant = "flat", ...props }: CardProps) => {
   const variantProps = getVariantProps();
 
   return (
-    <Box borderRadius="s" padding="m" {...variantProps} {...props}>
+    <Box borderRadius="m" padding="m" {...variantProps} {...props}>
       {children}
     </Box>
   );

@@ -35,49 +35,35 @@ export const Paywall = ({
     <Modal visible={isVisible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose}>
         <Pressable onPress={(e) => e.stopPropagation()} style={styles.content}>
-          <Box position="relative" width="100%">
-            {/* Shadow layer */}
-            <Box
-              position="absolute"
-              top={8}
-              left={8}
-              right={-8}
-              bottom={-8}
-              backgroundColor="shadow"
-              borderRadius="xl"
-            />
+          <Box
+            backgroundColor="card"
+            borderRadius="xl"
+            padding="xl"
+            alignItems="center"
+            style={styles.shadow}
+          >
+            <Box marginBottom="l" alignItems="center">
+              <AccessDeniedSvg width={SCREEN_WIDTH * 0.5} height={140} />
+            </Box>
 
-            <Box
-              backgroundColor="card"
-              borderRadius="xl"
-              padding="xl"
-              alignItems="center"
-              borderWidth={2}
-              borderColor="border"
-            >
-              <Box marginBottom="l" alignItems="center">
-                <AccessDeniedSvg width={SCREEN_WIDTH * 0.5} height={140} />
-              </Box>
+            <Text variant="subheader" textAlign="center" marginBottom="m">
+              {title}
+            </Text>
 
-              <Text variant="subheader" textAlign="center" marginBottom="m">
-                {title}
-              </Text>
+            <Text variant="body" textAlign="center" color="mutedForeground" marginBottom="xl">
+              {description}
+            </Text>
 
-              <Text variant="body" textAlign="center" color="mutedForeground" marginBottom="xl">
-                {description}
-              </Text>
+            <Box width="100%" gap="s">
+              <Button label="Upgrade to Pro" onPress={handleUpgrade} block />
 
-              <Box width="100%" gap="s">
-                <Button label="Upgrade to Pro" onPress={handleUpgrade} block />
-
-                <TouchableOpacity onPress={onClose} activeOpacity={0.7}>
-                  <Box paddingVertical="m" alignItems="center">
-                    <Text variant="caption" color="mutedForeground" fontWeight="700">
-                      MAYBE LATER
-                    </Text>
-                  </Box>
-                </TouchableOpacity>
-              </Box>
+              <TouchableOpacity onPress={onClose} activeOpacity={0.7}>
+                <Box paddingVertical="m" alignItems="center">
+                  <Text variant="caption" color="mutedForeground" fontWeight="600">
+                    Maybe Later
+                  </Text>
+                </Box>
+              </TouchableOpacity>
             </Box>
           </Box>
         </Pressable>
@@ -97,5 +83,12 @@ const styles = StyleSheet.create({
   content: {
     width: "100%",
     maxWidth: 400,
+  },
+  shadow: {
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
+    elevation: 4,
   },
 });

@@ -10,7 +10,7 @@ interface SeparatorProps extends Omit<BoxProps<Theme>, "children"> {
 
 export const Separator = ({
   orientation = "horizontal",
-  thickness = 2,
+  thickness = 1,
   ...rest
 }: SeparatorProps) => {
   const isHorizontal = orientation === "horizontal";

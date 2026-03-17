@@ -238,10 +238,7 @@ export default function AlertsScreen() {
               </Text>
             </Box>
             <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                setIsTrackModalVisible(true);
-              }}
+              onPress={() => setIsTrackModalVisible(true)}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
               <Box

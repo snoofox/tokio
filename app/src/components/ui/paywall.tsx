@@ -4,7 +4,6 @@ import { Box, Text } from "./primitives";
 import { Theme } from "@/theme";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
-import * as Haptics from "expo-haptics";
 import AccessDeniedSvg from "@/assets/svg/undraw_access-denied_krem.svg";
 import { Button } from "./button";
 
@@ -26,7 +25,6 @@ export const Paywall = ({
   const theme = useTheme<Theme>();
 
   const handleUpgrade = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     onClose();
     router.push("/(app)/profile");
   };

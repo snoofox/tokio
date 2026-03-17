@@ -13,7 +13,6 @@ import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams, router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -61,7 +60,6 @@ const ActionButtons = memo(
           <TouchableOpacity
             style={{ flex: 1 }}
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               onTryOn();
             }}
           >
@@ -78,7 +76,6 @@ const ActionButtons = memo(
           <TouchableOpacity
             style={{ flex: 1 }}
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               onAIChat();
             }}
           >
@@ -115,7 +112,6 @@ const ActionButtons = memo(
               <TouchableOpacity
                 key={btn.type}
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                   onAction(btn.type);
                 }}
               >
@@ -171,7 +167,6 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
   };
 
   const handlePriceHistory = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push({
       pathname: "/(tabs)/product/[id]/price-history",
       params: {
@@ -473,8 +468,6 @@ export default function ProductDetails() {
   const handleShare = useCallback(async () => {
     if (!data?.product) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
     const shareUrl = `https://web.trytokio.in/product/${data.product.ID}`;
     const shareContent = {
       message: `Check out this ${data.product.Category} from ${data.product.Brand || "Tokio"}: ${data.product.Title}`,
@@ -504,7 +497,6 @@ export default function ProductDetails() {
   const handleAIChat = useCallback(() => {
     if (!data?.product) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push({
       pathname: "/(tabs)/spotlight",
       params: {
@@ -529,7 +521,6 @@ export default function ProductDetails() {
   const handleTryOn = useCallback(() => {
     if (!data?.product) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push({
       pathname: "/(tabs)/product/[id]/try-on",
       params: {
@@ -660,7 +651,6 @@ export default function ProductDetails() {
                       {!hasReviewed && !showReviewForm && (
                         <TouchableOpacity
                           onPress={() => {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                             setShowReviewForm(true);
                           }}
                         >

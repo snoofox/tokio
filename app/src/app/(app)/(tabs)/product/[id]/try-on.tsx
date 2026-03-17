@@ -44,13 +44,11 @@ export default function VisualTryOn() {
     if (!res.canceled) {
       setSelected(res.assets[0].uri);
       setResult(null);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
   };
 
   const generate = () => {
     if (!selected) return Alert.alert("Select photo first");
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setGenerating(true);
     setTimeout(() => {
       setGenerating(false);

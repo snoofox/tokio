@@ -4,7 +4,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router } from "expo-router";
 import { z } from "zod";
-import * as Haptics from "expo-haptics";
 import { useAuth } from "@/ctx/auth";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";

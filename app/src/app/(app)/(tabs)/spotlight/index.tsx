@@ -623,10 +623,7 @@ export default function Spotlight() {
 
             <Box marginBottom="s" flexDirection="row">
               <TouchableOpacity
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  setUseDeepSearch(!useDeepSearch);
-                }}
+                onPress={() => setUseDeepSearch(!useDeepSearch)}
                 activeOpacity={0.8}
                 disabled={isTyping}
               >

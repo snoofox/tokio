@@ -1,6 +1,5 @@
 import React from "react";
 import { Pressable, ActivityIndicator, StyleProp, ViewStyle } from "react-native";
-import * as Haptics from "expo-haptics";
 import {
   useRestyle,
   spacing,

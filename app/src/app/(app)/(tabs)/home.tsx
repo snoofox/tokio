@@ -11,7 +11,6 @@ import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import http from "@/utils/http";
 
 import { Box, Text } from "@/components/ui/primitives";

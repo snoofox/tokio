@@ -13,7 +13,6 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons, FontAwesome5, Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import * as Haptics from "expo-haptics";
 import { Theme } from "@/theme";
 import { Box, Text } from "@/components/ui/primitives";
 import { Input } from "@/components/ui/input";
@@ -248,14 +247,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                 <FontAwesome5 name="user-astronaut" size={50} color={theme.colors.primary} />
               )}
             </Box>
-            <TouchableOpacity
-              style={styles.editBadge}
-              activeOpacity={0.8}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                pickAvatar();
-              }}
-            >
+            <TouchableOpacity style={styles.editBadge} activeOpacity={0.8} onPress={pickAvatar}>
               <Box
                 backgroundColor="secondary"
                 width={40}
@@ -335,10 +327,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                       />
                     </Box>
                     <TouchableOpacity
-                      onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                        removeImage(index);
-                      }}
+                      onPress={() => removeImage(index)}
                       style={styles.removeImageBadge}
                     >
                       <Box
@@ -355,12 +344,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                   </Box>
                 ))}
 
-                <TouchableOpacity
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    pickImage();
-                  }}
-                >
+                <TouchableOpacity onPress={pickImage}>
                   <Box width={80} height={80} marginBottom="s" marginRight="s">
                     <Box
                       width={80}

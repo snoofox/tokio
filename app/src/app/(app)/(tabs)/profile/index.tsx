@@ -3,7 +3,6 @@ import { ScrollView, Switch, TouchableOpacity, Image, Alert, Linking } from "rea
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons, FontAwesome, FontAwesome5 } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import { Theme } from "@/theme";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -214,10 +213,7 @@ export default function ProfileScreen() {
               <Box flexDirection="row" alignItems="center">
                 <TouchableOpacity
                   activeOpacity={0.8}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    router.push("/(tabs)/profile/personal-info");
-                  }}
+                  onPress={() => router.push("/(tabs)/profile/personal-info")}
                 >
                   <Box
                     backgroundColor="primary"
@@ -233,10 +229,7 @@ export default function ProfileScreen() {
 
                 <Box width={theme.spacing.m} />
 
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
-                >
+                <TouchableOpacity activeOpacity={0.8}>
                   <Box
                     width={42}
                     height={42}
@@ -358,13 +351,7 @@ export default function ProfileScreen() {
               ))}
             </Box>
 
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                handleLogout();
-              }}
-            >
+            <TouchableOpacity activeOpacity={0.7} onPress={handleLogout}>
               <Box flexDirection="row" alignItems="center" justifyContent="center" padding="m">
                 <MaterialIcons name="logout" size={20} color={theme.colors.mutedForeground} />
                 <Text variant="body" color="mutedForeground" marginLeft="s" fontWeight="600">

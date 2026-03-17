@@ -15,8 +15,6 @@ import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
-
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
 import { Theme } from "@/theme";
@@ -312,13 +310,7 @@ export default function Search() {
                 </Text>
               </Box>
             </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                setFilterModalVisible(false);
-              }}
-              style={{ flex: 1 }}
-            >
+            <TouchableOpacity onPress={() => setFilterModalVisible(false)} style={{ flex: 1 }}>
               <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
                 <Text color="primaryForeground" fontWeight="700">
                   Apply

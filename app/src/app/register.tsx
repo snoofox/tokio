@@ -4,7 +4,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import * as Haptics from "expo-haptics";
 import { z } from "zod";
 import { useAuth } from "@/ctx/auth";
 import { Box, Text } from "@/components/ui/primitives";
@@ -392,10 +391,7 @@ export default function Register() {
               style={{ width: "100%", height: "100%", borderRadius: 8 }}
             />
             <Pressable
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                removeImage(i);
-              }}
+              onPress={() => removeImage(i)}
               style={{
                 position: "absolute",
                 top: -8,
@@ -414,13 +410,7 @@ export default function Register() {
         ))}
 
         {data.pics.length < 5 && (
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              pickImage();
-            }}
-            disabled={uploadingImage}
-          >
+          <Pressable onPress={pickImage} disabled={uploadingImage}>
             <Box
               width={100}
               height={130}

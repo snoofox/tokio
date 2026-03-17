@@ -87,7 +87,16 @@ app.post("/api/workflow/deep-search", async (c) => {
   const { resourceId, inputData } = body;
   let threadId = body.threadId || "";
 
-  if (!threadId) {
+  if (threadId) {
+    const existing = await memory.getThreadById({ threadId });
+    if (!existing) {
+      await memory.createThread({
+        threadId,
+        resourceId,
+        title: inputData.userPrompt.slice(0, 60),
+      });
+    }
+  } else {
     const thread = await memory.createThread({
       resourceId,
       title: inputData.userPrompt.slice(0, 60),
@@ -143,6 +152,17 @@ app.post("/api/workflow/deep-search/resume", async (c) => {
 
   const { runId, threadId, resourceId, resumeData } = body;
   if (!runId) return c.json({ error: "runId required" }, 400);
+
+  if (threadId) {
+    const existing = await memory.getThreadById({ threadId });
+    if (!existing) {
+      await memory.createThread({
+        threadId,
+        resourceId,
+        title: "Deep Search",
+      });
+    }
+  }
 
   const wf = mastra.getWorkflow("shoppingWorkflow");
   const run = await wf.createRun({ runId });

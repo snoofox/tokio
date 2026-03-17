@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { Box, Text } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
 import { Theme } from "@/theme";
 import { Product } from "@/types/chat";
 import { IMAGE_CDN } from "@/utils/cfg";
@@ -312,20 +313,13 @@ export function SearchSheet({
                   borderTopColor="border"
                   style={styles.footer}
                 >
-                  <TouchableOpacity onPress={onSelectSkip} disabled={loading}>
-                    <Box
-                      backgroundColor="card"
-                      padding="m"
-                      borderRadius="full"
-                      alignItems="center"
-                      borderWidth={1}
-                      borderColor="border"
-                    >
-                      <Text variant="body" fontWeight="600">
-                        Skip
-                      </Text>
-                    </Box>
-                  </TouchableOpacity>
+                  <Button
+                    label="Skip"
+                    variant="outline"
+                    onPress={onSelectSkip}
+                    disabled={loading}
+                    block
+                  />
                 </Box>
               )}
             </>

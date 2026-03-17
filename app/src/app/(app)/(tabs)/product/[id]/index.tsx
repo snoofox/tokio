@@ -1,4 +1,4 @@
-import React, { useState, useCallback, memo } from "react";
+import React, { useState, useCallback, memo, useEffect } from "react";
 import {
   TouchableOpacity,
   useWindowDimensions,
@@ -374,14 +374,16 @@ export default function ProductDetails() {
 
   const [initializedId, setInitializedId] = useState<string | null>(null);
 
-  if (data && initializedId !== id) {
-    setInitializedId(id || null);
-    setActions({
-      liked: data.user_action === "like",
-      disliked: data.user_action === "dislike",
-      saved: data.is_bookmarked,
-    });
-  }
+  useEffect(() => {
+    if (data && initializedId !== id) {
+      setInitializedId(id || null);
+      setActions({
+        liked: data.user_action === "like",
+        disliked: data.user_action === "dislike",
+        saved: data.is_bookmarked,
+      });
+    }
+  }, [data, id, initializedId]);
 
   const {
     data: reviewPages,
@@ -624,7 +626,7 @@ export default function ProductDetails() {
                   <ProductCarousel
                     images={data?.product?.Images}
                     width={isDesktop ? 500 : windowWidth}
-                    height={isDesktop ? 650 : (isDesktop ? 500 : windowWidth) * 1.35}
+                    height={isDesktop ? 650 : windowWidth * 1.35}
                     isDesktop={isDesktop}
                   />
                   <Box width="100%">

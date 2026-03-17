@@ -130,6 +130,7 @@ export default function AlertsScreen() {
 
   const renderItem = ({ item }: { item: AlertWithProduct }) => {
     const p = item.Product;
+    if (!p) return null;
     const isTriggered = p.Price <= item.TargetPrice;
     const firstImage = p.Images?.[0];
 

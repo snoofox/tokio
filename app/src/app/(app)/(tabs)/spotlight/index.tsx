@@ -168,6 +168,14 @@ export default function Spotlight() {
   }, [activeThreadId, navigation]);
 
   useEffect(() => {
+    return () => {
+      if (abortController.current) {
+        abortController.current.abort();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     sharedProductAnim.value = withSpring(sharedProduct ? 1 : 0);
   }, [sharedProduct, sharedProductAnim]);
 

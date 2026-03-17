@@ -28,6 +28,7 @@ import { ErrorHandler } from "@/components/errors";
 import { Button } from "@/components/ui/button";
 import { IMAGE_CDN } from "@/utils/cfg";
 import { DesktopContainer } from "@/components/desktop-container";
+import { useAuth } from "@/ctx/auth";
 
 const CATEGORIES = [
   "All",
@@ -44,14 +45,6 @@ const CATEGORIES = [
   "Headwear",
 ];
 
-const PRICE_RANGES = [
-  { label: "Any Price", min: 0, max: 0 },
-  { label: "Under ₹1,000", min: 0, max: 1000 },
-  { label: "₹1,000 - ₹3,000", min: 1000, max: 3000 },
-  { label: "₹3,000 - ₹10,000", min: 3000, max: 10000 },
-  { label: "Luxury (₹10,000+)", min: 10000, max: 0 },
-];
-
 const SORT_OPTIONS = [
   { label: "Recommended", value: "relevance" },
   { label: "Price: Low to High", value: "price_asc" },
@@ -59,11 +52,49 @@ const SORT_OPTIONS = [
   { label: "Newest Arrivals", value: "newest" },
 ];
 
+const getCurrencySymbol = (currency: string) => {
+  switch (currency) {
+    case "INR":
+      return "₹";
+    case "USD":
+      return "$";
+    case "EUR":
+      return "€";
+    case "GBP":
+      return "£";
+    case "JPY":
+      return "¥";
+    default:
+      return currency;
+  }
+};
+
+const getPriceRanges = (symbol: string) => [
+  { label: "Any Price", min: 0, max: 0 },
+  { label: `Under ${symbol}1,000`, min: 0, max: 1000 },
+  { label: `${symbol}1,000 - ${symbol}3,000`, min: 1000, max: 3000 },
+  { label: `${symbol}3,000 - ${symbol}10,000`, min: 3000, max: 10000 },
+  { label: `Luxury (${symbol}10,000+)`, min: 10000, max: 0 },
+];
+
+const formatPrice = (currency: string, price: string | number) => {
+  const symbol = getCurrencySymbol(currency);
+  const num = typeof price === "string" ? parseFloat(price) : price;
+  return `${symbol} ${num.toLocaleString()}`;
+};
+
+interface FilterChipProps {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}
+
 interface Product {
   ID: number;
   Title: string;
   Brand: string;
   Price: string;
+  Currency: string;
   Category: string;
   Image: string;
 }
@@ -107,11 +138,15 @@ const FilterChip = ({
 };
 
 export default function Search() {
+  const { user } = useAuth();
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const cols = getCols(width);
   const searchInputRef = useRef<TextInput>(null);
+
+  const currencySymbol = getCurrencySymbol(user?.Region || "INR");
+  const PRICE_RANGES = getPriceRanges(currencySymbol);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeQuery, setActiveQuery] = useState("");
@@ -412,19 +447,6 @@ export default function Search() {
     </Box>
   );
 
-  const getCurrencySymbol = (currency?: string) => {
-    switch (currency) {
-      case "INR":
-        return "₹";
-      case "USD":
-        return "$";
-      case "EUR":
-        return "€";
-      default:
-        return "₹";
-    }
-  };
-
   const renderProductItem = ({ item }: { item: Product }) => {
     return (
       <Box padding="s" flex={1}>
@@ -472,7 +494,7 @@ export default function Search() {
                 borderRadius="m"
               >
                 <Text variant="caption" fontWeight="700" fontSize={12}>
-                  {getCurrencySymbol()} {item.Price}
+                  {formatPrice(item.Currency, item.Price)}
                 </Text>
               </Box>
             </Box>

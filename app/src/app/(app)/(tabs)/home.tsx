@@ -45,8 +45,12 @@ export default function Home() {
         return "$";
       case "EUR":
         return "€";
+      case "GBP":
+        return "£";
+      case "JPY":
+        return "¥";
       default:
-        return "";
+        return currency;
     }
   };
 
@@ -153,7 +157,6 @@ export default function Home() {
               <Box padding="s">
                 <TouchableOpacity
                   onPress={() => {
-                    
                     router.push({
                       pathname: `/product/[id]`,
                       params: {

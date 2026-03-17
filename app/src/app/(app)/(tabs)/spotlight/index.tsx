@@ -41,31 +41,66 @@ interface AbortRef {
   abort: () => void;
 }
 
-const EmptyState = memo(({ theme, setInput }: { theme: Theme; setInput: (v: string) => void }) => (
-  <Box flex={1} alignItems="center" justifyContent="center" padding="xl" style={{ marginTop: 60 }}>
-    <CatSvg width={180} height={180} />
-    <Text variant="header" marginTop="m">
-      Hi! I&apos;m Tokio
-    </Text>
-    <Text variant="body" textAlign="center" color="mutedForeground" marginVertical="m">
-      Your AI fashion stylist. Ask me anything about fashion!
-    </Text>
-    <Box width="100%" gap="s">
-      {["Find me casual summer outfits", "Show me formal wear under ₹3000"].map((t) => (
-        <TouchableOpacity
-          key={t}
-          onPress={() => {
-            setInput(t);
-          }}
-        >
-          <Box backgroundColor="card" padding="m" borderRadius="l">
-            <Text variant="caption">{t}</Text>
-          </Box>
-        </TouchableOpacity>
-      ))}
+const getCurrencySymbol = (currency: string) => {
+  switch (currency) {
+    case "INR":
+      return "₹";
+    case "USD":
+      return "$";
+    case "EUR":
+      return "€";
+    case "GBP":
+      return "£";
+    case "JPY":
+      return "¥";
+    default:
+      return currency;
+  }
+};
+
+const EmptyState = memo(
+  ({
+    theme,
+    setInput,
+    currencySymbol,
+  }: {
+    theme: Theme;
+    setInput: (v: string) => void;
+    currencySymbol: string;
+  }) => (
+    <Box
+      flex={1}
+      alignItems="center"
+      justifyContent="center"
+      padding="xl"
+      style={{ marginTop: 60 }}
+    >
+      <CatSvg width={180} height={180} />
+      <Text variant="header" marginTop="m">
+        Hi! I&apos;m Tokio
+      </Text>
+      <Text variant="body" textAlign="center" color="mutedForeground" marginVertical="m">
+        Your AI fashion stylist. Ask me anything about fashion!
+      </Text>
+      <Box width="100%" gap="s">
+        {["Find me casual summer outfits", `Show me formal wear under ${currencySymbol}3000`].map(
+          (t) => (
+            <TouchableOpacity
+              key={t}
+              onPress={() => {
+                setInput(t);
+              }}
+            >
+              <Box backgroundColor="card" padding="m" borderRadius="l">
+                <Text variant="caption">{t}</Text>
+              </Box>
+            </TouchableOpacity>
+          ),
+        )}
+      </Box>
     </Box>
-  </Box>
-));
+  ),
+);
 
 export default function Spotlight() {
   const { user } = useAuth();
@@ -527,7 +562,13 @@ export default function Spotlight() {
           contentContainerStyle={{ paddingBottom: 100, paddingTop: 20 }}
           onContentSizeChange={scrollToBottom}
           ListFooterComponent={isTyping ? <TypingDots theme={theme} /> : null}
-          ListEmptyComponent={<EmptyState theme={theme} setInput={setInput} />}
+          ListEmptyComponent={
+            <EmptyState
+              theme={theme}
+              setInput={setInput}
+              currencySymbol={getCurrencySymbol(user?.Region || "INR")}
+            />
+          }
         />
       </DesktopContainer>
 

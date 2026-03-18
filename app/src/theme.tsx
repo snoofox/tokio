@@ -3,6 +3,7 @@ import { createTheme } from "@shopify/restyle";
 const palette = {
   pink: "#FF006E",
   pinkLight: "#FF4D94",
+  pinkLighter: "#FFF0F6",
   pinkDark: "#D6005C",
 
   yellow: "#FFBE0B",
@@ -50,13 +51,13 @@ const theme = createTheme({
     muted: palette.gray100,
     mutedForeground: palette.gray500,
 
-    accent: palette.gray50,
-    accentForeground: palette.black,
+    accent: palette.pinkLighter,
+    accentForeground: palette.pink,
 
     destructive: palette.error,
     destructiveForeground: palette.white,
 
-    border: palette.black,
+    border: palette.gray200,
     input: palette.gray50,
     ring: palette.pink,
     shadow: palette.black,
@@ -203,10 +204,10 @@ const theme = createTheme({
   },
   borderRadii: {
     none: 0,
-    s: 8,
-    m: 12,
-    l: 16,
-    xl: 20,
+    s: 4,
+    m: 8,
+    l: 12,
+    xl: 16,
     full: 9999,
   },
 });
@@ -239,7 +240,7 @@ export const darkTheme: Theme = {
     destructive: palette.error,
     destructiveForeground: palette.white,
 
-    border: palette.white,
+    border: palette.gray700,
     input: palette.gray900,
     ring: palette.pink,
     shadow: palette.white,

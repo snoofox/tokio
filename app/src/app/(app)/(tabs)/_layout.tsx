@@ -55,7 +55,7 @@ export default function TabLayout() {
         tabBarPosition: isDesktop ? "left" : "bottom",
         tabBarItemStyle: isDesktop
           ? {
-              borderRadius: theme.borderRadii.m,
+              borderRadius: theme.borderRadii.s,
               marginHorizontal: 0,
               marginVertical: theme.spacing.xs,
               paddingHorizontal: theme.spacing.m,
@@ -68,7 +68,7 @@ export default function TabLayout() {
           fontWeight: "600",
         },
         tabBarShowLabel: isDesktop,
-        tabBarActiveBackgroundColor: Platform.OS === "web" ? theme.colors.accent : undefined,
+        tabBarActiveBackgroundColor: theme.colors.accent,
         tabBarIconStyle: {
           marginTop: isDesktop ? 0 : theme.spacing.xs,
         },

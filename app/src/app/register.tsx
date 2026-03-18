@@ -385,7 +385,7 @@ export default function Register() {
           <Box key={i} width={100} height={130} position="relative">
             <Image
               source={{ uri: pic }}
-              style={{ width: "100%", height: "100%", borderRadius: 8 }}
+              style={{ width: "100%", height: "100%", borderRadius: 4 }}
             />
             <Pressable
               onPress={() => removeImage(i)}

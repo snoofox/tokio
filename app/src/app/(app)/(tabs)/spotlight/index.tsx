@@ -357,8 +357,7 @@ export default function Spotlight() {
     if (!deepSearch) return;
 
     if (deepSearch.stage === "similar") {
-      const p = deepSearch.products.find((p) => p.id === productId);
-      if (p?.url) router.push(p.url as Href);
+      router.push(`/product/${productId}`);
       return;
     }
 
@@ -599,7 +598,7 @@ export default function Spotlight() {
                   {sharedProduct.image && (
                     <Image
                       source={`${IMAGE_CDN}${sharedProduct.image}`}
-                      style={{ width: 32, height: 32, borderRadius: 6, marginRight: 8 }}
+                      style={{ width: 32, height: 32, borderRadius: 4, marginRight: 8 }}
                     />
                   )}
                   <Text variant="caption" flex={1} numberOfLines={1}>
@@ -614,7 +613,7 @@ export default function Spotlight() {
 
             {pendingImage && (
               <Box marginBottom="s" flexDirection="row" alignItems="center">
-                <Image source={pendingImage} style={{ width: 60, height: 60, borderRadius: 8 }} />
+                <Image source={pendingImage} style={{ width: 60, height: 60, borderRadius: 4 }} />
                 <TouchableOpacity onPress={() => setPendingImage(null)} style={{ marginLeft: 8 }}>
                   <MaterialIcons name="close" size={20} color={theme.colors.mutedForeground} />
                 </TouchableOpacity>
@@ -742,14 +741,14 @@ const styles = StyleSheet.create({
   iconButton: {
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: 6,
     justifyContent: "center",
     alignItems: "center",
   },
   sendButton: {
     width: 36,
     height: 36,
-    borderRadius: 10,
+    borderRadius: 6,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 6,

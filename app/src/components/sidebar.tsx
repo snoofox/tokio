@@ -105,11 +105,12 @@ const s = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 12,
     paddingHorizontal: 14,
-    borderRadius: 8,
+    borderRadius: 4,
     marginBottom: 4,
     borderWidth: 1,
     borderColor: "transparent",
   },
+
   pressed: {
     opacity: 0.6,
   },

@@ -524,6 +524,8 @@ export default function ProductDetails() {
         productId: data.product.ID,
         productImage: data.product.Images?.[0],
         productTitle: data.product.Title,
+        fit: data.product.Fit,
+        fabric: data.product.Fabric,
       },
     });
   }, [data]);

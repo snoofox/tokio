@@ -30,7 +30,11 @@ export default function VisualTryOn() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const params = useLocalSearchParams<{ productImage?: string }>();
+  const params = useLocalSearchParams<{
+    productImage?: string;
+    fit?: string;
+    fabric?: string;
+  }>();
   const isDesktop = width >= 768;
 
   const [selected, setSelected] = useState<string | null>(null);
@@ -151,6 +155,8 @@ export default function VisualTryOn() {
         } as unknown as Blob);
       }
       fd.append("product_image_url", productImage);
+      if (params.fit) fd.append("fit", params.fit);
+      if (params.fabric) fd.append("fabric", params.fabric);
       fd.append("width", "512");
       fd.append("height", "512");
 

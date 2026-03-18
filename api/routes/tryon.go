@@ -70,6 +70,19 @@ func TryOn(c *gin.Context) {
 		prompt = defaultTryOnPrompt
 	}
 
+	fit := c.PostForm("fit")
+	fabric := c.PostForm("fabric")
+	if fit != "" || fabric != "" {
+		details := []string{}
+		if fit != "" {
+			details = append(details, fmt.Sprintf("fit: %s", fit))
+		}
+		if fabric != "" {
+			details = append(details, fmt.Sprintf("fabric: %s", fabric))
+		}
+		prompt = fmt.Sprintf("%s Product details: %s.", prompt, strings.Join(details, ", "))
+	}
+
 	width := c.DefaultPostForm("width", "512")
 	height := c.DefaultPostForm("height", "512")
 

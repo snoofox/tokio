@@ -9,9 +9,9 @@ export interface User {
   Region: string;
   Notify: boolean;
   Stats?: {
-    Likes: number;
-    Comments: number;
-    Saved: number;
+    likes: number;
+    reviews: number;
+    saved: number;
   };
 }
 

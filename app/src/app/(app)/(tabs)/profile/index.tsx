@@ -243,11 +243,11 @@ export default function ProfileScreen() {
             <Box paddingHorizontal="m" marginBottom="l">
               <Card variant="flat" padding="m" backgroundColor="card">
                 <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-                  <StatItem label="Likes" value={user.Stats?.Likes?.toString() || "0"} />
+                  <StatItem label="Likes" value={user.Stats?.likes?.toString() || "0"} />
                   <Separator orientation="vertical" thickness={1} height={24} />
-                  <StatItem label="Comments" value={user.Stats?.Comments?.toString() || "0"} />
+                  <StatItem label="Comments" value={user.Stats?.reviews?.toString() || "0"} />
                   <Separator orientation="vertical" thickness={1} height={24} />
-                  <StatItem label="Saved" value={user.Stats?.Saved?.toString() || "0"} />
+                  <StatItem label="Saved" value={user.Stats?.saved?.toString() || "0"} />
                 </Box>
               </Card>
             </Box>

@@ -22,7 +22,6 @@ import http from "@/utils/http";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import BrowsingSvg from "@/assets/svg/undraw_browsing_z5g5.svg";
 import SearchSkeleton from "@/components/skeletons/search-skeleton";
-import { ErrorHandler } from "@/components/errors";
 import { Button } from "@/components/ui/button";
 import { IMAGE_CDN } from "@/utils/cfg";
 import { DesktopContainer } from "@/components/desktop-container";
@@ -77,15 +76,9 @@ const getPriceRanges = (symbol: string) => [
 
 const formatPrice = (currency: string, price: string | number) => {
   const symbol = getCurrencySymbol(currency);
-  const num = typeof price === "string" ? parseFloat(price) : price;
-  return `${symbol} ${num.toLocaleString()}`;
+  const n = typeof price === "string" ? parseFloat(price) : price;
+  return `${symbol} ${n.toLocaleString()}`;
 };
-
-interface FilterChipProps {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}
 
 interface Product {
   ID: number;
@@ -111,28 +104,26 @@ const FilterChip = ({
   label: string;
   selected: boolean;
   onPress: () => void;
-}) => {
-  return (
-    <Pressable onPress={onPress}>
-      <Box
-        paddingHorizontal="m"
-        paddingVertical="s"
-        borderRadius="full"
-        backgroundColor={selected ? "primary" : "transparent"}
-        borderWidth={1}
-        borderColor={selected ? "primary" : "muted"}
+}) => (
+  <Pressable onPress={onPress}>
+    <Box
+      paddingHorizontal="m"
+      paddingVertical="s"
+      borderRadius="full"
+      backgroundColor={selected ? "primary" : "transparent"}
+      borderWidth={1}
+      borderColor={selected ? "primary" : "muted"}
+    >
+      <Text
+        variant="captionSemiBold"
+        fontSize={13}
+        color={selected ? "primaryForeground" : "mutedForeground"}
       >
-        <Text
-          variant="captionSemiBold"
-          fontSize={13}
-          color={selected ? "primaryForeground" : "mutedForeground"}
-        >
-          {label}
-        </Text>
-      </Box>
-    </Pressable>
-  );
-};
+        {label}
+      </Text>
+    </Box>
+  </Pressable>
+);
 
 export default function Search() {
   const { user } = useAuth();
@@ -140,17 +131,20 @@ export default function Search() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const cols = getCols(width);
-  const searchInputRef = useRef<TextInput>(null);
+
+  const inputRef = useRef<TextInput>(null);
+
+  const draft = useRef("");
+  const [hasDraft, setHasDraft] = useState(false);
 
   const currencySymbol = getCurrencySymbol(user?.Region || "INR");
   const PRICE_RANGES = getPriceRanges(currencySymbol);
 
-  const [searchQuery, setSearchQuery] = useState("");
   const [activeQuery, setActiveQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedPriceRange, setSelectedPriceRange] = useState(PRICE_RANGES[0]);
   const [selectedSort, setSelectedSort] = useState(SORT_OPTIONS[0]);
-  const [isFilterModalVisible, setFilterModalVisible] = useState(false);
+  const [filterVisible, setFilterVisible] = useState(false);
 
   const hasSearched = !!(
     activeQuery ||
@@ -159,158 +153,42 @@ export default function Search() {
     selectedSort.value !== "relevance"
   );
 
-  const {
-    data: productsData,
-    isLoading,
-    isRefetching,
-    error,
-    refetch,
-  } = useQuery({
+  const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ["/search", activeQuery, selectedCategory, selectedPriceRange, selectedSort.value],
     queryFn: async () => {
       const params: Record<string, string | number> = {
         q: activeQuery,
         sort: selectedSort.value,
       };
-
-      if (selectedCategory !== "All") {
-        params.category = selectedCategory;
-      }
-      if (selectedPriceRange.min > 0) {
-        params.min_price = selectedPriceRange.min;
-      }
-      if (selectedPriceRange.max > 0) {
-        params.max_price = selectedPriceRange.max;
-      }
-
+      if (selectedCategory !== "All") params.category = selectedCategory;
+      if (selectedPriceRange.min > 0) params.min_price = selectedPriceRange.min;
+      if (selectedPriceRange.max > 0) params.max_price = selectedPriceRange.max;
       const { data } = await http.get("/search", { params });
       return data.products as Product[];
     },
     enabled: hasSearched,
   });
 
-  const products = productsData || [];
-  const isEmpty = products.length === 0;
+  const products = data ?? [];
 
-  const handleSearch = useCallback(() => {
-    setActiveQuery(searchQuery.trim());
-  }, [searchQuery]);
+  const commitSearch = useCallback(() => {
+    setActiveQuery(draft.current.trim());
+  }, []);
+
+  const clearInput = useCallback(() => {
+    draft.current = "";
+    setHasDraft(false);
+    inputRef.current?.clear();
+    inputRef.current?.focus();
+  }, []);
 
   const handleClearFilters = useCallback(() => {
     setSelectedPriceRange(PRICE_RANGES[0]);
     setSelectedSort(SORT_OPTIONS[0]);
-    setFilterModalVisible(false);
-  }, []);
+    setFilterVisible(false);
+  }, [PRICE_RANGES]);
 
-  const handleCategoryChange = useCallback((category: string) => {
-    setSelectedCategory(category);
-  }, []);
-
-  const renderFilterModal = () => (
-    <Modal
-      animationType="slide"
-      transparent={true}
-      visible={isFilterModalVisible}
-      onRequestClose={() => setFilterModalVisible(false)}
-    >
-      <Box
-        flex={1}
-        backgroundColor="background"
-        opacity={0.3}
-        position="absolute"
-        top={0}
-        left={0}
-        right={0}
-        bottom={0}
-      />
-      <Box flex={1} justifyContent="flex-end">
-        <Box
-          backgroundColor="background"
-          borderTopLeftRadius="l"
-          borderTopRightRadius="l"
-          height="70%"
-          padding="l"
-        >
-          <Box
-            flexDirection="row"
-            justifyContent="space-between"
-            alignItems="center"
-            marginBottom="l"
-          >
-            <Text variant="subheader">Refine Results</Text>
-            <TouchableOpacity
-              onPress={() => {
-                setFilterModalVisible(false);
-              }}
-            >
-              <MaterialIcons name="close" size={24} color={theme.colors.foreground} />
-            </TouchableOpacity>
-          </Box>
-
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
-              Sort By
-            </Text>
-            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
-              {SORT_OPTIONS.map((option) => (
-                <FilterChip
-                  key={option.value}
-                  label={option.label}
-                  selected={selectedSort.value === option.value}
-                  onPress={() => setSelectedSort(option)}
-                />
-              ))}
-            </Box>
-
-            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
-              Price Range
-            </Text>
-            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
-              {PRICE_RANGES.map((range) => (
-                <FilterChip
-                  key={range.label}
-                  label={range.label}
-                  selected={selectedPriceRange.label === range.label}
-                  onPress={() => setSelectedPriceRange(range)}
-                />
-              ))}
-            </Box>
-          </ScrollView>
-
-          <Box flexDirection="row" gap="m" paddingVertical="m">
-            <TouchableOpacity
-              onPress={() => {
-                handleClearFilters();
-              }}
-              style={{ flex: 1 }}
-            >
-              <Box
-                alignItems="center"
-                padding="m"
-                borderRadius="m"
-                borderWidth={1}
-                borderColor="muted"
-                backgroundColor="transparent"
-              >
-                <Text variant="bodySemiBold" color="mutedForeground">
-                  Reset
-                </Text>
-              </Box>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setFilterModalVisible(false)} style={{ flex: 1 }}>
-              <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
-                <Text variant="bodyBold" color="primaryForeground">
-                  Apply
-                </Text>
-              </Box>
-            </TouchableOpacity>
-          </Box>
-        </Box>
-      </Box>
-    </Modal>
-  );
-
-  const renderHeader = () => (
+  const header = (
     <Box paddingBottom="s" backgroundColor="background">
       <Box paddingHorizontal="m" style={{ paddingTop: insets.top + 20 }}>
         <Box flexDirection="row" gap="s" alignItems="center" marginBottom="m">
@@ -327,7 +205,7 @@ export default function Search() {
             >
               <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
               <TextInput
-                ref={searchInputRef}
+                ref={inputRef}
                 style={{
                   flex: 1,
                   marginLeft: 10,
@@ -337,28 +215,24 @@ export default function Search() {
                 }}
                 placeholder="What are you looking for?"
                 placeholderTextColor={theme.colors.mutedForeground}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                onSubmitEditing={handleSearch}
+                onChangeText={(v) => {
+                  draft.current = v;
+                  // only flip the boolean when crossing the 0-boundary
+                  const next = v.length > 0;
+                  if (next !== hasDraft) setHasDraft(next);
+                }}
+                onSubmitEditing={commitSearch}
                 returnKeyType="search"
               />
-              {searchQuery.length > 0 && (
-                <TouchableOpacity
-                  onPress={() => {
-                    setSearchQuery("");
-                  }}
-                >
+              {hasDraft && (
+                <TouchableOpacity onPress={clearInput} hitSlop={8}>
                   <MaterialIcons name="cancel" size={18} color={theme.colors.mutedForeground} />
                 </TouchableOpacity>
               )}
             </Box>
           </Box>
 
-          <TouchableOpacity
-            onPress={() => {
-              setFilterModalVisible(true);
-            }}
-          >
+          <TouchableOpacity onPress={() => setFilterVisible(true)}>
             <Box
               width={48}
               height={48}
@@ -390,30 +264,25 @@ export default function Search() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingRight: 20 }}
         >
-          {CATEGORIES.map((category) => {
-            const isSelected = selectedCategory === category;
+          {CATEGORIES.map((cat) => {
+            const active = selectedCategory === cat;
             return (
-              <Pressable
-                key={category}
-                onPress={() => {
-                  handleCategoryChange(category);
-                }}
-              >
+              <Pressable key={cat} onPress={() => setSelectedCategory(cat)}>
                 <Box marginRight="s" marginBottom="s">
                   <Box
                     paddingHorizontal="m"
                     paddingVertical="s"
                     borderRadius="full"
-                    backgroundColor={isSelected ? "primary" : "transparent"}
+                    backgroundColor={active ? "primary" : "transparent"}
                     borderWidth={1}
-                    borderColor={isSelected ? "primary" : "muted"}
+                    borderColor={active ? "primary" : "muted"}
                   >
                     <Text
-                      variant={isSelected ? "bodyBold" : "bodyMedium"}
+                      variant={active ? "bodyBold" : "bodyMedium"}
                       fontSize={13}
-                      color={isSelected ? "primaryForeground" : "mutedForeground"}
+                      color={active ? "primaryForeground" : "mutedForeground"}
                     >
-                      {category}
+                      {cat}
                     </Text>
                   </Box>
                 </Box>
@@ -425,18 +294,13 @@ export default function Search() {
     </Box>
   );
 
-  const renderProductItem = ({ item }: { item: Product }) => {
-    return (
+  const renderItem = useCallback(
+    ({ item }: { item: Product }) => (
       <Box padding="s" flex={1}>
         <TouchableOpacity
-          onPress={() => {
-            router.push({
-              pathname: `/product/[id]`,
-              params: {
-                id: item.ID.toString(),
-              },
-            });
-          }}
+          onPress={() =>
+            router.push({ pathname: `/product/[id]`, params: { id: item.ID.toString() } })
+          }
           activeOpacity={0.8}
         >
           <Card
@@ -461,7 +325,6 @@ export default function Search() {
                   recyclingKey={item.ID.toString()}
                 />
               )}
-
               <Box
                 position="absolute"
                 bottom={8}
@@ -476,12 +339,10 @@ export default function Search() {
                 </Text>
               </Box>
             </Box>
-
             <Box padding="m">
               <Text variant="bodySemiBold" marginBottom="xs" numberOfLines={2} fontSize={14}>
                 {item.Title}
               </Text>
-
               <Text
                 variant="caption"
                 color="mutedForeground"
@@ -494,10 +355,11 @@ export default function Search() {
           </Card>
         </TouchableOpacity>
       </Box>
-    );
-  };
+    ),
+    [],
+  );
 
-  const renderEmptyState = () => (
+  const emptyState = (
     <Box
       flex={1}
       alignItems="center"
@@ -512,11 +374,9 @@ export default function Search() {
           <BrowsingSvg width={200} height={150} style={{ marginBottom: 24 }} />
         )}
       </Box>
-
       <Text variant="header" textAlign="center" marginBottom="s">
         {hasSearched ? "No matches found" : "Discover Your Style"}
       </Text>
-
       <Text
         variant="body"
         color="mutedForeground"
@@ -528,14 +388,15 @@ export default function Search() {
           ? "Try changing your keywords or removing some filters to see more results."
           : "Search for brands, products, and styles to find exactly what you're looking for."}
       </Text>
-
       {!hasSearched && (
         <Box flexDirection="row" flexWrap="wrap" justifyContent="center" gap="s" marginTop="m">
           {["Summer Dress", "Leather Jacket", "Sneakers"].map((tag) => (
             <TouchableOpacity
               key={tag}
               onPress={() => {
-                setSearchQuery(tag);
+                draft.current = tag;
+                setHasDraft(true);
+                inputRef.current?.setNativeProps({ text: tag });
                 setActiveQuery(tag);
               }}
             >
@@ -563,13 +424,13 @@ export default function Search() {
     >
       <Box flex={1} backgroundColor="background">
         <DesktopContainer>
+          {header}
           <FlashList
             data={products}
-            renderItem={renderProductItem}
+            renderItem={renderItem}
             numColumns={cols}
             key={cols}
-            ListHeaderComponent={renderHeader}
-            ListEmptyComponent={isLoading ? <SearchSkeleton /> : renderEmptyState}
+            ListEmptyComponent={isLoading ? <SearchSkeleton /> : emptyState}
             contentContainerStyle={{ paddingBottom: 20 }}
             refreshControl={
               <RefreshControl
@@ -580,7 +441,99 @@ export default function Search() {
             }
           />
         </DesktopContainer>
-        {renderFilterModal()}
+
+        <Modal
+          animationType="slide"
+          transparent
+          visible={filterVisible}
+          onRequestClose={() => setFilterVisible(false)}
+        >
+          <Box
+            flex={1}
+            backgroundColor="background"
+            opacity={0.3}
+            position="absolute"
+            top={0}
+            left={0}
+            right={0}
+            bottom={0}
+          />
+          <Box flex={1} justifyContent="flex-end">
+            <Box
+              backgroundColor="background"
+              borderTopLeftRadius="l"
+              borderTopRightRadius="l"
+              height="70%"
+              padding="l"
+            >
+              <Box
+                flexDirection="row"
+                justifyContent="space-between"
+                alignItems="center"
+                marginBottom="l"
+              >
+                <Text variant="subheader">Refine Results</Text>
+                <TouchableOpacity onPress={() => setFilterVisible(false)}>
+                  <MaterialIcons name="close" size={24} color={theme.colors.foreground} />
+                </TouchableOpacity>
+              </Box>
+
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
+                  Sort By
+                </Text>
+                <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
+                  {SORT_OPTIONS.map((opt) => (
+                    <FilterChip
+                      key={opt.value}
+                      label={opt.label}
+                      selected={selectedSort.value === opt.value}
+                      onPress={() => setSelectedSort(opt)}
+                    />
+                  ))}
+                </Box>
+
+                <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
+                  Price Range
+                </Text>
+                <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
+                  {PRICE_RANGES.map((r) => (
+                    <FilterChip
+                      key={r.label}
+                      label={r.label}
+                      selected={selectedPriceRange.label === r.label}
+                      onPress={() => setSelectedPriceRange(r)}
+                    />
+                  ))}
+                </Box>
+              </ScrollView>
+
+              <Box flexDirection="row" gap="m" paddingVertical="m">
+                <TouchableOpacity onPress={handleClearFilters} style={{ flex: 1 }}>
+                  <Box
+                    alignItems="center"
+                    padding="m"
+                    borderRadius="m"
+                    borderWidth={1}
+                    borderColor="muted"
+                    backgroundColor="transparent"
+                  >
+                    <Text variant="bodySemiBold" color="mutedForeground">
+                      Reset
+                    </Text>
+                  </Box>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setFilterVisible(false)} style={{ flex: 1 }}>
+                  <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
+                    <Text variant="bodyBold" color="primaryForeground">
+                      Apply
+                    </Text>
+                  </Box>
+                </TouchableOpacity>
+              </Box>
+            </Box>
+          </Box>
+        </Modal>
       </Box>
     </SafeAreaView>
   );

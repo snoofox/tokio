@@ -15,6 +15,9 @@ import { useTheme } from "@shopify/restyle";
 import { MaterialIcons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
+import * as MediaLibrary from "expo-media-library";
 import { useSafeAreaInsets, SafeAreaView } from "react-native-safe-area-context";
 import { AxiosError } from "axios";
 import { Box, Text } from "@/components/ui/primitives";
@@ -39,6 +42,56 @@ export default function VisualTryOn() {
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const loopRef = useRef<Animated.CompositeAnimation | null>(null);
+
+  const handleDownload = async () => {
+    if (!result) return;
+    try {
+      if (Platform.OS === "web") {
+        const link = document.createElement("a");
+        link.href = result;
+        link.download = `try-on-${Date.now()}.png`;
+        link.click();
+        return;
+      }
+      const { status } = await MediaLibrary.requestPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission needed", "Allow storage access to save the image.");
+        return;
+      }
+      const base64 = result.replace(/^data:image\/\w+;base64,/, "");
+      const file = new File(Paths.cache, `try-on-${Date.now()}.png`);
+      file.write(base64); // synchronous in the new API
+      await MediaLibrary.saveToLibraryAsync(file.uri);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert("Saved", "Image saved to your gallery!");
+    } catch {
+      Alert.alert("Error", "Failed to save image");
+    }
+  };
+
+  const handleShare = async () => {
+    if (!result) return;
+    try {
+      if (Platform.OS === "web") {
+        if (!navigator.share) {
+          Alert.alert("Unsupported", "Your browser does not support sharing.");
+          return;
+        }
+        const blob = await fetch(result).then((r) => r.blob());
+        await navigator.share({
+          files: [new window.File([blob], "try-on.png", { type: "image/png" })],
+          title: "Look what Tokio did",
+        });
+        return;
+      }
+      const base64 = result.replace(/^data:image\/\w+;base64,/, "");
+      const file = new File(Paths.cache, "try-on-share.png");
+      file.write(base64);
+      await Sharing.shareAsync(file.uri);
+    } catch {
+      Alert.alert("Error", "Failed to share image");
+    }
+  };
 
   useEffect(() => {
     Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
@@ -174,13 +227,13 @@ export default function VisualTryOn() {
           </View>
           <Box flex={1} gap="xs">
             <Box flexDirection="row" alignItems="center" gap="xs">
-              <View style={[styles.dot, { backgroundColor: c.green }]} />
+              <View style={[styles.dot, { backgroundColor: result ? c.primary : c.green }]} />
               <Text variant="captionBold" fontSize={12} color="foreground">
-                Photo ready
+                {result ? "Look ready" : "Photo ready"}
               </Text>
             </Box>
             <Text variant="caption" color="mutedForeground" fontSize={11}>
-              Tap the edit icon to swap your photo.
+              {result ? "Your AI generation is complete." : "Tap the edit icon to swap your photo."}
             </Text>
           </Box>
         </Box>
@@ -226,12 +279,12 @@ export default function VisualTryOn() {
       >
         <Box flexDirection="row" alignItems="center" gap="s">
           <MaterialIcons
-            name={isGenerating ? "hourglass-empty" : "auto-fix-high"}
+            name={isGenerating ? "hourglass-empty" : result ? "refresh" : "auto-fix-high"}
             size={18}
             color="white"
           />
           <Text variant="buttonLabel" letterSpacing={1.5} fontSize={13}>
-            {isGenerating ? "GENERATING…" : "GENERATE LOOK"}
+            {isGenerating ? "GENERATING…" : result ? "REGENERATE LOOK" : "GENERATE LOOK"}
           </Text>
         </Box>
       </TouchableOpacity>
@@ -326,6 +379,7 @@ export default function VisualTryOn() {
           {result && !isGenerating && (
             <Box style={styles.previewActions}>
               <TouchableOpacity
+                onPress={handleDownload}
                 style={[
                   styles.actionBtn,
                   { backgroundColor: c.card + "EE", borderColor: c.border },
@@ -334,6 +388,7 @@ export default function VisualTryOn() {
                 <MaterialIcons name="file-download" size={18} color={c.foreground} />
               </TouchableOpacity>
               <TouchableOpacity
+                onPress={handleShare}
                 style={[
                   styles.actionBtn,
                   { backgroundColor: c.card + "EE", borderColor: c.border },
@@ -452,6 +507,7 @@ export default function VisualTryOn() {
                   />
                   <Box style={styles.previewActions}>
                     <TouchableOpacity
+                      onPress={handleDownload}
                       style={[
                         styles.actionBtn,
                         { backgroundColor: c.card + "EE", borderColor: c.border },
@@ -460,6 +516,7 @@ export default function VisualTryOn() {
                       <MaterialIcons name="file-download" size={18} color={c.foreground} />
                     </TouchableOpacity>
                     <TouchableOpacity
+                      onPress={handleShare}
                       style={[
                         styles.actionBtn,
                         { backgroundColor: c.card + "EE", borderColor: c.border },

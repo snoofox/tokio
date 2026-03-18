@@ -35,6 +35,7 @@ export const Dialog = ({
             padding="l"
             maxWidth={400}
             width="90%"
+            alignSelf="center"
             style={styles.shadow}
           >
             {title && (

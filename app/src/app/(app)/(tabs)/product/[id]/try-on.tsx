@@ -1,5 +1,14 @@
-import React, { useState } from "react";
-import { ScrollView, TouchableOpacity, Alert, StyleSheet, Platform } from "react-native";
+import React, { useState, useEffect, useRef } from "react";
+import {
+  TouchableOpacity,
+  Alert,
+  StyleSheet,
+  Platform,
+  useWindowDimensions,
+  Animated,
+  ScrollView,
+  View,
+} from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Image } from "expo-image";
 import { useTheme } from "@shopify/restyle";
@@ -17,7 +26,9 @@ export default function VisualTryOn() {
   const theme = useTheme<Theme>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const params = useLocalSearchParams<{ productImage?: string }>();
+  const isDesktop = width >= 768;
 
   const [selected, setSelected] = useState<string | null>(null);
   const [isGenerating, setGenerating] = useState(false);
@@ -25,20 +36,42 @@ export default function VisualTryOn() {
   const [showPaywall, setShowPaywall] = useState(false);
   const [remaining, setRemaining] = useState<number | null>(null);
 
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const loopRef = useRef<Animated.CompositeAnimation | null>(null);
+
+  useEffect(() => {
+    Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
+  }, []);
+
+  useEffect(() => {
+    if (isGenerating) {
+      loopRef.current = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, { toValue: 1.06, duration: 900, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
+        ]),
+      );
+      loopRef.current.start();
+    } else {
+      loopRef.current?.stop();
+      Animated.timing(pulseAnim, { toValue: 1, duration: 150, useNativeDriver: true }).start();
+    }
+    return () => loopRef.current?.stop();
+  }, [isGenerating]);
+
   const pick = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
       Alert.alert("Permission needed", "Allow photo access to select your image.");
       return;
     }
-
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsEditing: true,
       aspect: [3, 4],
       quality: 0.8,
     });
-
     if (!res.canceled && res.assets[0]) {
       setSelected(res.assets[0].uri);
       setResult(null);
@@ -46,49 +79,38 @@ export default function VisualTryOn() {
   };
 
   const generate = async () => {
-    if (!selected) return Alert.alert("Select photo first");
-    const productImage = params.productImage as string | undefined;
+    if (!selected) return Alert.alert("Select a photo first");
+    const productImage = params.productImage;
     if (!productImage) return Alert.alert("No product image");
 
     setGenerating(true);
-
     try {
-      const formData = new FormData();
-
+      const fd = new FormData();
       if (Platform.OS === "web") {
-        const userResp = await fetch(selected);
-        const userBlob = await userResp.blob();
-        const userExt = userBlob.type === "image/png" ? ".png" : ".jpg";
-        formData.append("user_image", userBlob, `user${userExt}`);
+        const blob = await fetch(selected).then((r) => r.blob());
+        fd.append("user_image", blob, blob.type === "image/png" ? "user.png" : "user.jpg");
       } else {
-        const userName = selected.split("/").pop() || "user.jpg";
-        formData.append("user_image", {
+        const name = selected.split("/").pop() || "user.jpg";
+        fd.append("user_image", {
           uri: selected,
-          name: userName.match(/\.(jpg|jpeg|png|webp)$/i) ? userName : `${userName}.jpg`,
+          name: /\.(jpg|jpeg|png|webp)$/i.test(name) ? name : `${name}.jpg`,
           type: "image/jpeg",
         } as unknown as Blob);
       }
+      fd.append("product_image_url", productImage);
+      fd.append("width", "512");
+      fd.append("height", "512");
 
-      formData.append("product_image_url", productImage);
-      formData.append("width", "512");
-      formData.append("height", "512");
-
-      const res = await http.post("/api/tryon", formData, {
-        timeout: 120000,
-      });
-
+      const res = await http.post("/api/tryon", fd, { timeout: 120_000 });
       setResult(`data:image/png;base64,${res.data.image}`);
-      if (typeof res.data.remaining === "number") {
-        setRemaining(res.data.remaining);
-      }
+      if (typeof res.data.remaining === "number") setRemaining(res.data.remaining);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
       if (err instanceof AxiosError) {
-        const status = err.response?.status;
-        if (status === 429) {
+        if (err.response?.status === 429) {
           setShowPaywall(true);
         } else {
-          Alert.alert("Try-On Failed", err.response?.data?.error || "Something went wrong");
+          Alert.alert("Try-On Failed", err.response?.data?.error ?? "Something went wrong");
         }
       } else {
         Alert.alert("Try-On Failed", "Network error. Please try again.");
@@ -98,229 +120,577 @@ export default function VisualTryOn() {
     }
   };
 
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={["top"]}>
-      <Box flex={1} backgroundColor="background">
-        {/* Header */}
+  const displayUri = result ?? (params.productImage as string | undefined);
+  const c = theme.colors;
+
+  // ─── Generating state ─────────────────────────────────────────────────────
+
+  const GeneratingOverlay = () => (
+    <Box flex={1} alignItems="center" justifyContent="center" gap="l">
+      <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
+        <View style={[styles.orbRing, { borderColor: c.primary + "40" }]}>
+          <View
+            style={[styles.orbInner, { backgroundColor: c.accent, borderColor: c.primary + "30" }]}
+          >
+            <MaterialCommunityIcons name="auto-fix" size={40} color={c.primary} />
+          </View>
+        </View>
+      </Animated.View>
+      <Box alignItems="center" gap="xs">
+        <Text
+          variant="bodyBold"
+          color="foreground"
+          letterSpacing={2}
+          fontSize={13}
+          textTransform="uppercase"
+        >
+          Styling your look
+        </Text>
+        <Text variant="caption" color="mutedForeground" textAlign="center" fontSize={12}>
+          Fitting the garment to your body shape…
+        </Text>
+      </Box>
+    </Box>
+  );
+
+  // ─── Photo picker ─────────────────────────────────────────────────────────
+
+  const PhotoPicker = ({ compact = false }: { compact?: boolean }) => {
+    if (selected) {
+      return (
+        <Box flexDirection="row" alignItems="center" gap="m">
+          <View style={styles.thumbOuter}>
+            <Image
+              source={{ uri: selected }}
+              style={compact ? styles.thumbCompact : styles.thumbFull}
+              contentFit="cover"
+            />
+            <TouchableOpacity
+              onPress={pick}
+              style={[styles.thumbEdit, { backgroundColor: c.card, borderColor: c.border }]}
+            >
+              <MaterialIcons name="edit" size={12} color={c.primary} />
+            </TouchableOpacity>
+          </View>
+          <Box flex={1} gap="xs">
+            <Box flexDirection="row" alignItems="center" gap="xs">
+              <View style={[styles.dot, { backgroundColor: c.green }]} />
+              <Text variant="captionBold" fontSize={12} color="foreground">
+                Photo ready
+              </Text>
+            </Box>
+            <Text variant="caption" color="mutedForeground" fontSize={11}>
+              Tap the edit icon to swap your photo.
+            </Text>
+          </Box>
+        </Box>
+      );
+    }
+
+    return (
+      <TouchableOpacity onPress={pick} activeOpacity={0.75}>
+        <View
+          style={[styles.pickerEmpty, { borderColor: c.primary + "60", backgroundColor: c.accent }]}
+        >
+          <View style={[styles.pickerIcon, { backgroundColor: c.primary + "15" }]}>
+            <MaterialIcons name="add-a-photo" size={22} color={c.primary} />
+          </View>
+          <Text variant="captionBold" color="primary" fontSize={12} letterSpacing={0.5} mt="xs">
+            Upload your photo
+          </Text>
+          <Text variant="caption" color="mutedForeground" fontSize={11} mt="xs">
+            Front-facing, good lighting works best
+          </Text>
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  // ─── Generate button ──────────────────────────────────────────────────────
+
+  const GenerateButton = () => (
+    <Box gap="s">
+      <TouchableOpacity
+        onPress={generate}
+        disabled={isGenerating || !selected}
+        activeOpacity={0.8}
+        style={[
+          styles.genBtn,
+          {
+            backgroundColor: !selected || isGenerating ? c.muted : c.primary,
+            opacity: !selected || isGenerating ? 0.5 : 1,
+            shadowColor: c.primary,
+            shadowOpacity: !selected || isGenerating ? 0 : 0.3,
+          },
+        ]}
+      >
+        <Box flexDirection="row" alignItems="center" gap="s">
+          <MaterialIcons
+            name={isGenerating ? "hourglass-empty" : "auto-fix-high"}
+            size={18}
+            color="white"
+          />
+          <Text variant="buttonLabel" letterSpacing={1.5} fontSize={13}>
+            {isGenerating ? "GENERATING…" : "GENERATE LOOK"}
+          </Text>
+        </Box>
+      </TouchableOpacity>
+      <Text
+        variant="caption"
+        color="mutedForeground"
+        fontSize={10}
+        textAlign="center"
+        style={{ opacity: 0.6 }}
+      >
+        AI generated · results may vary
+      </Text>
+    </Box>
+  );
+
+  const paywall = (
+    <Paywall
+      isVisible={showPaywall}
+      onClose={() => setShowPaywall(false)}
+      title="Try-On Limit Reached"
+      description="You've used all your daily try-ons. Upgrade to Tokio Pro for unlimited virtual try-ons, or wait until tomorrow."
+    />
+  );
+
+  // ─── MOBILE ───────────────────────────────────────────────────────────────
+
+  if (!isDesktop) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={["top"]}>
+        {/* Nav */}
         <Box
-          paddingHorizontal="l"
-          paddingVertical="l"
           flexDirection="row"
-          justifyContent="space-between"
           alignItems="center"
-          borderBottomWidth={1}
-          borderColor="muted"
+          justifyContent="space-between"
+          paddingHorizontal="m"
+          paddingVertical="s"
         >
           <TouchableOpacity
             onPress={() => router.back()}
-            style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+            hitSlop={12}
+            style={[styles.navBtn, { backgroundColor: c.card, borderColor: c.border }]}
           >
-            <MaterialIcons name="arrow-back" size={24} color={theme.colors.foreground} />
+            <MaterialIcons name="arrow-back" size={20} color={c.foreground} />
           </TouchableOpacity>
 
-          <Box flexDirection="row" alignItems="center" gap="s">
-            <MaterialIcons name="auto-fix-high" size={18} color={theme.colors.primary} />
-            <Text variant="bodyExtraBold" letterSpacing={1} textTransform="uppercase">
-              VIRTUAL STUDIO
+          <Box flexDirection="row" alignItems="center" gap="xs">
+            <MaterialIcons name="auto-awesome" size={14} color={c.primary} />
+            <Text variant="bodyBold" letterSpacing={2} fontSize={12} textTransform="uppercase">
+              Try-On Studio
             </Text>
           </Box>
 
-          <Box width={40} />
+          {remaining !== null ? (
+            <View style={[styles.pill, { backgroundColor: c.accent }]}>
+              <Text variant="captionExtraBold" color="primary" fontSize={10}>
+                {remaining} left
+              </Text>
+            </View>
+          ) : (
+            <Box width={60} />
+          )}
         </Box>
 
-        {/* Studio Workspace */}
-        <Box flex={1} justifyContent="center" alignItems="center" padding="m">
+        {/* Preview — ~46% of screen */}
+        <Box
+          style={{ height: height * 0.46 }}
+          marginHorizontal="m"
+          borderRadius="l"
+          overflow="hidden"
+          backgroundColor="card"
+          borderWidth={1}
+          borderColor="border"
+        >
           {isGenerating ? (
-            <Box alignItems="center" justifyContent="center">
-              <Box
-                width={100}
-                height={100}
-                borderRadius="full"
-                backgroundColor="accent"
-                alignItems="center"
-                justifyContent="center"
-                borderWidth={1.5}
-                borderColor="primary"
-              >
-                <MaterialCommunityIcons name="auto-fix" size={48} color={theme.colors.primary} />
-              </Box>
-              <Text variant="subheader" mt="l" letterSpacing={2} color="primary">
-                GENERATING...
+            <GeneratingOverlay />
+          ) : displayUri ? (
+            <Image
+              source={{ uri: displayUri }}
+              style={{ width: "100%", height: "100%" }}
+              contentFit="contain"
+              transition={350}
+            />
+          ) : (
+            <Box flex={1} alignItems="center" justifyContent="center" gap="m">
+              <MaterialCommunityIcons name="hanger" size={52} color={c.border} />
+              <Text variant="caption" color="mutedForeground" textAlign="center" fontSize={12}>
+                Your result will appear here
               </Text>
             </Box>
-          ) : (
-            <Box width="100%" height="100%" padding="s">
-              <Box
-                flex={1}
-                backgroundColor="card"
-                borderRadius="l"
-                borderWidth={1}
-                borderColor="muted"
-                overflow="hidden"
+          )}
+
+          {result && !isGenerating && (
+            <Box style={styles.previewActions}>
+              <TouchableOpacity
+                style={[
+                  styles.actionBtn,
+                  { backgroundColor: c.card + "EE", borderColor: c.border },
+                ]}
               >
-                <Image
-                  source={{ uri: result || (params.productImage as string) }}
-                  style={{ width: "100%", height: "100%" }}
-                  contentFit="contain"
-                  transition={400}
-                />
-              </Box>
+                <MaterialIcons name="file-download" size={18} color={c.foreground} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.actionBtn,
+                  { backgroundColor: c.card + "EE", borderColor: c.border },
+                ]}
+              >
+                <MaterialIcons name="share" size={18} color={c.foreground} />
+              </TouchableOpacity>
             </Box>
           )}
         </Box>
 
-        {/* Sidebar Actions */}
-        {!isGenerating && (
-          <Box position="absolute" right={25} top="35%" gap="l" zIndex={5}>
-            <TouchableOpacity style={styles.actionBtn}>
-              <MaterialIcons name="file-download" size={24} color="white" />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionBtn}>
-              <MaterialIcons name="share" size={24} color="white" />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionBtn}>
-              <MaterialIcons name="bookmark-border" size={24} color="white" />
-            </TouchableOpacity>
-          </Box>
-        )}
-
-        {/* Controls Section */}
+        {/* Controls drawer */}
         <Box
+          flex={1}
           backgroundColor="card"
-          borderTopWidth={1}
-          borderColor="muted"
-          paddingTop="l"
-          style={{ minHeight: 220, paddingBottom: insets.bottom + 10 }}
+          marginTop="m"
+          borderTopLeftRadius="xl"
+          borderTopRightRadius="xl"
+          borderWidth={1}
+          borderColor="border"
+          padding="l"
+          style={{ paddingBottom: insets.bottom + 16 }}
         >
-          <Box
-            px="l"
-            marginBottom="l"
-            flexDirection="row"
-            alignItems="center"
-            justifyContent="space-between"
-          >
-            <Box flexDirection="row" alignItems="center" gap="s">
-              <MaterialIcons name="person" size={20} color={theme.colors.mutedForeground} />
-              <Text
-                variant="captionExtraBold"
-                color="foreground"
-                textTransform="uppercase"
-                letterSpacing={1}
-              >
-                Select Your Photo
-              </Text>
-            </Box>
-            {remaining !== null && (
-              <Text variant="caption" color="mutedForeground" fontSize={11}>
-                {remaining} remaining
-              </Text>
-            )}
+          <View style={[styles.handle, { backgroundColor: c.border }]} />
+          <Box marginBottom="l">
+            <PhotoPicker />
           </Box>
-
-          {/* Selected photo preview + pick button */}
-          <Box px="l" flexDirection="row" alignItems="center" gap="m">
-            {selected && (
-              <Box
-                width={84}
-                height={110}
-                borderRadius="m"
-                overflow="hidden"
-                borderWidth={2}
-                borderColor="primary"
-              >
-                <Image
-                  source={{ uri: selected }}
-                  style={{ width: "100%", height: "100%" }}
-                  contentFit="cover"
-                />
-              </Box>
-            )}
-
-            <TouchableOpacity onPress={pick} activeOpacity={0.7}>
-              <Box
-                width={84}
-                height={110}
-                borderRadius="m"
-                justifyContent="center"
-                alignItems="center"
-                backgroundColor="card"
-                borderWidth={1}
-                borderColor="muted"
-                borderStyle="dashed"
-              >
-                <MaterialIcons name="add-a-photo" size={32} color={theme.colors.mutedForeground} />
-              </Box>
-            </TouchableOpacity>
-          </Box>
-
-          {/* Generate Button */}
-          <Box px="l" marginTop="m">
-            <TouchableOpacity
-              onPress={generate}
-              disabled={isGenerating || !selected}
-              activeOpacity={0.7}
-              style={{
-                backgroundColor:
-                  isGenerating || !selected ? theme.colors.muted : theme.colors.primary,
-                borderRadius: 12,
-                paddingVertical: 14,
-                alignItems: "center",
-                opacity: isGenerating || !selected ? 0.6 : 1,
-              }}
-            >
-              <Text variant="captionExtraBold" color="background" letterSpacing={1}>
-                {isGenerating ? "GENERATING..." : "TRY ON"}
-              </Text>
-            </TouchableOpacity>
-          </Box>
-
-          <Box
-            px="l"
-            marginTop="m"
-            flexDirection="row"
-            justifyContent="center"
-            alignItems="center"
-            gap="xs"
-            style={{ opacity: 0.5 }}
-          >
-            <MaterialIcons name="info" size={14} color={theme.colors.mutedForeground} />
-            <Text
-              variant="captionSemiBold"
-              color="mutedForeground"
-              fontSize={11}
-              textTransform="uppercase"
-              letterSpacing={0.5}
-            >
-              AI Generated Image • Results May Vary
-            </Text>
-          </Box>
+          <GenerateButton />
         </Box>
 
-        <Paywall
-          isVisible={showPaywall}
-          onClose={() => setShowPaywall(false)}
-          title="Try-On Limit Reached"
-          description="You've used all your daily try-ons. Upgrade to Tokio Pro for unlimited virtual try-ons, or wait until tomorrow."
-        />
-      </Box>
+        {paywall}
+      </SafeAreaView>
+    );
+  }
+
+  // ─── DESKTOP ──────────────────────────────────────────────────────────────
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={["top"]}>
+      <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
+        {/* Nav */}
+        <Box
+          flexDirection="row"
+          alignItems="center"
+          paddingHorizontal="l"
+          paddingVertical="m"
+          borderBottomWidth={1}
+          borderColor="border"
+          gap="m"
+        >
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={[styles.navBtn, { backgroundColor: c.card, borderColor: c.border }]}
+          >
+            <MaterialIcons name="arrow-back" size={18} color={c.foreground} />
+          </TouchableOpacity>
+          <Box flexDirection="row" alignItems="center" gap="xs" flex={1}>
+            <MaterialIcons name="auto-awesome" size={14} color={c.primary} />
+            <Text variant="bodyBold" letterSpacing={2} fontSize={12} textTransform="uppercase">
+              Try-On Studio
+            </Text>
+          </Box>
+          {remaining !== null && (
+            <View style={[styles.pill, { backgroundColor: c.accent }]}>
+              <Text variant="captionExtraBold" color="primary" fontSize={11}>
+                {remaining} try-ons left
+              </Text>
+            </View>
+          )}
+        </Box>
+
+        <Box flex={1} flexDirection="row">
+          {/* Studio pane */}
+          <Box flex={1} backgroundColor="background" padding="xl">
+            {isGenerating ? (
+              <GeneratingOverlay />
+            ) : result ? (
+              // Side-by-side comparison once result is ready
+              <Box flex={1} flexDirection="row" gap="l">
+                <Box flex={1} style={[styles.desktopCard, { borderColor: c.border }]}>
+                  <View style={styles.cardLabel}>
+                    <Text
+                      variant="captionBold"
+                      fontSize={10}
+                      letterSpacing={1}
+                      color="mutedForeground"
+                      textTransform="uppercase"
+                    >
+                      Product
+                    </Text>
+                  </View>
+                  <Image
+                    source={{ uri: params.productImage as string }}
+                    style={{ width: "100%", height: "100%" }}
+                    contentFit="contain"
+                    transition={300}
+                  />
+                </Box>
+                <Box flex={1} style={[styles.desktopCard, { borderColor: c.primary + "50" }]}>
+                  <View style={[styles.cardLabel, { backgroundColor: c.accent }]}>
+                    <Text
+                      variant="captionBold"
+                      fontSize={10}
+                      letterSpacing={1}
+                      color="primary"
+                      textTransform="uppercase"
+                    >
+                      Try-On
+                    </Text>
+                  </View>
+                  <Image
+                    source={{ uri: result }}
+                    style={{ width: "100%", height: "100%" }}
+                    contentFit="contain"
+                    transition={400}
+                  />
+                  <Box style={styles.previewActions}>
+                    <TouchableOpacity
+                      style={[
+                        styles.actionBtn,
+                        { backgroundColor: c.card + "EE", borderColor: c.border },
+                      ]}
+                    >
+                      <MaterialIcons name="file-download" size={18} color={c.foreground} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.actionBtn,
+                        { backgroundColor: c.card + "EE", borderColor: c.border },
+                      ]}
+                    >
+                      <MaterialIcons name="share" size={18} color={c.foreground} />
+                    </TouchableOpacity>
+                  </Box>
+                </Box>
+              </Box>
+            ) : (
+              <Box flex={1} alignItems="center" justifyContent="center">
+                <Box
+                  style={[
+                    styles.desktopCardSingle,
+                    { borderColor: c.border, backgroundColor: c.card },
+                  ]}
+                >
+                  {displayUri ? (
+                    <Image
+                      source={{ uri: displayUri }}
+                      style={{ width: "100%", height: "100%" }}
+                      contentFit="contain"
+                      transition={300}
+                    />
+                  ) : (
+                    <Box flex={1} alignItems="center" justifyContent="center" gap="m">
+                      <MaterialCommunityIcons name="hanger" size={72} color={c.border} />
+                      <Text variant="captionMedium" color="mutedForeground" textAlign="center">
+                        Your try-on result will appear here
+                      </Text>
+                    </Box>
+                  )}
+                </Box>
+              </Box>
+            )}
+          </Box>
+
+          {/* Right control rail */}
+          <Box
+            width={300}
+            backgroundColor="card"
+            borderLeftWidth={1}
+            borderColor="border"
+            padding="l"
+            style={{ paddingBottom: insets.bottom + 24 }}
+          >
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Box gap="xl">
+                <Box gap="m">
+                  <Box flexDirection="row" alignItems="center" gap="xs">
+                    <View style={[styles.sectionDot, { backgroundColor: c.primary }]} />
+                    <Text
+                      variant="captionBold"
+                      fontSize={11}
+                      letterSpacing={1.5}
+                      textTransform="uppercase"
+                      color="mutedForeground"
+                    >
+                      Your Photo
+                    </Text>
+                  </Box>
+                  <PhotoPicker compact />
+                </Box>
+
+                <View style={[styles.divider, { backgroundColor: c.border }]} />
+
+                <Box gap="m">
+                  <Box flexDirection="row" alignItems="center" gap="xs">
+                    <View style={[styles.sectionDot, { backgroundColor: c.primary }]} />
+                    <Text
+                      variant="captionBold"
+                      fontSize={11}
+                      letterSpacing={1.5}
+                      textTransform="uppercase"
+                      color="mutedForeground"
+                    >
+                      Generate
+                    </Text>
+                  </Box>
+                  <GenerateButton />
+                </Box>
+
+                <Box
+                  backgroundColor="accent"
+                  borderRadius="m"
+                  padding="m"
+                  gap="s"
+                  style={{ borderWidth: 1, borderColor: c.primary + "20" }}
+                >
+                  <Text variant="captionBold" fontSize={11} color="primary" letterSpacing={0.5}>
+                    BEST RESULTS
+                  </Text>
+                  {[
+                    "Front-facing pose",
+                    "Good natural lighting",
+                    "Plain background",
+                    "Fitted clothing",
+                  ].map((tip) => (
+                    <Box key={tip} flexDirection="row" alignItems="center" gap="xs">
+                      <MaterialIcons name="check" size={12} color={c.primary} />
+                      <Text variant="caption" fontSize={12} color="mutedForeground">
+                        {tip}
+                      </Text>
+                    </Box>
+                  ))}
+                </Box>
+              </Box>
+            </ScrollView>
+          </Box>
+        </Box>
+      </Animated.View>
+
+      {paywall}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  actionBtn: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
-    backgroundColor: "#000",
-    justifyContent: "center",
-    alignItems: "center",
+  orbRing: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
     borderWidth: 1,
-    borderColor: "#333",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  orbInner: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  navBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+  },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 16,
+  },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  sectionDot: { width: 4, height: 4, borderRadius: 2 },
+  divider: { height: 1 },
+  pickerEmpty: {
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderRadius: 12,
+    paddingVertical: 20,
+    alignItems: "center",
+    gap: 4,
+  },
+  pickerIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  thumbOuter: { position: "relative" },
+  thumbFull: { width: 80, height: 106, borderRadius: 8 },
+  thumbCompact: { width: 64, height: 84, borderRadius: 8 },
+  thumbEdit: {
+    position: "absolute",
+    bottom: -6,
+    right: -6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  genBtn: {
+    borderRadius: 10,
+    paddingVertical: 15,
+    alignItems: "center",
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 10,
     elevation: 4,
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 1 },
+  },
+  previewActions: {
+    position: "absolute",
+    bottom: 12,
+    right: 12,
+    gap: 8,
+  },
+  actionBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  desktopCard: {
+    flex: 1,
+    borderRadius: 16,
+    overflow: "hidden",
+    borderWidth: 1,
+    position: "relative",
+  },
+  desktopCardSingle: {
+    width: "55%",
+    aspectRatio: 0.75,
+    borderRadius: 16,
+    overflow: "hidden",
+    borderWidth: 1,
+  },
+  cardLabel: {
+    position: "absolute",
+    top: 12,
+    left: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: "rgba(0,0,0,0.06)",
+    zIndex: 1,
   },
 });

@@ -25,7 +25,7 @@ export function useNotifications() {
   const responseListener = useRef<Notifications.Subscription>(null);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || Platform.OS === "web") return;
 
     registerForPushNotificationsAsync().then((token) => {
       if (token) {

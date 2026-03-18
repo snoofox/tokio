@@ -118,14 +118,14 @@ const FilterChip = ({
         paddingHorizontal="m"
         paddingVertical="s"
         borderRadius="full"
-        backgroundColor={selected ? "foreground" : "transparent"}
+        backgroundColor={selected ? "primary" : "transparent"}
         borderWidth={1}
         borderColor={selected ? "primary" : "muted"}
       >
         <Text
           variant="captionSemiBold"
           fontSize={13}
-          color={selected ? "background" : "mutedForeground"}
+          color={selected ? "primaryForeground" : "mutedForeground"}
         >
           {label}
         </Text>
@@ -404,14 +404,14 @@ export default function Search() {
                     paddingHorizontal="m"
                     paddingVertical="s"
                     borderRadius="full"
-                    backgroundColor={isSelected ? "foreground" : "transparent"}
+                    backgroundColor={isSelected ? "primary" : "transparent"}
                     borderWidth={1}
                     borderColor={isSelected ? "primary" : "muted"}
                   >
                     <Text
                       variant={isSelected ? "bodyBold" : "bodyMedium"}
                       fontSize={13}
-                      color={isSelected ? "background" : "mutedForeground"}
+                      color={isSelected ? "primaryForeground" : "mutedForeground"}
                     >
                       {category}
                     </Text>

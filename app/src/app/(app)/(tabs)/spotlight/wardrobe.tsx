@@ -203,7 +203,7 @@ export default function Wardrobe() {
           </TouchableOpacity>
         </Box>
         <Box padding="m">
-          <Text variant="body" fontWeight="700" numberOfLines={1}>
+          <Text variant="bodyBold" numberOfLines={1}>
             {item.Title}
           </Text>
           {item.Category ? (
@@ -383,7 +383,7 @@ export default function Wardrobe() {
                       />
 
                       <Box width="100%" marginBottom="xl">
-                        <Text variant="body" fontWeight="700" marginBottom="s">
+                        <Text variant="bodyBold" marginBottom="s">
                           Category
                         </Text>
                         <Box flexDirection="row" flexWrap="wrap">

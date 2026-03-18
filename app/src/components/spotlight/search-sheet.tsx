@@ -152,9 +152,7 @@ export function SearchSheet({
                   color={theme.colors.primaryForeground}
                 />
               </Box>
-              <Text variant="body" fontWeight="700">
-                {title}
-              </Text>
+              <Text variant="bodyBold">{title}</Text>
             </Box>
             <TouchableOpacity onPress={onClose}>
               <MaterialIcons name="close" size={24} color={theme.colors.mutedForeground} />
@@ -211,9 +209,7 @@ export function SearchSheet({
                     alignItems="center"
                     justifyContent="space-between"
                   >
-                    <Text variant="body" fontWeight="500">
-                      {attr}
-                    </Text>
+                    <Text variant="bodyMedium">{attr}</Text>
                     <MaterialIcons
                       name="chevron-right"
                       size={20}
@@ -226,7 +222,7 @@ export function SearchSheet({
           ) : products.length === 0 ? (
             <Box flex={1} alignItems="center" justifyContent="center" paddingVertical="xl">
               <MaterialIcons name="search-off" size={48} color={theme.colors.mutedForeground} />
-              <Text variant="body" fontWeight="700" marginTop="m">
+              <Text variant="bodyBold" marginTop="m">
                 No results found
               </Text>
               <Text variant="caption" color="mutedForeground" marginTop="s" textAlign="center">
@@ -278,12 +274,7 @@ export function SearchSheet({
                             </View>
                           )}
                           <Box padding="s">
-                            <Text
-                              variant="caption"
-                              numberOfLines={1}
-                              fontSize={12}
-                              fontWeight="600"
-                            >
+                            <Text variant="captionSemiBold" numberOfLines={1} fontSize={12}>
                               {item.brand}
                             </Text>
                             <Text
@@ -295,7 +286,7 @@ export function SearchSheet({
                             >
                               {item.title}
                             </Text>
-                            <Text variant="caption" fontWeight="700" color="primary" fontSize={11}>
+                            <Text variant="captionBold" color="primary" fontSize={11}>
                               {item.currency} {item.price?.toLocaleString()}
                             </Text>
                           </Box>

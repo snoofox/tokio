@@ -30,7 +30,7 @@ export const Input = ({ label, error, onFocus, onBlur, ...rest }: InputProps) =>
   return (
     <Box {...props}>
       {label && (
-        <Text variant="body" marginBottom="s" fontWeight="600" fontSize={13}>
+        <Text variant="bodySemiBold" marginBottom="s" fontSize={13}>
           {label}
         </Text>
       )}
@@ -55,7 +55,6 @@ export const Input = ({ label, error, onFocus, onBlur, ...rest }: InputProps) =>
             styles.input,
             {
               color: theme.colors.foreground,
-              fontWeight: "500",
               fontFamily: "Poppins_500Medium",
             },
           ]}

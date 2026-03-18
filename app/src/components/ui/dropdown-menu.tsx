@@ -96,11 +96,7 @@ export const DropdownMenu = ({ trigger, items }: DropdownMenuProps) => {
                           {item.icon}
                         </Text>
                       )}
-                      <Text
-                        variant="body"
-                        fontWeight="600"
-                        color={item.color || "popoverForeground"}
-                      >
+                      <Text variant="bodySemiBold" color={item.color || "popoverForeground"}>
                         {item.label}
                       </Text>
                     </Box>

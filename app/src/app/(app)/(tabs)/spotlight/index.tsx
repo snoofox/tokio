@@ -642,9 +642,8 @@ export default function Spotlight() {
                     color={useDeepSearch ? theme.colors.primaryForeground : theme.colors.foreground}
                   />
                   <Text
-                    variant="caption"
+                    variant="captionBold"
                     color={useDeepSearch ? "primaryForeground" : "foreground"}
-                    fontWeight="700"
                     fontSize={11}
                     style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
                   >

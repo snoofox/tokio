@@ -297,9 +297,7 @@ export default function Register() {
             zIndex: 1,
           }}
         >
-          <Text variant="caption" fontWeight="600">
-            {secureTextEntry ? "Show" : "Hide"}
-          </Text>
+          <Text variant="captionSemiBold">{secureTextEntry ? "Show" : "Hide"}</Text>
         </Pressable>
       </Box>
     </>
@@ -327,7 +325,7 @@ export default function Register() {
       />
 
       <Box marginBottom="l">
-        <Text variant="body" marginBottom="s" fontWeight="600" fontSize={13} color="foreground">
+        <Text variant="bodySemiBold" marginBottom="s" fontSize={13} color="foreground">
           Gender
         </Text>
         <Box flexDirection="row" gap="s" marginBottom="l">
@@ -348,8 +346,7 @@ export default function Register() {
                 borderColor={data.gender === g ? "primary" : "muted"}
               >
                 <Text
-                  variant="body"
-                  fontWeight={data.gender === g ? "700" : "500"}
+                  variant={data.gender === g ? "bodyBold" : "bodyMedium"}
                   color={data.gender === g ? "background" : "mutedForeground"}
                   style={{ textTransform: "capitalize" }}
                 >
@@ -503,18 +500,16 @@ export default function Register() {
                   >
                     By signing up, you agree to our{" "}
                     <Text
-                      variant="caption"
+                      variant="captionBold"
                       color="primary"
-                      fontWeight="700"
                       onPress={() => Linking.openURL("https://trytokio.in/tos")}
                     >
                       Terms
                     </Text>
                     {" and "}
                     <Text
-                      variant="caption"
+                      variant="captionBold"
                       color="primary"
-                      fontWeight="700"
                       onPress={() => Linking.openURL("https://trytokio.in/privacy-policy")}
                     >
                       Privacy Policy

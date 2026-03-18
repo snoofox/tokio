@@ -282,9 +282,8 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                 style={{ transform: [{ rotate: "45deg" }] }}
               />
               <Text
-                variant="caption"
+                variant="captionExtraBold"
                 color="foreground"
-                fontWeight="800"
                 style={{ letterSpacing: 1, textTransform: "uppercase" }}
               >
                 Reference Photos
@@ -389,9 +388,8 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                 style={{ transform: [{ rotate: "45deg" }] }}
               />
               <Text
-                variant="caption"
+                variant="captionExtraBold"
                 color="foreground"
-                fontWeight="800"
                 style={{ letterSpacing: 1, textTransform: "uppercase" }}
               >
                 Basic Details
@@ -429,9 +427,8 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
 
               <Box marginBottom="m">
                 <Text
-                  variant="body"
+                  variant="bodyExtraBold"
                   marginBottom="m"
-                  fontWeight="800"
                   style={{ fontSize: 14, color: theme.colors.mutedForeground }}
                 >
                   GENDER
@@ -471,9 +468,8 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                 style={{ transform: [{ rotate: "45deg" }] }}
               />
               <Text
-                variant="caption"
+                variant="captionExtraBold"
                 color="foreground"
-                fontWeight="800"
                 style={{ letterSpacing: 1, textTransform: "uppercase" }}
               >
                 Location & Region
@@ -517,9 +513,8 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                 style={{ transform: [{ rotate: "45deg" }] }}
               />
               <Text
-                variant="caption"
+                variant="captionExtraBold"
                 color="mutedForeground"
-                fontWeight="800"
                 style={{ letterSpacing: 1, textTransform: "uppercase" }}
               >
                 Account Information
@@ -540,9 +535,8 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
             >
               <Box marginBottom="s">
                 <Text
-                  variant="body"
+                  variant="bodyExtraBold"
                   marginBottom="s"
-                  fontWeight="800"
                   style={{ fontSize: 14, color: theme.colors.mutedForeground }}
                 >
                   EMAIL ADDRESS
@@ -557,7 +551,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                 >
                   <Box flexDirection="row" alignItems="center" gap="s">
                     <MaterialIcons name="lock" size={16} color={theme.colors.mutedForeground} />
-                    <Text color="mutedForeground" fontWeight="600">
+                    <Text variant="bodySemiBold" color="mutedForeground">
                       {user.Email}
                     </Text>
                   </Box>

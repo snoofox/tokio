@@ -91,7 +91,7 @@ export default function HistoryScreen() {
         </Box>
 
         <Box flex={1}>
-          <Text variant="body" fontWeight="700" fontSize={15} numberOfLines={1}>
+          <Text variant="bodyBold" fontSize={15} numberOfLines={1}>
             {item.title || `Session #${item.id}`}
           </Text>
           <Text variant="caption" color="mutedForeground" fontSize={11} style={{ marginTop: 2 }}>
@@ -168,7 +168,7 @@ export default function HistoryScreen() {
                   >
                     <MaterialIcons name="history" size={28} color={theme.colors.mutedForeground} />
                   </Box>
-                  <Text variant="body" fontWeight="700" color="mutedForeground">
+                  <Text variant="bodyBold" color="mutedForeground">
                     No sessions yet
                   </Text>
                 </Box>

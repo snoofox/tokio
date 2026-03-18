@@ -105,9 +105,8 @@ export const MessageBubble = memo(
               >
                 <MaterialIcons name="grid-view" size={14} color={theme.colors.primaryForeground} />
                 <Text
-                  variant="caption"
+                  variant="captionBold"
                   color="primaryForeground"
-                  fontWeight="700"
                   fontSize={11}
                   style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
                 >

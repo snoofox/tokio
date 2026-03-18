@@ -57,7 +57,7 @@ export const Paywall = ({
 
               <TouchableOpacity onPress={onClose} activeOpacity={0.7}>
                 <Box paddingVertical="m" alignItems="center">
-                  <Text variant="caption" color="mutedForeground" fontWeight="600">
+                  <Text variant="captionSemiBold" color="mutedForeground">
                     Maybe Later
                   </Text>
                 </Box>

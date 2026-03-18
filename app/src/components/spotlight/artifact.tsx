@@ -77,9 +77,7 @@ export function Artifact({
             marginBottom="xs"
           >
             <Box>
-              <Text variant="caption" fontWeight="700">
-                {title}
-              </Text>
+              <Text variant="captionBold">{title}</Text>{" "}
               <Text variant="caption" color="mutedForeground" fontSize={11}>
                 {products.length} {products.length === 1 ? "product" : "products"} • {subtitle}
               </Text>
@@ -134,7 +132,7 @@ export function Artifact({
                   borderColor="muted"
                   style={{ zIndex: shown.length }}
                 >
-                  <Text variant="caption" fontSize={10} color="mutedForeground" fontWeight="700">
+                  <Text variant="captionBold" fontSize={10} color="mutedForeground">
                     +{overflow}
                   </Text>
                 </Box>

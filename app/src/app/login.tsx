@@ -123,9 +123,7 @@ export default function Login() {
                       zIndex: 1,
                     }}
                   >
-                    <Text variant="caption" fontWeight="600">
-                      {secureTextEntry ? "Show" : "Hide"}
-                    </Text>
+                    <Text variant="captionSemiBold">{secureTextEntry ? "Show" : "Hide"}</Text>
                   </Pressable>
                 </Box>
 

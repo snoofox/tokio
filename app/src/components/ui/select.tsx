@@ -38,7 +38,7 @@ export const Select = ({
   return (
     <Box marginBottom={marginBottom}>
       {label && (
-        <Text variant="body" fontWeight="600" marginBottom="s" fontSize={13}>
+        <Text variant="bodySemiBold" marginBottom="s" fontSize={13}>
           {label}
         </Text>
       )}
@@ -55,11 +55,7 @@ export const Select = ({
             paddingVertical="m"
             paddingHorizontal="m"
           >
-            <Text
-              variant="body"
-              fontWeight="500"
-              color={selectedOption ? "foreground" : "mutedForeground"}
-            >
+            <Text variant="bodyMedium" color={selectedOption ? "foreground" : "mutedForeground"}>
               {selectedOption ? selectedOption.label : placeholder}
             </Text>
             <Ionicons name="chevron-down" size={18} color={theme.colors.mutedForeground} />

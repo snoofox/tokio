@@ -120,13 +120,7 @@ export default function VisualTryOn() {
 
           <Box flexDirection="row" alignItems="center" gap="s">
             <MaterialIcons name="auto-fix-high" size={18} color={theme.colors.primary} />
-            <Text
-              variant="subheader"
-              fontSize={16}
-              fontWeight="800"
-              letterSpacing={1}
-              textTransform="uppercase"
-            >
+            <Text variant="bodyExtraBold" letterSpacing={1} textTransform="uppercase">
               VIRTUAL STUDIO
             </Text>
           </Box>
@@ -208,10 +202,8 @@ export default function VisualTryOn() {
             <Box flexDirection="row" alignItems="center" gap="s">
               <MaterialIcons name="person" size={20} color={theme.colors.mutedForeground} />
               <Text
-                variant="subheader"
+                variant="captionExtraBold"
                 color="foreground"
-                fontSize={14}
-                fontWeight="800"
                 textTransform="uppercase"
                 letterSpacing={1}
               >
@@ -276,13 +268,7 @@ export default function VisualTryOn() {
                 opacity: isGenerating || !selected ? 0.6 : 1,
               }}
             >
-              <Text
-                variant="subheader"
-                color="background"
-                fontSize={14}
-                fontWeight="800"
-                letterSpacing={1}
-              >
+              <Text variant="captionExtraBold" color="background" letterSpacing={1}>
                 {isGenerating ? "GENERATING..." : "TRY ON"}
               </Text>
             </TouchableOpacity>
@@ -299,10 +285,9 @@ export default function VisualTryOn() {
           >
             <MaterialIcons name="info" size={14} color={theme.colors.mutedForeground} />
             <Text
-              variant="caption"
+              variant="captionSemiBold"
               color="mutedForeground"
               fontSize={11}
-              fontWeight="600"
               textTransform="uppercase"
               letterSpacing={0.5}
             >

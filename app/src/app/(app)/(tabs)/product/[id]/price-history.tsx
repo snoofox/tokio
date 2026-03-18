@@ -199,10 +199,9 @@ export default function PriceHistoryScreen() {
           >
             <Box marginBottom="xl">
               <Text
-                variant="caption"
+                variant="captionExtraBold"
                 color="primary"
                 textTransform="uppercase"
-                fontWeight="800"
                 letterSpacing={1.5}
                 fontSize={12}
                 marginBottom="xs"
@@ -315,7 +314,7 @@ export default function PriceHistoryScreen() {
                 }}
               >
                 <Box padding="m" borderBottomWidth={1} borderColor="muted">
-                  <Text variant="caption" fontWeight="700" color="foreground">
+                  <Text variant="captionBold" color="foreground">
                     PRICE TREND
                   </Text>
                 </Box>
@@ -354,23 +353,13 @@ export default function PriceHistoryScreen() {
                       ))}
 
                       <Box position="absolute" left={CHART_PADDING} bottom={10}>
-                        <Text
-                          variant="caption"
-                          color="mutedForeground"
-                          fontSize={10}
-                          fontWeight="700"
-                        >
+                        <Text variant="captionBold" color="mutedForeground" fontSize={10}>
                           {history ? formatDate(history[0].SeenAt).toUpperCase() : ""}
                         </Text>
                       </Box>
 
                       <Box position="absolute" right={CHART_PADDING} bottom={10}>
-                        <Text
-                          variant="caption"
-                          color="mutedForeground"
-                          fontSize={10}
-                          fontWeight="700"
-                        >
+                        <Text variant="captionBold" color="mutedForeground" fontSize={10}>
                           {history
                             ? formatDate(history[history.length - 1].SeenAt).toUpperCase()
                             : ""}
@@ -406,16 +395,15 @@ export default function PriceHistoryScreen() {
                   borderColor="muted"
                 >
                   <Text
-                    variant="caption"
+                    variant="captionBold"
                     color="mutedForeground"
                     fontSize={11}
                     textTransform="uppercase"
-                    fontWeight="700"
                     marginBottom="xs"
                   >
                     {item.label}
                   </Text>
-                  <Text variant="body" fontWeight="800" color={item.color} fontSize={18}>
+                  <Text variant="bodyExtraBold" color={item.color} fontSize={18}>
                     {typeof item.val === "number" ? `${currency} ${item.val.toFixed(0)}` : item.val}
                   </Text>
                 </Box>
@@ -440,8 +428,7 @@ export default function PriceHistoryScreen() {
               <Box flexDirection="row" alignItems="center" marginBottom="s">
                 <MaterialIcons name="lightbulb" size={20} color="black" />
                 <Text
-                  variant="body"
-                  fontWeight="800"
+                  variant="bodyExtraBold"
                   marginLeft="s"
                   color="black"
                   textTransform="uppercase"

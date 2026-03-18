@@ -183,9 +183,8 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
       <Box marginBottom="l">
         {p.Brand && (
           <Text
-            variant="caption"
+            variant="captionBold"
             color="primary"
-            fontWeight="700"
             textTransform="uppercase"
             letterSpacing={1.5}
             fontSize={12}
@@ -203,8 +202,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
           </Text>
           <Box backgroundColor="muted" px="s" py="xs" borderRadius="m">
             <Text
-              variant="caption"
-              fontWeight="700"
+              variant="captionBold"
               color="mutedForeground"
               fontSize={11}
               textTransform="uppercase"
@@ -242,7 +240,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
               <MaterialIcons name="trending-down" size={20} color={theme.colors.primary} />
             </Box>
             <Box flex={1}>
-              <Text variant="body" fontWeight="600" fontSize={15}>
+              <Text variant="bodySemiBold" fontSize={15}>
                 Price Insights
               </Text>
               <Text variant="caption" color="mutedForeground" fontSize={13}>
@@ -288,7 +286,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
                   {item.label}
                 </Text>
               </Box>
-              <Text variant="body" fontWeight="600" fontSize={14}>
+              <Text variant="bodySemiBold" fontSize={14}>
                 {item.val}
               </Text>
             </Box>
@@ -298,8 +296,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
       {p.Desc && (
         <Box marginBottom="l">
           <Text
-            variant="body"
-            fontWeight="700"
+            variant="bodyBold"
             marginBottom="s"
             fontSize={16}
             textTransform="uppercase"

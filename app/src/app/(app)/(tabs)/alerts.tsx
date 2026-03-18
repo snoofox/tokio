@@ -176,11 +176,11 @@ export default function AlertsScreen() {
             </Box>
 
             <Box flex={1} marginLeft="m">
-              <Text variant="body" fontWeight="700" numberOfLines={1}>
+              <Text variant="bodyBold" numberOfLines={1}>
                 {p.Title}
               </Text>
               <Box flexDirection="row" alignItems="center" marginTop="xs">
-                <Text variant="caption" fontWeight="800" color="primary">
+                <Text variant="captionExtraBold" color="primary">
                   {`${p.Currency} ${p.Price.toFixed(0)}`}
                 </Text>
                 <Box
@@ -203,7 +203,7 @@ export default function AlertsScreen() {
                 paddingVertical="xs"
                 borderRadius="m"
               >
-                <Text variant="caption" color="primaryForeground" fontWeight="800" fontSize={10}>
+                <Text variant="captionExtraBold" color="primaryForeground" fontSize={10}>
                   DROP!
                 </Text>
               </Box>
@@ -392,7 +392,7 @@ export default function AlertsScreen() {
                     <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
                       {searchQuery.length > 2 ? (
                         <Box>
-                          <Text variant="caption" marginBottom="s" fontWeight="700">
+                          <Text variant="captionBold" marginBottom="s">
                             SEARCH RESULTS
                           </Text>
                           {searchResults && searchResults.length > 0 ? (
@@ -427,12 +427,7 @@ export default function AlertsScreen() {
                                     style={{ width: 40, height: 40, borderRadius: 4 }}
                                   />
                                   <Box marginLeft="m" flex={1}>
-                                    <Text
-                                      variant="body"
-                                      fontSize={14}
-                                      fontWeight="700"
-                                      numberOfLines={1}
-                                    >
+                                    <Text variant="bodyBold" fontSize={14} numberOfLines={1}>
                                       {p.Title}
                                     </Text>
                                     <Text variant="caption" color="primary">
@@ -455,7 +450,7 @@ export default function AlertsScreen() {
                         </Box>
                       ) : (
                         <Box>
-                          <Text variant="caption" marginBottom="s" fontWeight="700">
+                          <Text variant="captionBold" marginBottom="s">
                             FROM YOUR BOOKMARKS
                           </Text>
                           {isLoadingBookmarks ? (
@@ -484,12 +479,7 @@ export default function AlertsScreen() {
                                     style={{ width: 40, height: 40, borderRadius: 4 }}
                                   />
                                   <Box marginLeft="m" flex={1}>
-                                    <Text
-                                      variant="body"
-                                      fontSize={14}
-                                      fontWeight="700"
-                                      numberOfLines={1}
-                                    >
+                                    <Text variant="bodyBold" fontSize={14} numberOfLines={1}>
                                       {p.Title}
                                     </Text>
                                     <Text variant="caption" color="primary">
@@ -543,7 +533,7 @@ export default function AlertsScreen() {
                     </Text>
 
                     <Box width="100%" maxWidth={300}>
-                      <Text variant="caption" fontWeight="700" marginBottom="s">
+                      <Text variant="captionBold" marginBottom="s">
                         TARGET PRICE ({selectedProduct.Currency})
                       </Text>
                       <TextInput

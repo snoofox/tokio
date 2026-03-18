@@ -191,22 +191,21 @@ export default function Home() {
                         paddingVertical="xs"
                         borderRadius="s"
                       >
-                        <Text variant="caption" fontWeight="800">
+                        <Text variant="captionExtraBold">
                           {getCurrencySymbol(item.Currency)} {item.Price}
                         </Text>
                       </Box>
                     </Box>
 
                     <Box padding="m">
-                      <Text variant="body" fontWeight="700" marginBottom="xs" numberOfLines={2}>
+                      <Text variant="bodyBold" marginBottom="xs" numberOfLines={2}>
                         {item.Title}
                       </Text>
 
                       <Text
-                        variant="caption"
+                        variant="captionSemiBold"
                         color="mutedForeground"
                         textTransform="capitalize"
-                        fontWeight="600"
                       >
                         {item.Category} {item.Fabric ? `• ${item.Fabric}` : ""}
                       </Text>

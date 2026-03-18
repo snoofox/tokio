@@ -50,7 +50,7 @@ const ReplyItem = memo(
         </Box>
         <Box flex={1}>
           <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-            <Text fontWeight="700" fontSize={12} color="foreground">
+            <Text variant="captionBold" color="foreground">
               {r.User.Name}
             </Text>
             {onDelete && (
@@ -62,7 +62,7 @@ const ReplyItem = memo(
               </TouchableOpacity>
             )}
           </Box>
-          <Text fontSize={13} color="foreground" lineHeight={18} marginTop="xs">
+          <Text variant="body" color="foreground" marginTop="xs">
             {r.Text}
           </Text>
           <Text variant="caption" color="mutedForeground" fontSize={10} marginTop="xs">
@@ -170,7 +170,7 @@ const ReviewItem = memo(({ review: r, onDelete, isOwn, productId }: ReviewItemPr
         <Box flex={1}>
           <Box flexDirection="row" justifyContent="space-between" alignItems="flex-start">
             <Box>
-              <Text fontWeight="700" fontSize={14} color="foreground">
+              <Text variant="bodyBold" fontSize={14} color="foreground">
                 {r.User.Name}
               </Text>
               <Box flexDirection="row" alignItems="center" gap="s" marginTop="xs">
@@ -207,19 +207,14 @@ const ReviewItem = memo(({ review: r, onDelete, isOwn, productId }: ReviewItemPr
               borderRadius="s"
               marginTop="s"
             >
-              <Text
-                variant="caption"
-                fontSize={11}
-                fontWeight="600"
-                style={{ color: statusLabel.color }}
-              >
+              <Text variant="captionSemiBold" fontSize={11} style={{ color: statusLabel.color }}>
                 {statusLabel.text}
               </Text>
             </Box>
           )}
 
           {r.Text ? (
-            <Text fontSize={14} color="foreground" lineHeight={20} marginTop="s">
+            <Text variant="body" fontSize={14} color="foreground" marginTop="s">
               {r.Text}
             </Text>
           ) : null}
@@ -251,8 +246,8 @@ const ReviewItem = memo(({ review: r, onDelete, isOwn, productId }: ReviewItemPr
                   color={showReplies ? theme.colors.primary : theme.colors.mutedForeground}
                 />
                 <Text
+                  variant="captionSemiBold"
                   fontSize={12}
-                  fontWeight="600"
                   color={showReplies ? "primary" : "mutedForeground"}
                 >
                   {r.ReplyCount > 0
@@ -288,7 +283,6 @@ const ReviewItem = memo(({ review: r, onDelete, isOwn, productId }: ReviewItemPr
                           paddingVertical: 10,
                           minHeight: 38,
                           maxHeight: 80,
-                          fontFamily: "Poppins_500Medium",
                         }}
                       />
                     </Box>
@@ -321,7 +315,7 @@ const ReviewItem = memo(({ review: r, onDelete, isOwn, productId }: ReviewItemPr
               ) : (
                 <Box marginTop="s">
                   <TouchableOpacity onPress={() => setReplying(true)}>
-                    <Text fontSize={12} fontWeight="600" color="primary">
+                    <Text variant="captionSemiBold" fontSize={12} color="primary">
                       Write a reply...
                     </Text>
                   </TouchableOpacity>

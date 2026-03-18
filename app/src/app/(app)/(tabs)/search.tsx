@@ -123,8 +123,7 @@ const FilterChip = ({
         borderColor={selected ? "primary" : "muted"}
       >
         <Text
-          variant="caption"
-          fontWeight="600"
+          variant="captionSemiBold"
           fontSize={13}
           color={selected ? "background" : "mutedForeground"}
         >
@@ -249,13 +248,7 @@ export default function Search() {
           </Box>
 
           <ScrollView showsVerticalScrollIndicator={false}>
-            <Text
-              variant="body"
-              fontWeight="600"
-              marginBottom="m"
-              fontSize={13}
-              color="mutedForeground"
-            >
+            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
               Sort By
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
@@ -269,13 +262,7 @@ export default function Search() {
               ))}
             </Box>
 
-            <Text
-              variant="body"
-              fontWeight="600"
-              marginBottom="m"
-              fontSize={13}
-              color="mutedForeground"
-            >
+            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
               Price Range
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
@@ -305,14 +292,14 @@ export default function Search() {
                 borderColor="muted"
                 backgroundColor="transparent"
               >
-                <Text fontWeight="600" color="mutedForeground">
+                <Text variant="bodySemiBold" color="mutedForeground">
                   Reset
                 </Text>
               </Box>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setFilterModalVisible(false)} style={{ flex: 1 }}>
               <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
-                <Text color="primaryForeground" fontWeight="700">
+                <Text variant="bodyBold" color="primaryForeground">
                   Apply
                 </Text>
               </Box>
@@ -347,7 +334,6 @@ export default function Search() {
                   fontSize: 16,
                   color: theme.colors.foreground,
                   height: "100%",
-                  fontFamily: "Poppins_500Medium",
                 }}
                 placeholder="What are you looking for?"
                 placeholderTextColor={theme.colors.mutedForeground}
@@ -423,7 +409,7 @@ export default function Search() {
                     borderColor={isSelected ? "primary" : "muted"}
                   >
                     <Text
-                      fontWeight={isSelected ? "700" : "500"}
+                      variant={isSelected ? "bodyBold" : "bodyMedium"}
                       fontSize={13}
                       color={isSelected ? "background" : "mutedForeground"}
                     >
@@ -485,20 +471,14 @@ export default function Search() {
                 paddingVertical="xs"
                 borderRadius="m"
               >
-                <Text variant="caption" fontWeight="700" fontSize={12}>
+                <Text variant="captionBold" fontSize={12}>
                   {formatPrice(item.Currency, item.Price)}
                 </Text>
               </Box>
             </Box>
 
             <Box padding="m">
-              <Text
-                variant="body"
-                fontWeight="600"
-                marginBottom="xs"
-                numberOfLines={2}
-                fontSize={14}
-              >
+              <Text variant="bodySemiBold" marginBottom="xs" numberOfLines={2} fontSize={14}>
                 {item.Title}
               </Text>
 
@@ -565,7 +545,7 @@ export default function Search() {
                 borderRadius="full"
                 backgroundColor="muted"
               >
-                <Text color="primary" fontWeight="600" fontSize={13}>
+                <Text variant="bodySemiBold" color="primary" fontSize={13}>
                   {tag}
                 </Text>
               </Box>

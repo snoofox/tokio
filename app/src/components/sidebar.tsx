@@ -67,11 +67,10 @@ export const Sidebar = () => {
             <MaterialIcons name={r.icon} size={isChild ? 18 : 22} color={theme.colors[color]} />
           </Box>
           <Text
-            variant="body"
+            variant={isExactActive || isParentOfActive ? "bodyExtraBold" : "bodySemiBold"}
             marginLeft="m"
             color={color}
             fontSize={isChild ? 14 : 16}
-            fontWeight={isExactActive || isParentOfActive ? "800" : "600"}
           >
             {r.name}
           </Text>

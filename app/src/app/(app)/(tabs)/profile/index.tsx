@@ -66,7 +66,7 @@ const MenuItem = ({
               color={isDestructive ? theme.colors.destructive : theme.colors.mutedForeground}
             />
           </Box>
-          <Text variant="body" color={textColor} fontWeight="500">
+          <Text variant="bodyMedium" color={textColor}>
             {label}
           </Text>
         </Box>
@@ -93,7 +93,7 @@ const StatItem = ({ label, value }: { label: string; value: string }) => (
     <Text variant="subheader" color="primary" fontSize={24}>
       {value}
     </Text>
-    <Text variant="caption" marginTop="xs" fontWeight="600">
+    <Text variant="captionSemiBold" marginTop="xs">
       {label}
     </Text>
   </Box>
@@ -200,13 +200,7 @@ export default function ProfileScreen() {
               <Text variant="header" fontSize={28} marginTop="m">
                 {user.Name || "Anonymous"}
               </Text>
-              <Text
-                variant="body"
-                color="mutedForeground"
-                marginTop="xs"
-                marginBottom="l"
-                fontWeight="500"
-              >
+              <Text variant="bodyMedium" color="mutedForeground" marginTop="xs" marginBottom="l">
                 {user.Email}
               </Text>
 
@@ -221,7 +215,7 @@ export default function ProfileScreen() {
                     paddingHorizontal="xl"
                     borderRadius="m"
                   >
-                    <Text variant="buttonLabel" color="primaryForeground" fontWeight="700">
+                    <Text variant="buttonLabel" color="primaryForeground">
                       Edit Profile
                     </Text>
                   </Box>
@@ -354,7 +348,7 @@ export default function ProfileScreen() {
             <TouchableOpacity activeOpacity={0.7} onPress={handleLogout}>
               <Box flexDirection="row" alignItems="center" justifyContent="center" padding="m">
                 <MaterialIcons name="logout" size={20} color={theme.colors.mutedForeground} />
-                <Text variant="body" color="mutedForeground" marginLeft="s" fontWeight="600">
+                <Text variant="bodySemiBold" color="mutedForeground" marginLeft="s">
                   Log Out
                 </Text>
               </Box>
@@ -409,7 +403,7 @@ export default function ProfileScreen() {
               </Text>
               <Text variant="body" marginBottom="m">
                 Please type{" "}
-                <Text fontWeight="800" color="destructive">
+                <Text variant="bodyExtraBold" color="destructive">
                   delete my account
                 </Text>{" "}
                 to confirm.

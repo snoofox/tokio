@@ -181,36 +181,32 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
   return (
     <Box paddingHorizontal="l">
       <Box marginBottom="l">
-        {p.Brand && (
-          <Text
-            variant="captionBold"
-            color="primary"
-            textTransform="uppercase"
-            letterSpacing={1.5}
-            fontSize={12}
-            marginBottom="xs"
-          >
-            {p.Brand}
-          </Text>
-        )}
-        <Text variant="subheader" fontSize={26} lineHeight={32} marginBottom="s">
-          {p.Title}
-        </Text>
-        <Box flexDirection="row" alignItems="baseline" gap="s">
-          <Text variant="header" color="foreground" fontSize={32}>
-            {`${p.Currency} ${p.Price}`}
-          </Text>
-          <Box backgroundColor="muted" px="s" py="xs" borderRadius="m">
+        <Box
+          flexDirection="row"
+          alignItems="center"
+          justifyContent="space-between"
+          marginBottom="xs"
+        >
+          {p.Brand ? (
             <Text
               variant="captionBold"
-              color="mutedForeground"
-              fontSize={11}
+              color="primary"
               textTransform="uppercase"
+              letterSpacing={1.5}
+              fontSize={12}
             >
-              {p.Category}
+              {p.Brand}
             </Text>
-          </Box>
+          ) : (
+            <Box />
+          )}
         </Box>
+        <Text variant="subheader" fontSize={24} lineHeight={30} marginBottom="s">
+          {p.Title}
+        </Text>
+        <Text variant="header" color="primary" fontSize={30}>
+          {`${p.Currency} ${p.Price}`}
+        </Text>
       </Box>
 
       <TouchableOpacity onPress={handlePriceHistory} activeOpacity={0.7}>

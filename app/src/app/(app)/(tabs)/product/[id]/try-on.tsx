@@ -64,7 +64,7 @@ export default function VisualTryOn() {
       }
       const base64 = result.replace(/^data:image\/\w+;base64,/, "");
       const file = new File(Paths.cache, `try-on-${Date.now()}.png`);
-      file.write(base64); // synchronous in the new API
+      file.write(base64);
       await MediaLibrary.saveToLibraryAsync(file.uri);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert("Saved", "Image saved to your gallery!");
@@ -166,11 +166,8 @@ export default function VisualTryOn() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
       if (err instanceof AxiosError) {
-        if (err.response?.status === 429) {
-          setShowPaywall(true);
-        } else {
-          Alert.alert("Try-On Failed", err.response?.data?.error ?? "Something went wrong");
-        }
+        if (err.response?.status === 429) setShowPaywall(true);
+        else Alert.alert("Try-On Failed", err.response?.data?.error ?? "Something went wrong");
       } else {
         Alert.alert("Try-On Failed", "Network error. Please try again.");
       }
@@ -182,27 +179,19 @@ export default function VisualTryOn() {
   const displayUri = result ?? (params.productImage as string | undefined);
   const c = theme.colors;
 
-  // ─── Generating state ─────────────────────────────────────────────────────
+  // ─── Generating overlay ───────────────────────────────────────────────────
 
   const GeneratingOverlay = () => (
     <Box flex={1} alignItems="center" justifyContent="center" gap="l">
       <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
-        <View style={[styles.orbRing, { borderColor: c.primary + "40" }]}>
-          <View
-            style={[styles.orbInner, { backgroundColor: c.accent, borderColor: c.primary + "30" }]}
-          >
+        <View style={[styles.orbRing, { borderColor: c.muted }]}>
+          <View style={[styles.orbInner, { backgroundColor: c.accent }]}>
             <MaterialCommunityIcons name="auto-fix" size={40} color={c.primary} />
           </View>
         </View>
       </Animated.View>
       <Box alignItems="center" gap="xs">
-        <Text
-          variant="bodyBold"
-          color="foreground"
-          letterSpacing={2}
-          fontSize={13}
-          textTransform="uppercase"
-        >
+        <Text variant="bodyBold" letterSpacing={2} fontSize={13} textTransform="uppercase">
           Styling your look
         </Text>
         <Text variant="caption" color="mutedForeground" textAlign="center" fontSize={12}>
@@ -226,7 +215,7 @@ export default function VisualTryOn() {
             />
             <TouchableOpacity
               onPress={pick}
-              style={[styles.thumbEdit, { backgroundColor: c.card, borderColor: c.border }]}
+              style={[styles.thumbEdit, { backgroundColor: c.card, borderColor: c.muted }]}
             >
               <MaterialIcons name="edit" size={12} color={c.primary} />
             </TouchableOpacity>
@@ -234,7 +223,7 @@ export default function VisualTryOn() {
           <Box flex={1} gap="xs">
             <Box flexDirection="row" alignItems="center" gap="xs">
               <View style={[styles.dot, { backgroundColor: result ? c.primary : c.green }]} />
-              <Text variant="captionBold" fontSize={12} color="foreground">
+              <Text variant="captionBold" fontSize={12}>
                 {result ? "Look ready" : "Photo ready"}
               </Text>
             </Box>
@@ -248,19 +237,33 @@ export default function VisualTryOn() {
 
     return (
       <TouchableOpacity onPress={pick} activeOpacity={0.75}>
-        <View
-          style={[styles.pickerEmpty, { borderColor: c.primary + "60", backgroundColor: c.accent }]}
+        <Box
+          backgroundColor="accent"
+          borderRadius="m"
+          borderWidth={1}
+          borderColor="muted"
+          borderStyle="dashed"
+          paddingVertical="l"
+          alignItems="center"
+          gap="s"
         >
-          <View style={[styles.pickerIcon, { backgroundColor: c.primary + "15" }]}>
+          <Box
+            width={44}
+            height={44}
+            borderRadius="full"
+            backgroundColor="card"
+            alignItems="center"
+            justifyContent="center"
+          >
             <MaterialIcons name="add-a-photo" size={22} color={c.primary} />
-          </View>
-          <Text variant="captionBold" color="primary" fontSize={12} letterSpacing={0.5} mt="xs">
+          </Box>
+          <Text variant="captionBold" color="primary" fontSize={12} letterSpacing={0.5}>
             Upload your photo
           </Text>
-          <Text variant="caption" color="mutedForeground" fontSize={11} mt="xs">
+          <Text variant="caption" color="mutedForeground" fontSize={11}>
             Front-facing, good lighting works best
           </Text>
-        </View>
+        </Box>
       </TouchableOpacity>
     );
   };
@@ -331,7 +334,7 @@ export default function VisualTryOn() {
           <TouchableOpacity
             onPress={() => router.back()}
             hitSlop={12}
-            style={[styles.navBtn, { backgroundColor: c.card, borderColor: c.border }]}
+            style={[styles.navBtn, { backgroundColor: c.card, borderColor: c.muted }]}
           >
             <MaterialIcons name="arrow-back" size={20} color={c.foreground} />
           </TouchableOpacity>
@@ -344,25 +347,25 @@ export default function VisualTryOn() {
           </Box>
 
           {remaining !== null ? (
-            <View style={[styles.pill, { backgroundColor: c.accent }]}>
+            <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
               <Text variant="captionExtraBold" color="primary" fontSize={10}>
                 {remaining} left
               </Text>
-            </View>
+            </Box>
           ) : (
             <Box width={60} />
           )}
         </Box>
 
-        {/* Preview — ~46% of screen */}
+        {/* Preview */}
         <Box
           style={{ height: height * 0.46 }}
           marginHorizontal="m"
-          borderRadius="l"
+          borderRadius="m"
           overflow="hidden"
           backgroundColor="card"
           borderWidth={1}
-          borderColor="border"
+          borderColor="muted"
         >
           {isGenerating ? (
             <GeneratingOverlay />
@@ -375,7 +378,7 @@ export default function VisualTryOn() {
             />
           ) : (
             <Box flex={1} alignItems="center" justifyContent="center" gap="m">
-              <MaterialCommunityIcons name="hanger" size={52} color={c.border} />
+              <MaterialCommunityIcons name="hanger" size={52} color={c.muted} />
               <Text variant="caption" color="mutedForeground" textAlign="center" fontSize={12}>
                 Your result will appear here
               </Text>
@@ -386,19 +389,13 @@ export default function VisualTryOn() {
             <Box style={styles.previewActions}>
               <TouchableOpacity
                 onPress={handleDownload}
-                style={[
-                  styles.actionBtn,
-                  { backgroundColor: c.card + "EE", borderColor: c.border },
-                ]}
+                style={[styles.actionBtn, { backgroundColor: c.card, borderColor: c.muted }]}
               >
                 <MaterialIcons name="file-download" size={18} color={c.foreground} />
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleShare}
-                style={[
-                  styles.actionBtn,
-                  { backgroundColor: c.card + "EE", borderColor: c.border },
-                ]}
+                style={[styles.actionBtn, { backgroundColor: c.card, borderColor: c.muted }]}
               >
                 <MaterialIcons name="share" size={18} color={c.foreground} />
               </TouchableOpacity>
@@ -414,11 +411,11 @@ export default function VisualTryOn() {
           borderTopLeftRadius="xl"
           borderTopRightRadius="xl"
           borderWidth={1}
-          borderColor="border"
+          borderColor="muted"
           padding="l"
           style={{ paddingBottom: insets.bottom + 16 }}
         >
-          <View style={[styles.handle, { backgroundColor: c.border }]} />
+          <View style={[styles.handle, { backgroundColor: c.muted }]} />
           <Box marginBottom="l">
             <PhotoPicker />
           </Box>
@@ -442,12 +439,12 @@ export default function VisualTryOn() {
           paddingHorizontal="l"
           paddingVertical="m"
           borderBottomWidth={1}
-          borderColor="border"
+          borderColor="muted"
           gap="m"
         >
           <TouchableOpacity
             onPress={() => router.back()}
-            style={[styles.navBtn, { backgroundColor: c.card, borderColor: c.border }]}
+            style={[styles.navBtn, { backgroundColor: c.card, borderColor: c.muted }]}
           >
             <MaterialIcons name="arrow-back" size={18} color={c.foreground} />
           </TouchableOpacity>
@@ -458,11 +455,11 @@ export default function VisualTryOn() {
             </Text>
           </Box>
           {remaining !== null && (
-            <View style={[styles.pill, { backgroundColor: c.accent }]}>
+            <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
               <Text variant="captionExtraBold" color="primary" fontSize={11}>
                 {remaining} try-ons left
               </Text>
-            </View>
+            </Box>
           )}
         </Box>
 
@@ -472,10 +469,9 @@ export default function VisualTryOn() {
             {isGenerating ? (
               <GeneratingOverlay />
             ) : result ? (
-              // Side-by-side comparison once result is ready
               <Box flex={1} flexDirection="row" gap="l">
-                <Box flex={1} style={[styles.desktopCard, { borderColor: c.border }]}>
-                  <View style={styles.cardLabel}>
+                <Box flex={1} style={[styles.desktopCard, { borderColor: c.muted }]}>
+                  <View style={[styles.cardLabel, { backgroundColor: c.card }]}>
                     <Text
                       variant="captionBold"
                       fontSize={10}
@@ -493,7 +489,7 @@ export default function VisualTryOn() {
                     transition={300}
                   />
                 </Box>
-                <Box flex={1} style={[styles.desktopCard, { borderColor: c.primary + "50" }]}>
+                <Box flex={1} style={[styles.desktopCard, { borderColor: c.primary }]}>
                   <View style={[styles.cardLabel, { backgroundColor: c.accent }]}>
                     <Text
                       variant="captionBold"
@@ -514,19 +510,13 @@ export default function VisualTryOn() {
                   <Box style={styles.previewActions}>
                     <TouchableOpacity
                       onPress={handleDownload}
-                      style={[
-                        styles.actionBtn,
-                        { backgroundColor: c.card + "EE", borderColor: c.border },
-                      ]}
+                      style={[styles.actionBtn, { backgroundColor: c.card, borderColor: c.muted }]}
                     >
                       <MaterialIcons name="file-download" size={18} color={c.foreground} />
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={handleShare}
-                      style={[
-                        styles.actionBtn,
-                        { backgroundColor: c.card + "EE", borderColor: c.border },
-                      ]}
+                      style={[styles.actionBtn, { backgroundColor: c.card, borderColor: c.muted }]}
                     >
                       <MaterialIcons name="share" size={18} color={c.foreground} />
                     </TouchableOpacity>
@@ -538,7 +528,7 @@ export default function VisualTryOn() {
                 <Box
                   style={[
                     styles.desktopCardSingle,
-                    { borderColor: c.border, backgroundColor: c.card },
+                    { borderColor: c.muted, backgroundColor: c.card },
                   ]}
                 >
                   {displayUri ? (
@@ -550,7 +540,7 @@ export default function VisualTryOn() {
                     />
                   ) : (
                     <Box flex={1} alignItems="center" justifyContent="center" gap="m">
-                      <MaterialCommunityIcons name="hanger" size={72} color={c.border} />
+                      <MaterialCommunityIcons name="hanger" size={72} color={c.muted} />
                       <Text variant="captionMedium" color="mutedForeground" textAlign="center">
                         Your try-on result will appear here
                       </Text>
@@ -566,7 +556,7 @@ export default function VisualTryOn() {
             width={300}
             backgroundColor="card"
             borderLeftWidth={1}
-            borderColor="border"
+            borderColor="muted"
             padding="l"
             style={{ paddingBottom: insets.bottom + 24 }}
           >
@@ -588,7 +578,7 @@ export default function VisualTryOn() {
                   <PhotoPicker compact />
                 </Box>
 
-                <View style={[styles.divider, { backgroundColor: c.border }]} />
+                <View style={[styles.divider, { backgroundColor: c.muted }]} />
 
                 <Box gap="m">
                   <Box flexDirection="row" alignItems="center" gap="xs">
@@ -606,16 +596,36 @@ export default function VisualTryOn() {
                   <GenerateButton />
                 </Box>
 
+                {/* Tips — secondary/yellow like Tokio Insight */}
                 <Box
-                  backgroundColor="accent"
+                  backgroundColor="card"
                   borderRadius="m"
                   padding="m"
                   gap="s"
-                  style={{ borderWidth: 1, borderColor: c.primary + "20" }}
+                  borderWidth={1}
+                  borderColor="muted"
                 >
-                  <Text variant="captionBold" fontSize={11} color="primary" letterSpacing={0.5}>
-                    BEST RESULTS
-                  </Text>
+                  <Box flexDirection="row" alignItems="center" gap="s" marginBottom="xs">
+                    <Box
+                      width={28}
+                      height={28}
+                      borderRadius="full"
+                      backgroundColor="secondary"
+                      alignItems="center"
+                      justifyContent="center"
+                    >
+                      <MaterialIcons name="lightbulb" size={14} color="black" />
+                    </Box>
+                    <Text
+                      variant="captionBold"
+                      fontSize={11}
+                      color="secondary"
+                      letterSpacing={0.5}
+                      textTransform="uppercase"
+                    >
+                      Best Results
+                    </Text>
+                  </Box>
                   {[
                     "Front-facing pose",
                     "Good natural lighting",
@@ -623,7 +633,7 @@ export default function VisualTryOn() {
                     "Fitted clothing",
                   ].map((tip) => (
                     <Box key={tip} flexDirection="row" alignItems="center" gap="xs">
-                      <MaterialIcons name="check" size={12} color={c.primary} />
+                      <MaterialIcons name="check" size={12} color={c.mutedForeground} />
                       <Text variant="caption" fontSize={12} color="mutedForeground">
                         {tip}
                       </Text>
@@ -654,7 +664,6 @@ const styles = StyleSheet.create({
     width: 96,
     height: 96,
     borderRadius: 48,
-    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -666,11 +675,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  pill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-  },
   handle: {
     width: 36,
     height: 4,
@@ -681,21 +685,6 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3 },
   sectionDot: { width: 4, height: 4, borderRadius: 2 },
   divider: { height: 1 },
-  pickerEmpty: {
-    borderWidth: 1.5,
-    borderStyle: "dashed",
-    borderRadius: 12,
-    paddingVertical: 20,
-    alignItems: "center",
-    gap: 4,
-  },
-  pickerIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   thumbOuter: { position: "relative" },
   thumbFull: { width: 80, height: 106, borderRadius: 8 },
   thumbCompact: { width: 64, height: 84, borderRadius: 8 },
@@ -711,7 +700,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   genBtn: {
-    borderRadius: 10,
+    borderRadius: 8,
     paddingVertical: 15,
     alignItems: "center",
     shadowOffset: { width: 0, height: 4 },
@@ -734,7 +723,7 @@ const styles = StyleSheet.create({
   },
   desktopCard: {
     flex: 1,
-    borderRadius: 16,
+    borderRadius: 12,
     overflow: "hidden",
     borderWidth: 1,
     position: "relative",
@@ -742,18 +731,17 @@ const styles = StyleSheet.create({
   desktopCardSingle: {
     width: "55%",
     aspectRatio: 0.75,
-    borderRadius: 16,
+    borderRadius: 12,
     overflow: "hidden",
     borderWidth: 1,
   },
   cardLabel: {
     position: "absolute",
-    top: 12,
-    left: 12,
+    top: 10,
+    left: 10,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
-    backgroundColor: "rgba(0,0,0,0.06)",
     zIndex: 1,
   },
 });

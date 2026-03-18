@@ -182,7 +182,7 @@ export default function TabLayout() {
           title: "Alerts",
           headerShown: false,
           tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="notifications-active" size={size} color={color} />
+            <MaterialIcons name="notifications" size={size} color={color} />
           ),
         }}
       />

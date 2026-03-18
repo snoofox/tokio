@@ -1,8 +1,8 @@
-import React, { memo } from "react";
+import React, { memo, useState } from "react";
 import { TouchableOpacity } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
-import { Box, Text } from "@/components/ui/primitives";
+import { Box } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 
 interface StarRatingProps {
@@ -14,6 +14,8 @@ interface StarRatingProps {
 
 const StarRating = memo(({ rating, size = 24, onRate, readonly = false }: StarRatingProps) => {
   const theme = useTheme<Theme>();
+  const [hovered, setHovered] = useState(0);
+  const active = hovered || rating;
 
   return (
     <Box flexDirection="row" gap="xs">
@@ -22,17 +24,21 @@ const StarRating = memo(({ rating, size = 24, onRate, readonly = false }: StarRa
           key={star}
           disabled={readonly || !onRate}
           onPress={() => onRate?.(star)}
-          activeOpacity={0.7}
+          onPressIn={() => !readonly && setHovered(star)}
+          onPressOut={() => setHovered(0)}
+          activeOpacity={0.6}
+          hitSlop={4}
         >
           <MaterialIcons
-            name={star <= rating ? "star" : "star-outline"}
+            name={star <= active ? "star" : "star-border"}
             size={size}
-            color={star <= rating ? "#F59E0B" : theme.colors.mutedForeground}
+            color={star <= active ? theme.colors.secondary : theme.colors.border}
           />
         </TouchableOpacity>
       ))}
     </Box>
   );
 });
+
 StarRating.displayName = "StarRating";
 export default StarRating;

@@ -152,6 +152,29 @@ export default function ProfileScreen() {
     return `${BASE_URL}${avatar}`;
   };
 
+  const handleShare = async () => {
+    const shareUrl = "https://trytokio.in";
+
+    if (typeof window !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: "Tokio - AI Stylist",
+          text: "Check out Tokio - Your AI Stylist!",
+          url: shareUrl,
+        });
+      } catch {}
+      return;
+    }
+
+    try {
+      await Linking.openURL(
+        `https://twitter.com/intent/tweet?text=Check%20out%20Tokio%20-%20Your%20AI%20Stylist!&url=${shareUrl}`,
+      );
+    } catch {
+      Alert.alert("Error", "Failed to share");
+    }
+  };
+
   if (!user) {
     return <ProfileSkeleton />;
   }
@@ -223,7 +246,7 @@ export default function ProfileScreen() {
 
                 <Box width={theme.spacing.m} />
 
-                <TouchableOpacity activeOpacity={0.8}>
+                <TouchableOpacity activeOpacity={0.8} onPress={handleShare}>
                   <Box
                     width={42}
                     height={42}

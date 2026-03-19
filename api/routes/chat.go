@@ -323,7 +323,15 @@ func GetChatHistory(c *gin.Context) {
 		resp = append(resp, msg)
 	}
 
-	c.JSON(200, gin.H{"messages": resp, "threadId": thread.ID})
+	userIDUint, _ := convertUserID(userID)
+	lim := util.NewFeatureLimiter(db)
+	remaining, _, _ := lim.GetRemainingUsage(userIDUint, "chat")
+
+	c.JSON(200, gin.H{
+		"messages":  resp,
+		"threadId":  thread.ID,
+		"remaining": remaining,
+	})
 }
 
 func ClearChatHistory(c *gin.Context) {
@@ -542,6 +550,9 @@ func Chat(c *gin.Context) {
 	c.Header("Cache-Control", "no-cache")
 	c.Header("Connection", "keep-alive")
 	c.Header("X-Accel-Buffering", "no")
+
+	fmt.Fprintf(c.Writer, "event: remaining\ndata: %d\n\n", usageResult.Remaining)
+	c.Writer.Flush()
 
 	flusher, ok := c.Writer.(http.Flusher)
 	if !ok {

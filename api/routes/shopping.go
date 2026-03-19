@@ -136,6 +136,7 @@ func StartShoppingWorkflow(c *gin.Context) {
 		return
 	}
 
+	result["remaining"] = usage.Remaining
 	c.JSON(http.StatusOK, result)
 }
 

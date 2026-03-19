@@ -113,6 +113,9 @@ export default function Spotlight() {
   const [isTyping, setIsTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
+  const [remainingChat, setRemainingChat] = useState<number | null>(null);
+  const [remainingDeepSearch, setRemainingDeepSearch] = useState<number | null>(null);
+
   const [input, setInput] = useState("");
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [useDeepSearch, setUseDeepSearch] = useState(false);
@@ -144,11 +147,13 @@ export default function Spotlight() {
     queryKey: ["chat-history", activeThreadId],
     queryFn: async () => (await http.get(`/api/chat/history?id=${activeThreadId}`)).data,
     enabled: !!activeThreadId && messages.length === 0,
+    retry: false,
   });
 
   useEffect(() => {
     if (history?.messages) setMessages(history.messages);
     if (history?.title) navigation.setOptions({ title: history.title });
+    if (typeof history?.remaining === "number") setRemainingChat(history.remaining);
   }, [history, navigation]);
 
   useEffect(() => {
@@ -221,6 +226,7 @@ export default function Spotlight() {
           threadId: currentThreadId,
           inputData: { userPrompt: userMsg.content, currency: user?.Region, gender: user?.Gender },
         });
+        if (typeof res.data.remaining === "number") setRemainingDeepSearch(res.data.remaining);
         if (
           res.data.status === "suspended" &&
           res.data.suspendPayload?.["discovery"]?.phase === "pick"
@@ -275,7 +281,7 @@ export default function Spotlight() {
 
     try {
       const authHeaders = await getAuthHeaders();
-      const es = new EventSource(`${BASE_URL}/api/chat`, {
+      const es = new EventSource<"remaining">(`${BASE_URL}/api/chat`, {
         headers: { "Content-Type": "application/json", ...authHeaders },
         method: "POST",
         body: JSON.stringify({
@@ -283,6 +289,10 @@ export default function Spotlight() {
           threadId: currentThreadId,
           sharedProduct: userMsg.sharedProduct,
         }),
+      });
+
+      es.addEventListener("remaining", (e) => {
+        if (e.data) setRemainingChat(Number(e.data));
       });
 
       let content = "";
@@ -630,7 +640,7 @@ export default function Spotlight() {
               </Box>
             )}
 
-            <Box marginBottom="s" flexDirection="row">
+            <Box marginBottom="s" flexDirection="row" alignItems="center" gap="s">
               <TouchableOpacity
                 onPress={() => setUseDeepSearch(!useDeepSearch)}
                 activeOpacity={0.8}
@@ -656,10 +666,19 @@ export default function Spotlight() {
                     fontSize={11}
                     style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
                   >
-                    Deep Search {useDeepSearch ? "ON" : "OFF"}
+                    Deep Search {useDeepSearch ? "ON" : "OFF"}{" "}
+                    {useDeepSearch && remainingDeepSearch !== null && `(${remainingDeepSearch})`}
                   </Text>
                 </Box>
               </TouchableOpacity>
+
+              {!useDeepSearch && remainingChat !== null && (
+                <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
+                  <Text variant="captionExtraBold" color="primary" fontSize={10}>
+                    {remainingChat} left
+                  </Text>
+                </Box>
+              )}
             </Box>
 
             <Box flexDirection="row" alignItems="flex-end" gap="s">

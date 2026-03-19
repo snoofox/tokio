@@ -3,8 +3,10 @@ package util
 import (
 	"api/config"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -52,4 +54,21 @@ func CheckActivity(ctx context.Context, uid uint, increment int64, threshold int
 		return true, nil
 	}
 	return false, nil
+}
+
+func PutSearchVec(ctx context.Context, token string, vec []float32) error {
+	b, err := json.Marshal(vec)
+	if err != nil {
+		return err
+	}
+	return getRedis().Set(ctx, "sv:"+token, b, 5*time.Minute).Err()
+}
+
+func GetSearchVec(ctx context.Context, token string) ([]float32, error) {
+	b, err := getRedis().Get(ctx, "sv:"+token).Bytes()
+	if err != nil {
+		return nil, err
+	}
+	var vec []float32
+	return vec, json.Unmarshal(b, &vec)
 }

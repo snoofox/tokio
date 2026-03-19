@@ -7,6 +7,7 @@ import {
   Pressable,
   Modal,
   RefreshControl,
+  Alert,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
@@ -14,18 +15,21 @@ import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
+import EventSource from "react-native-sse";
 import { useQuery } from "@tanstack/react-query";
+import { AxiosError } from "axios";
 import { Box, Text } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
 import { Theme } from "@/theme";
-import http from "@/utils/http";
+import http, { getAuthHeaders } from "@/utils/http";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import BrowsingSvg from "@/assets/svg/undraw_browsing_z5g5.svg";
 import SearchSkeleton from "@/components/skeletons/search-skeleton";
-import { Button } from "@/components/ui/button";
-import { IMAGE_CDN } from "@/utils/cfg";
+import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
 import { DesktopContainer } from "@/components/desktop-container";
 import { useAuth } from "@/ctx/auth";
+import { Paywall } from "@/components/ui/paywall";
 
 const CATEGORIES = [
   "All",
@@ -141,35 +145,117 @@ export default function Search() {
   const PRICE_RANGES = getPriceRanges(currencySymbol);
 
   const [activeQuery, setActiveQuery] = useState("");
+  const [imageURL, setImageURL] = useState("");
+  const searchToken = useRef("");
+  const [streamStatus, setStreamStatus] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedPriceRange, setSelectedPriceRange] = useState(PRICE_RANGES[0]);
   const [selectedSort, setSelectedSort] = useState(SORT_OPTIONS[0]);
   const [filterVisible, setFilterVisible] = useState(false);
 
+  const [showPaywall, setShowPaywall] = useState(false);
+  const [remaining, setRemaining] = useState<number | null>(null);
+
   const hasSearched = !!(
     activeQuery ||
+    imageURL ||
     selectedCategory !== "All" ||
     selectedPriceRange.min > 0 ||
     selectedSort.value !== "relevance"
   );
 
   const { data, isLoading, isRefetching, refetch } = useQuery({
-    queryKey: ["/search", activeQuery, selectedCategory, selectedPriceRange, selectedSort.value],
+    queryKey: [
+      "/search",
+      activeQuery,
+      imageURL,
+      selectedCategory,
+      selectedPriceRange,
+      selectedSort.value,
+    ],
     queryFn: async () => {
-      const params: Record<string, string | number> = {
-        q: activeQuery,
-        sort: selectedSort.value,
-      };
-      if (selectedCategory !== "All") params.category = selectedCategory;
-      if (selectedPriceRange.min > 0) params.min_price = selectedPriceRange.min;
-      if (selectedPriceRange.max > 0) params.max_price = selectedPriceRange.max;
-      const { data } = await http.get("/search", { params });
-      return data.products as Product[];
+      const params = new URLSearchParams();
+      params.append("sort", selectedSort.value);
+      if (activeQuery) params.append("q", activeQuery);
+      if (selectedCategory !== "All") params.append("category", selectedCategory);
+      if (selectedPriceRange.min > 0) params.append("min_price", selectedPriceRange.min.toString());
+      if (selectedPriceRange.max > 0) params.append("max_price", selectedPriceRange.max.toString());
+
+      let isBase64 = imageURL?.startsWith("data:");
+      if (imageURL && !isBase64) {
+        params.append("image_url", imageURL);
+      }
+      if (searchToken.current) {
+        params.append("search_token", searchToken.current);
+      }
+
+      if (imageURL) {
+        params.append("stream", "true");
+        const headers = await getAuthHeaders();
+        setStreamStatus("Connecting...");
+
+        return new Promise<Product[]>((resolve, reject) => {
+          let bodyPayload: any = {};
+          if (isBase64 && !searchToken.current) {
+            bodyPayload.base64_image = imageURL.replace(/^data:image\/[a-z]+;base64,/, "");
+          }
+
+          const es = new EventSource<"status" | "result" | "error">(
+            `${BASE_URL}/search?${params.toString()}`,
+            {
+              method: "POST",
+              headers: { ...headers, "Content-Type": "application/json" },
+              body: JSON.stringify(bodyPayload),
+            },
+          );
+          es.addEventListener("status", (e: any) => {
+            setStreamStatus(e.data || "");
+          });
+          es.addEventListener("result", (e: any) => {
+            try {
+              const payload = JSON.parse(e.data || "{}");
+              if (payload.search_token) searchToken.current = payload.search_token;
+              if (typeof payload.remaining === "number") setRemaining(payload.remaining);
+              resolve(payload.products as Product[]);
+            } catch {
+              resolve([]);
+            } finally {
+              es.close();
+              setStreamStatus("");
+            }
+          });
+          es.addEventListener("error", (e: any) => {
+            if (e.data?.includes("limit reached")) {
+              setShowPaywall(true);
+            } else if (e.data) {
+              Alert.alert("Search Error", e.data);
+            }
+            es.close();
+            setStreamStatus("");
+            reject(new Error("Streaming failed"));
+          });
+        });
+      } else {
+        try {
+          const { data } = await http.get("/search", {
+            params: Object.fromEntries(params.entries()),
+          });
+          if (typeof data.remaining === "number") setRemaining(data.remaining);
+          return data.products as Product[];
+        } catch (err) {
+          if (err instanceof AxiosError && err.response?.status === 429) {
+            setShowPaywall(true);
+            return [];
+          }
+          throw err;
+        }
+      }
     },
     enabled: hasSearched,
+    retry: false,
   });
 
-  const products = data ?? [];
+  const products = showPaywall ? [] : (data ?? []);
 
   const commitSearch = useCallback(() => {
     setActiveQuery(draft.current.trim());
@@ -178,9 +264,33 @@ export default function Search() {
   const clearInput = useCallback(() => {
     draft.current = "";
     setHasDraft(false);
+    setImageURL("");
+    setRemaining(null);
     inputRef.current?.clear();
     inputRef.current?.focus();
   }, []);
+
+  const handleImagePick = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        quality: 0.8,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets[0]?.base64) {
+        searchToken.current = "";
+        setImageURL(`data:image/jpeg;base64,${result.assets[0].base64}`);
+        setActiveQuery("");
+        draft.current = "";
+        setHasDraft(false);
+        inputRef.current?.clear();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   const handleClearFilters = useCallback(() => {
     setSelectedPriceRange(PRICE_RANGES[0]);
@@ -203,7 +313,16 @@ export default function Search() {
               height={48}
               paddingHorizontal="m"
             >
-              <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
+              {imageURL ? (
+                <Box width={24} height={24} borderRadius="s" overflow="hidden">
+                  <Image
+                    source={imageURL.startsWith("http") ? imageURL : `${IMAGE_CDN}${imageURL}`}
+                    style={{ width: "100%", height: "100%" }}
+                  />
+                </Box>
+              ) : (
+                <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
+              )}
               <TextInput
                 ref={inputRef}
                 style={{
@@ -213,24 +332,48 @@ export default function Search() {
                   color: theme.colors.foreground,
                   height: "100%",
                 }}
-                placeholder="What are you looking for?"
+                placeholder={
+                  streamStatus
+                    ? streamStatus
+                    : imageURL
+                      ? "Image search active"
+                      : "What are you looking for?"
+                }
                 placeholderTextColor={theme.colors.mutedForeground}
+                editable={!streamStatus}
                 onChangeText={(v) => {
                   draft.current = v;
-                  // only flip the boolean when crossing the 0-boundary
                   const next = v.length > 0;
                   if (next !== hasDraft) setHasDraft(next);
+                  if (v.length > 0 && imageURL) setImageURL(""); // Clear image if typing
                 }}
                 onSubmitEditing={commitSearch}
                 returnKeyType="search"
               />
-              {hasDraft && (
+              {!hasDraft && !imageURL && !streamStatus && (
+                <TouchableOpacity onPress={handleImagePick} hitSlop={8}>
+                  <MaterialIcons
+                    name="photo-camera"
+                    size={20}
+                    color={theme.colors.mutedForeground}
+                  />
+                </TouchableOpacity>
+              )}
+              {(hasDraft || imageURL) && !streamStatus && (
                 <TouchableOpacity onPress={clearInput} hitSlop={8}>
                   <MaterialIcons name="cancel" size={18} color={theme.colors.mutedForeground} />
                 </TouchableOpacity>
               )}
             </Box>
           </Box>
+
+          {imageURL && remaining !== null && (
+            <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
+              <Text variant="captionExtraBold" color="primary" fontSize={10}>
+                {remaining} left
+              </Text>
+            </Box>
+          )}
 
           <TouchableOpacity onPress={() => setFilterVisible(true)}>
             <Box
@@ -441,6 +584,13 @@ export default function Search() {
             }
           />
         </DesktopContainer>
+
+        <Paywall
+          isVisible={showPaywall}
+          onClose={() => setShowPaywall(false)}
+          title="Search Limit Reached"
+          description="You've used all your daily image searches. Upgrade to Tokio Pro for unlimited visual searches, or wait until tomorrow."
+        />
 
         <Modal
           animationType="slide"

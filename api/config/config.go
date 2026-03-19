@@ -27,6 +27,7 @@ type Config struct {
 	FirebaseServiceAccount string
 	CFAccountID            string
 	CFToken                string
+	EmbedURL               string
 }
 
 var cfg *Config
@@ -53,6 +54,7 @@ func Load() (*Config, error) {
 		FirebaseServiceAccount: os.Getenv("FIREBASE_SERVICE_ACCOUNT"),
 		CFAccountID:            os.Getenv("CF_ACC_ID"),
 		CFToken:                os.Getenv("CF_TOKEN"),
+		EmbedURL:               os.Getenv("EMBED_SERVICE_URL"),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -107,6 +109,18 @@ func (c *Config) Validate() error {
 	}
 	if c.FirebaseServiceAccount == "" {
 		missing = append(missing, "FIREBASE_SERVICE_ACCOUNT")
+	}
+
+	if c.CFAccountID == "" {
+		missing = append(missing, "CF_ACC_ID")
+	}
+
+	if c.CFToken == "" {
+		missing = append(missing, "CF_TOKEN")
+	}
+
+	if c.EmbedURL == "" {
+		missing = append(missing, "EMBED_SERVICE_URL")
 	}
 
 	if len(missing) > 0 {

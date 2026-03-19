@@ -1,3 +1,4 @@
+import base64
 import json
 import logging
 import os
@@ -7,6 +8,7 @@ import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
+from io import BytesIO
 from typing import Any, cast
 
 import numpy as np
@@ -103,6 +105,7 @@ prio_q: queue.PriorityQueue[tuple[int, int, str, Any]] = queue.PriorityQueue()
 class EmbedReq(BaseModel):
     text: str | None = None
     image_url: str | None = None
+    base64_image: str | None = None
 
 
 # --- Functions ---
@@ -372,10 +375,10 @@ app = FastAPI(lifespan=lifespan)
 
 @app.post("/embed")
 def embed(req: EmbedReq) -> dict[str, list[float] | None]:
-    if not req.text and not req.image_url:
-        raise HTTPException(400, "text or image_url required")
-    if req.text and req.image_url:
-        raise HTTPException(400, "only one of text or image_url")
+    if not req.text and not req.image_url and not req.base64_image:
+        raise HTTPException(400, "text, image_url, or base64_image required")
+    if sum([bool(req.text), bool(req.image_url), bool(req.base64_image)]) > 1:
+        raise HTTPException(400, "only one of text, image_url, or base64_image allowed")
 
     try:
         if req.text:
@@ -386,6 +389,16 @@ def embed(req: EmbedReq) -> dict[str, list[float] | None]:
             finally:
                 cuda_lock.release()
             return {"text": vec, "image": None}
+        elif req.base64_image:
+            img_data = base64.b64decode(req.base64_image)
+            img = Image.open(BytesIO(img_data)).convert("RGB")
+            if not cuda_lock.acquire(timeout=10):
+                raise HTTPException(503, "inference busy")
+            try:
+                vec = vectorize_image(img)
+            finally:
+                cuda_lock.release()
+            return {"text": None, "image": vec}
         else:
             img = get_image(req.image_url)  # type: ignore
             if not cuda_lock.acquire(timeout=10):

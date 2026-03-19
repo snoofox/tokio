@@ -122,7 +122,10 @@ func main() {
 			routes.Event(c)
 		})
 		protected.GET("/product/:id", routes.ProductDetails)
-		protected.GET("/search", routes.Search)
+		protected.Match([]string{"GET", "POST"}, "/search", func(c *gin.Context) {
+			c.Set("vector", client)
+			routes.Search(c)
+		})
 		protected.POST("/bookmark", routes.ToggleBookmark)
 		protected.GET("/bookmarks", routes.GetBookmarks)
 		protected.POST("/review", routes.AddReview)

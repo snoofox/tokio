@@ -242,7 +242,7 @@ export default function Spotlight() {
           setMessages((prev) => [
             ...prev,
             {
-              id: (Date.now() + 1).toString(),
+              id: dsId,
               role: "assistant",
               content: `Round 1 of 3: Here are some products. Pick one you like, or tap Skip.`,
               deepSearchId: dsId,
@@ -373,41 +373,45 @@ export default function Spotlight() {
       if (res.data.status === "suspended" && disc) {
         applyDiscoverySuspend(disc);
         if (disc.phase === "attribute") {
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: (Date.now() + 1).toString(),
-              role: "assistant",
-              content: "What do you like about this product?",
-            },
-          ]);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.deepSearchId === deepSearch.id
+                ? {
+                    ...m,
+                    content: "What do you like about this product?",
+                  }
+                : m,
+            ),
+          );
         } else {
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: (Date.now() + 1).toString(),
-              role: "assistant",
-              content: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
-              deepSearchId: deepSearch.id,
-              products: disc.products,
-            },
-          ]);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.deepSearchId === deepSearch.id
+                ? {
+                    ...m,
+                    content: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
+                    products: disc.products,
+                  }
+                : m,
+            ),
+          );
         }
       } else if (res.data.status === "success") {
         const recommendations = res.data.result?.recommendations ?? [];
         setDeepSearch((prev) =>
           prev ? { ...prev, products: recommendations, stage: "similar" } : null,
         );
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: (Date.now() + 1).toString(),
-            role: "assistant",
-            content: `I found ${recommendations.length} similar items for you:`,
-            deepSearchId: deepSearch.id,
-            products: recommendations,
-          },
-        ]);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.deepSearchId === deepSearch.id
+              ? {
+                  ...m,
+                  content: `I found ${recommendations.length} similar items for you:`,
+                  products: recommendations,
+                }
+              : m,
+          ),
+        );
         setSheetVisible(false);
       } else {
         setError("Workflow ended unexpectedly.");
@@ -435,42 +439,46 @@ export default function Spotlight() {
       if (res.data.status === "suspended" && disc) {
         applyDiscoverySuspend(disc);
         if (disc.phase === "pick") {
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: (Date.now() + 1).toString(),
-              role: "assistant",
-              content: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
-              deepSearchId: deepSearch.id,
-              products: disc.products,
-            },
-          ]);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.deepSearchId === deepSearch.id
+                ? {
+                    ...m,
+                    content: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
+                    products: disc.products,
+                  }
+                : m,
+            ),
+          );
         }
       } else if (res.data.status === "success") {
         const recommendations = res.data.result?.recommendations ?? [];
         setDeepSearch((prev) =>
           prev ? { ...prev, products: recommendations, stage: "similar" } : null,
         );
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: (Date.now() + 1).toString(),
-            role: "assistant",
-            content: `I found ${recommendations.length} similar items for you:`,
-            deepSearchId: deepSearch.id,
-            products: recommendations,
-          },
-        ]);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.deepSearchId === deepSearch.id
+              ? {
+                  ...m,
+                  content: `I found ${recommendations.length} similar items for you:`,
+                  products: recommendations,
+                }
+              : m,
+          ),
+        );
         setSheetVisible(false);
       } else {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: (Date.now() + 1).toString(),
-            role: "assistant",
-            content: "Sorry, I couldn't find the perfect match this time.",
-          },
-        ]);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.deepSearchId === deepSearch.id
+              ? {
+                  ...m,
+                  content: "Sorry, I couldn't find the perfect match this time.",
+                }
+              : m,
+          ),
+        );
         setSheetVisible(false);
       }
     } catch (err) {
@@ -495,32 +503,34 @@ export default function Spotlight() {
       if (res.data.status === "suspended" && disc) {
         applyDiscoverySuspend(disc);
         if (disc.phase === "pick") {
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: (Date.now() + 1).toString(),
-              role: "assistant",
-              content: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
-              deepSearchId: deepSearch.id,
-              products: disc.products,
-            },
-          ]);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.deepSearchId === deepSearch.id
+                ? {
+                    ...m,
+                    content: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
+                    products: disc.products,
+                  }
+                : m,
+            ),
+          );
         }
       } else if (res.data.status === "success") {
         const recommendations = res.data.result?.recommendations ?? [];
         setDeepSearch((prev) =>
           prev ? { ...prev, products: recommendations, stage: "similar" } : null,
         );
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: (Date.now() + 1).toString(),
-            role: "assistant",
-            content: `I found ${recommendations.length} similar items for you:`,
-            deepSearchId: deepSearch.id,
-            products: recommendations,
-          },
-        ]);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.deepSearchId === deepSearch.id
+              ? {
+                  ...m,
+                  content: `I found ${recommendations.length} similar items for you:`,
+                  products: recommendations,
+                }
+              : m,
+          ),
+        );
         setSheetVisible(false);
       } else {
         setError("Failed to get recommendations");

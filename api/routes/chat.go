@@ -121,17 +121,20 @@ func GetChatHistory(c *gin.Context) {
 		SharedProduct   any       `json:"sharedProduct,omitempty"`
 		Images          []string  `json:"images,omitempty"`
 		SharedProductId *string   `json:"sharedProductId,omitempty"`
-		DeepSearchRunID string    `json:"deepSearchRunId,omitempty"`
+		DeepSearchID    string    `json:"deepSearchId,omitempty"`
 		CreatedAt       time.Time `json:"createdAt"`
 	}
 
-	resp := make([]MessageResp, len(msgs))
-	for i, m := range msgs {
+	var resp []MessageResp
+	dsIndex := make(map[string]int)
+
+	for _, m := range msgs {
 		text := ""
 		var products []Product
 		var images []string
 		var sharedProduct any
 		var sharedProductId *string
+		var deepSearchId string
 		seenProducts := make(map[string]bool)
 
 		var contentData map[string]any
@@ -230,6 +233,9 @@ func GetChatHistory(c *gin.Context) {
 						sharedProductId = &s
 					}
 				}
+				if dsId, ok := metadata["deepSearchId"].(string); ok {
+					deepSearchId = dsId
+				}
 
 				var rawProducts []any
 				if p, ok := metadata["products"].([]any); ok {
@@ -293,7 +299,7 @@ func GetChatHistory(c *gin.Context) {
 			text = m.Content
 		}
 
-		resp[i] = MessageResp{
+		msg := MessageResp{
 			ID:              m.ID,
 			Role:            m.Role,
 			Content:         text,
@@ -301,8 +307,20 @@ func GetChatHistory(c *gin.Context) {
 			Images:          images,
 			SharedProduct:   sharedProduct,
 			SharedProductId: sharedProductId,
+			DeepSearchID:    deepSearchId,
 			CreatedAt:       m.CreatedAt,
 		}
+
+		if deepSearchId != "" && msg.Role == "assistant" {
+			if idx, exists := dsIndex[deepSearchId]; exists {
+				resp[idx] = msg
+				continue
+			} else {
+				dsIndex[deepSearchId] = len(resp)
+			}
+		}
+
+		resp = append(resp, msg)
 	}
 
 	c.JSON(200, gin.H{"messages": resp, "threadId": thread.ID})

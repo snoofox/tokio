@@ -118,13 +118,13 @@ app.post("/api/workflow/deep-search", async (c) => {
       await saveMsg(
         threadId, resourceId, "assistant",
         `Round 1 of 3: Here are some products. Pick one you like, or tap Skip.`,
-        { products, round: disc.round, phase: "pick" },
+        { products, round: disc.round, phase: "pick", deepSearchId: run.runId },
       );
     } else {
       await saveMsg(
         threadId, resourceId, "assistant",
         `What do you like about this product?`,
-        { round: disc.round, phase: "attribute" },
+        { round: disc.round, phase: "attribute", deepSearchId: run.runId },
       );
     }
     return c.json({ ...result, runId: run.runId, threadId });
@@ -136,8 +136,8 @@ app.post("/api/workflow/deep-search", async (c) => {
     threadId,
     resourceId,
     "assistant",
-    `Found ${recommendations.length} products for "${inputData.userPrompt}".`,
-    { recommendations },
+    `I found ${recommendations.length} similar items for you:`,
+    { recommendations, deepSearchId: run.runId },
   );
   return c.json({ ...result, runId: run.runId, threadId });
 });
@@ -172,8 +172,8 @@ app.post("/api/workflow/deep-search/resume", async (c) => {
     const recommendations = (result.result as WorkflowResult).recommendations ?? [];
     await saveMsg(
       threadId, resourceId, "assistant",
-      `Here are ${recommendations.length} similar products.`,
-      { recommendations },
+      `I found ${recommendations.length} similar items for you:`,
+      { recommendations, deepSearchId: runId },
     );
   } else if (result.status === "suspended") {
     const sp = result.suspendPayload as SuspendPayload;
@@ -183,19 +183,20 @@ app.post("/api/workflow/deep-search/resume", async (c) => {
       await saveMsg(
         threadId, resourceId, "assistant",
         `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
-        { products, round: disc.round, phase: "pick" },
+        { products, round: disc.round, phase: "pick", deepSearchId: runId },
       );
     } else if (disc?.phase === "attribute") {
       await saveMsg(
         threadId, resourceId, "assistant",
         `What do you like about this product?`,
-        { round: disc.round, phase: "attribute" },
+        { round: disc.round, phase: "attribute", deepSearchId: runId },
       );
     }
   } else {
     await saveMsg(
       threadId, resourceId, "assistant",
       `Sorry, I couldn't find the perfect match this time.`,
+      { deepSearchId: runId }
     );
   }
 

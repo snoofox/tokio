@@ -87,34 +87,41 @@ export const MessageBubble = memo(
           ))}
           {item.content ? <Markdown style={mdStyles}>{item.content}</Markdown> : null}
 
-          {!isUser && item.deepSearchId && onOpenArtifact && (
-            <TouchableOpacity
-              onPress={() => onOpenArtifact(item.deepSearchId!)}
-              activeOpacity={0.8}
-              style={{ marginTop: 8 }}
-            >
-              <Box
-                flexDirection="row"
-                alignItems="center"
-                gap="xs"
-                backgroundColor="primary"
-                paddingHorizontal="m"
-                paddingVertical="xs"
-                borderRadius="full"
-                alignSelf="flex-start"
+          {!isUser &&
+            item.deepSearchId &&
+            (!item.products || item.products.length === 0) &&
+            onOpenArtifact && (
+              <TouchableOpacity
+                onPress={() => onOpenArtifact(item.deepSearchId!)}
+                activeOpacity={0.8}
+                style={{ marginTop: 8 }}
               >
-                <MaterialIcons name="grid-view" size={14} color={theme.colors.primaryForeground} />
-                <Text
-                  variant="captionBold"
-                  color="primaryForeground"
-                  fontSize={11}
-                  style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
+                <Box
+                  flexDirection="row"
+                  alignItems="center"
+                  gap="xs"
+                  backgroundColor="primary"
+                  paddingHorizontal="m"
+                  paddingVertical="xs"
+                  borderRadius="full"
+                  alignSelf="flex-start"
                 >
-                  Show Artifact
-                </Text>
-              </Box>
-            </TouchableOpacity>
-          )}
+                  <MaterialIcons
+                    name="grid-view"
+                    size={14}
+                    color={theme.colors.primaryForeground}
+                  />
+                  <Text
+                    variant="captionBold"
+                    color="primaryForeground"
+                    fontSize={11}
+                    style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
+                  >
+                    Show Artifact
+                  </Text>
+                </Box>
+              </TouchableOpacity>
+            )}
         </Box>
 
         {!isUser && item.products && item.products.length > 0 && onOpenArtifact && (

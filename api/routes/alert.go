@@ -74,14 +74,15 @@ func CreatePriceAlert(c *gin.Context) {
 
 	var a models.PriceAlert
 	err := db.Where("user_id = ? AND product_id = ?", uid, req.ProductID).First(&a).Error
-	if err == nil {
+	switch err {
+	case nil:
 		a.TargetPrice = req.TargetPrice
 		a.IsActive = true
 		if err := db.Save(&a).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to update"})
 			return
 		}
-	} else if err == gorm.ErrRecordNotFound {
+	case gorm.ErrRecordNotFound:
 		a = models.PriceAlert{
 			UserID:      uid,
 			ProductID:   req.ProductID,
@@ -92,7 +93,7 @@ func CreatePriceAlert(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to create"})
 			return
 		}
-	} else {
+	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "db error"})
 		return
 	}

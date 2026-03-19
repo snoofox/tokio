@@ -39,6 +39,7 @@ interface AlertWithProduct extends PriceAlert {
 export default function AlertsScreen() {
   const { width, height: SCREEN_HEIGHT } = useWindowDimensions();
   const theme = useTheme<Theme>();
+  const c = theme.colors;
   const queryClient = useQueryClient();
 
   const isDesktop = width >= 768;
@@ -47,8 +48,9 @@ export default function AlertsScreen() {
   const [isTrackModalVisible, setIsTrackModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showPaywall, setShowPaywall] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [targetPrice, setTargetPrice] = useState("");
 
-  // Animation values
   const offset = useSharedValue(isDesktop ? drawerWidth : SCREEN_HEIGHT);
   const backdropOpacity = useSharedValue(0);
 
@@ -78,10 +80,6 @@ export default function AlertsScreen() {
     }, 300);
   };
 
-  // For the second step of tracking
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [targetPrice, setTargetPrice] = useState("");
-
   const {
     data: alerts,
     isLoading,
@@ -102,8 +100,7 @@ export default function AlertsScreen() {
     queryKey: ["search-quick", searchQuery],
     queryFn: async () => {
       if (!searchQuery) return [];
-      const res = await http.get(`/search?q=${searchQuery}`);
-      return res.data.products;
+      return (await http.get(`/search?q=${searchQuery}`)).data.products;
     },
     enabled: isTrackModalVisible && searchQuery.length > 2,
   });
@@ -118,9 +115,7 @@ export default function AlertsScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
     onError: (err: AxiosError) => {
-      if (err.response?.status === 403) {
-        setShowPaywall(true);
-      }
+      if (err.response?.status === 403) setShowPaywall(true);
     },
   });
 
@@ -132,7 +127,7 @@ export default function AlertsScreen() {
     const p = item.Product;
     if (!p) return null;
     const isTriggered = p.Price <= item.TargetPrice;
-    const firstImage = p.Images?.[0];
+    const pctOff = (((item.TargetPrice - p.Price) / item.TargetPrice) * 100).toFixed(0);
 
     return (
       <TouchableOpacity
@@ -147,100 +142,154 @@ export default function AlertsScreen() {
             },
           })
         }
-        activeOpacity={0.8}
+        activeOpacity={0.75}
       >
         <Box
           backgroundColor="card"
           marginBottom="m"
           borderRadius="m"
           padding="m"
-          borderWidth={isTriggered ? 1.5 : 0}
-          borderColor={isTriggered ? "primary" : "transparent"}
-          style={{
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.05,
-            shadowRadius: 4,
-            elevation: 1,
-          }}
+          borderWidth={1}
+          borderColor={isTriggered ? "primary" : "muted"}
         >
           <Box flexDirection="row" alignItems="center">
-            <Box width={60} height={60} borderRadius="m" backgroundColor="muted" overflow="hidden">
-              {firstImage && (
+            {/* Thumbnail */}
+            <Box width={64} height={64} borderRadius="m" backgroundColor="muted" overflow="hidden">
+              {p.Images?.[0] && (
                 <Image
-                  source={`${IMAGE_CDN}${firstImage}`}
+                  source={`${IMAGE_CDN}${p.Images[0]}`}
                   style={{ width: "100%", height: "100%" }}
                   contentFit="cover"
                 />
               )}
             </Box>
 
+            {/* Info */}
             <Box flex={1} marginLeft="m">
-              <Text variant="bodyBold" numberOfLines={1}>
+              <Text variant="bodySemiBold" fontSize={13} numberOfLines={2} lineHeight={18}>
                 {p.Title}
               </Text>
-              <Box flexDirection="row" alignItems="center" marginTop="xs">
-                <Text variant="captionExtraBold" color="primary">
+              <Box flexDirection="row" alignItems="center" gap="s" marginTop="xs">
+                <Text variant="captionExtraBold" color="primary" fontSize={13}>
                   {`${p.Currency} ${p.Price.toFixed(0)}`}
                 </Text>
-                <Box
-                  width={4}
-                  height={4}
-                  borderRadius="full"
-                  backgroundColor="mutedForeground"
-                  marginHorizontal="s"
-                />
-                <Text variant="caption" color="mutedForeground">
-                  {`Target: ${p.Currency} ${item.TargetPrice.toFixed(0)}`}
+                <Box width={3} height={3} borderRadius="full" backgroundColor="mutedForeground" />
+                <Text variant="caption" color="mutedForeground" fontSize={12}>
+                  {`Target ${p.Currency} ${item.TargetPrice.toFixed(0)}`}
                 </Text>
               </Box>
             </Box>
 
-            {isTriggered ? (
-              <Box
-                backgroundColor="primary"
-                paddingHorizontal="s"
-                paddingVertical="xs"
-                borderRadius="m"
-              >
-                <Text variant="captionExtraBold" color="primaryForeground" fontSize={10}>
-                  DROP!
+            {/* Status */}
+            <Box marginLeft="s" alignItems="center">
+              {isTriggered ? (
+                <Box backgroundColor="primary" px="s" py="xs" borderRadius="s">
+                  <Text
+                    variant="captionExtraBold"
+                    color="primaryForeground"
+                    fontSize={10}
+                    letterSpacing={0.5}
+                  >
+                    DROP!
+                  </Text>
+                </Box>
+              ) : (
+                <Box
+                  backgroundColor="accent"
+                  width={32}
+                  height={32}
+                  borderRadius="full"
+                  alignItems="center"
+                  justifyContent="center"
+                >
+                  <MaterialIcons name="notifications-active" size={16} color={c.primary} />
+                </Box>
+              )}
+            </Box>
+          </Box>
+
+          {/* Progress bar */}
+          {!isTriggered && (
+            <Box marginTop="m">
+              <Box flexDirection="row" justifyContent="space-between" marginBottom="xs">
+                <Text variant="caption" color="mutedForeground" fontSize={10}>
+                  Progress to target
+                </Text>
+                <Text variant="captionBold" color="mutedForeground" fontSize={10}>
+                  {`${pctOff}% away`}
                 </Text>
               </Box>
-            ) : (
-              <MaterialIcons name="notifications-active" size={20} color={theme.colors.primary} />
-            )}
-          </Box>
+              <Box height={3} backgroundColor="muted" borderRadius="full" overflow="hidden">
+                <Box
+                  height={3}
+                  borderRadius="full"
+                  backgroundColor="primary"
+                  style={{
+                    width: `${Math.min(100, Math.max(0, (1 - (p.Price - item.TargetPrice) / p.Price) * 100))}%`,
+                  }}
+                />
+              </Box>
+            </Box>
+          )}
         </Box>
       </TouchableOpacity>
     );
   };
 
+  const ProductRow = ({
+    p,
+    onPress,
+  }: {
+    p: { ID: string; Title: string; Price: number | string; Currency: string; image: string };
+    onPress: () => void;
+  }) => (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.75}>
+      <Box
+        flexDirection="row"
+        alignItems="center"
+        paddingVertical="s"
+        borderBottomWidth={1}
+        borderColor="muted"
+      >
+        <Image source={`${IMAGE_CDN}${p.image}`} style={styles.rowThumb} contentFit="cover" />
+        <Box flex={1} marginLeft="m" marginRight="s">
+          <Text variant="bodySemiBold" fontSize={13} numberOfLines={1}>
+            {p.Title}
+          </Text>
+          <Text variant="captionBold" color="primary" fontSize={12} marginTop="xs">
+            {`${p.Currency} ${Number(p.Price).toFixed(0)}`}
+          </Text>
+        </Box>
+        <MaterialIcons name="chevron-right" size={18} color={c.mutedForeground} />
+      </Box>
+    </TouchableOpacity>
+  );
+
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      style={{ flex: 1, backgroundColor: c.background }}
       edges={["top", "left", "right"]}
     >
       <DesktopContainer>
         <Box flex={1} paddingHorizontal="m" paddingTop="m">
+          {/* Header */}
           <Box
             flexDirection="row"
             justifyContent="space-between"
-            alignItems="flex-start"
+            alignItems="center"
             marginBottom="l"
           >
             <Box>
-              <Text variant="header" fontSize={28}>
+              <Text variant="header" fontSize={26}>
                 Price Alerts
               </Text>
-              <Text variant="body" color="mutedForeground">
-                Items you&apos;re currently tracking
+              <Text variant="caption" color="mutedForeground">
+                {alerts?.length
+                  ? `${alerts.length} item${alerts.length === 1 ? "" : "s"} tracked`
+                  : "Items you're tracking"}
               </Text>
             </Box>
-            <TouchableOpacity
-              onPress={() => setIsTrackModalVisible(true)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
+            <TouchableOpacity onPress={() => setIsTrackModalVisible(true)} hitSlop={10}>
               <Box
                 width={40}
                 height={40}
@@ -249,7 +298,7 @@ export default function AlertsScreen() {
                 alignItems="center"
                 justifyContent="center"
               >
-                <MaterialIcons name="add" size={24} color={theme.colors.primaryForeground} />
+                <MaterialIcons name="add" size={24} color={c.primaryForeground} />
               </Box>
             </TouchableOpacity>
           </Box>
@@ -260,12 +309,13 @@ export default function AlertsScreen() {
             <FlashList
               data={alerts}
               renderItem={renderItem}
+              keyExtractor={(item) => item.ID.toString()}
               refreshControl={
                 <RefreshControl
                   refreshing={isRefetching}
                   onRefresh={onRefresh}
-                  tintColor={theme.colors.primary}
-                  colors={[theme.colors.primary]}
+                  tintColor={c.primary}
+                  colors={[c.primary]}
                 />
               }
               ListEmptyComponent={() => (
@@ -276,7 +326,7 @@ export default function AlertsScreen() {
                   paddingBottom="xxl"
                   marginTop="xxl"
                 >
-                  <EmptyAlertsSvg width={240} height={180} />
+                  <EmptyAlertsSvg width={220} height={160} />
                   <Text variant="subheader" marginTop="l" textAlign="center">
                     No active alerts
                   </Text>
@@ -294,7 +344,6 @@ export default function AlertsScreen() {
                       label="Track New Product"
                       onPress={() => setIsTrackModalVisible(true)}
                       block
-                      paddingHorizontal="xxl"
                     />
                   </Box>
                 </Box>
@@ -306,10 +355,9 @@ export default function AlertsScreen() {
         </Box>
       </DesktopContainer>
 
-      {/* Quick Track Drawer */}
       <Modal
         visible={isTrackModalVisible}
-        transparent={true}
+        transparent
         animationType="none"
         onRequestClose={closeDrawer}
       >
@@ -331,7 +379,7 @@ export default function AlertsScreen() {
             style={[
               styles.drawer,
               {
-                backgroundColor: theme.colors.background,
+                backgroundColor: c.background,
                 width: drawerWidth,
                 height: isDesktop ? "100%" : "90%",
                 maxHeight: isDesktop ? "100%" : "90%",
@@ -346,59 +394,87 @@ export default function AlertsScreen() {
             ]}
           >
             <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
-              {!isDesktop && <View style={styles.handle} />}
+              {!isDesktop && <View style={[styles.handle, { backgroundColor: c.muted }]} />}
+
+              {/* Drawer header */}
               <Box
-                padding="m"
+                paddingHorizontal="m"
+                paddingVertical="m"
                 flexDirection="row"
                 justifyContent="space-between"
                 alignItems="center"
+                borderBottomWidth={1}
+                borderColor="muted"
               >
-                <Text variant="subheader">Track Product</Text>
-                <TouchableOpacity onPress={closeDrawer}>
-                  <MaterialIcons name="close" size={28} color={theme.colors.foreground} />
+                <Box>
+                  <Text variant="subheader" fontSize={20}>
+                    {selectedProduct ? "Set Target Price" : "Track Product"}
+                  </Text>
+                  <Text variant="caption" color="mutedForeground" fontSize={12}>
+                    {selectedProduct ? selectedProduct.Title : "Search or pick from bookmarks"}
+                  </Text>
+                </Box>
+                <TouchableOpacity onPress={closeDrawer} hitSlop={10}>
+                  <MaterialIcons name="close" size={22} color={c.foreground} />
                 </TouchableOpacity>
               </Box>
 
               <Box flex={1}>
                 {!selectedProduct ? (
                   <Box flex={1} padding="m">
+                    {/* Search bar */}
                     <Box
                       flexDirection="row"
                       alignItems="center"
-                      backgroundColor="muted"
+                      backgroundColor="card"
                       borderRadius="m"
+                      borderWidth={1}
+                      borderColor="muted"
                       paddingHorizontal="m"
-                      marginBottom="m"
+                      marginBottom="l"
                     >
-                      <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
+                      <MaterialIcons name="search" size={18} color={c.mutedForeground} />
                       <TextInput
                         style={{
                           flex: 1,
                           paddingVertical: 12,
                           marginLeft: 8,
-                          color: theme.colors.foreground,
-                          fontSize: 16,
+                          color: c.foreground,
+                          fontSize: 15,
+                          fontFamily: "Poppins_400Regular",
                         }}
-                        placeholder="Search products to track..."
-                        placeholderTextColor={theme.colors.mutedForeground}
+                        placeholder="Search products to track…"
+                        placeholderTextColor={c.mutedForeground}
                         value={searchQuery}
                         onChangeText={setSearchQuery}
                       />
-                      {isSearching && (
-                        <ActivityIndicator size="small" color={theme.colors.primary} />
-                      )}
+                      {isSearching && <ActivityIndicator size="small" color={c.primary} />}
                     </Box>
 
-                    <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
+                    <ScrollView showsVerticalScrollIndicator={false}>
                       {searchQuery.length > 2 ? (
                         <Box>
-                          <Text variant="captionBold" marginBottom="s">
-                            SEARCH RESULTS
+                          <Text
+                            variant="captionBold"
+                            fontSize={11}
+                            letterSpacing={1}
+                            color="mutedForeground"
+                            textTransform="uppercase"
+                            marginBottom="s"
+                          >
+                            Search Results
                           </Text>
                           {searchResults && searchResults.length > 0 ? (
                             searchResults.map((p) => (
-                              <TouchableOpacity
+                              <ProductRow
                                 key={p.ID}
+                                p={{
+                                  ID: p.ID,
+                                  Title: p.Title,
+                                  Price: p.Price,
+                                  Currency: p.Currency,
+                                  image: p.Image,
+                                }}
                                 onPress={() => {
                                   setSelectedProduct({
                                     ID: p.ID,
@@ -414,28 +490,7 @@ export default function AlertsScreen() {
                                   } as Product);
                                   setTargetPrice((Number(p.Price) * 0.9).toFixed(0));
                                 }}
-                              >
-                                <Box
-                                  flexDirection="row"
-                                  alignItems="center"
-                                  paddingVertical="s"
-                                  borderBottomWidth={1}
-                                  borderColor="muted"
-                                >
-                                  <Image
-                                    source={`${IMAGE_CDN}${p.Image}`}
-                                    style={{ width: 40, height: 40, borderRadius: 4 }}
-                                  />
-                                  <Box marginLeft="m" flex={1}>
-                                    <Text variant="bodyBold" fontSize={14} numberOfLines={1}>
-                                      {p.Title}
-                                    </Text>
-                                    <Text variant="caption" color="primary">
-                                      {`${p.Currency} ${p.Price}`}
-                                    </Text>
-                                  </Box>
-                                </Box>
-                              </TouchableOpacity>
+                              />
                             ))
                           ) : (
                             <Text
@@ -444,66 +499,51 @@ export default function AlertsScreen() {
                               textAlign="center"
                               marginTop="xl"
                             >
-                              No products found for &quot;{searchQuery}&quot;
+                              No products found for "{searchQuery}"
                             </Text>
                           )}
                         </Box>
                       ) : (
                         <Box>
-                          <Text variant="captionBold" marginBottom="s">
-                            FROM YOUR BOOKMARKS
+                          <Text
+                            variant="captionBold"
+                            fontSize={11}
+                            letterSpacing={1}
+                            color="mutedForeground"
+                            textTransform="uppercase"
+                            marginBottom="s"
+                          >
+                            From Bookmarks
                           </Text>
                           {isLoadingBookmarks ? (
-                            <ActivityIndicator
-                              style={{ marginTop: 20 }}
-                              color={theme.colors.primary}
-                            />
+                            <ActivityIndicator style={{ marginTop: 20 }} color={c.primary} />
                           ) : bookmarks && bookmarks.length > 0 ? (
                             bookmarks.map((p) => (
-                              <TouchableOpacity
+                              <ProductRow
                                 key={p.ID}
+                                p={{
+                                  ID: p.ID,
+                                  Title: p.Title,
+                                  Price: p.Price,
+                                  Currency: p.Currency,
+                                  image: p.Images?.[0] ?? "",
+                                }}
                                 onPress={() => {
                                   setSelectedProduct(p);
                                   setTargetPrice((p.Price * 0.9).toFixed(0));
                                 }}
-                              >
-                                <Box
-                                  flexDirection="row"
-                                  alignItems="center"
-                                  paddingVertical="s"
-                                  borderBottomWidth={1}
-                                  borderColor="muted"
-                                >
-                                  <Image
-                                    source={`${IMAGE_CDN}${p.Images?.[0]}`}
-                                    style={{ width: 40, height: 40, borderRadius: 4 }}
-                                  />
-                                  <Box marginLeft="m" flex={1}>
-                                    <Text variant="bodyBold" fontSize={14} numberOfLines={1}>
-                                      {p.Title}
-                                    </Text>
-                                    <Text variant="caption" color="primary">
-                                      {`${p.Currency} ${p.Price}`}
-                                    </Text>
-                                  </Box>
-                                </Box>
-                              </TouchableOpacity>
+                              />
                             ))
                           ) : (
                             <Box alignItems="center" padding="xl" marginTop="l">
-                              <MaterialIcons
-                                name="bookmark-border"
-                                size={48}
-                                color={theme.colors.muted}
-                              />
+                              <MaterialIcons name="bookmark-border" size={40} color={c.muted} />
                               <Text
                                 variant="body"
                                 color="mutedForeground"
                                 textAlign="center"
                                 marginTop="m"
                               >
-                                No bookmarked items found. Bookmark products you like to track them
-                                here.
+                                No bookmarks yet. Save products you like to track them here.
                               </Text>
                             </Box>
                           )}
@@ -512,47 +552,81 @@ export default function AlertsScreen() {
                     </ScrollView>
                   </Box>
                 ) : (
-                  <Box flex={1} padding="xl" alignItems="center" justifyContent="center">
+                  <Box flex={1} padding="l">
+                    {/* Product card */}
                     <Box
-                      width={120}
-                      height={120}
+                      flexDirection="row"
+                      alignItems="center"
+                      backgroundColor="card"
                       borderRadius="m"
-                      overflow="hidden"
-                      marginBottom="l"
+                      borderWidth={1}
+                      borderColor="muted"
+                      padding="m"
+                      marginBottom="xl"
                     >
-                      <Image
-                        source={`${IMAGE_CDN}${selectedProduct.Images?.[0]}`}
-                        style={{ width: "100%", height: "100%" }}
-                      />
+                      <Box
+                        width={56}
+                        height={56}
+                        borderRadius="m"
+                        backgroundColor="muted"
+                        overflow="hidden"
+                      >
+                        <Image
+                          source={`${IMAGE_CDN}${selectedProduct.Images?.[0]}`}
+                          style={{ width: "100%", height: "100%" }}
+                          contentFit="cover"
+                        />
+                      </Box>
+                      <Box flex={1} marginLeft="m">
+                        <Text variant="bodySemiBold" fontSize={13} numberOfLines={2}>
+                          {selectedProduct.Title}
+                        </Text>
+                        <Text variant="captionBold" color="primary" fontSize={13} marginTop="xs">
+                          {`${selectedProduct.Currency} ${selectedProduct.Price}`}
+                        </Text>
+                      </Box>
                     </Box>
-                    <Text variant="subheader" textAlign="center" marginBottom="s">
-                      {selectedProduct.Title}
-                    </Text>
-                    <Text variant="body" color="mutedForeground" marginBottom="xl">
-                      {`Current Price: ${selectedProduct.Currency} ${selectedProduct.Price}`}
-                    </Text>
 
-                    <Box width="100%" maxWidth={300}>
-                      <Text variant="captionBold" marginBottom="s">
-                        TARGET PRICE ({selectedProduct.Currency})
+                    {/* Target price input */}
+                    <Text
+                      variant="captionBold"
+                      fontSize={11}
+                      letterSpacing={1}
+                      color="mutedForeground"
+                      textTransform="uppercase"
+                      marginBottom="s"
+                    >
+                      Target Price ({selectedProduct.Currency})
+                    </Text>
+                    <Box
+                      flexDirection="row"
+                      alignItems="center"
+                      backgroundColor="card"
+                      borderRadius="m"
+                      borderWidth={1}
+                      borderColor="muted"
+                      paddingHorizontal="m"
+                      height={52}
+                      marginBottom="xl"
+                    >
+                      <Text variant="bodySemiBold" color="mutedForeground" marginRight="s">
+                        {selectedProduct.Currency}
                       </Text>
                       <TextInput
                         style={{
-                          backgroundColor: theme.colors.muted,
-                          borderRadius: theme.borderRadii.m,
-                          padding: 16,
+                          flex: 1,
                           fontSize: 20,
-                          fontWeight: "800",
-                          color: theme.colors.foreground,
-                          textAlign: "center",
-                          marginBottom: 24,
+                          fontFamily: "Poppins_700Bold",
+                          color: c.foreground,
                         }}
                         keyboardType="numeric"
                         value={targetPrice}
                         onChangeText={setTargetPrice}
                         autoFocus
                       />
+                    </Box>
 
+                    <Box gap="s">
                       <Button
                         label="Start Tracking"
                         onPress={() =>
@@ -568,7 +642,6 @@ export default function AlertsScreen() {
                         variant="ghost"
                         label="Back to Search"
                         onPress={() => setSelectedProduct(null)}
-                        marginTop="s"
                         block
                       />
                     </Box>
@@ -604,11 +677,16 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   handle: {
-    width: 40,
+    width: 36,
     height: 4,
-    backgroundColor: "#ccc",
     borderRadius: 2,
     alignSelf: "center",
     marginTop: 12,
+    marginBottom: 4,
+  },
+  rowThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
   },
 });

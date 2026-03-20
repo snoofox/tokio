@@ -23,30 +23,12 @@ import { ThemeProvider, useTheme } from "@/ctx/theme";
 import { useNavigationContainerRef } from "expo-router";
 import { useRegions } from "@/hooks/use-regions";
 import { useNotifications } from "@/hooks/use-notifications";
-import {
-  QueryClient,
-  QueryClientProvider,
-  focusManager,
-  onlineManager,
-} from "@tanstack/react-query";
+import { QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import NetInfo from "@react-native-community/netinfo";
+import { queryClient } from "@/utils/query";
 
 import "@/styles/global.css";
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 2,
-      refetchOnWindowFocus: false,
-      queryFn: async ({ queryKey }) => {
-        const url = queryKey[0] as string;
-        const response = await http.get(url);
-        return response.data;
-      },
-    },
-  },
-});
 
 onlineManager.setEventListener((setOnline) => {
   return NetInfo.addEventListener((state) => {

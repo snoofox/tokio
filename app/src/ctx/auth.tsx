@@ -11,6 +11,7 @@ import { User, AuthResult, TokenPair } from "@/types/auth";
 import { jwtDecode } from "jwt-decode";
 import { router } from "expo-router";
 import http, { setLogoutEmitter } from "@/utils/http";
+import { queryClient } from "@/utils/query";
 
 export type { User, AuthResult } from "@/types/auth";
 
@@ -92,6 +93,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const handleLogout = useCallback(async () => {
     setUser(null);
     setAccessToken(null);
+    queryClient.clear();
     await storage.deleteItem("token");
     await storage.deleteItem("user");
     router.replace("/login");

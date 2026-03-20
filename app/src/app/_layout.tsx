@@ -21,7 +21,6 @@ import { ThemeProvider as RestyleThemeProvider } from "@shopify/restyle";
 import lightTheme, { darkTheme } from "@/theme";
 import { ThemeProvider, useTheme } from "@/ctx/theme";
 import { useNavigationContainerRef } from "expo-router";
-import { useRegions } from "@/hooks/use-regions";
 import { useNotifications } from "@/hooks/use-notifications";
 import { QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -127,7 +126,6 @@ function RootQueryProvider({ children }: { children: ReactNode }) {
 function RootNavigator() {
   const { user } = useAuth();
   const ref = useNavigationContainerRef();
-  useRegions();
   useNotifications();
 
   if (user === undefined) {

@@ -377,7 +377,7 @@ export default function Register() {
           Add your photos
         </Text>
         <Text variant="body" color="mutedForeground">
-          Upload 1-5 photos from different angles
+          These photos help Tokio understand your style and body type for better recommendations.
         </Text>
       </Box>
 
@@ -432,8 +432,6 @@ export default function Register() {
     </>
   );
 
-  // If regions are still loading and we don't have them in cache yet,
-  // show a simple loading state to avoid UI jump
   if (regionsLoading && regions.length === 0) {
     return (
       <Box flex={1} backgroundColor="background" alignItems="center" justifyContent="center">

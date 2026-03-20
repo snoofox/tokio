@@ -8,7 +8,6 @@ import React, {
 } from "react";
 import * as storage from "@/utils/storage";
 import { User, AuthResult, TokenPair } from "@/types/auth";
-import { jwtDecode } from "jwt-decode";
 import { router } from "expo-router";
 import http, { setLogoutEmitter } from "@/utils/http";
 import { queryClient } from "@/utils/query";
@@ -55,7 +54,7 @@ interface AuthContextType {
   login: (p: LoginParams) => Promise<AuthResult>;
   register: (p: RegisterParams) => Promise<AuthResult>;
   handleLogout: () => void;
-  refreshUser: () => Promise<void>;
+  refreshUser: () => Promise<boolean>;
   updateProfile: (data: {
     Name?: string;
     Age?: number;
@@ -75,21 +74,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [accessToken, setAccessToken] = useState<string | null>(null);
 
-  const save = useCallback(async (data: { access: string; refresh: string; user?: User }) => {
-    const { access, refresh, user: userData } = data;
-    await storage.setItem("token", JSON.stringify({ access, refresh }));
-
-    let finalUser = userData;
-    if (!finalUser) {
-      const decoded = jwtDecode<{ uid: string }>(access);
-      finalUser = { ID: parseInt(decoded.uid, 10) } as User;
-    }
-
-    await storage.setItem("user", JSON.stringify(finalUser));
-    setUser(finalUser);
-    setAccessToken(access);
-  }, []);
-
   const handleLogout = useCallback(async () => {
     setUser(null);
     setAccessToken(null);
@@ -99,15 +83,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     router.replace("/login");
   }, []);
 
-  const refreshUser = useCallback(async () => {
+  const refreshUser = useCallback(async (): Promise<boolean> => {
     try {
       const response = await http.get("/auth/me");
       const userData = response.data as User;
       await storage.setItem("user", JSON.stringify(userData));
       setUser(userData);
-    } catch (error) {
-      console.error("Failed to refresh user", error);
+      return true;
+    } catch {
+      return false;
     }
+  }, []);
+
+  const storeTokens = useCallback(async (tokens: TokenPair) => {
+    await storage.setItem("token", JSON.stringify(tokens));
+    setAccessToken(tokens.access);
   }, []);
 
   const updateProfile = async (data: {
@@ -183,8 +173,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const getUser = async () => {
       try {
         const storedToken = await storage.getItem("token");
-        const storedUser = await storage.getItem("user");
-
         if (!storedToken) {
           setUser(null);
           return;
@@ -193,11 +181,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const parsedToken: TokenPair = JSON.parse(storedToken);
         setAccessToken(parsedToken.access);
 
+        const storedUser = await storage.getItem("user");
         if (storedUser) {
           setUser(JSON.parse(storedUser));
-        } else {
-          const decoded = jwtDecode<{ uid: string }>(parsedToken.access);
-          setUser({ ID: parseInt(decoded.uid, 10) } as User);
+        }
+
+        const ok = await refreshUser();
+        if (!ok) {
+          await handleLogout();
         }
       } catch {
         setUser(null);
@@ -211,15 +202,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     });
 
     return unsubscribe;
-  }, [handleLogout]);
+  }, [handleLogout, refreshUser]);
 
   const login = async ({ email, password }: LoginParams): Promise<AuthResult> => {
     try {
-      const response = await http.post<{ access: string; refresh: string; user: User }>(
-        "/auth/login",
-        { email, password },
-      );
-      await save(response.data);
+      const response = await http.post<TokenPair>("/auth/login", { email, password });
+      await storeTokens(response.data);
+
+      const ok = await refreshUser();
+      if (!ok) {
+        await handleLogout();
+        return { ok: false, error: "Could not load user data. Please try again." };
+      }
+
       return { ok: true };
     } catch (error) {
       const err = error as {
@@ -241,28 +236,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     pics,
   }: RegisterParams): Promise<AuthResult> => {
     try {
-      interface RegisterPayload {
-        name: string;
-        email: string;
-        password: string;
-        age?: number;
-        gender?: string;
-        region?: string;
-        pics?: string[];
-      }
-
-      const payload: RegisterPayload = { name, email, password };
-
+      const payload: Record<string, unknown> = { name, email, password };
       if (age !== undefined) payload.age = age;
       if (gender) payload.gender = gender;
       if (region) payload.region = region;
       if (pics) payload.pics = pics;
 
-      const response = await http.post<{ access: string; refresh: string; user: User }>(
-        "/auth/register",
-        payload,
-      );
-      await save(response.data);
+      const response = await http.post<TokenPair>("/auth/register", payload);
+      await storeTokens(response.data);
+
+      const ok = await refreshUser();
+      if (!ok) {
+        await handleLogout();
+        return { ok: false, error: "Could not load user data. Please try again." };
+      }
+
       return { ok: true };
     } catch (error) {
       const err = error as {

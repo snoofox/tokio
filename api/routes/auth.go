@@ -42,25 +42,7 @@ func Login(c *gin.Context) {
 		c.JSON(500, gin.H{"error": "token failed"})
 		return
 	}
-	c.JSON(200, gin.H{
-		"access":  access,
-		"refresh": refresh,
-		"user": gin.H{
-			"ID":        user.ID,
-			"Name":      user.Name,
-			"Email":     user.Email,
-			"Role":      user.Role,
-			"Age":       user.Age,
-			"Gender":    util.DenormalizeGender(user.Gender),
-			"Region":    user.Region,
-			"Notify":    user.Notify,
-			"Verified":  user.Verified,
-			"Avatar":    user.Avatar,
-			"Pics":      user.Pics,
-			"CreatedAt": user.CreatedAt,
-			"UpdatedAt": user.UpdatedAt,
-		},
-	})
+	c.JSON(200, gin.H{"access": access, "refresh": refresh})
 }
 
 func Register(c *gin.Context) {
@@ -128,21 +110,7 @@ func Register(c *gin.Context) {
 		c.JSON(500, gin.H{"error": "token failed"})
 		return
 	}
-	c.JSON(201, gin.H{"access": access, "refresh": refresh, "user": gin.H{
-		"ID":        user.ID,
-		"Name":      user.Name,
-		"Email":     user.Email,
-		"Role":      user.Role,
-		"Age":       user.Age,
-		"Gender":    util.DenormalizeGender(user.Gender),
-		"Region":    user.Region,
-		"Notify":    user.Notify,
-		"Verified":  user.Verified,
-		"Avatar":    user.Avatar,
-		"Pics":      user.Pics,
-		"CreatedAt": user.CreatedAt,
-		"UpdatedAt": user.UpdatedAt,
-	}})
+	c.JSON(201, gin.H{"access": access, "refresh": refresh})
 }
 
 func Refresh(c *gin.Context) {
@@ -185,7 +153,6 @@ func Me(c *gin.Context) {
 	db.Model(&models.Bookmark{}).Where("user_id = ?", user.ID).Count(&stats.Saved)
 	user.Stats = &stats
 
-	// Convert gender back to display format
 	displayGender := util.DenormalizeGender(user.Gender)
 
 	c.JSON(200, gin.H{

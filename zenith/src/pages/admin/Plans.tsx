@@ -66,6 +66,9 @@ const Plans = () => {
         { label: "Yearly", value: "year" }
       ]
     },
+    { key: "description", label: "Description", dataKey: "Description", textarea: true, required: false },
+    { key: "appleId", label: "Apple Product ID", dataKey: "AppleID", required: false },
+    { key: "googleId", label: "Google Product ID", dataKey: "GoogleID", required: false },
     { key: "isDefault", label: "Set as Default", dataKey: "IsDefault", type: "boolean" },
     { key: "active", label: "Active", dataKey: "Active", type: "boolean" },
   ];

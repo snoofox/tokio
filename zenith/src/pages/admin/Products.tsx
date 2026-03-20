@@ -8,6 +8,7 @@ interface Product {
   Title: string;
   Brand: string;
   Price: number;
+  CompareAtPrice: number | null;
   Currency: string;
   Color: string;
   Fabric: string;
@@ -15,6 +16,8 @@ interface Product {
   Gender: string;
   Category: string;
   Desc: string;
+  Tags: string[];
+  Images: string[];
   Available: boolean;
   [key: string]: unknown;
 }
@@ -38,13 +41,17 @@ const fields = [
   { key: "title", label: "Title", dataKey: "Title" },
   { key: "brand", label: "Brand", dataKey: "Brand" },
   { key: "price", label: "Price", dataKey: "Price", type: "number" },
+  { key: "compare_at_price", label: "Compare-at Price", dataKey: "CompareAtPrice", type: "number", required: false },
   { key: "currency", label: "Currency", dataKey: "Currency" },
-  { key: "color", label: "Color", dataKey: "Color" },
-  { key: "fabric", label: "Fabric", dataKey: "Fabric" },
-  { key: "fit", label: "Fit", dataKey: "Fit" },
-  { key: "gender", label: "Gender", dataKey: "Gender" },
-  { key: "category", label: "Category", dataKey: "Category" },
+  { key: "color", label: "Color", dataKey: "Color", required: false },
+  { key: "fabric", label: "Fabric", dataKey: "Fabric", required: false },
+  { key: "fit", label: "Fit", dataKey: "Fit", required: false },
+  { key: "gender", label: "Gender", dataKey: "Gender", required: false },
+  { key: "category", label: "Category", dataKey: "Category", required: false },
   { key: "desc", label: "Description", dataKey: "Desc", textarea: true, required: false },
+  { key: "tags", label: "Tags (JSON array)", dataKey: "Tags", textarea: true, required: false },
+  { key: "images", label: "Images (JSON array)", dataKey: "Images", textarea: true, required: false },
+  { key: "available", label: "Available", dataKey: "Available", type: "boolean" },
 ];
 
 const filters = [

@@ -8,6 +8,8 @@ interface User {
   Name: string;
   Role: string;
   Region: string;
+  Age: number;
+  Gender: string;
   [key: string]: unknown;
 }
 
@@ -19,11 +21,23 @@ const columns = [
     <span className={u.Role === "admin" ? "text-blue-600 font-medium" : ""}>{u.Role}</span>
   )},
   { key: "Region", label: "Region" },
+  { key: "Gender", label: "Gender" },
+  { key: "Age", label: "Age" },
 ];
 
 const fields = [
   { key: "name", label: "Name", dataKey: "Name" },
-  { key: "role", label: "Role", dataKey: "Role" },
+  { key: "role", label: "Role", dataKey: "Role", type: "select", options: [
+    { value: "admin", label: "Admin" },
+    { value: "user", label: "User" },
+  ]},
+  { key: "region", label: "Region", dataKey: "Region", required: false },
+  { key: "age", label: "Age", dataKey: "Age", type: "number", required: false },
+  { key: "gender", label: "Gender", dataKey: "Gender", type: "select", required: false, options: [
+    { value: "male", label: "Male" },
+    { value: "female", label: "Female" },
+    { value: "other", label: "Other" },
+  ]},
 ];
 
 const filters = [

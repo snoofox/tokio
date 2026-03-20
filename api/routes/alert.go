@@ -42,25 +42,22 @@ func CreatePriceAlert(c *gin.Context) {
 	u64, _ := strconv.ParseUint(uidStr.(string), 10, 32)
 	uid := uint(u64)
 
-	var n int64
-	db.Model(&models.PriceAlert{}).Where("user_id = ?", uid).Count(&n)
-
 	lim := util.NewFeatureLimiter(db)
-	planID, _ := lim.GetUserPlanID(uid)
-
-	var f models.Feature
-	if err := db.Where("key = ?", "price_alerts").First(&f).Error; err == nil {
-		var l models.PlanFeatureLimit
-		if err := db.Where("plan_id = ? AND feature_id = ?", planID, f.ID).First(&l).Error; err == nil {
-			if n >= int64(l.Limit) && l.Limit != -1 {
-				c.JSON(http.StatusForbidden, gin.H{
-					"message": "Limit reached. Upgrade for more alerts.",
-					"limit":   l.Limit,
-				})
-				return
-			}
-		}
+	usage, err := lim.CheckAndIncrement(uid, "price_alerts")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check usage limit"})
+		return
 	}
+	if !usage.Allowed {
+		c.JSON(http.StatusTooManyRequests, gin.H{
+			"error":     "Daily price alert limit reached",
+			"remaining": 0,
+			"limit":     usage.Limit,
+		})
+		return
+	}
+
+	remaining := usage.Remaining
 
 	var p models.Product
 	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
@@ -73,7 +70,7 @@ func CreatePriceAlert(c *gin.Context) {
 	}
 
 	var a models.PriceAlert
-	err := db.Where("user_id = ? AND product_id = ?", uid, req.ProductID).First(&a).Error
+	err = db.Where("user_id = ? AND product_id = ?", uid, req.ProductID).First(&a).Error
 	switch err {
 	case nil:
 		a.TargetPrice = req.TargetPrice
@@ -98,7 +95,10 @@ func CreatePriceAlert(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, a)
+	c.JSON(http.StatusOK, gin.H{
+		"alert":     a,
+		"remaining": remaining,
+	})
 }
 
 func GetPriceAlerts(c *gin.Context) {
@@ -118,7 +118,13 @@ func GetPriceAlerts(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, as)
+	lim := util.NewFeatureLimiter(db)
+	remaining, _, _ := lim.GetRemainingUsage(uid, "price_alerts")
+
+	c.JSON(http.StatusOK, gin.H{
+		"alerts":    as,
+		"remaining": remaining,
+	})
 }
 
 func DeletePriceAlert(c *gin.Context) {
@@ -137,6 +143,9 @@ func DeletePriceAlert(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to delete"})
 		return
 	}
+
+	lim := util.NewFeatureLimiter(db)
+	lim.Rollback(uid, "price_alerts")
 
 	c.JSON(http.StatusOK, gin.H{"message": "deleted"})
 }

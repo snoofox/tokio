@@ -34,17 +34,17 @@ const columns = [
 ];
 
 const fields = [
-  { key: "url", label: "URL", type: "url" },
-  { key: "title", label: "Title" },
-  { key: "brand", label: "Brand" },
-  { key: "price", label: "Price", type: "number" },
-  { key: "currency", label: "Currency" },
-  { key: "color", label: "Color" },
-  { key: "fabric", label: "Fabric" },
-  { key: "fit", label: "Fit" },
-  { key: "gender", label: "Gender" },
-  { key: "category", label: "Category" },
-  { key: "desc", label: "Description", textarea: true, required: false },
+  { key: "url", label: "URL", dataKey: "URL", type: "url" },
+  { key: "title", label: "Title", dataKey: "Title" },
+  { key: "brand", label: "Brand", dataKey: "Brand" },
+  { key: "price", label: "Price", dataKey: "Price", type: "number" },
+  { key: "currency", label: "Currency", dataKey: "Currency" },
+  { key: "color", label: "Color", dataKey: "Color" },
+  { key: "fabric", label: "Fabric", dataKey: "Fabric" },
+  { key: "fit", label: "Fit", dataKey: "Fit" },
+  { key: "gender", label: "Gender", dataKey: "Gender" },
+  { key: "category", label: "Category", dataKey: "Category" },
+  { key: "desc", label: "Description", dataKey: "Desc", textarea: true, required: false },
 ];
 
 const filters = [

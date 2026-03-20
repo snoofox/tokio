@@ -49,6 +49,7 @@ export interface FieldConfig {
   type?: string;
   required?: boolean;
   textarea?: boolean;
+  dataKey?: string;
   options?: { label: string; value: string | number }[];
 }
 
@@ -116,7 +117,8 @@ export function AdminCrudPage<T extends HasId>({
     setEditItem(item);
     const fd: Record<string, string> = {};
     fields.forEach((f) => {
-      fd[f.key] = String((item as Record<string, unknown>)[f.key] ?? "");
+      const srcKey = f.dataKey ?? f.key;
+      fd[f.key] = String((item as Record<string, unknown>)[srcKey] ?? "");
     });
     setFormData(fd);
     setDialogOpen(true);

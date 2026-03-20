@@ -48,6 +48,7 @@ export default function AlertsScreen() {
   const [isTrackModalVisible, setIsTrackModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showPaywall, setShowPaywall] = useState(false);
+  const [remaining, setRemaining] = useState<number | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [targetPrice, setTargetPrice] = useState("");
 
@@ -81,14 +82,22 @@ export default function AlertsScreen() {
   };
 
   const {
-    data: alerts,
+    data: alertsData,
     isLoading,
     isRefetching,
     refetch,
-  } = useQuery<AlertWithProduct[]>({
+  } = useQuery<{ alerts: AlertWithProduct[]; remaining: number }>({
     queryKey: ["/alerts"],
     queryFn: async () => (await http.get("/alerts")).data,
   });
+
+  const alerts = alertsData?.alerts || [];
+
+  useEffect(() => {
+    if (typeof alertsData?.remaining === "number") {
+      setRemaining(alertsData.remaining);
+    }
+  }, [alertsData]);
 
   const { data: bookmarks, isLoading: isLoadingBookmarks } = useQuery<Product[]>({
     queryKey: ["/bookmarks"],
@@ -107,15 +116,17 @@ export default function AlertsScreen() {
 
   const createAlert = useMutation({
     mutationFn: async (data: { pid: string; price: number }) => {
-      await http.post(`/product/${data.pid}/alert`, { target_price: data.price });
+      const res = await http.post(`/product/${data.pid}/alert`, { target_price: data.price });
+      return res.data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if (typeof data.remaining === "number") setRemaining(data.remaining);
       queryClient.invalidateQueries({ queryKey: ["/alerts"] });
       closeDrawer();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
     onError: (err: AxiosError) => {
-      if (err.response?.status === 403) setShowPaywall(true);
+      if (err.response?.status === 429) setShowPaywall(true);
     },
   });
 
@@ -127,7 +138,7 @@ export default function AlertsScreen() {
     const p = item.Product;
     if (!p) return null;
     const isTriggered = p.Price <= item.TargetPrice;
-    const pctOff = (((item.TargetPrice - p.Price) / item.TargetPrice) * 100).toFixed(0);
+    const pctOff = ((Math.abs(p.Price - item.TargetPrice) / item.TargetPrice) * 100).toFixed(0);
 
     return (
       <TouchableOpacity
@@ -208,7 +219,6 @@ export default function AlertsScreen() {
             </Box>
           </Box>
 
-          {/* Progress bar */}
           {!isTriggered && (
             <Box marginTop="m">
               <Box flexDirection="row" justifyContent="space-between" marginBottom="xs">
@@ -225,7 +235,7 @@ export default function AlertsScreen() {
                   borderRadius="full"
                   backgroundColor="primary"
                   style={{
-                    width: `${Math.min(100, Math.max(0, (1 - (p.Price - item.TargetPrice) / p.Price) * 100))}%`,
+                    width: `${Math.min(100, Math.max(0, (item.TargetPrice / p.Price) * 100))}%`,
                   }}
                 />
               </Box>
@@ -280,9 +290,18 @@ export default function AlertsScreen() {
             marginBottom="l"
           >
             <Box>
-              <Text variant="header" fontSize={26}>
-                Price Alerts
-              </Text>
+              <Box flexDirection="row" alignItems="center" gap="s">
+                <Text variant="header" fontSize={26}>
+                  Price Alerts
+                </Text>
+                {remaining !== null && (
+                  <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
+                    <Text variant="captionExtraBold" color="primary" fontSize={10}>
+                      {remaining} left
+                    </Text>
+                  </Box>
+                )}
+              </Box>
               <Text variant="caption" color="mutedForeground">
                 {alerts?.length
                   ? `${alerts.length} item${alerts.length === 1 ? "" : "s"} tracked`
@@ -653,7 +672,12 @@ export default function AlertsScreen() {
         </View>
       </Modal>
 
-      <Paywall isVisible={showPaywall} onClose={() => setShowPaywall(false)} />
+      <Paywall
+        isVisible={showPaywall}
+        onClose={() => setShowPaywall(false)}
+        title="Alert Limit Reached"
+        description="You've reached your limit for active price alerts. Upgrade to Tokio Pro to track unlimited products and never miss a deal."
+      />
     </SafeAreaView>
   );
 }

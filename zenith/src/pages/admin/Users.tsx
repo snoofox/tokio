@@ -22,8 +22,8 @@ const columns = [
 ];
 
 const fields = [
-  { key: "name", label: "Name" },
-  { key: "role", label: "Role" },
+  { key: "name", label: "Name", dataKey: "Name" },
+  { key: "role", label: "Role", dataKey: "Role" },
 ];
 
 const filters = [

@@ -45,11 +45,12 @@ const Plans = () => {
   ];
 
   const fields: FieldConfig[] = [
-    { key: "name", label: "Name" },
-    { key: "price", label: "Price", type: "number" },
+    { key: "name", label: "Name", dataKey: "Name" },
+    { key: "price", label: "Price", dataKey: "Price", type: "number" },
     { 
       key: "currency", 
       label: "Currency", 
+      dataKey: "Currency",
       type: "select",
       options: regions.length > 0 
         ? regions.map(r => ({ label: r.Code, value: r.Code }))
@@ -58,14 +59,15 @@ const Plans = () => {
     { 
       key: "interval", 
       label: "Interval", 
+      dataKey: "Interval",
       type: "select",
       options: [
         { label: "Monthly", value: "month" },
         { label: "Yearly", value: "year" }
       ]
     },
-    { key: "isDefault", label: "Set as Default", type: "boolean" },
-    { key: "active", label: "Active", type: "boolean" },
+    { key: "isDefault", label: "Set as Default", dataKey: "IsDefault", type: "boolean" },
+    { key: "active", label: "Active", dataKey: "Active", type: "boolean" },
   ];
 
   const filters = [

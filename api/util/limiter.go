@@ -35,7 +35,7 @@ func (f *FeatureLimiter) CheckAndIncrement(userID uint, featureKey string) (*Usa
 	var limit models.PlanFeatureLimit
 	if err := f.db.Where("plan_id = ? AND feature_id = ?", planID, feature.ID).First(&limit).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
-			return &UsageResult{Allowed: true, Remaining: -1, Limit: -1}, nil
+			return &UsageResult{Allowed: false, Remaining: 0, Limit: 0}, nil
 		}
 		return nil, err
 	}
@@ -93,7 +93,7 @@ func (f *FeatureLimiter) Check(userID uint, featureKey string) (*UsageResult, er
 	var limit models.PlanFeatureLimit
 	if err := f.db.Where("plan_id = ? AND feature_id = ?", planID, feature.ID).First(&limit).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
-			return &UsageResult{Allowed: true, Remaining: -1, Limit: -1}, nil
+			return &UsageResult{Allowed: false, Remaining: 0, Limit: 0}, nil
 		}
 		return nil, err
 	}
@@ -208,6 +208,8 @@ func (f *FeatureLimiter) getNextReset(interval string) time.Time {
 		return time.Date(now.Year(), now.Month(), now.Day()+daysUntilSunday, 0, 0, 0, 0, now.Location())
 	case "monthly":
 		return time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, now.Location())
+	case "never":
+		return time.Date(9999, 1, 1, 0, 0, 0, 0, now.Location())
 	default:
 		return time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
 	}

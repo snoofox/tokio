@@ -22,6 +22,7 @@ interface Plan {
 interface Feature {
   ID: number;
   Name: string;
+  ResetInterval: string;
 }
 
 const PlanLimits = () => {
@@ -55,22 +56,32 @@ const PlanLimits = () => {
       }
     },
     { key: "Limit", label: "Limit" },
+    { 
+      key: "FeatureID", 
+      label: "Reset Interval",
+      render: (item) => {
+        const feature = features.find(f => f.ID === item.FeatureID);
+        return feature ? feature.ResetInterval : "—";
+      }
+    },
   ];
 
   const fields: FieldConfig[] = [
     { 
       key: "planId", 
       label: "Plan", 
+      dataKey: "PlanID",
       type: "select",
       options: plans.map(p => ({ label: p.Name, value: p.ID }))
     },
     { 
       key: "featureId", 
       label: "Feature", 
+      dataKey: "FeatureID",
       type: "select",
       options: features.map(f => ({ label: f.Name, value: f.ID }))
     },
-    { key: "limit", label: "Limit", type: "number" },
+    { key: "limit", label: "Limit", dataKey: "Limit", type: "number" },
   ];
 
   const filterConfigs = [

@@ -18,9 +18,9 @@ const columns = [
 ];
 
 const fields = [
-  { key: "code", label: "Code" },
-  { key: "name", label: "Name" },
-  { key: "countryCode", label: "Country Code" },
+  { key: "code", label: "Code", dataKey: "Code" },
+  { key: "name", label: "Name", dataKey: "Name" },
+  { key: "countryCode", label: "Country Code", dataKey: "CountryCode" },
 ];
 
 const filters = [

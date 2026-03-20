@@ -28,6 +28,8 @@ type Config struct {
 	CFAccountID            string
 	CFToken                string
 	EmbedURL               string
+	ResendAPIKey           string
+	AppURL                 string
 }
 
 var cfg *Config
@@ -55,6 +57,8 @@ func Load() (*Config, error) {
 		CFAccountID:            os.Getenv("CF_ACC_ID"),
 		CFToken:                os.Getenv("CF_TOKEN"),
 		EmbedURL:               os.Getenv("EMBED_SERVICE_URL"),
+		ResendAPIKey:           os.Getenv("RESEND_API_KEY"),
+		AppURL:                 getEnv("APP_URL", "https://trytokio.in"),
 	}
 
 	if err := cfg.Validate(); err != nil {

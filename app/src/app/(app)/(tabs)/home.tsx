@@ -11,6 +11,7 @@ import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { useIsFocused } from "@react-navigation/native";
 import http from "@/utils/http";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -35,6 +36,7 @@ export default function Home() {
   const theme = useTheme<Theme>();
   const { width } = useWindowDimensions();
   const cols = getCols(width);
+  const isFocused = useIsFocused();
 
   const getCurrencySymbol = (currency: string) => {
     switch (currency) {
@@ -81,10 +83,10 @@ export default function Home() {
   const errorType = error ? getErrorType(error) : null;
 
   const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage && !hasError) {
+    if (isFocused && hasNextPage && !isFetchingNextPage && !hasError) {
       fetchNextPage();
     }
-  }, [hasNextPage, isFetchingNextPage, hasError, fetchNextPage]);
+  }, [isFocused, hasNextPage, isFetchingNextPage, hasError, fetchNextPage]);
 
   const onRefresh = useCallback(() => {
     refetch();

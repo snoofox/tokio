@@ -18,6 +18,7 @@ import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-quer
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import http from "@/utils/http";
+import { APP_URL } from "@/utils/cfg";
 import { ProductDetailsResponse, ReviewsResponse, Review, Product } from "@/types/api";
 import ProductSkeleton from "@/components/skeletons/product-skeleton";
 import RenderHtml from "@/components/render-html";
@@ -461,7 +462,7 @@ export default function ProductDetails() {
   const handleShare = useCallback(async () => {
     if (!data?.product) return;
 
-    const shareUrl = `https://web.trytokio.in/product/${data.product.ID}`;
+    const shareUrl = `${APP_URL}/product/${data.product.ID}`;
     const shareContent = {
       message: `Check out this ${data.product.Category} from ${data.product.Brand || "Tokio"}: ${data.product.Title}`,
       url: shareUrl,

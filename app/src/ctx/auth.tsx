@@ -65,6 +65,7 @@ interface AuthContextType {
     Notify?: boolean;
   }) => Promise<AuthResult>;
   deleteAccount: () => Promise<AuthResult>;
+  sendVerificationEmail: () => Promise<AuthResult>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -153,6 +154,26 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       };
       const message = err.response?.data?.error || err.message || "Delete account failed";
       return { ok: false, error: message, status: err.response?.status };
+    }
+  };
+
+  const sendVerificationEmail = async (): Promise<AuthResult> => {
+    try {
+      await http.post("/auth/verify-email");
+      return { ok: true };
+    } catch (error) {
+      const err = error as {
+        response?: { status?: number; data?: { error?: string; retry_after?: number } };
+        message?: string;
+      };
+      const message =
+        err.response?.data?.error || err.message || "Failed to send verification email";
+      return {
+        ok: false,
+        error: message,
+        status: err.response?.status,
+        retryAfter: err.response?.data?.retry_after,
+      };
     }
   };
 
@@ -262,6 +283,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         refreshUser,
         updateProfile,
         deleteAccount,
+        sendVerificationEmail,
       }}
     >
       {children}

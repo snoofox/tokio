@@ -26,8 +26,16 @@ type User struct {
 	Gender       string            `json:"Gender"`
 	PushToken    string            `gorm:"index" json:"PushToken"`
 	Notify       bool              `gorm:"default:true" json:"Notify"`
+	Verified     bool              `gorm:"default:false" json:"Verified"`
 	Subscription *UserSubscription `gorm:"foreignKey:UserID" json:"Subscription,omitempty"`
 	Stats        *UserStats        `json:"Stats,omitempty" gorm:"-"`
+}
+
+type VerificationToken struct {
+	gorm.Model
+	UserID    uint      `gorm:"not null;index" json:"UserID"`
+	Token     string    `gorm:"not null;uniqueIndex;size:64" json:"Token"`
+	ExpiresAt time.Time `gorm:"not null;index" json:"ExpiresAt"`
 }
 
 type Region struct {

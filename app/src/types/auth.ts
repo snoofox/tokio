@@ -8,6 +8,7 @@ export interface User {
   Gender: string;
   Region: string;
   Notify: boolean;
+  Verified: boolean;
   Stats?: {
     likes: number;
     reviews: number;
@@ -28,4 +29,5 @@ export interface AuthResult {
   ok: boolean;
   error?: string;
   status?: number;
+  retryAfter?: number;
 }

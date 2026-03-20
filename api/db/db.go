@@ -38,6 +38,7 @@ func GetDB() *gorm.DB {
 		&models.Review{},
 		&models.ReviewImage{},
 		&models.ReviewReply{},
+		&models.VerificationToken{},
 	)
 
 	ensureTriggers(db)

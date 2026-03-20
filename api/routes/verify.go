@@ -1,0 +1,240 @@
+package routes
+
+import (
+	"api/config"
+	"api/models"
+	"api/util"
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+)
+
+const verifyCooldown = 60 * time.Second
+
+func SendVerificationEmail(c *gin.Context) {
+	db := util.GetDB(c)
+	uid, ok := c.Get("uid")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	var user models.User
+	if err := db.First(&user, uid).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		return
+	}
+
+	if user.Verified {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "email already verified"})
+		return
+	}
+
+	remaining, err := util.RateLimit(context.Background(), fmt.Sprintf("verify:rate:%d", user.ID), verifyCooldown)
+	if err != nil {
+		slog.Error("Rate limit check failed", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+		return
+	}
+	if remaining > 0 {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limited", "retry_after": remaining})
+		return
+	}
+
+	db.Where("user_id = ?", user.ID).Delete(&models.VerificationToken{})
+
+	tokenBytes := make([]byte, 32)
+	if _, err := rand.Read(tokenBytes); err != nil {
+		slog.Error("Token generation failed", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate token"})
+		return
+	}
+	token := hex.EncodeToString(tokenBytes)
+
+	vt := models.VerificationToken{
+		UserID:    user.ID,
+		Token:     token,
+		ExpiresAt: time.Now().Add(24 * time.Hour),
+	}
+	if err := db.Create(&vt).Error; err != nil {
+		slog.Error("Failed to save verification token", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create verification"})
+		return
+	}
+
+	cfg := config.Get()
+	verifyURL := fmt.Sprintf("%s/verify?token=%s", cfg.AppURL, token)
+
+	if err := sendResendEmail(user.Email, user.Name, verifyURL, cfg.ResendAPIKey); err != nil {
+		slog.Error("Failed to send verification email", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to send email"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "verification email sent"})
+}
+
+func VerifyEmail(c *gin.Context) {
+	db := util.GetDB(c)
+	token := c.Query("token")
+
+	if token == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "missing_token"})
+		return
+	}
+
+	var vt models.VerificationToken
+	if err := db.Where("token = ?", token).First(&vt).Error; err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_token"})
+		return
+	}
+
+	if time.Now().After(vt.ExpiresAt) {
+		db.Delete(&vt)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "expired"})
+		return
+	}
+
+	if err := db.Model(&models.User{}).Where("id = ?", vt.UserID).Update("verified", true).Error; err != nil {
+		slog.Error("Failed to verify user", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "server_error"})
+		return
+	}
+
+	db.Delete(&vt)
+
+	c.JSON(http.StatusOK, gin.H{"message": "email verified successfully"})
+}
+
+func sendResendEmail(to, name, verifyURL, apiKey string) error {
+	payload := map[string]any{
+		"from":    "Tokio <no-reply@trytokio.in>",
+		"to":      []string{to},
+		"subject": "Verify your email - Tokio",
+		"html": fmt.Sprintf(`<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verify your email</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#f5f5f5;">
+    <tr>
+      <td align="center" style="padding:40px 16px;">
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="max-width:480px;background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08);">
+
+          <!-- Header -->
+          <tr>
+            <td style="background-color:#000000;padding:28px 32px;">
+              <table role="presentation" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="font-size:28px;font-weight:900;color:#ffffff;letter-spacing:-0.5px;">
+                    tokio<span style="color:#FF006E;">.</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding:36px 32px 24px;">
+              <h1 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#171717;line-height:1.3;">
+                Verify your email
+              </h1>
+              <p style="margin:0 0 8px;font-size:15px;color:#525252;line-height:1.6;">
+                Hey %s,
+              </p>
+              <p style="margin:0 0 24px;font-size:15px;color:#525252;line-height:1.6;">
+                Thanks for signing up for Tokio. Click the button below to verify your email address and unlock full access to your account.
+              </p>
+
+              <!-- CTA Button -->
+              <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 28px;">
+                <tr>
+                  <td style="border-radius:8px;background-color:#FF006E;">
+                    <a href="%s" target="_blank" style="display:inline-block;padding:14px 36px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">
+                      Verify Email Address
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 16px;font-size:13px;color:#737373;line-height:1.6;">
+                This link will expire in <strong>24 hours</strong>. If you didn't create a Tokio account, you can safely ignore this email.
+              </p>
+
+              <!-- Divider -->
+              <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="margin:24px 0;">
+                <tr>
+                  <td style="border-top:1px solid #e5e5e5;"></td>
+                </tr>
+              </table>
+
+              <!-- Fallback link -->
+              <p style="margin:0;font-size:12px;color:#a3a3a3;line-height:1.6;">
+                Button not working? Copy and paste this link into your browser:
+              </p>
+              <p style="margin:4px 0 0;font-size:12px;color:#FF006E;word-break:break-all;">
+                %s
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:20px 32px 28px;background-color:#fafafa;">
+              <p style="margin:0 0 4px;font-size:12px;color:#a3a3a3;line-height:1.6;">
+                Tokio — Your AI Fashion Stylist.
+              </p>
+              <p style="margin:0;font-size:12px;color:#a3a3a3;line-height:1.6;">
+                <a href="https://trytokio.in" style="color:#a3a3a3;text-decoration:none;">trytokio.in</a>
+                &nbsp;&middot;&nbsp;
+                <a href="https://trytokio.in/privacy-policy" style="color:#a3a3a3;text-decoration:none;">Privacy</a>
+                &nbsp;&middot;&nbsp;
+                <a href="https://trytokio.in/tos" style="color:#a3a3a3;text-decoration:none;">Terms</a>
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`, name, verifyURL, verifyURL),
+	}
+
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+
+	req, err := http.NewRequest("POST", "https://api.resend.com/emails", bytes.NewBuffer(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("resend API returned status %d", resp.StatusCode)
+	}
+
+	return nil
+}

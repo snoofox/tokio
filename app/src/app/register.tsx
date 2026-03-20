@@ -15,6 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useRegions } from "@/hooks/use-regions";
+import { SITE_URL } from "@/utils/cfg";
 
 const accountSchema = z.object({
   name: z
@@ -502,7 +503,7 @@ export default function Register() {
                     <Text
                       variant="captionBold"
                       color="primary"
-                      onPress={() => Linking.openURL("https://trytokio.in/tos")}
+                      onPress={() => Linking.openURL(`${SITE_URL}/tos`)}
                     >
                       Terms
                     </Text>
@@ -510,7 +511,7 @@ export default function Register() {
                     <Text
                       variant="captionBold"
                       color="primary"
-                      onPress={() => Linking.openURL("https://trytokio.in/privacy-policy")}
+                      onPress={() => Linking.openURL(`${SITE_URL}/privacy-policy`)}
                     >
                       Privacy Policy
                     </Text>

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ScrollView, Switch, TouchableOpacity, Image, Alert, Linking } from "react-native";
+import { ScrollView, Switch, TouchableOpacity, Image, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons, FontAwesome, FontAwesome5 } from "@expo/vector-icons";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useAuth } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
-import { BASE_URL } from "@/utils/cfg";
+import { BASE_URL, SITE_URL } from "@/utils/cfg";
 import ProfileSkeleton from "@/components/skeletons/profile-skeleton";
 import { DesktopContainer } from "@/components/desktop-container";
 
@@ -100,7 +100,7 @@ const StatItem = ({ label, value }: { label: string; value: string }) => (
 );
 
 export default function ProfileScreen() {
-  const { user, handleLogout, refreshUser, deleteAccount, updateProfile } = useAuth();
+  const { user, handleLogout, deleteAccount, updateProfile } = useAuth();
   const theme = useTheme<Theme>();
   const { theme: currentTheme, toggle: toggleTheme } = useCustomTheme();
 
@@ -112,10 +112,7 @@ export default function ProfileScreen() {
     if (!value) {
       setNotifyModalVisible(true);
     } else {
-      const result = await updateProfile({ Notify: true });
-      if (!result.ok) {
-        Alert.alert("Error", result.error || "Failed to update notification settings");
-      }
+      await updateProfile({ Notify: true });
     }
   };
 
@@ -123,27 +120,16 @@ export default function ProfileScreen() {
     const result = await updateProfile({ Notify: false });
     if (result.ok) {
       setNotifyModalVisible(false);
-    } else {
-      Alert.alert("Error", result.error || "Failed to update notification settings");
     }
   };
 
   const handleDeleteAccount = async () => {
-    if (deleteConfirmationText.toLowerCase() === "delete my account") {
-      const result = await deleteAccount();
-      if (result.ok) {
-        setDeleteModalVisible(false);
-      } else {
-        Alert.alert("Error", result.error || "Failed to delete account");
-      }
-    } else {
-      Alert.alert("Error", "Confirmation text did not match.");
+    if (deleteConfirmationText.toLowerCase() !== "delete my account") return;
+    const result = await deleteAccount();
+    if (result.ok) {
+      setDeleteModalVisible(false);
     }
   };
-
-  React.useEffect(() => {
-    refreshUser();
-  }, [refreshUser]);
 
   const getProfilePic = () => {
     if (!user?.Avatar) return null;
@@ -153,7 +139,7 @@ export default function ProfileScreen() {
   };
 
   const handleShare = async () => {
-    const shareUrl = "https://trytokio.in";
+    const shareUrl = SITE_URL;
 
     if (typeof window !== "undefined" && navigator.share) {
       try {
@@ -170,9 +156,7 @@ export default function ProfileScreen() {
       await Linking.openURL(
         `https://twitter.com/intent/tweet?text=Check%20out%20Tokio%20-%20Your%20AI%20Stylist!&url=${shareUrl}`,
       );
-    } catch {
-      Alert.alert("Error", "Failed to share");
-    }
+    } catch {}
   };
 
   if (!user) {
@@ -286,6 +270,36 @@ export default function ProfileScreen() {
                 backgroundColor="card"
                 variant="flat"
               >
+                {user.Verified ? (
+                  <>
+                    <Box
+                      flexDirection="row"
+                      alignItems="center"
+                      justifyContent="space-between"
+                      paddingVertical="m"
+                    >
+                      <Box flexDirection="row" alignItems="center">
+                        <Box width={32} alignItems="center" marginRight="m">
+                          <MaterialIcons name="verified" size={20} color={theme.colors.green} />
+                        </Box>
+                        <Text variant="bodyMedium" color="foreground">
+                          Verified
+                        </Text>
+                      </Box>
+                      <MaterialIcons name="check-circle" size={20} color={theme.colors.green} />
+                    </Box>
+                    <Separator />
+                  </>
+                ) : (
+                  <>
+                    <MenuItem
+                      icon="mark-email-read"
+                      label="Verify Email"
+                      onPress={() => router.push("/(app)/verify")}
+                    />
+                    <Separator />
+                  </>
+                )}
                 <MenuItem
                   icon="notifications"
                   label="Notifications"
@@ -327,13 +341,13 @@ export default function ProfileScreen() {
                 <MenuItem
                   icon="security"
                   label="Privacy Policy"
-                  onPress={() => Linking.openURL("https://trytokio.in/privacy-policy")}
+                  onPress={() => Linking.openURL(`${SITE_URL}/privacy-policy`)}
                 />
                 <Separator />
                 <MenuItem
                   icon="description"
                   label="Terms of Service"
-                  onPress={() => Linking.openURL("https://trytokio.in/tos")}
+                  onPress={() => Linking.openURL(`${SITE_URL}/tos`)}
                 />
               </Card>
             </Box>

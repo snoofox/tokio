@@ -101,6 +101,7 @@ func main() {
 		auth.GET("/me", middleware.AuthMiddleware, routes.Me)
 		auth.PUT("/me", middleware.AuthMiddleware, routes.UpdateMe)
 		auth.PUT("/push-token", middleware.AuthMiddleware, routes.UpdatePushToken)
+		auth.POST("/verify-email", middleware.AuthMiddleware, routes.SendVerificationEmail)
 		auth.DELETE("/me", middleware.AuthMiddleware, func(c *gin.Context) {
 			c.Set("vector", client)
 			routes.DeleteMe(c)
@@ -108,6 +109,7 @@ func main() {
 	}
 
 	r.GET("/regions", routes.GetRegions)
+	r.GET("/auth/verify-email/confirm", routes.VerifyEmail)
 
 	protected := r.Group("/")
 	protected.Use(middleware.AuthMiddleware)

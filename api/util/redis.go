@@ -72,3 +72,13 @@ func GetSearchVec(ctx context.Context, token string) ([]float32, error) {
 	var vec []float32
 	return vec, json.Unmarshal(b, &vec)
 }
+
+func RateLimit(ctx context.Context, key string, cooldown time.Duration) (remaining int, err error) {
+	client := getRedis()
+	ttl := client.TTL(ctx, key).Val()
+	if ttl > 0 {
+		return int(ttl.Seconds()) + 1, nil
+	}
+	err = client.Set(ctx, key, "1", cooldown).Err()
+	return 0, err
+}

@@ -18,7 +18,6 @@ import * as ImagePicker from "expo-image-picker";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Box, Text } from "@/components/ui/primitives";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Theme } from "@/theme";
@@ -30,6 +29,7 @@ import WardrobeSkeleton from "@/components/skeletons/wardrobe-skeleton";
 import { ErrorHandler } from "@/components/errors";
 import { ScreenHeader } from "@/components/screen-header";
 import { DesktopContainer } from "@/components/desktop-container";
+import { ProductCard } from "@/components/product-card";
 
 const FASHION_CATEGORIES = [
   "Tops",
@@ -178,15 +178,15 @@ export default function Wardrobe() {
 
   const renderItem = ({ item }: { item: WardrobeItem }) => (
     <Box padding="s">
-      <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">
-        <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
-          <Image
-            source={item.Image.startsWith("http") ? item.Image : `${IMAGE_CDN}${item.Image}`}
-            style={{ width: "100%", height: "100%" }}
-            contentFit="cover"
-            transition={200}
-            recyclingKey={item.ID.toString()}
-          />
+      <ProductCard
+        id={item.ID.toString()}
+        image={item.Image}
+        title={item.Title}
+        price=""
+        currency=""
+        subtitle={item.Category}
+        onPress={() => {}}
+        overlay={
           <TouchableOpacity
             style={{ position: "absolute", top: 8, right: 8 }}
             onPress={() => handleDeleteItem(item.ID)}
@@ -201,18 +201,8 @@ export default function Wardrobe() {
               <MaterialIcons name="delete-outline" size={20} color="white" />
             </Box>
           </TouchableOpacity>
-        </Box>
-        <Box padding="m">
-          <Text variant="bodyBold" numberOfLines={1}>
-            {item.Title}
-          </Text>
-          {item.Category ? (
-            <Text variant="caption" color="mutedForeground" numberOfLines={2} marginTop="xs">
-              {item.Category}
-            </Text>
-          ) : null}
-        </Box>
-      </Card>
+        }
+      />
     </Box>
   );
 

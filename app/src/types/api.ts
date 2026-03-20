@@ -34,6 +34,7 @@ export interface SearchProduct {
 export interface FeedProduct {
   ID: string;
   Title: string;
+  Brand: string;
   Currency: string;
   Price: string;
   Category: string;

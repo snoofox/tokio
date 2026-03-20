@@ -20,7 +20,6 @@ import EventSource from "react-native-sse";
 import { useQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { Box, Text } from "@/components/ui/primitives";
-import { Card } from "@/components/ui/card";
 import { Theme } from "@/theme";
 import http, { getAuthHeaders } from "@/utils/http";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
@@ -30,6 +29,7 @@ import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
 import { DesktopContainer } from "@/components/desktop-container";
 import { useAuth } from "@/ctx/auth";
 import { Paywall } from "@/components/ui/paywall";
+import { ProductCard } from "@/components/product-card";
 
 const CATEGORIES = [
   "All",
@@ -78,12 +78,6 @@ const getPriceRanges = (symbol: string) => [
   { label: `Luxury (${symbol}10,000+)`, min: 10000, max: 0 },
 ];
 
-const formatPrice = (currency: string, price: string | number) => {
-  const symbol = getCurrencySymbol(currency);
-  const n = typeof price === "string" ? parseFloat(price) : price;
-  return `${symbol} ${n.toLocaleString()}`;
-};
-
 interface Product {
   ID: number;
   Title: string;
@@ -91,6 +85,7 @@ interface Product {
   Price: string;
   Currency: string;
   Category: string;
+  Fabric: string;
   Image: string;
 }
 
@@ -441,63 +436,17 @@ export default function Search() {
   const renderItem = useCallback(
     ({ item }: { item: Product }) => (
       <Box padding="s" flex={1}>
-        <TouchableOpacity
+        <ProductCard
+          id={item.ID.toString()}
+          image={item.Image}
+          title={item.Title}
+          price={item.Price}
+          currency={item.Currency}
+          subtitle={[item.Fabric, item.Brand].filter(Boolean).join(" • ")}
           onPress={() =>
             router.push({ pathname: `/product/[id]`, params: { id: item.ID.toString() } })
           }
-          activeOpacity={0.8}
-        >
-          <Card
-            variant="flat"
-            padding="none"
-            overflow="hidden"
-            backgroundColor="card"
-            borderRadius="m"
-          >
-            <Box
-              width="100%"
-              backgroundColor="muted"
-              position="relative"
-              style={{ aspectRatio: 0.75 }}
-            >
-              {item.Image && (
-                <Image
-                  source={item.Image.startsWith("http") ? item.Image : `${IMAGE_CDN}${item.Image}`}
-                  style={{ width: "100%", height: "100%" }}
-                  contentFit="cover"
-                  transition={200}
-                  recyclingKey={item.ID.toString()}
-                />
-              )}
-              <Box
-                position="absolute"
-                bottom={8}
-                right={8}
-                backgroundColor="background"
-                paddingHorizontal="s"
-                paddingVertical="xs"
-                borderRadius="m"
-              >
-                <Text variant="captionBold" fontSize={12}>
-                  {formatPrice(item.Currency, item.Price)}
-                </Text>
-              </Box>
-            </Box>
-            <Box padding="m">
-              <Text variant="bodySemiBold" marginBottom="xs" numberOfLines={2} fontSize={14}>
-                {item.Title}
-              </Text>
-              <Text
-                variant="caption"
-                color="mutedForeground"
-                textTransform="capitalize"
-                fontSize={12}
-              >
-                {item.Category}
-              </Text>
-            </Box>
-          </Card>
-        </TouchableOpacity>
+        />
       </Box>
     ),
     [],

@@ -26,6 +26,7 @@ type SearchResult struct {
 	Price    float64 `json:"PriceRaw"`
 	Currency string  `json:"Currency"`
 	Category string  `json:"Category"`
+	Fabric   string  `json:"Fabric"`
 	Image    string  `json:"Image"`
 }
 
@@ -36,6 +37,7 @@ type SearchResponse struct {
 	Price    string `json:"Price"`
 	Currency string `json:"Currency"`
 	Category string `json:"Category"`
+	Fabric   string `json:"Fabric"`
 	Image    string `json:"Image"`
 }
 
@@ -249,7 +251,7 @@ func Search(c *gin.Context) {
 
 		if len(ids) > 0 {
 			pgQuery := `
-			SELECT p.id, p.title, p.brand, p.price, p.currency, p.category, 
+			SELECT p.id, p.title, p.brand, p.price, p.currency, p.category, p.fabric,
 				   COALESCE(p.images->>0, '') AS image
 			FROM products p
 			JOIN unnest(?::text[]) WITH ORDINALITY AS t(id, ord) ON p.id = t.id
@@ -262,7 +264,7 @@ func Search(c *gin.Context) {
 		}
 	} else {
 		query := db.Table("products").
-			Select("id, title, brand, price, currency, category, COALESCE(images->>0, '') as image")
+			Select("id, title, brand, price, currency, category, fabric, COALESCE(images->>0, '') as image")
 
 		if q != "" {
 			search := "%" + q + "%"
@@ -312,6 +314,7 @@ func Search(c *gin.Context) {
 			Price:    fmt.Sprintf("%.2f", r.Price),
 			Currency: r.Currency,
 			Category: r.Category,
+			Fabric:   r.Fabric,
 			Image:    r.Image,
 		}
 	}

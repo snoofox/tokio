@@ -1,12 +1,6 @@
 import React, { useCallback } from "react";
-import {
-  useWindowDimensions,
-  ActivityIndicator,
-  TouchableOpacity,
-  RefreshControl,
-} from "react-native";
+import { useWindowDimensions, ActivityIndicator, RefreshControl } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
@@ -15,14 +9,13 @@ import { useIsFocused } from "@react-navigation/native";
 import http from "@/utils/http";
 
 import { Box, Text } from "@/components/ui/primitives";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Theme } from "@/theme";
-import { IMAGE_CDN } from "@/utils/cfg";
 import { FeedResponse } from "@/types/api";
 import HomeSkeleton from "@/components/skeletons/home-skeleton";
 import { ErrorHandler, getErrorType } from "@/components/errors";
 import { DesktopContainer } from "@/components/desktop-container";
+import { ProductCard } from "@/components/product-card";
 
 function getCols(w: number): number {
   if (w >= 1600) return 6;
@@ -37,23 +30,6 @@ export default function Home() {
   const { width } = useWindowDimensions();
   const cols = getCols(width);
   const isFocused = useIsFocused();
-
-  const getCurrencySymbol = (currency: string) => {
-    switch (currency) {
-      case "INR":
-        return "₹";
-      case "USD":
-        return "$";
-      case "EUR":
-        return "€";
-      case "GBP":
-        return "£";
-      case "JPY":
-        return "¥";
-      default:
-        return currency;
-    }
-  };
 
   const {
     data,
@@ -156,64 +132,20 @@ export default function Home() {
             onEndReachedThreshold={0.5}
             renderItem={({ item }) => (
               <Box padding="s">
-                <TouchableOpacity
-                  onPress={() => {
+                <ProductCard
+                  id={item.ID.toString()}
+                  image={item.Image}
+                  title={item.Title}
+                  price={item.Price}
+                  currency={item.Currency}
+                  subtitle={[item.Fabric, item.Brand].filter(Boolean).join(" • ")}
+                  onPress={() =>
                     router.push({
                       pathname: `/product/[id]`,
-                      params: {
-                        id: item.ID.toString(),
-                      },
-                    });
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">
-                    <Box
-                      width="100%"
-                      backgroundColor="muted"
-                      position="relative"
-                      style={{ aspectRatio: 0.75 }}
-                    >
-                      {item.Image && (
-                        <Image
-                          source={`${IMAGE_CDN}${item.Image}`}
-                          style={{ width: "100%", height: "100%" }}
-                          contentFit="cover"
-                          transition={200}
-                          recyclingKey={item.ID.toString()}
-                        />
-                      )}
-
-                      <Box
-                        position="absolute"
-                        bottom={8}
-                        right={8}
-                        backgroundColor="background"
-                        paddingHorizontal="s"
-                        paddingVertical="xs"
-                        borderRadius="s"
-                      >
-                        <Text variant="captionExtraBold">
-                          {getCurrencySymbol(item.Currency)} {item.Price}
-                        </Text>
-                      </Box>
-                    </Box>
-
-                    <Box padding="m">
-                      <Text variant="bodyBold" marginBottom="xs" numberOfLines={2}>
-                        {item.Title}
-                      </Text>
-
-                      <Text
-                        variant="captionSemiBold"
-                        color="mutedForeground"
-                        textTransform="capitalize"
-                      >
-                        {item.Category} {item.Fabric ? `• ${item.Fabric}` : ""}
-                      </Text>
-                    </Box>
-                  </Card>
-                </TouchableOpacity>
+                      params: { id: item.ID.toString() },
+                    })
+                  }
+                />
               </Box>
             )}
           />

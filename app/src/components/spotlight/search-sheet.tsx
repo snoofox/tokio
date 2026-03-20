@@ -2,7 +2,6 @@ import React from "react";
 import {
   View,
   TouchableOpacity,
-  Image,
   StyleSheet,
   Modal,
   ScrollView,
@@ -14,8 +13,8 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Theme } from "@/theme";
 import { Product } from "@/types/chat";
-import { IMAGE_CDN } from "@/utils/cfg";
 import { MaterialIcons } from "@expo/vector-icons";
+import { ProductCard } from "@/components/product-card";
 
 interface SearchSheetProps {
   visible: boolean;
@@ -73,13 +72,9 @@ export function SearchSheet({
     try {
       const parsed = typeof item.images === "string" ? JSON.parse(item.images) : item.images;
       const first = Array.isArray(parsed) ? parsed[0] : parsed;
-      if (typeof first === "string") {
-        return first.startsWith("http") ? first : `${IMAGE_CDN}${first}`;
-      }
+      if (typeof first === "string") return first;
     } catch {
-      if (typeof item.images === "string") {
-        return item.images.startsWith("http") ? item.images : `${IMAGE_CDN}${item.images}`;
-      }
+      if (typeof item.images === "string") return item.images;
     }
     return null;
   };
@@ -239,61 +234,22 @@ export function SearchSheet({
                 ]}
               >
                 <View style={[styles.grid, { justifyContent: "space-between" }]}>
-                  {products.map((item) => {
-                    const imageUri = getImageUri(item);
-                    return (
-                      <TouchableOpacity
-                        key={item.id}
+                  {products.map((item) => (
+                    <View
+                      key={item.id}
+                      style={{ width: "48%", marginBottom: 16, opacity: loading ? 0.5 : 1 }}
+                    >
+                      <ProductCard
+                        id={item.id.toString()}
+                        image={getImageUri(item)}
+                        title={item.title}
+                        price={item.price}
+                        currency={item.currency}
+                        subtitle={[item.fabric, item.brand].filter(Boolean).join(" • ")}
                         onPress={() => onSelectProduct(item.id)}
-                        activeOpacity={0.8}
-                        style={{ width: "48%", marginBottom: 16 }}
-                        disabled={loading}
-                      >
-                        <Box backgroundColor="card" borderRadius="m" overflow="hidden">
-                          {imageUri ? (
-                            <Image
-                              source={{ uri: imageUri }}
-                              style={{ width: "100%", aspectRatio: 0.8 }}
-                              resizeMode="cover"
-                            />
-                          ) : (
-                            <View
-                              style={{
-                                width: "100%",
-                                aspectRatio: 0.8,
-                                backgroundColor: theme.colors.muted,
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                            >
-                              <MaterialIcons
-                                name="image"
-                                size={32}
-                                color={theme.colors.mutedForeground}
-                              />
-                            </View>
-                          )}
-                          <Box padding="s">
-                            <Text variant="captionSemiBold" numberOfLines={1} fontSize={12}>
-                              {item.brand}
-                            </Text>
-                            <Text
-                              variant="caption"
-                              numberOfLines={1}
-                              fontSize={11}
-                              color="mutedForeground"
-                              marginBottom="xs"
-                            >
-                              {item.title}
-                            </Text>
-                            <Text variant="captionBold" color="primary" fontSize={11}>
-                              {item.currency} {item.price?.toLocaleString()}
-                            </Text>
-                          </Box>
-                        </Box>
-                      </TouchableOpacity>
-                    );
-                  })}
+                      />
+                    </View>
+                  ))}
                 </View>
               </ScrollView>
               {stage === "initial" && (

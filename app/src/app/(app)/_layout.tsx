@@ -22,6 +22,12 @@ export default function AppLayout() {
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="product/[id]/index" options={{ headerShown: false }} />
+      <Stack.Screen name="product/[id]/price-history" options={{ headerShown: false }} />
+      <Stack.Screen name="product/[id]/try-on" options={{ headerShown: false }} />
+      <Stack.Screen name="spotlight/wardrobe" options={{ headerShown: false }} />
+      <Stack.Screen name="spotlight/history" options={{ headerShown: false }} />
+      <Stack.Screen name="profile/personal-info" options={{ headerShown: false }} />
       <Stack.Screen name="verify/index" options={{ headerShown: false }} />
     </Stack>
   );

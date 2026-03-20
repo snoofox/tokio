@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router";
+import { useRoute } from "@react-navigation/native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Platform, useWindowDimensions, TouchableOpacity } from "react-native";
 import { Sidebar } from "@/components/sidebar";
@@ -7,6 +8,89 @@ import { Theme } from "@/theme";
 import { ScreenHeader } from "@/components/screen-header";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
+
+function SpotlightHeader() {
+  const route = useRoute();
+  const theme = useTheme<Theme>();
+  const params = route.params as { from?: string } | undefined;
+  const showBack = params?.from === "product";
+
+  return (
+    <ScreenHeader
+      showBackButton={showBack}
+      rightElement={
+        <Box flexDirection="row" alignItems="center" gap={"m"}>
+          <TouchableOpacity
+            onPress={() => router.push("/spotlight/wardrobe")}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Box
+              width={40}
+              height={40}
+              borderRadius="full"
+              backgroundColor="card"
+              alignItems="center"
+              justifyContent="center"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.08,
+                shadowRadius: 4,
+                elevation: 2,
+              }}
+            >
+              <MaterialIcons name="checkroom" size={24} color={theme.colors.primary} />
+            </Box>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => router.push("/spotlight/history")}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Box
+              width={40}
+              height={40}
+              borderRadius="full"
+              backgroundColor="card"
+              alignItems="center"
+              justifyContent="center"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.08,
+                shadowRadius: 4,
+                elevation: 2,
+              }}
+            >
+              <MaterialIcons name="history" size={24} color={theme.colors.primary} />
+            </Box>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => router.replace("/spotlight")}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Box
+              width={40}
+              height={40}
+              borderRadius="full"
+              backgroundColor="primary"
+              alignItems="center"
+              justifyContent="center"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.08,
+                shadowRadius: 6,
+                elevation: 2,
+              }}
+            >
+              <MaterialIcons name="add" size={24} color={theme.colors.primaryForeground} />
+            </Box>
+          </TouchableOpacity>
+        </Box>
+      }
+    />
+  );
+}
 
 export default function TabLayout() {
   const { width } = useWindowDimensions();
@@ -93,84 +177,11 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="spotlight/index"
+        name="spotlight"
         options={{
           title: "Spotlight",
           headerShown: true,
-          header: () => (
-            <ScreenHeader
-              rightElement={
-                <Box flexDirection="row" alignItems="center" gap={"m"}>
-                  <TouchableOpacity
-                    onPress={() => router.push("/(tabs)/spotlight/wardrobe")}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  >
-                    <Box
-                      width={40}
-                      height={40}
-                      borderRadius="full"
-                      backgroundColor="card"
-                      alignItems="center"
-                      justifyContent="center"
-                      style={{
-                        shadowColor: "#000",
-                        shadowOffset: { width: 0, height: 1 },
-                        shadowOpacity: 0.08,
-                        shadowRadius: 4,
-                        elevation: 2,
-                      }}
-                    >
-                      <MaterialIcons name="checkroom" size={24} color={theme.colors.primary} />
-                    </Box>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => router.push("/(tabs)/spotlight/history")}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  >
-                    <Box
-                      width={40}
-                      height={40}
-                      borderRadius="full"
-                      backgroundColor="card"
-                      alignItems="center"
-                      justifyContent="center"
-                      style={{
-                        shadowColor: "#000",
-                        shadowOffset: { width: 0, height: 1 },
-                        shadowOpacity: 0.08,
-                        shadowRadius: 4,
-                        elevation: 2,
-                      }}
-                    >
-                      <MaterialIcons name="history" size={24} color={theme.colors.primary} />
-                    </Box>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => router.replace("/spotlight")}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  >
-                    <Box
-                      width={40}
-                      height={40}
-                      borderRadius="full"
-                      backgroundColor="primary"
-                      alignItems="center"
-                      justifyContent="center"
-                      style={{
-                        shadowColor: "#000",
-                        shadowOffset: { width: 0, height: 1 },
-                        shadowOpacity: 0.08,
-                        shadowRadius: 6,
-                        elevation: 2,
-                      }}
-                    >
-                      <MaterialIcons name="add" size={24} color={theme.colors.primaryForeground} />
-                    </Box>
-                  </TouchableOpacity>
-                </Box>
-              }
-            />
-          ),
+          header: () => <SpotlightHeader />,
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="auto-awesome" size={size} color={color} />
           ),
@@ -187,55 +198,13 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="profile/index"
+        name="profile"
         options={{
           title: "Profile",
           headerShown: false,
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="person" size={size} color={color} />
           ),
-        }}
-      />
-      <Tabs.Screen
-        name="spotlight/wardrobe"
-        options={{
-          href: null,
-          headerShown: false,
-        }}
-      />
-      <Tabs.Screen
-        name="product/[id]/index"
-        options={{
-          href: null, // Hide from tab bar
-          headerShown: false,
-        }}
-      />
-      <Tabs.Screen
-        name="product/[id]/price-history"
-        options={{
-          href: null,
-          headerShown: false,
-        }}
-      />
-      <Tabs.Screen
-        name="product/[id]/try-on"
-        options={{
-          href: null,
-          headerShown: false,
-        }}
-      />
-      <Tabs.Screen
-        name="profile/personal-info"
-        options={{
-          href: null,
-          headerShown: false,
-        }}
-      />
-      <Tabs.Screen
-        name="spotlight/history"
-        options={{
-          href: null,
-          headerShown: false,
         }}
       />
     </Tabs>

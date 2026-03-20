@@ -169,7 +169,7 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
 
   const handlePriceHistory = () => {
     router.push({
-      pathname: "/(tabs)/product/[id]/price-history",
+      pathname: "/product/[id]/price-history",
       params: {
         id: p.ID,
         title: p.Title,
@@ -494,6 +494,7 @@ export default function ProductDetails() {
     router.push({
       pathname: "/(tabs)/spotlight",
       params: {
+        from: "product",
         sharedProduct: JSON.stringify({
           id: data.product.ID,
           title: data.product.Title,
@@ -516,7 +517,7 @@ export default function ProductDetails() {
     if (!data?.product) return;
 
     router.push({
-      pathname: "/(tabs)/product/[id]/try-on",
+      pathname: "/product/[id]/try-on",
       params: {
         productId: data.product.ID,
         productImage: data.product.Images?.[0],

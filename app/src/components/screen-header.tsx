@@ -39,9 +39,9 @@ export const ScreenHeader = ({
           <TouchableOpacity
             onPress={() => router.back()}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            style={{ marginRight: 16 }}
+            style={{ marginRight: 12 }}
           >
-            <MaterialIcons name="arrow-back" size={28} color={theme.colors.foreground} />
+            <MaterialIcons name="arrow-back" size={22} color={theme.colors.foreground} />
           </TouchableOpacity>
         )}
 

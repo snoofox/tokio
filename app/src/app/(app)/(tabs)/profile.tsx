@@ -214,7 +214,7 @@ export default function ProfileScreen() {
               <Box flexDirection="row" alignItems="center">
                 <TouchableOpacity
                   activeOpacity={0.8}
-                  onPress={() => router.push("/(tabs)/profile/personal-info")}
+                  onPress={() => router.push("/profile/personal-info")}
                 >
                   <Box
                     backgroundColor="primary"

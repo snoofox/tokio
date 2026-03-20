@@ -58,7 +58,7 @@ func Load() (*Config, error) {
 		CFToken:                os.Getenv("CF_TOKEN"),
 		EmbedURL:               os.Getenv("EMBED_SERVICE_URL"),
 		ResendAPIKey:           os.Getenv("RESEND_API_KEY"),
-		AppURL:                 getEnv("APP_URL", "https://trytokio.in"),
+		AppURL:                 os.Getenv("APP_URL"),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -125,6 +125,14 @@ func (c *Config) Validate() error {
 
 	if c.EmbedURL == "" {
 		missing = append(missing, "EMBED_SERVICE_URL")
+	}
+
+	if c.ResendAPIKey == "" {
+		missing = append(missing, "RESEND_API_KEY")
+	}
+
+	if c.AppURL == "" {
+		missing = append(missing, "APP_URL")
 	}
 
 	if len(missing) > 0 {

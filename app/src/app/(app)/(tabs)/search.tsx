@@ -138,7 +138,7 @@ export default function Search() {
 
   const inputRef = useRef<TextInput>(null);
 
-  const draft = useRef("");
+  const [inputText, setInputText] = useState("");
   const [hasDraft, setHasDraft] = useState(false);
 
   const currencySymbol = getCurrencySymbol(user?.Region || "INR");
@@ -258,15 +258,16 @@ export default function Search() {
   const products = showPaywall ? [] : (data ?? []);
 
   const commitSearch = useCallback(() => {
-    setActiveQuery(draft.current.trim());
-  }, []);
+    setActiveQuery(inputText.trim());
+  }, [inputText]);
 
   const clearInput = useCallback(() => {
-    draft.current = "";
+    setInputText("");
     setHasDraft(false);
+    setActiveQuery("");
     setImageURL("");
+    searchToken.current = "";
     setRemaining(null);
-    inputRef.current?.clear();
     inputRef.current?.focus();
   }, []);
 
@@ -283,9 +284,8 @@ export default function Search() {
         searchToken.current = "";
         setImageURL(`data:image/jpeg;base64,${result.assets[0].base64}`);
         setActiveQuery("");
-        draft.current = "";
+        setInputText("");
         setHasDraft(false);
-        inputRef.current?.clear();
       }
     } catch (e) {
       console.error(e);
@@ -341,8 +341,9 @@ export default function Search() {
                 }
                 placeholderTextColor={theme.colors.mutedForeground}
                 editable={!streamStatus}
+                value={inputText}
                 onChangeText={(v) => {
-                  draft.current = v;
+                  setInputText(v);
                   const next = v.length > 0;
                   if (next !== hasDraft) setHasDraft(next);
                   if (v.length > 0 && imageURL) setImageURL(""); // Clear image if typing
@@ -537,9 +538,8 @@ export default function Search() {
             <TouchableOpacity
               key={tag}
               onPress={() => {
-                draft.current = tag;
+                setInputText(tag);
                 setHasDraft(true);
-                inputRef.current?.setNativeProps({ text: tag });
                 setActiveQuery(tag);
               }}
             >

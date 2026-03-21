@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { showAlert } from "@/components/ui/alert";
 import { useAuth } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
 import { BASE_URL, SITE_URL } from "@/utils/cfg";
@@ -105,21 +106,25 @@ export default function ProfileScreen() {
   const { theme: currentTheme, toggle: toggleTheme } = useCustomTheme();
 
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
-  const [notifyModalVisible, setNotifyModalVisible] = useState(false);
   const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
 
   const handleNotifyToggle = async (value: boolean) => {
     if (!value) {
-      setNotifyModalVisible(true);
+      showAlert(
+        "Disable Notifications?",
+        "Are you sure? You'll miss out on price drop alerts, personalized style recommendations, and exclusive drops.",
+        [
+          { text: "Keep", style: "cancel" },
+          {
+            text: "Turn Off",
+            onPress: async () => {
+              await updateProfile({ Notify: false });
+            },
+          },
+        ],
+      );
     } else {
       await updateProfile({ Notify: true });
-    }
-  };
-
-  const confirmDisableNotify = async () => {
-    const result = await updateProfile({ Notify: false });
-    if (result.ok) {
-      setNotifyModalVisible(false);
     }
   };
 
@@ -397,33 +402,6 @@ export default function ProfileScreen() {
               </Text>
             </Box>
           </ScrollView>
-
-          <Dialog
-            visible={notifyModalVisible}
-            onClose={() => setNotifyModalVisible(false)}
-            title="Disable Notifications?"
-          >
-            <Box>
-              <Text variant="body" marginBottom="l" textAlign="center">
-                Are you sure? You&apos;ll miss out on price drop alerts, personalized style
-                recommendations, and exclusive drops.
-              </Text>
-              <Box flexDirection="row" gap="m">
-                <Button
-                  label="Keep"
-                  variant="primary"
-                  flex={1}
-                  onPress={() => setNotifyModalVisible(false)}
-                />
-                <Button
-                  label="Turn Off"
-                  variant="outline"
-                  flex={1}
-                  onPress={confirmDisableNotify}
-                />
-              </Box>
-            </Box>
-          </Dialog>
 
           <Dialog
             visible={deleteModalVisible}

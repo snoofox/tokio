@@ -35,7 +35,6 @@ interface PersonalInfoFormProps {
 }
 
 function GenderOption({
-  value,
   isSelected,
   onPress,
   icon,

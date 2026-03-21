@@ -1,8 +1,6 @@
 import React from "react";
 import { StyleSheet, TouchableOpacity, Dimensions, Modal, Pressable } from "react-native";
 import { Box, Text } from "./primitives";
-import { Theme } from "@/theme";
-import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
 import AccessDeniedSvg from "@/assets/svg/undraw_access-denied_krem.svg";
 import { Button } from "./button";
@@ -22,8 +20,6 @@ export const Paywall = ({
   title = "Daily Limit Reached",
   description = "Upgrade to Tokio Pro for unlimited access to all features, or wait until tomorrow.",
 }: PaywallProps) => {
-  const theme = useTheme<Theme>();
-
   const handleUpgrade = () => {
     onClose();
     router.push("/(app)/profile");

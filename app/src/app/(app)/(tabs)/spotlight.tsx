@@ -8,7 +8,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
-import { useLocalSearchParams, router, useNavigation, Href } from "expo-router";
+import { useLocalSearchParams, router, useNavigation } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -59,15 +59,7 @@ const getCurrencySymbol = (currency: string) => {
 };
 
 const EmptyState = memo(
-  ({
-    theme,
-    setInput,
-    currencySymbol,
-  }: {
-    theme: Theme;
-    setInput: (v: string) => void;
-    currencySymbol: string;
-  }) => (
+  ({ setInput, currencySymbol }: { setInput: (v: string) => void; currencySymbol: string }) => (
     <Box
       flex={1}
       alignItems="center"
@@ -101,6 +93,7 @@ const EmptyState = memo(
     </Box>
   ),
 );
+EmptyState.displayName = "EmptyState";
 
 export default function Spotlight() {
   const { user } = useAuth();
@@ -153,8 +146,9 @@ export default function Spotlight() {
   useEffect(() => {
     if (history?.messages) setMessages(history.messages);
     if (history?.title) navigation.setOptions({ title: history.title });
-    if (typeof history?.remaining === "number") setRemainingChat(history.remaining);
   }, [history, navigation]);
+
+  const displayRemainingChat = remainingChat ?? history?.remaining;
 
   useEffect(() => {
     if (!activeThreadId) {
@@ -316,7 +310,9 @@ export default function Spotlight() {
               ),
             );
           }
-        } catch {}
+        } catch (err) {
+          console.error("Failed to parse message data:", err);
+        }
       });
 
       es.addEventListener("error", (e) => {
@@ -672,10 +668,10 @@ export default function Spotlight() {
                 </Box>
               </TouchableOpacity>
 
-              {!useDeepSearch && remainingChat !== null && (
+              {!useDeepSearch && displayRemainingChat != null && (
                 <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
                   <Text variant="captionExtraBold" color="primary" fontSize={10}>
-                    {remainingChat} left
+                    {displayRemainingChat} left
                   </Text>
                 </Box>
               )}

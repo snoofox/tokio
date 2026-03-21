@@ -126,7 +126,7 @@ export default function VerifyScreen() {
               </Text>
 
               <Text variant="body" color="mutedForeground" lineHeight={22} marginBottom="xl">
-                We'll send a verification link to{" "}
+                We&apos;ll send a verification link to{" "}
                 <Text variant="bodyExtraBold" color="foreground">
                   {user?.Email}
                 </Text>
@@ -206,7 +206,8 @@ export default function VerifyScreen() {
 
             <Box paddingBottom="xl">
               <Text variant="caption" color="mutedForeground" textAlign="center" lineHeight={18}>
-                Didn't receive the email? Check your spam folder or wait for the cooldown to resend.
+                Didn&apos;t receive the email? Check your spam folder or wait for the cooldown to
+                resend.
               </Text>
             </Box>
           </Box>

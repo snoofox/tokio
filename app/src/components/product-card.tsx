@@ -78,3 +78,4 @@ export const ProductCard = memo(
     </TouchableOpacity>
   ),
 );
+ProductCard.displayName = "ProductCard";

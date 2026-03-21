@@ -149,7 +149,6 @@ export default function Search() {
   const [filterVisible, setFilterVisible] = useState(false);
 
   const [showPaywall, setShowPaywall] = useState(false);
-  const [remaining, setRemaining] = useState<number | null>(null);
 
   const hasSearched = !!(
     activeQuery ||
@@ -159,7 +158,12 @@ export default function Search() {
     selectedSort.value !== "relevance"
   );
 
-  const { data, isLoading, isRefetching, refetch } = useQuery({
+  const {
+    data: searchData,
+    isLoading,
+    isRefetching,
+    refetch,
+  } = useQuery<{ products: Product[]; remaining?: number }>({
     queryKey: [
       "/search",
       activeQuery,
@@ -189,13 +193,13 @@ export default function Search() {
         const headers = await getAuthHeaders();
         setStreamStatus("Connecting...");
 
-        return new Promise<Product[]>((resolve, reject) => {
-          let bodyPayload: any = {};
+        return new Promise<{ products: Product[]; remaining?: number }>((resolve, reject) => {
+          let bodyPayload: { base64_image?: string } = {};
           if (isBase64 && !searchToken.current) {
             bodyPayload.base64_image = imageURL.replace(/^data:image\/[a-z]+;base64,/, "");
           }
 
-          const es = new EventSource<"status" | "result" | "error">(
+          const es = new EventSource<"status" | "result" | "search_error">(
             `${BASE_URL}/search?${params.toString()}`,
             {
               method: "POST",
@@ -203,23 +207,25 @@ export default function Search() {
               body: JSON.stringify(bodyPayload),
             },
           );
-          es.addEventListener("status", (e: any) => {
+          es.addEventListener("status", (e) => {
             setStreamStatus(e.data || "");
           });
-          es.addEventListener("result", (e: any) => {
+          es.addEventListener("result", (e) => {
             try {
               const payload = JSON.parse(e.data || "{}");
               if (payload.search_token) searchToken.current = payload.search_token;
-              if (typeof payload.remaining === "number") setRemaining(payload.remaining);
-              resolve(payload.products as Product[]);
+              resolve({
+                products: (payload.products as Product[]) || [],
+                remaining: typeof payload.remaining === "number" ? payload.remaining : undefined,
+              });
             } catch {
-              resolve([]);
+              resolve({ products: [] });
             } finally {
               es.close();
               setStreamStatus("");
             }
           });
-          es.addEventListener("error", (e: any) => {
+          es.addEventListener("search_error", (e) => {
             if (e.data?.includes("limit reached")) {
               setShowPaywall(true);
             } else if (e.data) {
@@ -229,18 +235,25 @@ export default function Search() {
             setStreamStatus("");
             reject(new Error("Streaming failed"));
           });
+          es.addEventListener("error", () => {
+            es.close();
+            setStreamStatus("");
+            reject(new Error("Connection failed"));
+          });
         });
       } else {
         try {
           const { data } = await http.get("/search", {
             params: Object.fromEntries(params.entries()),
           });
-          if (typeof data.remaining === "number") setRemaining(data.remaining);
-          return data.products as Product[];
+          return {
+            products: (data.products as Product[]) || [],
+            remaining: typeof data.remaining === "number" ? data.remaining : undefined,
+          };
         } catch (err) {
           if (err instanceof AxiosError && err.response?.status === 429) {
             setShowPaywall(true);
-            return [];
+            return { products: [] };
           }
           throw err;
         }
@@ -250,7 +263,8 @@ export default function Search() {
     retry: false,
   });
 
-  const products = showPaywall ? [] : (data ?? []);
+  const products = showPaywall ? [] : (searchData?.products ?? []);
+  const remaining = searchData?.remaining;
 
   const commitSearch = useCallback(() => {
     setActiveQuery(inputText.trim());
@@ -262,7 +276,6 @@ export default function Search() {
     setActiveQuery("");
     setImageURL("");
     searchToken.current = "";
-    setRemaining(null);
     inputRef.current?.focus();
   }, []);
 
@@ -362,7 +375,7 @@ export default function Search() {
             </Box>
           </Box>
 
-          {imageURL && remaining !== null && (
+          {imageURL && remaining != null && (
             <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
               <Text variant="captionExtraBold" color="primary" fontSize={10}>
                 {remaining} left

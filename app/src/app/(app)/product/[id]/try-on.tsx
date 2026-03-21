@@ -133,6 +133,7 @@ export default function VisualTryOn() {
 
   useEffect(() => {
     Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -149,6 +150,7 @@ export default function VisualTryOn() {
       Animated.timing(pulseAnim, { toValue: 1, duration: 150, useNativeDriver: true }).start();
     }
     return () => loopRef.current?.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isGenerating]);
 
   const pick = async () => {

@@ -5,7 +5,6 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { AuthProvider, useAuth } from "@/ctx/auth";
 import SplashScreenController from "./splash";
-import http from "@/utils/http";
 import { AlertRoot } from "@/components/ui/alert";
 import {
   Poppins_100Thin,

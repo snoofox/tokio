@@ -2,7 +2,7 @@ import { Pressable, StyleSheet } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
-import { usePathname, useRouter } from "expo-router";
+import { usePathname, useRouter, Href } from "expo-router";
 import { Box, Text } from "./ui/primitives";
 
 const Logo = () => {
@@ -17,7 +17,7 @@ const Logo = () => {
 
 type Route = {
   name: string;
-  path: string;
+  path: Href;
   icon: keyof typeof MaterialIcons.glyphMap;
   children?: Route[];
 };
@@ -50,9 +50,9 @@ export const Sidebar = () => {
     const color = isExactActive ? "primary" : isParentOfActive ? "foreground" : "mutedForeground";
 
     return (
-      <Box key={r.path}>
+      <Box key={r.path.toString()}>
         <Pressable
-          onPress={() => router.push(r.path as any)}
+          onPress={() => router.push(r.path)}
           android_ripple={{ color: theme.colors.muted }}
           style={({ pressed }) => [
             s.item,

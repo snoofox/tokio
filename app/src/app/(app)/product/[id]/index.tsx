@@ -1,4 +1,4 @@
-import React, { useState, useCallback, memo, useEffect } from "react";
+import React, { useState, useCallback, memo, useMemo } from "react";
 import {
   TouchableOpacity,
   useWindowDimensions,
@@ -355,24 +355,14 @@ export default function ProductDetails() {
     enabled: !!id,
   });
 
-  const [actions, setActions] = useState<ProductActions>({
-    liked: false,
-    disliked: false,
-    saved: false,
-  });
-
-  const [initializedId, setInitializedId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (data && initializedId !== id) {
-      setInitializedId(id || null);
-      setActions({
-        liked: data.user_action === "like",
-        disliked: data.user_action === "dislike",
-        saved: data.is_bookmarked,
-      });
-    }
-  }, [data, id, initializedId]);
+  const actions: ProductActions = useMemo(
+    () => ({
+      liked: data?.user_action === "like",
+      disliked: data?.user_action === "dislike",
+      saved: data?.is_bookmarked ?? false,
+    }),
+    [data],
+  );
 
   const {
     data: reviewPages,
@@ -413,13 +403,24 @@ export default function ProductDetails() {
     async (type: "liked" | "disliked" | "saved") => {
       if (!data?.product) return;
 
-      const prevActions = { ...actions };
-      setActions((prev) => ({
-        ...prev,
-        [type]: !prev[type],
-        ...(type === "liked" && prev.disliked ? { disliked: false } : {}),
-        ...(type === "disliked" && prev.liked ? { liked: false } : {}),
-      }));
+      const previousData = queryClient.getQueryData<ProductDetailsResponse>([`/product/${id}`]);
+
+      // Optimistically update the query data
+      queryClient.setQueryData<ProductDetailsResponse>([`/product/${id}`], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          user_action:
+            type === "saved"
+              ? old.user_action
+              : old.user_action === (type === "liked" ? "like" : "dislike")
+                ? null
+                : type === "liked"
+                  ? "like"
+                  : "dislike",
+          is_bookmarked: type === "saved" ? !old.is_bookmarked : old.is_bookmarked,
+        };
+      });
 
       try {
         const path = type === "saved" ? "/bookmark" : "/event";
@@ -434,10 +435,12 @@ export default function ProductDetails() {
         queryClient.invalidateQueries({ queryKey: [`/product/${id}`] });
       } catch (err) {
         console.error("Action failed:", err);
-        setActions(prevActions);
+        if (previousData) {
+          queryClient.setQueryData([`/product/${id}`], previousData);
+        }
       }
     },
-    [data, actions, id, queryClient, setActions],
+    [data, id, queryClient],
   );
 
   const handleReviewSubmit = useCallback(() => {

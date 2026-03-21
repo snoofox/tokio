@@ -153,7 +153,9 @@ export default function ProfileScreen() {
           text: "Check out Tokio - Your AI Stylist!",
           url: shareUrl,
         });
-      } catch {}
+      } catch (err) {
+        console.error("Share failed:", err);
+      }
       return;
     }
 
@@ -161,7 +163,9 @@ export default function ProfileScreen() {
       await Linking.openURL(
         `https://twitter.com/intent/tweet?text=Check%20out%20Tokio%20-%20Your%20AI%20Stylist!&url=${shareUrl}`,
       );
-    } catch {}
+    } catch (err) {
+      console.error("Failed to open URL:", err);
+    }
   };
 
   if (!user) {

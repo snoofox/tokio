@@ -29,7 +29,7 @@ type Config struct {
 	CFToken                string
 	EmbedURL               string
 	ResendAPIKey           string
-	AppURL                 string
+	BackendURL             string
 }
 
 var cfg *Config
@@ -58,7 +58,7 @@ func Load() (*Config, error) {
 		CFToken:                os.Getenv("CF_TOKEN"),
 		EmbedURL:               os.Getenv("EMBED_SERVICE_URL"),
 		ResendAPIKey:           os.Getenv("RESEND_API_KEY"),
-		AppURL:                 os.Getenv("APP_URL"),
+		BackendURL:             os.Getenv("BACKEND_URL"),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -131,8 +131,8 @@ func (c *Config) Validate() error {
 		missing = append(missing, "RESEND_API_KEY")
 	}
 
-	if c.AppURL == "" {
-		missing = append(missing, "APP_URL")
+	if c.BackendURL == "" {
+		missing = append(missing, "BACKEND_URL")
 	}
 
 	if len(missing) > 0 {

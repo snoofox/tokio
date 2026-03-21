@@ -5,7 +5,9 @@ import React, {
   useContext,
   useState,
   useCallback,
+  useRef,
 } from "react";
+import { AppState } from "react-native";
 import * as storage from "@/utils/storage";
 import { User, AuthResult, TokenPair } from "@/types/auth";
 import { router } from "expo-router";
@@ -73,6 +75,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const verifyingAt = useRef<number | null>(null);
 
   const handleLogout = useCallback(async () => {
     setUser(null);
@@ -152,6 +155,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const sendVerificationEmail = async (): Promise<AuthResult> => {
     try {
       await http.post("/auth/verify-email");
+      verifyingAt.current = Date.now();
       return { ok: true };
     } catch (error) {
       const err = error as {
@@ -168,6 +172,24 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       };
     }
   };
+
+  const userRef = useRef(user);
+  userRef.current = user;
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      const u = userRef.current;
+      if (!u || u.Verified) {
+        verifyingAt.current = null;
+        return;
+      }
+      const t = verifyingAt.current;
+      if (!t || Date.now() - t > 24 * 60 * 60 * 1000) return;
+      refreshUser();
+    });
+    return () => sub.remove();
+  }, [refreshUser]);
 
   useEffect(() => {
     const getUser = async () => {

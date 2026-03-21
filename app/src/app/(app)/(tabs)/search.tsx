@@ -7,8 +7,8 @@ import {
   Pressable,
   Modal,
   RefreshControl,
-  Alert,
 } from "react-native";
+import { showAlert } from "@/components/ui/alert";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
@@ -223,7 +223,7 @@ export default function Search() {
             if (e.data?.includes("limit reached")) {
               setShowPaywall(true);
             } else if (e.data) {
-              Alert.alert("Search Error", e.data);
+              showAlert("Search Error", e.data);
             }
             es.close();
             setStreamStatus("");

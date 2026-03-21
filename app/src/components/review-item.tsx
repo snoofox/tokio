@@ -4,10 +4,10 @@ import {
   Image,
   TextInput,
   useWindowDimensions,
-  Alert,
   View,
   StyleSheet,
 } from "react-native";
+import { showAlert } from "@/components/ui/alert";
 import { MaterialIcons, FontAwesome5 } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -118,7 +118,7 @@ const ReviewItem = memo(({ review: r, onDelete, isOwn, productId }: ReviewItemPr
       refetchReplies();
       if (productId) queryClient.invalidateQueries({ queryKey: [`/product/${productId}/reviews`] });
     } catch {
-      Alert.alert("Error", "Failed to post reply");
+      showAlert("Error", "Failed to post reply");
     }
   }, [replyText, r.ID, refetchReplies, productId, queryClient]);
 
@@ -130,7 +130,7 @@ const ReviewItem = memo(({ review: r, onDelete, isOwn, productId }: ReviewItemPr
         if (productId)
           queryClient.invalidateQueries({ queryKey: [`/product/${productId}/reviews`] });
       } catch {
-        Alert.alert("Error", "Failed to delete reply");
+        showAlert("Error", "Failed to delete reply");
       }
     },
     [refetchReplies, productId, queryClient],

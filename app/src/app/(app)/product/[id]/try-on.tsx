@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
   TouchableOpacity,
-  Alert,
   StyleSheet,
   Platform,
   useWindowDimensions,
@@ -9,6 +8,7 @@ import {
   ScrollView,
   View,
 } from "react-native";
+import { showAlert } from "@/components/ui/alert";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Image } from "expo-image";
 import { useTheme } from "@shopify/restyle";
@@ -59,7 +59,7 @@ export default function VisualTryOn() {
       }
       const { status } = await MediaLibrary.requestPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permission needed", "Allow storage access to save the image.");
+        showAlert("Permission needed", "Allow storage access to save the image.");
         return;
       }
       const base64 = result.replace(/^data:image\/\w+;base64,/, "");
@@ -67,9 +67,9 @@ export default function VisualTryOn() {
       file.write(base64);
       await MediaLibrary.saveToLibraryAsync(file.uri);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert("Saved", "Image saved to your gallery!");
+      showAlert("Saved", "Image saved to your gallery!");
     } catch {
-      Alert.alert("Error", "Failed to save image");
+      showAlert("Error", "Failed to save image");
     }
   };
 
@@ -78,7 +78,7 @@ export default function VisualTryOn() {
     try {
       if (Platform.OS === "web") {
         if (!navigator.share) {
-          Alert.alert("Unsupported", "Your browser does not support sharing.");
+          showAlert("Unsupported", "Your browser does not support sharing.");
           return;
         }
         const blob = await fetch(result).then((r) => r.blob());
@@ -93,7 +93,7 @@ export default function VisualTryOn() {
       file.write(base64);
       await Sharing.shareAsync(file.uri);
     } catch {
-      Alert.alert("Error", "Failed to share image");
+      showAlert("Error", "Failed to share image");
     }
   };
 
@@ -120,11 +120,13 @@ export default function VisualTryOn() {
   const pick = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission needed", "Allow photo access to select your image.");
+      showAlert("Permission needed", "Allow photo access to select your image.");
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
       quality: 0.8,
     });
     if (!res.canceled && res.assets[0]) {
@@ -134,9 +136,9 @@ export default function VisualTryOn() {
   };
 
   const generate = async () => {
-    if (!selected) return Alert.alert("Select a photo first");
+    if (!selected) return showAlert("Select a photo first");
     const productImage = params.productImage;
-    if (!productImage) return Alert.alert("No product image");
+    if (!productImage) return showAlert("No product image");
 
     setGenerating(true);
     try {
@@ -165,9 +167,9 @@ export default function VisualTryOn() {
     } catch (err) {
       if (err instanceof AxiosError) {
         if (err.response?.status === 429) setShowPaywall(true);
-        else Alert.alert("Try-On Failed", err.response?.data?.error ?? "Something went wrong");
+        else showAlert("Try-On Failed", err.response?.data?.error ?? "Something went wrong");
       } else {
-        Alert.alert("Try-On Failed", "Network error. Please try again.");
+        showAlert("Try-On Failed", "Network error. Please try again.");
       }
     } finally {
       setGenerating(false);
@@ -176,8 +178,6 @@ export default function VisualTryOn() {
 
   const displayUri = result ?? (params.productImage as string | undefined);
   const c = theme.colors;
-
-  // ─── Generating overlay ───────────────────────────────────────────────────
 
   const GeneratingOverlay = () => (
     <Box flex={1} alignItems="center" justifyContent="center" gap="l">
@@ -198,8 +198,6 @@ export default function VisualTryOn() {
       </Box>
     </Box>
   );
-
-  // ─── Photo picker ─────────────────────────────────────────────────────────
 
   const PhotoPicker = ({ compact = false }: { compact?: boolean }) => {
     if (selected) {
@@ -316,8 +314,6 @@ export default function VisualTryOn() {
     />
   );
 
-  // ─── MOBILE ───────────────────────────────────────────────────────────────
-
   if (!isDesktop) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={["top"]}>
@@ -424,8 +420,6 @@ export default function VisualTryOn() {
       </SafeAreaView>
     );
   }
-
-  // ─── DESKTOP ──────────────────────────────────────────────────────────────
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={["top"]}>

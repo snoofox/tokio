@@ -4,11 +4,11 @@ import {
   TextInput,
   Image,
   ScrollView,
-  Alert,
   Platform,
   View,
   StyleSheet,
 } from "react-native";
+import { showAlert } from "@/components/ui/alert";
 import * as ImagePicker from "expo-image-picker";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
@@ -42,7 +42,7 @@ const ReviewForm = memo(({ productId, onSubmit, onCancel }: ReviewFormProps) => 
     if (images.length >= MAX_IMAGES) return;
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission needed", "Allow photo access to upload review images.");
+      showAlert("Permission needed", "Allow photo access to upload review images.");
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -66,7 +66,7 @@ const ReviewForm = memo(({ productId, onSubmit, onCancel }: ReviewFormProps) => 
       const res = await http.post("/auth/upload", form);
       setImages((prev) => [...prev, res.data.path]);
     } catch {
-      Alert.alert("Upload failed", "Could not upload image. Try again.");
+      showAlert("Upload failed", "Could not upload image. Try again.");
     } finally {
       setUploading(false);
     }
@@ -78,7 +78,7 @@ const ReviewForm = memo(({ productId, onSubmit, onCancel }: ReviewFormProps) => 
 
   const handleSubmit = useCallback(async () => {
     if (rating === 0) {
-      Alert.alert("Rating required", "Select a star rating before submitting.");
+      showAlert("Rating required", "Select a star rating before submitting.");
       return;
     }
     setSubmitting(true);
@@ -90,7 +90,7 @@ const ReviewForm = memo(({ productId, onSubmit, onCancel }: ReviewFormProps) => 
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
         "Failed to submit review";
-      Alert.alert("Error", msg);
+      showAlert("Error", msg);
     } finally {
       setSubmitting(false);
     }

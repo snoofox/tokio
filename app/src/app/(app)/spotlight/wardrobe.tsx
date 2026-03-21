@@ -5,9 +5,9 @@ import {
   Modal,
   ScrollView,
   Platform,
-  Alert,
   RefreshControl,
 } from "react-native";
+import { showAlert } from "@/components/ui/alert";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
@@ -21,7 +21,6 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Theme } from "@/theme";
-import { IMAGE_CDN } from "@/utils/cfg";
 import http from "@/utils/http";
 import { WardrobeItem } from "@/types/api";
 import EmptySvg from "@/assets/svg/undraw_empty_4zx0.svg";
@@ -130,7 +129,7 @@ export default function Wardrobe() {
     },
     onError: (error) => {
       console.error("Failed to add wardrobe item", error);
-      Alert.alert("Error", "Failed to add item to wardrobe.");
+      showAlert("Error", "Failed to add item to wardrobe.");
     },
     onSettled: () => {
       setIsUploading(false);
@@ -139,7 +138,7 @@ export default function Wardrobe() {
 
   const handleAddItem = async () => {
     if (!selectedImage || !newTitle.trim()) {
-      Alert.alert("Error", "Please provide at least an image and a title.");
+      showAlert("Error", "Please provide at least an image and a title.");
       return;
     }
 
@@ -157,12 +156,12 @@ export default function Wardrobe() {
       queryClient.invalidateQueries({ queryKey: ["/wardrobe"] });
     },
     onError: () => {
-      Alert.alert("Error", "Failed to delete item.");
+      showAlert("Error", "Failed to delete item.");
     },
   });
 
   const handleDeleteItem = (id: number) => {
-    Alert.alert("Delete Item", "Are you sure you want to remove this item from your wardrobe?", [
+    showAlert("Delete Item", "Are you sure you want to remove this item from your wardrobe?", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -319,15 +318,6 @@ export default function Wardrobe() {
                     <Box width="100%" maxWidth={400}>
                       <TouchableOpacity onPress={pickImage}>
                         <Box position="relative" marginBottom="m" marginRight="s">
-                          <Box
-                            position="absolute"
-                            top={4}
-                            left={4}
-                            right={-4}
-                            bottom={-4}
-                            backgroundColor="shadow"
-                            borderRadius="m"
-                          />
                           <Box
                             width="100%"
                             style={{ aspectRatio: 1 }}

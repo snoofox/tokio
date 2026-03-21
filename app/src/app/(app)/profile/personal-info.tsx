@@ -1,13 +1,6 @@
 import React, { useState, useMemo } from "react";
-import {
-  ScrollView,
-  TouchableOpacity,
-  Alert,
-  Platform,
-  StyleSheet,
-  Image,
-  View,
-} from "react-native";
+import { ScrollView, TouchableOpacity, Platform, StyleSheet, Image } from "react-native";
+import { showAlert } from "@/components/ui/alert";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useTheme } from "@shopify/restyle";
@@ -23,7 +16,7 @@ import { router } from "expo-router";
 import { useRegions } from "@/hooks/use-regions";
 import PersonalInfoSkeleton from "@/components/skeletons/personal-skeleton";
 import { Region } from "@/types/api";
-import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
+import { BASE_URL } from "@/utils/cfg";
 import { DesktopContainer } from "@/components/desktop-container";
 import { ScreenHeader } from "@/components/screen-header";
 
@@ -120,13 +113,13 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
 
   const handleUpdate = async () => {
     if (!name.trim()) {
-      Alert.alert("Error", "Name cannot be empty");
+      showAlert("Error", "Name cannot be empty");
       return;
     }
 
     const ageNum = parseInt(age, 10);
     if (isNaN(ageNum) || ageNum < 13) {
-      Alert.alert("Error", "You must be at least 13 years old");
+      showAlert("Error", "You must be at least 13 years old");
       return;
     }
 
@@ -142,17 +135,17 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
     setLoading(false);
 
     if (result.ok) {
-      Alert.alert("Success", "Profile updated successfully");
+      showAlert("Success", "Profile updated successfully");
       router.back();
     } else {
-      Alert.alert("Error", result.error || "Failed to update profile");
+      showAlert("Error", result.error || "Failed to update profile");
     }
   };
 
   const pickAvatar = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission needed", "Please allow access to your photo library.");
+      showAlert("Permission needed", "Please allow access to your photo library.");
       return;
     }
 
@@ -174,7 +167,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission needed", "Please allow access to your photo library.");
+      showAlert("Permission needed", "Please allow access to your photo library.");
       return;
     }
 

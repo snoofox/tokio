@@ -1,5 +1,6 @@
 import React, { useCallback } from "react";
-import { FlatList, TouchableOpacity, Alert, RefreshControl } from "react-native";
+import { FlatList, TouchableOpacity, RefreshControl } from "react-native";
+import { showAlert } from "@/components/ui/alert";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Box, Text } from "@/components/ui/primitives";
@@ -47,7 +48,7 @@ export default function HistoryScreen() {
     },
     onError: (err, id, context) => {
       queryClient.setQueryData(["/api/conversations"], context?.previousConversations);
-      Alert.alert("Error", "Failed to delete conversation.");
+      showAlert("Error", "Failed to delete conversation.");
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });

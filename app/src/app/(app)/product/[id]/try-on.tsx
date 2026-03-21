@@ -125,8 +125,6 @@ export default function VisualTryOn() {
     }
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [3, 4],
       quality: 0.8,
     });
     if (!res.canceled && res.assets[0]) {

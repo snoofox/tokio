@@ -81,8 +81,6 @@ export default function Register() {
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [3, 4],
       quality: 0.8,
     });
 
@@ -480,7 +478,7 @@ export default function Register() {
                 )}
                 <Box style={{ flex: 1 }}>
                   <Button
-                    label={step === "photos" ? "Complete" : "Next"}
+                    label={step === "photos" ? "Done!" : "Next"}
                     onPress={step === "photos" ? handleSubmit : handleNext}
                     isLoading={loading}
                     variant="primary"

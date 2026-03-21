@@ -270,7 +270,6 @@ export default function Search() {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        allowsEditing: true,
         quality: 0.8,
         base64: true,
       });

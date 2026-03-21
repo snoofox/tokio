@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   TouchableOpacity,
   StyleSheet,
@@ -7,8 +7,6 @@ import {
   Animated,
   ScrollView,
   View,
-  Modal,
-  Pressable,
 } from "react-native";
 import { showAlert } from "@/components/ui/alert";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -26,7 +24,6 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import http from "@/utils/http";
 import { Paywall } from "@/components/ui/paywall";
-import { Button } from "@/components/ui/button";
 
 export default function VisualTryOn() {
   const theme = useTheme<Theme>();
@@ -46,54 +43,43 @@ export default function VisualTryOn() {
   const [showPaywall, setShowPaywall] = useState(false);
   const [remaining, setRemaining] = useState<number | null>(null);
 
-  // web crop state
-  const [cropSrc, setCropSrc] = useState<string | null>(null);
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [cropPixels, setCropPixels] = useState<{
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  } | null>(null);
-
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const loopRef = useRef<Animated.CompositeAnimation | null>(null);
 
-  const onCropComplete = useCallback(
-    (_: unknown, croppedAreaPixels: { x: number; y: number; width: number; height: number }) => {
-      setCropPixels(croppedAreaPixels);
-    },
-    [],
-  );
-
-  const getCroppedImg = async (imageSrc: string, pixelCrop: typeof cropPixels) => {
-    if (!pixelCrop) return null;
-    const img = new window.Image();
-    img.crossOrigin = "anonymous";
-    const loaded: HTMLImageElement = await new Promise((resolve, reject) => {
-      img.onload = () => resolve(img);
-      img.onerror = reject;
-      img.src = imageSrc;
+  const resizeImage = (blob: Blob, maxDim: number): Promise<Blob> =>
+    new Promise((resolve) => {
+      const url = URL.createObjectURL(blob);
+      const img = new window.Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        let w = img.width;
+        let h = img.height;
+        if (w <= maxDim && h <= maxDim) {
+          resolve(blob);
+          return;
+        }
+        if (w > h) {
+          h = Math.round((h / w) * maxDim);
+          w = maxDim;
+        } else {
+          w = Math.round((w / h) * maxDim);
+          h = maxDim;
+        }
+        w = Math.round(w / 16) * 16;
+        h = Math.round(h / 16) * 16;
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
+        canvas.toBlob((b) => resolve(b || blob), "image/jpeg", 0.75);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(blob);
+      };
+      img.src = url;
     });
-    const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext("2d")!;
-    ctx.drawImage(
-      loaded,
-      pixelCrop.x,
-      pixelCrop.y,
-      pixelCrop.width,
-      pixelCrop.height,
-      0,
-      0,
-      512,
-      512,
-    );
-    return canvas.toDataURL("image/jpeg", 0.9);
-  };
 
   const handleDownload = async () => {
     if (!result) return;
@@ -173,30 +159,12 @@ export default function VisualTryOn() {
     }
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      allowsEditing: Platform.OS !== "web",
-      aspect: Platform.OS !== "web" ? [1, 1] : undefined,
       quality: 0.8,
     });
     if (!res.canceled && res.assets[0]) {
-      if (Platform.OS === "web") {
-        setCropSrc(res.assets[0].uri);
-        setCrop({ x: 0, y: 0 });
-        setZoom(1);
-      } else {
-        setSelected(res.assets[0].uri);
-        setResult(null);
-      }
-    }
-  };
-
-  const handleCropConfirm = async () => {
-    if (!cropSrc || !cropPixels) return;
-    const cropped = await getCroppedImg(cropSrc, cropPixels);
-    if (cropped) {
-      setSelected(cropped);
+      setSelected(res.assets[0].uri);
       setResult(null);
     }
-    setCropSrc(null);
   };
 
   const generate = async () => {
@@ -208,8 +176,11 @@ export default function VisualTryOn() {
     try {
       const fd = new FormData();
       if (Platform.OS === "web") {
-        const blob = await fetch(selected).then((r) => r.blob());
-        fd.append("user_image", blob, blob.type === "image/png" ? "user.png" : "user.jpg");
+        let blob = await fetch(selected).then((r) => r.blob());
+        if (blob.size > 500_000) {
+          blob = await resizeImage(blob, 512);
+        }
+        fd.append("user_image", blob, "user.jpg");
       } else {
         const name = selected.split("/").pop() || "user.jpg";
         fd.append("user_image", {
@@ -221,8 +192,8 @@ export default function VisualTryOn() {
       fd.append("product_image_url", productImage);
       if (params.fit) fd.append("fit", params.fit);
       if (params.fabric) fd.append("fabric", params.fabric);
-      fd.append("width", "512");
-      fd.append("height", "512");
+      fd.append("width", "1024");
+      fd.append("height", "1024");
 
       const res = await http.post("/api/tryon", fd, { timeout: 120_000 });
       setResult(`data:image/png;base64,${res.data.image}`);
@@ -378,39 +349,6 @@ export default function VisualTryOn() {
     />
   );
 
-  const cropModal = Platform.OS === "web" && cropSrc && (
-    <Modal visible animationType="fade" transparent>
-      <View style={styles.cropOverlay}>
-        <View style={[styles.cropContainer, { backgroundColor: c.background }]}>
-          <View style={styles.cropHeader}>
-            <Text variant="bodyBold" fontSize={16}>
-              Crop Photo
-            </Text>
-            <TouchableOpacity onPress={() => setCropSrc(null)} hitSlop={10}>
-              <MaterialIcons name="close" size={22} color={c.mutedForeground} />
-            </TouchableOpacity>
-          </View>
-          <View style={styles.cropArea}>
-            {React.createElement(require("react-easy-crop").default, {
-              image: cropSrc,
-              crop,
-              zoom,
-              aspect: 1,
-              onCropChange: setCrop,
-              onZoomChange: setZoom,
-              onCropComplete,
-              style: { containerStyle: { borderRadius: 0 } },
-            })}
-          </View>
-          <Box padding="l" gap="s">
-            <Button label="Confirm Crop" onPress={handleCropConfirm} block />
-            <Button label="Cancel" variant="outline" onPress={() => setCropSrc(null)} block />
-          </Box>
-        </View>
-      </View>
-    </Modal>
-  );
-
   if (!isDesktop) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={["top"]}>
@@ -514,7 +452,6 @@ export default function VisualTryOn() {
         </Box>
 
         {paywall}
-        {cropModal}
       </SafeAreaView>
     );
   }
@@ -737,7 +674,6 @@ export default function VisualTryOn() {
       </Animated.View>
 
       {paywall}
-      {cropModal}
     </SafeAreaView>
   );
 }
@@ -834,28 +770,5 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 6,
     zIndex: 1,
-  },
-  cropOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.8)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  cropContainer: {
-    width: "90%",
-    maxWidth: 480,
-    borderRadius: 16,
-    overflow: "hidden",
-  },
-  cropHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 16,
-  },
-  cropArea: {
-    width: "100%",
-    aspectRatio: 1,
-    position: "relative",
   },
 });

@@ -47,19 +47,21 @@ export const ProductCard = memo(
               recyclingKey={id}
             />
           )}
-          <Box
-            position="absolute"
-            bottom={8}
-            right={8}
-            backgroundColor="background"
-            paddingHorizontal="s"
-            paddingVertical="xs"
-            borderRadius="s"
-          >
-            <Text variant="captionExtraBold" fontSize={12}>
-              {getCurrencySymbol(currency)} {price}
-            </Text>
-          </Box>
+          {price !== "" && price !== undefined && (
+            <Box
+              position="absolute"
+              bottom={8}
+              right={8}
+              backgroundColor="background"
+              paddingHorizontal="s"
+              paddingVertical="xs"
+              borderRadius="s"
+            >
+              <Text variant="captionExtraBold" fontSize={12}>
+                {getCurrencySymbol(currency)} {price}
+              </Text>
+            </Box>
+          )}
           {overlay}
         </Box>
         <Box padding="m">

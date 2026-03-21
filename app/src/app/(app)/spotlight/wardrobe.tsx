@@ -108,9 +108,7 @@ export default function Wardrobe() {
         } as unknown as Blob);
       }
 
-      const uploadRes = await http.post("/auth/upload", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      const uploadRes = await http.post("/auth/upload", formData);
 
       const imageUrl = uploadRes.data.path;
 

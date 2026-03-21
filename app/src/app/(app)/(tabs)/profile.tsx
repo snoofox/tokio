@@ -169,7 +169,7 @@ export default function ProfileScreen() {
     <Box flex={1} backgroundColor="background">
       <SafeAreaView
         style={{ flex: 1, backgroundColor: theme.colors.background }}
-        edges={["left", "right", "bottom"]}
+        edges={["top", "left", "right"]}
       >
         <DesktopContainer maxWidth={600}>
           <ScrollView

@@ -79,7 +79,7 @@ export default function Home() {
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: theme.colors.background }}
-      edges={["top", "left", "right", "bottom"]}
+      edges={["top", "left", "right"]}
     >
       <DesktopContainer>
         <Box flex={1} backgroundColor="background">

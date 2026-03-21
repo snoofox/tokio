@@ -2,6 +2,7 @@ import { Tabs } from "expo-router";
 import { useRoute } from "@react-navigation/native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Platform, useWindowDimensions, TouchableOpacity } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sidebar } from "@/components/sidebar";
 import { Box } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
@@ -94,6 +95,7 @@ function SpotlightHeader() {
 
 export default function TabLayout() {
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
   const isDesktop = width >= 768;
 
@@ -108,9 +110,9 @@ export default function TabLayout() {
           borderTopColor: theme.colors.border,
           borderTopWidth: 0,
           elevation: 0,
-          paddingBottom: Platform.OS === "ios" ? theme.spacing.m : theme.spacing.xs,
+          paddingBottom: Platform.OS === "ios" ? theme.spacing.m : insets.bottom + theme.spacing.xs,
           paddingTop: theme.spacing.xs,
-          height: Platform.OS === "ios" ? 70 : 60,
+          height: (Platform.OS === "ios" ? 70 : 60) + (Platform.OS === "ios" ? 0 : insets.bottom),
           ...(isDesktop && {
             width: 180,
             paddingTop: theme.spacing.l,

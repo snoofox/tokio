@@ -43,14 +43,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
-    const data = await apiFetch<{ access: string; user: User }>("/auth/login", {
+    const data = await apiFetch<{ access: string }>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
     setToken(data.access);
-    const userData = data.user as User;
-    userData.id = (data.user as Record<string, unknown>).ID as number;
-    setUser(userData);
+    await fetchMe();
   };
 
   const logout = () => {

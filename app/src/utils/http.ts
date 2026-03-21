@@ -11,6 +11,13 @@ const http = axios.create({
   },
 });
 
+http.interceptors.request.use((config) => {
+  if (config.data instanceof FormData) {
+    delete config.headers["Content-Type"];
+  }
+  return config;
+});
+
 let isRefreshing = false;
 let failedQueue: Array<{
   resolve: (token: string) => void;

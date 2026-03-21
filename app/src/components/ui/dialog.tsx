@@ -10,6 +10,7 @@ interface DialogProps {
   children: React.ReactNode;
   actions?: React.ReactNode;
   dismissable?: boolean;
+  minWidth?: number;
 }
 
 export const Dialog = ({
@@ -19,6 +20,7 @@ export const Dialog = ({
   children,
   actions,
   dismissable = true,
+  minWidth,
 }: DialogProps) => {
   return (
     <Modal
@@ -36,7 +38,7 @@ export const Dialog = ({
             maxWidth={400}
             width="90%"
             alignSelf="center"
-            style={styles.shadow}
+            style={[styles.shadow, minWidth ? { minWidth } : undefined]}
           >
             {title && (
               <Box

@@ -47,14 +47,14 @@ export function AlertRoot() {
   const buttons = config.buttons?.length ? config.buttons : [{ text: "OK", onPress: handleClose }];
 
   return (
-    <Dialog visible onClose={handleClose} title={config.title} dismissable={false}>
+    <Dialog visible onClose={handleClose} title={config.title} dismissable={false} minWidth={320}>
       {config.message && (
         <Text variant="body" color="mutedForeground" lineHeight={22}>
           {config.message}
         </Text>
       )}
       <Box
-        flexDirection={buttons.length <= 2 ? "row" : "column"}
+        flexDirection={buttons.length > 2 ? "column" : "row"}
         justifyContent="flex-end"
         gap="s"
         marginTop={config.message ? "l" : "m"}
@@ -68,11 +68,9 @@ export function AlertRoot() {
             }}
             style={({ pressed }) => [
               styles.btn,
-              { flex: buttons.length <= 2 ? 1 : 0 },
+              { flex: 1 },
               btn.style === "destructive" && { backgroundColor: theme.colors.destructive },
-              btn.style === "cancel" && {
-                backgroundColor: theme.colors.muted,
-              },
+              btn.style === "cancel" && { backgroundColor: theme.colors.muted },
               btn.style !== "destructive" &&
                 btn.style !== "cancel" &&
                 pressed && { backgroundColor: theme.colors.accent },

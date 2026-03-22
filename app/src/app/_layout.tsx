@@ -1,5 +1,5 @@
-import { ReactNode } from "react";
-import { AppState, AppStateStatus } from "react-native";
+import { ReactNode, useEffect } from "react";
+import { AppState, AppStateStatus, Platform } from "react-native";
 import { Stack } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
@@ -26,6 +26,9 @@ import { QueryClientProvider, focusManager, onlineManager } from "@tanstack/reac
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import NetInfo from "@react-native-community/netinfo";
 import { queryClient } from "@/utils/query";
+import { StatusBar } from "expo-status-bar";
+import * as NavigationBar from "expo-navigation-bar";
+import * as SystemUI from "expo-system-ui";
 
 import "@/styles/global.css";
 
@@ -75,12 +78,6 @@ export default function Layout() {
     </SafeAreaProvider>
   );
 }
-
-import { StatusBar } from "expo-status-bar";
-import * as NavigationBar from "expo-navigation-bar";
-import * as SystemUI from "expo-system-ui";
-import { useEffect } from "react";
-import { Platform } from "react-native";
 
 function ThemedApp({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { theme } = useTheme();

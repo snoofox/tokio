@@ -15,6 +15,16 @@
         {
           "photosPermission": "Tokio needs photo access to upload images."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 35,
+            "targetSdkVersion": 35,
+            "kotlinVersion": "2.0.0"
+          }
+        }
       ]
     ],
     "name": "Tokio",
@@ -35,10 +45,14 @@
       "adaptiveIcon": {
         "foregroundImage": "./src/assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
-      }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "ios": {
-      "icon": "./src/assets/icon.png"
+      "icon": "./src/assets/icon.png",
+      "bundleIdentifier": "com.shoto-dx.tokio"
     },
     "web": {
       "favicon": "./public/favicon/android-chrome-512x512.png"

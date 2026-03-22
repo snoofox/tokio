@@ -127,7 +127,6 @@ const FilterChip = ({
 export default function Search() {
   const { user } = useAuth();
   const theme = useTheme<Theme>();
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const cols = getCols(width);
 
@@ -173,22 +172,24 @@ export default function Search() {
       selectedSort.value,
     ],
     queryFn: async () => {
-      const params = new URLSearchParams();
-      params.append("sort", selectedSort.value);
-      if (activeQuery) params.append("q", activeQuery);
-      if (selectedCategory !== "All") params.append("category", selectedCategory);
-      if (selectedPriceRange.min > 0) params.append("min_price", selectedPriceRange.min.toString());
-      if (selectedPriceRange.max > 0) params.append("max_price", selectedPriceRange.max.toString());
+      const query: Record<string, string> = {
+        sort: selectedSort.value,
+      };
+      if (activeQuery) query.q = activeQuery;
+      if (selectedCategory !== "All") query.category = selectedCategory;
+      if (selectedPriceRange.min > 0) query.min_price = selectedPriceRange.min.toString();
+      if (selectedPriceRange.max > 0) query.max_price = selectedPriceRange.max.toString();
 
       let isBase64 = imageURL?.startsWith("data:");
       if (imageURL && !isBase64) {
-        params.append("image_url", imageURL);
+        query.image_url = imageURL;
       }
       if (searchToken.current) {
-        params.append("search_token", searchToken.current);
+        query.search_token = searchToken.current;
       }
 
       if (imageURL) {
+        const params = new URLSearchParams(query);
         params.append("stream", "true");
         const headers = await getAuthHeaders();
         setStreamStatus("Connecting...");
@@ -244,7 +245,7 @@ export default function Search() {
       } else {
         try {
           const { data } = await http.get("/search", {
-            params: Object.fromEntries(params.entries()),
+            params: query,
           });
           return {
             products: (data.products as Product[]) || [],
@@ -307,7 +308,7 @@ export default function Search() {
 
   const header = (
     <Box paddingBottom="s" backgroundColor="background">
-      <Box paddingHorizontal="m" style={{ paddingTop: insets.top + 20 }}>
+      <Box paddingHorizontal="m" style={{ paddingTop: 20 }}>
         <Box flexDirection="row" gap="s" alignItems="center" marginBottom="m">
           <Box flex={1}>
             <Box

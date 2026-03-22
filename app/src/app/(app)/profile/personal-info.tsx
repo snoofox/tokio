@@ -135,8 +135,12 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
     setLoading(false);
 
     if (result.ok) {
-      showAlert("Success", "Profile updated successfully");
-      router.back();
+      showAlert("Success", "Profile updated successfully", [
+        {
+          text: "OK",
+          onPress: () => router.back(),
+        },
+      ]);
     } else {
       showAlert("Error", result.error || "Failed to update profile");
     }
@@ -215,8 +219,8 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
     }
   };
 
-  const removeImage = (index: number) => {
-    setPics((prev) => prev.filter((_, i) => i !== index));
+  const removeImage = (pic: string) => {
+    setPics((prev) => prev.filter((p) => p !== pic));
   };
 
   const getFullImageUrl = (pic: string) => {
@@ -322,9 +326,9 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
               }}
             >
               <Box flexDirection="row" flexWrap="wrap" gap="m">
-                {pics.map((pic, index) => (
+                {pics.map((pic) => (
                   <Box
-                    key={index}
+                    key={pic}
                     position="relative"
                     width={80}
                     height={80}
@@ -345,7 +349,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
                       />
                     </Box>
                     <TouchableOpacity
-                      onPress={() => removeImage(index)}
+                      onPress={() => removeImage(pic)}
                       style={styles.removeImageBadge}
                     >
                       <Box

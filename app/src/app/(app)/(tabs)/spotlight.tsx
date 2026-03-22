@@ -191,8 +191,6 @@ export default function Spotlight() {
   const handleSend = async () => {
     if ((!input.trim() && !pendingImage) || isTyping) return;
 
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-
     const userMsg: Message = {
       id: Date.now().toString(),
       role: "user",
@@ -587,7 +585,6 @@ export default function Spotlight() {
           ListFooterComponent={isTyping ? <TypingDots theme={theme} /> : null}
           ListEmptyComponent={
             <EmptyState
-              theme={theme}
               setInput={setInput}
               currencySymbol={getCurrencySymbol(user?.Region || "INR")}
             />

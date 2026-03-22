@@ -19,10 +19,10 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import * as MediaLibrary from "expo-media-library";
 import { useSafeAreaInsets, SafeAreaView } from "react-native-safe-area-context";
-import { AxiosError } from "axios";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import http from "@/utils/http";
+import { getAuthHeaders } from "@/utils/http";
+import { BASE_URL } from "@/utils/cfg";
 import { Paywall } from "@/components/ui/paywall";
 
 export default function VisualTryOn() {
@@ -197,17 +197,31 @@ export default function VisualTryOn() {
       fd.append("width", "1024");
       fd.append("height", "1024");
 
-      const res = await http.post("/api/tryon", fd, { timeout: 120_000 });
-      setResult(`data:image/png;base64,${res.data.image}`);
-      if (typeof res.data.remaining === "number") setRemaining(res.data.remaining);
+      const authHeaders = await getAuthHeaders();
+      const resp = await fetch(`${BASE_URL}/api/tryon`, {
+        method: "POST",
+        headers: authHeaders,
+        body: fd,
+      });
+
+      if (!resp.ok) {
+        if (resp.status === 429) {
+          setShowPaywall(true);
+          return;
+        }
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.error ?? "Something went wrong");
+      }
+
+      const resData = await resp.json();
+      setResult(`data:image/png;base64,${resData.image}`);
+      if (typeof resData.remaining === "number") setRemaining(resData.remaining);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
-      if (err instanceof AxiosError) {
-        if (err.response?.status === 429) setShowPaywall(true);
-        else showAlert("Try-On Failed", err.response?.data?.error ?? "Something went wrong");
-      } else {
-        showAlert("Try-On Failed", "Network error. Please try again.");
-      }
+      showAlert(
+        "Try-On Failed",
+        err instanceof Error ? err.message : "Network error. Please try again.",
+      );
     } finally {
       setGenerating(false);
     }

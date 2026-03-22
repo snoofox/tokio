@@ -36,8 +36,27 @@ const isExpired = (token: string, bufSecs = 0): boolean => {
 };
 
 export const getAuthHeaders = async (): Promise<Record<string, string>> => {
-  const tokens = await getTokens();
-  return tokens?.access ? { Authorization: `Bearer ${tokens.access}` } : {};
+  let tokens = await getTokens();
+  if (!tokens?.access) return {};
+
+  if (isExpired(tokens.access, 30)) {
+    if (!tokens.refresh || isExpired(tokens.refresh, 0)) {
+      logoutEmitter?.emit();
+      return {};
+    }
+    try {
+      const { data } = await axios.post<TokenPair>(`${BASE_URL}/auth/refresh`, {
+        refresh: tokens.refresh,
+      });
+      await storage.setItem("token", JSON.stringify(data));
+      tokens = data;
+    } catch {
+      logoutEmitter?.emit();
+      return {};
+    }
+  }
+
+  return { Authorization: `Bearer ${tokens.access}` };
 };
 
 http.interceptors.request.use(

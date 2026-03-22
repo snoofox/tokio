@@ -17,6 +17,7 @@ import { useRegions } from "@/hooks/use-regions";
 import PersonalInfoSkeleton from "@/components/skeletons/personal-skeleton";
 import { Region } from "@/types/api";
 import { BASE_URL } from "@/utils/cfg";
+import { getAuthHeaders } from "@/utils/http";
 import { DesktopContainer } from "@/components/desktop-container";
 import { ScreenHeader } from "@/components/screen-header";
 
@@ -141,6 +142,39 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
     }
   };
 
+  const uploadImage = async (uri: string) => {
+    try {
+      const fd = new FormData();
+      if (Platform.OS === "web") {
+        const blob = await fetch(uri).then((r) => r.blob());
+        fd.append("image", blob, blob.type === "image/png" ? "photo.png" : "photo.jpg");
+      } else {
+        fd.append("image", {
+          uri,
+          name: uri.split("/").pop() ?? "photo.jpg",
+          type: "image/jpeg",
+        } as unknown as Blob);
+      }
+
+      const authHeaders = await getAuthHeaders();
+      const resp = await fetch(`${BASE_URL}/auth/upload`, {
+        method: "POST",
+        headers: authHeaders,
+        body: fd,
+      });
+
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.error ?? `${resp.status}`);
+      }
+      const { path } = await resp.json();
+      return path;
+    } catch (err) {
+      showAlert("Error", err instanceof Error ? err.message : "Failed to upload image");
+      return null;
+    }
+  };
+
   const pickAvatar = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
@@ -151,15 +185,13 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       quality: 0.8,
-      base64: true,
     });
 
-    if (!result.canceled && result.assets[0]?.base64) {
-      const asset = result.assets[0];
-      const match = /\.(\w+)$/.exec(asset.uri.split("/").pop() || "upload.jpg");
-      const type = match ? `image/${match[1]}` : "image/jpeg";
-      const base64 = `data:${type};base64,${asset.base64}`;
-      setCurrentAvatar(base64);
+    if (!result.canceled && result.assets[0]?.uri) {
+      setLoading(true);
+      const path = await uploadImage(result.assets[0].uri);
+      if (path) setCurrentAvatar(path);
+      setLoading(false);
     }
   };
 
@@ -173,15 +205,13 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       quality: 0.8,
-      base64: true,
     });
 
-    if (!result.canceled && result.assets[0]?.base64) {
-      const asset = result.assets[0];
-      const match = /\.(\w+)$/.exec(asset.uri.split("/").pop() || "upload.jpg");
-      const type = match ? `image/${match[1]}` : "image/jpeg";
-      const base64 = `data:${type};base64,${asset.base64}`;
-      setPics((prev) => [...prev, base64]);
+    if (!result.canceled && result.assets[0]?.uri) {
+      setLoading(true);
+      const path = await uploadImage(result.assets[0].uri);
+      if (path) setPics((prev) => [...prev, path]);
+      setLoading(false);
     }
   };
 

@@ -98,7 +98,8 @@ export default function VisualTryOn() {
       }
       const base64 = result.replace(/^data:image\/\w+;base64,/, "");
       const file = new File(Paths.cache, `try-on-${Date.now()}.png`);
-      file.write(base64);
+      await file.create({ intermediates: true, overwrite: true });
+      await file.write(base64, { encoding: "base64" });
       await MediaLibrary.saveToLibraryAsync(file.uri);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showAlert("Saved", "Image saved to your gallery!");
@@ -124,7 +125,8 @@ export default function VisualTryOn() {
       }
       const base64 = result.replace(/^data:image\/\w+;base64,/, "");
       const file = new File(Paths.cache, "try-on-share.png");
-      file.write(base64);
+      await file.create({ intermediates: true, overwrite: true });
+      await file.write(base64, { encoding: "base64" });
       await Sharing.shareAsync(file.uri);
     } catch {
       showAlert("Error", "Failed to share image");

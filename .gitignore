@@ -64,3 +64,4 @@ uploads/
 .mastra/
 .cocoindex_code
 yarn.lock
+pnpm-lock.yaml

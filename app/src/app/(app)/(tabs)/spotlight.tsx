@@ -765,7 +765,13 @@ export default function Spotlight() {
 }
 
 const styles = StyleSheet.create({
-  input: { flex: 1, fontSize: 16, paddingVertical: 12, textAlignVertical: "top" },
+  input: {
+    flex: 1,
+    fontSize: 16,
+    fontFamily: "Poppins_400Regular",
+    paddingVertical: 12,
+    textAlignVertical: "top",
+  },
   iconButton: {
     width: 48,
     height: 48,

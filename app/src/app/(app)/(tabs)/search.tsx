@@ -325,6 +325,7 @@ export default function Search() {
                   flex: 1,
                   marginLeft: 10,
                   fontSize: 16,
+                  fontFamily: "Poppins_400Regular",
                   color: theme.colors.foreground,
                   height: "100%",
                 }}

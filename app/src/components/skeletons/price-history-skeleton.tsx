@@ -1,10 +1,8 @@
 import React from "react";
-import { ScrollView, Dimensions } from "react-native";
+import { ScrollView } from "react-native";
 
 import { Box } from "@/components/ui/primitives";
 import { Shimmer } from "@/components/ui/shimmer";
-
-const { width: w } = Dimensions.get("window");
 
 export default function PriceHistorySkeleton() {
   return (

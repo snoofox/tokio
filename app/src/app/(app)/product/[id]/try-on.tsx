@@ -19,10 +19,10 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import * as MediaLibrary from "expo-media-library";
 import { useSafeAreaInsets, SafeAreaView } from "react-native-safe-area-context";
-import { AxiosError } from "axios";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import http from "@/utils/http";
+import { getAuthHeaders } from "@/utils/http";
+import { BASE_URL } from "@/utils/cfg";
 import { Paywall } from "@/components/ui/paywall";
 
 export default function VisualTryOn() {
@@ -98,7 +98,8 @@ export default function VisualTryOn() {
       }
       const base64 = result.replace(/^data:image\/\w+;base64,/, "");
       const file = new File(Paths.cache, `try-on-${Date.now()}.png`);
-      file.write(base64);
+      await file.create({ intermediates: true, overwrite: true });
+      await file.write(base64, { encoding: "base64" });
       await MediaLibrary.saveToLibraryAsync(file.uri);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showAlert("Saved", "Image saved to your gallery!");
@@ -124,7 +125,8 @@ export default function VisualTryOn() {
       }
       const base64 = result.replace(/^data:image\/\w+;base64,/, "");
       const file = new File(Paths.cache, "try-on-share.png");
-      file.write(base64);
+      await file.create({ intermediates: true, overwrite: true });
+      await file.write(base64, { encoding: "base64" });
       await Sharing.shareAsync(file.uri);
     } catch {
       showAlert("Error", "Failed to share image");
@@ -133,6 +135,7 @@ export default function VisualTryOn() {
 
   useEffect(() => {
     Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -149,6 +152,7 @@ export default function VisualTryOn() {
       Animated.timing(pulseAnim, { toValue: 1, duration: 150, useNativeDriver: true }).start();
     }
     return () => loopRef.current?.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isGenerating]);
 
   const pick = async () => {
@@ -195,17 +199,31 @@ export default function VisualTryOn() {
       fd.append("width", "1024");
       fd.append("height", "1024");
 
-      const res = await http.post("/api/tryon", fd, { timeout: 120_000 });
-      setResult(`data:image/png;base64,${res.data.image}`);
-      if (typeof res.data.remaining === "number") setRemaining(res.data.remaining);
+      const authHeaders = await getAuthHeaders();
+      const resp = await fetch(`${BASE_URL}/api/tryon`, {
+        method: "POST",
+        headers: authHeaders,
+        body: fd,
+      });
+
+      if (!resp.ok) {
+        if (resp.status === 429) {
+          setShowPaywall(true);
+          return;
+        }
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.error ?? "Something went wrong");
+      }
+
+      const resData = await resp.json();
+      setResult(`data:image/png;base64,${resData.image}`);
+      if (typeof resData.remaining === "number") setRemaining(resData.remaining);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
-      if (err instanceof AxiosError) {
-        if (err.response?.status === 429) setShowPaywall(true);
-        else showAlert("Try-On Failed", err.response?.data?.error ?? "Something went wrong");
-      } else {
-        showAlert("Try-On Failed", "Network error. Please try again.");
-      }
+      showAlert(
+        "Try-On Failed",
+        err instanceof Error ? err.message : "Network error. Please try again.",
+      );
     } finally {
       setGenerating(false);
     }

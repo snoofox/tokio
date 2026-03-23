@@ -490,7 +490,7 @@ export default function PriceHistoryScreen() {
           title="Set Price Alert"
         >
           <Text variant="body" color="mutedForeground" marginBottom="l" fontSize={14}>
-            We'll notify you when the price drops below your target.
+            We&apos;ll notify you when the price drops below your target.
           </Text>
 
           <Box

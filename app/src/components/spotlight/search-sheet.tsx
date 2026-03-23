@@ -57,6 +57,7 @@ export function SearchSheet({
       offset.value = withTiming(isDesktop ? containerWidth : SCREEN_HEIGHT, { duration: 250 });
       backdropOpacity.value = withTiming(0, { duration: 250 });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, isDesktop, containerWidth, SCREEN_HEIGHT]);
 
   const sheetStyle = useAnimatedStyle(() => ({

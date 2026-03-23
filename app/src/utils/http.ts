@@ -1,4 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
+import createAuthRefreshInterceptor from "axios-auth-refresh";
 import * as storage from "./storage";
 import { jwtDecode } from "jwt-decode";
 import { BASE_URL } from "./cfg";
@@ -6,163 +7,99 @@ import { TokenPair, JwtPayload } from "@/types/auth";
 
 const http = axios.create({
   baseURL: BASE_URL,
-  headers: {
-    "Content-Type": "application/json",
-  },
+  headers: { "Content-Type": "application/json" },
 });
 
-http.interceptors.request.use((config) => {
-  if (config.data instanceof FormData) {
-    delete config.headers["Content-Type"];
-  }
-  return config;
-});
-
-let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (token: string) => void;
-  reject: (error: Error) => void;
-}> = [];
-const processQueue = (error: Error | null, token: string | null = null) => {
-  failedQueue.forEach(({ resolve, reject }) => {
-    if (error) {
-      reject(error);
-    } else {
-      resolve(token!);
-    }
-  });
-  failedQueue = [];
+interface LogoutEmitter {
+  emit(): void;
+}
+let logoutEmitter: LogoutEmitter | null = null;
+export const setLogoutEmitter = (e: LogoutEmitter) => {
+  logoutEmitter = e;
 };
 
-export const getAuthHeaders = async (): Promise<Record<string, string>> => {
-  const tokens = await getStoredTokens();
-  if (!tokens?.access) return {};
-
-  if (isTokenExpired(tokens.access)) {
-    const fresh = await refreshTokens();
-    if (!fresh) return {};
-    return { Authorization: `Bearer ${fresh}` };
-  }
-
-  return { Authorization: `Bearer ${tokens.access}` };
-};
-
-const getStoredTokens = async (): Promise<TokenPair | null> => {
+const getTokens = async (): Promise<TokenPair | null> => {
   try {
-    const stored = await storage.getItem("token");
-    return stored ? JSON.parse(stored) : null;
+    const s = await storage.getItem("token");
+    return s ? JSON.parse(s) : null;
   } catch {
     return null;
   }
 };
 
-const saveTokens = async (tokens: TokenPair): Promise<void> => {
-  await storage.setItem("token", JSON.stringify(tokens));
-};
-
-const isTokenExpired = (token: string, bufferSeconds = 10): boolean => {
+const isExpired = (token: string, bufSecs = 0): boolean => {
   try {
-    const decoded = jwtDecode<JwtPayload>(token);
-    const now = Date.now() / 1000;
-    return decoded.exp <= now + bufferSeconds;
+    return jwtDecode<JwtPayload>(token).exp <= Date.now() / 1000 + bufSecs;
   } catch {
     return true;
   }
 };
 
-interface LogoutEmitter {
-  emit(): void;
-}
+export const getAuthHeaders = async (): Promise<Record<string, string>> => {
+  let tokens = await getTokens();
+  if (!tokens?.access) return {};
 
-let logoutEmitter: LogoutEmitter | null = null;
-
-export const setLogoutEmitter = (emitter: LogoutEmitter) => {
-  logoutEmitter = emitter;
-};
-
-const refreshTokens = async (): Promise<string | null> => {
-  const tokens = await getStoredTokens();
-  if (!tokens) {
-    return null;
+  if (isExpired(tokens.access, 30)) {
+    if (!tokens.refresh || isExpired(tokens.refresh, 0)) {
+      logoutEmitter?.emit();
+      return {};
+    }
+    try {
+      const { data } = await axios.post<TokenPair>(`${BASE_URL}/auth/refresh`, {
+        refresh: tokens.refresh,
+      });
+      await storage.setItem("token", JSON.stringify(data));
+      tokens = data;
+    } catch {
+      logoutEmitter?.emit();
+      return {};
+    }
   }
 
-  if (isTokenExpired(tokens.refresh, 0)) {
-    logoutEmitter?.emit();
-    return null;
-  }
-
-  try {
-    const response = await axios.post(`${BASE_URL}/auth/refresh`, {
-      refresh: tokens.refresh,
-    });
-    const newTokens: TokenPair = response.data;
-    await saveTokens(newTokens);
-    return newTokens.access;
-  } catch {
-    logoutEmitter?.emit();
-    return null;
-  }
+  return { Authorization: `Bearer ${tokens.access}` };
 };
 
 http.interceptors.request.use(
-  async (config: InternalAxiosRequestConfig) => {
-    const headers = await getAuthHeaders();
-    Object.assign(config.headers, headers);
-    if (config.data instanceof FormData) delete config.headers["Content-Type"];
-    return config;
-  },
-  (error) => Promise.reject(error),
-);
+  async (cfg: InternalAxiosRequestConfig) => {
+    const isAuthPath =
+      cfg.url?.includes("/auth/login") ||
+      cfg.url?.includes("/auth/register") ||
+      cfg.url?.includes("/auth/refresh");
 
-http.interceptors.response.use(
-  (response) => response,
-  async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
-    console.log("error", error);
-
-    const isAuthEndpoint =
-      originalRequest.url?.includes("/auth/login") ||
-      originalRequest.url?.includes("/auth/register");
-
-    if (error.response?.status === 401 && !isAuthEndpoint) {
-      if (!originalRequest._retry) {
-        if (isRefreshing) {
-          return new Promise((resolve, reject) => {
-            failedQueue.push({ resolve, reject });
-          })
-            .then((token) => {
-              originalRequest.headers.Authorization = `Bearer ${token}`;
-              return http(originalRequest);
-            })
-            .catch((err) => {
-              return Promise.reject(err);
-            });
-        }
-
-        originalRequest._retry = true;
-        isRefreshing = true;
-
-        const newAccessToken = await refreshTokens();
-        isRefreshing = false;
-
-        if (newAccessToken) {
-          processQueue(null, newAccessToken);
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-          return http(originalRequest);
-        } else {
-          processQueue(error, null);
-          logoutEmitter?.emit();
-          return Promise.reject(error);
-        }
-      } else {
-        // If it's already a retried request and we still got 401, force logout!
-        logoutEmitter?.emit();
-        return Promise.reject(error);
-      }
+    if (!isAuthPath) {
+      const headers = await getAuthHeaders();
+      if (headers.Authorization) cfg.headers.set("Authorization", headers.Authorization);
     }
 
-    return Promise.reject(error);
+    const isFormData = cfg.data instanceof FormData || typeof cfg.data?.append === "function";
+    if (isFormData) cfg.headers.delete("Content-Type");
+
+    return cfg;
   },
+  (err) => Promise.reject(err),
 );
+
+const refreshAuthLogic = async (failedReq: AxiosError) => {
+  const tokens = await getTokens();
+  if (!tokens || isExpired(tokens.refresh, 0)) {
+    logoutEmitter?.emit();
+    return Promise.reject(failedReq);
+  }
+  try {
+    const { data } = await axios.post<TokenPair>(`${BASE_URL}/auth/refresh`, {
+      refresh: tokens.refresh,
+    });
+    await storage.setItem("token", JSON.stringify(data));
+    // No need to set headers here — request interceptor re-reads storage on retry
+    return Promise.resolve();
+  } catch {
+    logoutEmitter?.emit();
+    return Promise.reject(failedReq);
+  }
+};
+
+createAuthRefreshInterceptor(http, refreshAuthLogic, {
+  statusCodes: [401],
+});
 
 export default http;

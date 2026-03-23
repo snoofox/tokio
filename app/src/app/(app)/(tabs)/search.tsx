@@ -9,7 +9,7 @@ import {
   RefreshControl,
 } from "react-native";
 import { showAlert } from "@/components/ui/alert";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
@@ -127,7 +127,6 @@ const FilterChip = ({
 export default function Search() {
   const { user } = useAuth();
   const theme = useTheme<Theme>();
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const cols = getCols(width);
 
@@ -149,7 +148,6 @@ export default function Search() {
   const [filterVisible, setFilterVisible] = useState(false);
 
   const [showPaywall, setShowPaywall] = useState(false);
-  const [remaining, setRemaining] = useState<number | null>(null);
 
   const hasSearched = !!(
     activeQuery ||
@@ -159,7 +157,12 @@ export default function Search() {
     selectedSort.value !== "relevance"
   );
 
-  const { data, isLoading, isRefetching, refetch } = useQuery({
+  const {
+    data: searchData,
+    isLoading,
+    isRefetching,
+    refetch,
+  } = useQuery<{ products: Product[]; remaining?: number }>({
     queryKey: [
       "/search",
       activeQuery,
@@ -170,34 +173,36 @@ export default function Search() {
       user?.Gender,
     ],
     queryFn: async () => {
-      const params = new URLSearchParams();
-      params.append("sort", selectedSort.value);
-      if (user?.Gender) params.append("gender", user.Gender);
-      if (activeQuery) params.append("q", activeQuery);
-      if (selectedCategory !== "All") params.append("category", selectedCategory);
-      if (selectedPriceRange.min > 0) params.append("min_price", selectedPriceRange.min.toString());
-      if (selectedPriceRange.max > 0) params.append("max_price", selectedPriceRange.max.toString());
+      const query: Record<string, string> = {
+        sort: selectedSort.value,
+      };
+      if (activeQuery) query.q = activeQuery;
+      if (selectedCategory !== "All") query.category = selectedCategory;
+      if (selectedPriceRange.min > 0) query.min_price = selectedPriceRange.min.toString();
+      if (selectedPriceRange.max > 0) query.max_price = selectedPriceRange.max.toString();
+      if (user?.Gender) query.gender = user.Gender;
 
       let isBase64 = imageURL?.startsWith("data:");
       if (imageURL && !isBase64) {
-        params.append("image_url", imageURL);
+        query.image_url = imageURL;
       }
       if (searchToken.current) {
-        params.append("search_token", searchToken.current);
+        query.search_token = searchToken.current;
       }
 
       if (imageURL) {
+        const params = new URLSearchParams(query);
         params.append("stream", "true");
         const headers = await getAuthHeaders();
         setStreamStatus("Connecting...");
 
-        return new Promise<Product[]>((resolve, reject) => {
-          let bodyPayload: any = {};
+        return new Promise<{ products: Product[]; remaining?: number }>((resolve, reject) => {
+          let bodyPayload: { base64_image?: string } = {};
           if (isBase64 && !searchToken.current) {
             bodyPayload.base64_image = imageURL.replace(/^data:image\/[a-z]+;base64,/, "");
           }
 
-          const es = new EventSource<"status" | "result" | "error">(
+          const es = new EventSource<"status" | "result" | "search_error">(
             `${BASE_URL}/search?${params.toString()}`,
             {
               method: "POST",
@@ -205,23 +210,25 @@ export default function Search() {
               body: JSON.stringify(bodyPayload),
             },
           );
-          es.addEventListener("status", (e: any) => {
+          es.addEventListener("status", (e) => {
             setStreamStatus(e.data || "");
           });
-          es.addEventListener("result", (e: any) => {
+          es.addEventListener("result", (e) => {
             try {
               const payload = JSON.parse(e.data || "{}");
               if (payload.search_token) searchToken.current = payload.search_token;
-              if (typeof payload.remaining === "number") setRemaining(payload.remaining);
-              resolve(payload.products as Product[]);
+              resolve({
+                products: (payload.products as Product[]) || [],
+                remaining: typeof payload.remaining === "number" ? payload.remaining : undefined,
+              });
             } catch {
-              resolve([]);
+              resolve({ products: [] });
             } finally {
               es.close();
               setStreamStatus("");
             }
           });
-          es.addEventListener("error", (e: any) => {
+          es.addEventListener("search_error", (e) => {
             if (e.data?.includes("limit reached")) {
               setShowPaywall(true);
             } else if (e.data) {
@@ -231,18 +238,25 @@ export default function Search() {
             setStreamStatus("");
             reject(new Error("Streaming failed"));
           });
+          es.addEventListener("error", () => {
+            es.close();
+            setStreamStatus("");
+            reject(new Error("Connection failed"));
+          });
         });
       } else {
         try {
           const { data } = await http.get("/search", {
-            params: Object.fromEntries(params.entries()),
+            params: query,
           });
-          if (typeof data.remaining === "number") setRemaining(data.remaining);
-          return data.products as Product[];
+          return {
+            products: (data.products as Product[]) || [],
+            remaining: typeof data.remaining === "number" ? data.remaining : undefined,
+          };
         } catch (err) {
           if (err instanceof AxiosError && err.response?.status === 429) {
             setShowPaywall(true);
-            return [];
+            return { products: [] };
           }
           throw err;
         }
@@ -252,7 +266,8 @@ export default function Search() {
     retry: false,
   });
 
-  const products = showPaywall ? [] : (data ?? []);
+  const products = showPaywall ? [] : (searchData?.products ?? []);
+  const remaining = searchData?.remaining;
 
   const commitSearch = useCallback(() => {
     setActiveQuery(inputText.trim());
@@ -264,7 +279,6 @@ export default function Search() {
     setActiveQuery("");
     setImageURL("");
     searchToken.current = "";
-    setRemaining(null);
     inputRef.current?.focus();
   }, []);
 
@@ -296,7 +310,7 @@ export default function Search() {
 
   const header = (
     <Box paddingBottom="s" backgroundColor="background">
-      <Box paddingHorizontal="m" style={{ paddingTop: insets.top + 20 }}>
+      <Box paddingHorizontal="m" style={{ paddingTop: 20 }}>
         <Box flexDirection="row" gap="s" alignItems="center" marginBottom="m">
           <Box flex={1}>
             <Box
@@ -365,7 +379,7 @@ export default function Search() {
             </Box>
           </Box>
 
-          {imageURL && remaining !== null && (
+          {imageURL && remaining != null && (
             <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
               <Text variant="captionExtraBold" color="primary" fontSize={10}>
                 {remaining} left

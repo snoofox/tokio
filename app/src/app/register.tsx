@@ -10,12 +10,13 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import http from "@/utils/http";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useRegions } from "@/hooks/use-regions";
 import { SITE_URL } from "@/utils/cfg";
+import { getAuthHeaders } from "@/utils/http";
+import { BASE_URL } from "@/utils/cfg";
 
 const accountSchema = z.object({
   name: z
@@ -79,6 +80,12 @@ export default function Register() {
       return;
     }
 
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      setError("Permission needed: Please allow access to your photo library.");
+      return;
+    }
+
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       quality: 0.8,
@@ -92,35 +99,34 @@ export default function Register() {
   const uploadImage = async (uri: string) => {
     setUploadingImage(true);
     setError(null);
-
     try {
-      const formData = new FormData();
-
+      const fd = new FormData();
       if (Platform.OS === "web") {
-        const response = await fetch(uri);
-        const blob = await response.blob();
-        console.log("Blob size:", blob.size, "type:", blob.type);
-
-        const ext = blob.type === "image/png" ? ".png" : ".jpg";
-        const filename = `photo${ext}`;
-
-        formData.append("image", blob, filename);
+        const blob = await fetch(uri).then((r) => r.blob());
+        fd.append("image", blob, blob.type === "image/png" ? "photo.png" : "photo.jpg");
       } else {
-        const filename = uri.split("/").pop() || "photo.jpg";
-        formData.append("image", {
+        fd.append("image", {
           uri,
-          name: filename,
+          name: uri.split("/").pop() ?? "photo.jpg",
           type: "image/jpeg",
         } as unknown as Blob);
       }
 
-      const response = await http.post("/auth/upload", formData);
+      const authHeaders = await getAuthHeaders();
+      const resp = await fetch(`${BASE_URL}/auth/upload`, {
+        method: "POST",
+        headers: authHeaders,
+        body: fd,
+      });
 
-      updateData("pics", [...data.pics, response.data.path]);
-    } catch (error) {
-      const err = error as { response?: { data?: { error?: string } }; message?: string };
-      console.error("Upload error:", err);
-      setError(err.response?.data?.error || "Failed to upload image");
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.error ?? `${resp.status}`);
+      }
+      const { path } = await resp.json();
+      updateData("pics", [...data.pics, path]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to upload image");
     } finally {
       setUploadingImage(false);
     }

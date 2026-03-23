@@ -94,7 +94,15 @@ func Event(c *gin.Context) {
 	}
 
 	if score > 0 {
-		should, _ := util.CheckActivity(context.Background(), uint(uid), score, 50)
+		var count int64
+		db.Model(&models.Event{}).Where("user_id = ?", uid).Count(&count)
+
+		threshold := int64(50)
+		if count <= 5 {
+			threshold = 10 // Rapid updates for new users
+		}
+
+		should, _ := util.CheckActivity(context.Background(), uint(uid), score, threshold)
 		if should {
 			go util.QueueEmbedding(context.Background(), uint(uid))
 		}

@@ -128,11 +128,10 @@ func Search(c *gin.Context) {
 		lim := util.NewFeatureLimiter(db)
 
 		if len(vec) == 0 {
-			// Charge the limit for a fresh embed
 			usage, err := lim.CheckAndIncrement(uid, "image_search")
 			if err != nil {
 				if stream {
-					sendStreamEvent("error", "Failed to check usage limit")
+					sendStreamEvent("search_error", "Failed to check usage limit")
 				} else {
 					c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check usage limit"})
 				}
@@ -140,7 +139,7 @@ func Search(c *gin.Context) {
 			}
 			if !usage.Allowed {
 				if stream {
-					sendStreamEvent("error", "Daily image search limit reached")
+					sendStreamEvent("search_error", "Daily image search limit reached")
 				} else {
 					c.JSON(http.StatusTooManyRequests, gin.H{
 						"error":     "daily image search limit exceeded",
@@ -176,7 +175,7 @@ func Search(c *gin.Context) {
 			bodyBytes, _ := io.ReadAll(resp.Body)
 			if err := json.Unmarshal(bodyBytes, &embedResp); err != nil || len(embedResp.Image) == 0 {
 				if stream {
-					sendStreamEvent("error", "Invalid embedding response")
+					sendStreamEvent("search_error", "Invalid embedding response")
 				} else {
 					c.JSON(http.StatusInternalServerError, gin.H{"message": "invalid embedding response"})
 				}
@@ -201,7 +200,7 @@ func Search(c *gin.Context) {
 			}
 			if !usage.Allowed {
 				if stream {
-					sendStreamEvent("error", "Daily image search limit reached")
+					sendStreamEvent("search_error", "Daily image search limit reached")
 				} else {
 					c.JSON(http.StatusTooManyRequests, gin.H{
 						"error":     "daily image search limit exceeded",

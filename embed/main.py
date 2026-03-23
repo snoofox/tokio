@@ -252,7 +252,7 @@ def process_product(pid: str, conn: Any) -> None:
 
 
 def process_user_pref(uid: int, conn: Any) -> None:
-    weights = {"like": 1.0, "comment": 1.5, "view": 0.1, "dislike": -0.5}
+    weights = {"like": 1.0, "review": 1.5, "comment": 1.5, "view": 0.1, "dislike": -0.5}
     try:
         with conn.cursor() as cur:
             cur.execute(

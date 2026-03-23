@@ -48,7 +48,6 @@ export default function AlertsScreen() {
   const [isTrackModalVisible, setIsTrackModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showPaywall, setShowPaywall] = useState(false);
-  const [remaining, setRemaining] = useState<number | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [targetPrice, setTargetPrice] = useState("");
 
@@ -63,6 +62,7 @@ export default function AlertsScreen() {
       offset.value = withTiming(isDesktop ? drawerWidth : SCREEN_HEIGHT, { duration: 250 });
       backdropOpacity.value = withTiming(0, { duration: 250 });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isTrackModalVisible, isDesktop, drawerWidth, SCREEN_HEIGHT]);
 
   const drawerStyle = useAnimatedStyle(() => ({
@@ -92,12 +92,7 @@ export default function AlertsScreen() {
   });
 
   const alerts = alertsData?.alerts || [];
-
-  useEffect(() => {
-    if (typeof alertsData?.remaining === "number") {
-      setRemaining(alertsData.remaining);
-    }
-  }, [alertsData]);
+  const remaining = alertsData?.remaining;
 
   const { data: bookmarks, isLoading: isLoadingBookmarks } = useQuery<Product[]>({
     queryKey: ["/bookmarks"],
@@ -120,7 +115,12 @@ export default function AlertsScreen() {
       return res.data;
     },
     onSuccess: (data) => {
-      if (typeof data.remaining === "number") setRemaining(data.remaining);
+      if (typeof data.remaining === "number") {
+        queryClient.setQueryData<{ alerts: AlertWithProduct[]; remaining: number }>(
+          ["/alerts"],
+          (old) => (old ? { ...old, remaining: data.remaining } : old),
+        );
+      }
       queryClient.invalidateQueries({ queryKey: ["/alerts"] });
       closeDrawer();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -294,7 +294,7 @@ export default function AlertsScreen() {
                 <Text variant="header" fontSize={26}>
                   Price Alerts
                 </Text>
-                {remaining !== null && (
+                {remaining != null && (
                   <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
                     <Text variant="captionExtraBold" color="primary" fontSize={10}>
                       {remaining} left
@@ -518,7 +518,7 @@ export default function AlertsScreen() {
                               textAlign="center"
                               marginTop="xl"
                             >
-                              No products found for "{searchQuery}"
+                              No products found for &quot;{searchQuery}&quot;
                             </Text>
                           )}
                         </Box>

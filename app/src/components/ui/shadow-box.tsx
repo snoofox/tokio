@@ -1,5 +1,5 @@
 import React from "react";
-import { View, StyleSheet, DimensionValue } from "react-native";
+import { StyleSheet, DimensionValue } from "react-native";
 import { Theme } from "@/theme";
 import { Box } from "./primitives";
 

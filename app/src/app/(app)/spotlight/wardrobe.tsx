@@ -21,7 +21,8 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Theme } from "@/theme";
-import http from "@/utils/http";
+import http, { getAuthHeaders } from "@/utils/http";
+import { BASE_URL } from "@/utils/cfg";
 import { WardrobeItem } from "@/types/api";
 import EmptySvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import WardrobeSkeleton from "@/components/skeletons/wardrobe-skeleton";
@@ -76,6 +77,12 @@ export default function Wardrobe() {
   }, [refetch]);
 
   const pickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      showAlert("Permission needed", "Please allow access to your photo library.");
+      return;
+    }
+
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       quality: 0.8,
@@ -108,11 +115,19 @@ export default function Wardrobe() {
         } as unknown as Blob);
       }
 
-      const uploadRes = await http.post("/auth/upload", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
+      const authHeaders = await getAuthHeaders();
+      const resp = await fetch(`${BASE_URL}/auth/upload`, {
+        method: "POST",
+        headers: authHeaders,
+        body: formData,
       });
 
-      const imageUrl = uploadRes.data.path;
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.error ?? `${resp.status}`);
+      }
+
+      const { path: imageUrl } = await resp.json();
 
       return http.post("/wardrobe", {
         image: imageUrl,

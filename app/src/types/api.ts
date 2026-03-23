@@ -106,7 +106,7 @@ export interface RepliesResponse {
 
 export interface ProductDetailsResponse {
   product: Product;
-  user_action: string;
+  user_action: string | null;
   is_bookmarked: boolean;
 }
 

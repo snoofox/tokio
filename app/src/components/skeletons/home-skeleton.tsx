@@ -3,7 +3,7 @@ import { useWindowDimensions } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 
-import { Box, Text } from "@/components/ui/primitives";
+import { Box } from "@/components/ui/primitives";
 import { Card } from "@/components/ui/card";
 import { Theme } from "@/theme";
 import { Shimmer } from "@/components/ui/shimmer";

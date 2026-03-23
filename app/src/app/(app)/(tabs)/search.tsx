@@ -167,10 +167,12 @@ export default function Search() {
       selectedCategory,
       selectedPriceRange,
       selectedSort.value,
+      user?.Gender,
     ],
     queryFn: async () => {
       const params = new URLSearchParams();
       params.append("sort", selectedSort.value);
+      if (user?.Gender) params.append("gender", user.Gender);
       if (activeQuery) params.append("q", activeQuery);
       if (selectedCategory !== "All") params.append("category", selectedCategory);
       if (selectedPriceRange.min > 0) params.append("min_price", selectedPriceRange.min.toString());

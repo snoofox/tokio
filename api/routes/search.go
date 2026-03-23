@@ -50,6 +50,7 @@ func Search(c *gin.Context) {
 	minPriceStr := c.DefaultQuery("min_price", c.PostForm("min_price"))
 	maxPriceStr := c.DefaultQuery("max_price", c.PostForm("max_price"))
 	sortOpt := c.DefaultQuery("sort", c.PostForm("sort"))
+	gender := util.NormalizeGender(c.DefaultQuery("gender", c.PostForm("gender")))
 
 	stream := c.Query("stream") == "true" || c.PostForm("stream") == "true"
 
@@ -75,7 +76,7 @@ func Search(c *gin.Context) {
 
 	sendStreamEvent := func(event, data string) {
 		if stream {
-			c.Writer.Write([]byte(fmt.Sprintf("event: %s\ndata: %s\n\n", event, data)))
+			fmt.Fprintf(c.Writer, "event: %s\ndata: %s\n\n", event, data)
 			c.Writer.Flush()
 		}
 	}
@@ -220,6 +221,9 @@ func Search(c *gin.Context) {
 		if category != "" && category != "All" {
 			qdFilters = append(qdFilters, qdrant.NewMatchKeyword("category", category))
 		}
+		if gender != "" && gender != "unisex" {
+			qdFilters = append(qdFilters, qdrant.NewMatchKeywords("gender", gender, "unisex"))
+		}
 
 		limit64 := uint64(limit)
 		offset64 := uint64(offset)
@@ -273,6 +277,10 @@ func Search(c *gin.Context) {
 
 		if category != "" && category != "All" {
 			query = query.Where("category ILIKE ?", category)
+		}
+
+		if gender != "" && gender != "unisex" {
+			query = query.Where("gender IN (?, 'unisex')", gender)
 		}
 
 		if minPriceStr != "" {

@@ -4,11 +4,74 @@ import RenderHTML from "react-native-render-html";
 import { Theme } from "@/theme";
 import xss from "xss";
 
+const SYSTEM_FONTS = ["Poppins_400Regular", "Poppins_700Bold"];
+
 const RenderHtml = ({ html }: { html: string }) => {
   const theme = useTheme<Theme>();
   const { width } = useWindowDimensions();
-
   const clean = xss(html || "");
+
+  if (Platform.OS !== "web") {
+    return (
+      <RenderHTML
+        contentWidth={width}
+        source={{ html: clean }}
+        systemFonts={SYSTEM_FONTS}
+        baseStyle={{
+          color: theme.colors.foreground,
+          fontSize: theme.textVariants.body.fontSize,
+          fontFamily: "Poppins_400Regular",
+          lineHeight: theme.textVariants.body.lineHeight,
+        }}
+        tagsStyles={{
+          h1: {
+            fontFamily: "Poppins_700Bold",
+            fontWeight: "normal",
+            fontSize: theme.textVariants.body.fontSize * 1.8,
+            marginTop: 24,
+            marginBottom: 8,
+          },
+          h2: {
+            fontFamily: "Poppins_700Bold",
+            fontWeight: "normal",
+            fontSize: theme.textVariants.body.fontSize * 1.5,
+            marginTop: 20,
+            marginBottom: 8,
+          },
+          h3: {
+            fontFamily: "Poppins_700Bold",
+            fontWeight: "normal",
+            fontSize: theme.textVariants.body.fontSize * 1.2,
+            marginTop: 16,
+            marginBottom: 8,
+          },
+          b: { fontFamily: "Poppins_700Bold", fontWeight: "normal" },
+          strong: { fontFamily: "Poppins_700Bold", fontWeight: "normal" },
+          a: {
+            color: theme.colors.primary,
+            textDecorationLine: "none",
+            fontFamily: "Poppins_700Bold",
+            fontWeight: "normal",
+          },
+          blockquote: {
+            borderLeftWidth: 4,
+            borderLeftColor: theme.colors.primary,
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            backgroundColor: theme.colors.accent,
+            fontStyle: "italic",
+            color: theme.colors.mutedForeground,
+          },
+          code: {
+            backgroundColor: theme.colors.accent,
+            paddingHorizontal: 6,
+            borderRadius: 3,
+            fontFamily: "monospace",
+          },
+        }}
+      />
+    );
+  }
 
   const css = `
     :root {
@@ -38,10 +101,7 @@ const RenderHtml = ({ html }: { html: string }) => {
       font-family: 'Poppins_700Bold', sans-serif;
       font-weight: normal;
     }
-    ul, ol {
-      padding-left: 1.2em;
-      margin: 0 0 1em;
-    }
+    ul, ol { padding-left: 1.2em; margin: 0 0 1em; }
     li { margin: 0 0 0.5em; }
     ul li::marker { color: var(--pri); }
     table {
@@ -51,15 +111,8 @@ const RenderHtml = ({ html }: { html: string }) => {
       font-size: 0.9em;
       border: 1px solid var(--bor);
     }
-    th, td {
-      padding: 12px;
-      border: 1px solid var(--bor);
-      text-align: left;
-    }
-    th {
-      background: var(--acc);
-      font-family: 'Poppins_700Bold', sans-serif;
-    }
+    th, td { padding: 12px; border: 1px solid var(--bor); text-align: left; }
+    th { background: var(--acc); font-family: 'Poppins_700Bold', sans-serif; }
     blockquote {
       margin: 1em 0;
       padding: 0.5em 1em;
@@ -82,79 +135,11 @@ const RenderHtml = ({ html }: { html: string }) => {
       overflow-x: auto;
       margin: 1em 0;
     }
-    pre code {
-      background: none;
-      padding: 0;
-    }
-    a {
-      color: var(--pri);
-      text-decoration: none;
-      font-family: 'Poppins_700Bold', sans-serif;
-    }
+    pre code { background: none; padding: 0; }
+    a { color: var(--pri); text-decoration: none; font-family: 'Poppins_700Bold', sans-serif; }
     a:hover { text-decoration: underline; }
-    hr {
-      border: none;
-      border-top: 1px solid var(--bor);
-      margin: 2em 0;
-    }
+    hr { border: none; border-top: 1px solid var(--bor); margin: 2em 0; }
   `;
-
-  if (Platform.OS !== "web") {
-    return (
-      <RenderHTML
-        contentWidth={width}
-        source={{ html: clean }}
-        baseStyle={{
-          color: theme.colors.foreground,
-          fontSize: theme.textVariants.body.fontSize,
-          fontFamily: "Poppins_400Regular",
-          lineHeight: theme.textVariants.body.lineHeight,
-        }}
-        tagsStyles={{
-          h1: {
-            fontFamily: "Poppins_700Bold",
-            fontSize: theme.textVariants.body.fontSize * 1.8,
-            marginTop: 24,
-            marginBottom: 8,
-          },
-          h2: {
-            fontFamily: "Poppins_700Bold",
-            fontSize: theme.textVariants.body.fontSize * 1.5,
-            marginTop: 20,
-            marginBottom: 8,
-          },
-          h3: {
-            fontFamily: "Poppins_700Bold",
-            fontSize: theme.textVariants.body.fontSize * 1.2,
-            marginTop: 16,
-            marginBottom: 8,
-          },
-          b: { fontFamily: "Poppins_700Bold" },
-          strong: { fontFamily: "Poppins_700Bold" },
-          a: {
-            color: theme.colors.primary,
-            textDecorationLine: "none",
-            fontFamily: "Poppins_700Bold",
-          },
-          blockquote: {
-            borderLeftWidth: 4,
-            borderLeftColor: theme.colors.primary,
-            paddingHorizontal: 16,
-            paddingVertical: 8,
-            backgroundColor: theme.colors.accent,
-            fontStyle: "italic",
-            color: theme.colors.mutedForeground,
-          },
-          code: {
-            backgroundColor: theme.colors.accent,
-            paddingHorizontal: 6,
-            borderRadius: 3,
-            fontFamily: "monospace",
-          },
-        }}
-      />
-    );
-  }
 
   return (
     <div className="prose-wrap">

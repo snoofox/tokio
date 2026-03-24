@@ -13,7 +13,6 @@ export interface Product {
   Tags?: string[];
   Images?: string[];
   Available: boolean;
-  PHash?: string;
   URL: string;
   FetchAt: string;
   CreatedAt?: string;

@@ -42,7 +42,6 @@ class Product(Base):
     tags: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     images: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     available: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    phash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
     fetch_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
     )

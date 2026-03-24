@@ -29,7 +29,6 @@ type CreateProductRequest struct {
 	Tags           []string `json:"tags"`
 	Images         []string `json:"images"`
 	Available      bool     `json:"available"`
-	PHash          string   `json:"phash"`
 	Embed          bool     `json:"embed"`
 }
 
@@ -48,7 +47,6 @@ type UpdateProductRequest struct {
 	Tags      []string `json:"tags"`
 	Images    []string `json:"images"`
 	Available *bool    `json:"available"`
-	PHash     string   `json:"phash"`
 }
 
 func GetProducts(c *gin.Context) {
@@ -117,7 +115,6 @@ func CreateProduct(c *gin.Context) {
 		Category:       req.Category,
 		Desc:           req.Desc,
 		Available:      req.Available,
-		PHash:          req.PHash,
 		FetchAt:        time.Now(),
 	}
 
@@ -204,10 +201,6 @@ func UpdateProduct(c *gin.Context) {
 	if req.Available != nil {
 		upd["available"] = *req.Available
 	}
-	if req.PHash != "" {
-		upd["phash"] = req.PHash
-	}
-
 	if len(upd) > 0 {
 		if err := db.Model(&p).Updates(upd).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update product"})
@@ -271,7 +264,6 @@ func SyncProducts(c *gin.Context) {
 			Category:       item.Category,
 			Desc:           item.Desc,
 			Available:      item.Available,
-			PHash:          item.PHash,
 			FetchAt:        now,
 		}
 		if item.Tags != nil {
@@ -288,7 +280,7 @@ func SyncProducts(c *gin.Context) {
 		DoUpdates: clause.AssignmentColumns([]string{
 			"url", "title", "brand", "price", "compare_at_price", "currency",
 			"color", "fabric", "fit", "gender", "category", "desc", "tags",
-			"images", "available", "phash", "fetch_at", "updated_at",
+			"images", "available", "fetch_at", "updated_at",
 		}),
 	}).Create(&ps).Error
 

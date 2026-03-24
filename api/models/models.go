@@ -120,7 +120,6 @@ type Product struct {
 	Tags           datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
 	Images         datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
 	Available      bool           `gorm:"not null"`
-	PHash          string         `gorm:"column:phash;index;size:64"`
 	FetchAt        time.Time      `gorm:"not null"`
 }
 

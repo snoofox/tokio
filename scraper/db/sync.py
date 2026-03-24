@@ -51,7 +51,6 @@ async def flush(db: Session) -> bool:
             "tags": p.tags,
             "images": p.images,
             "available": p.available,
-            "phash": p.phash,
             "embed": True,
         }
         for p in pending

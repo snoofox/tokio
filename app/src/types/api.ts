@@ -10,6 +10,7 @@ export interface Product {
   Gender?: string;
   Category: string;
   Desc?: string;
+  Caption?: string;
   Tags?: string[];
   Images?: string[];
   Available: boolean;

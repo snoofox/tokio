@@ -117,6 +117,7 @@ type Product struct {
 	Gender         string         `gorm:"index"`
 	Category       string         `gorm:"index"`
 	Desc           string         `gorm:"type:text"`
+	Caption        string         `gorm:"type:text"`
 	Tags           datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
 	Images         datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
 	Available      bool           `gorm:"not null"`

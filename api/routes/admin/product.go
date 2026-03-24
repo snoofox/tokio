@@ -26,6 +26,7 @@ type CreateProductRequest struct {
 	Gender         string   `json:"gender"`
 	Category       string   `json:"category"`
 	Desc           string   `json:"desc"`
+	Caption        string   `json:"caption"`
 	Tags           []string `json:"tags"`
 	Images         []string `json:"images"`
 	Available      bool     `json:"available"`
@@ -44,6 +45,7 @@ type UpdateProductRequest struct {
 	Gender    string   `json:"gender"`
 	Category  string   `json:"category"`
 	Desc      string   `json:"desc"`
+	Caption   string   `json:"caption"`
 	Tags      []string `json:"tags"`
 	Images    []string `json:"images"`
 	Available *bool    `json:"available"`
@@ -114,6 +116,7 @@ func CreateProduct(c *gin.Context) {
 		Gender:         req.Gender,
 		Category:       req.Category,
 		Desc:           req.Desc,
+		Caption:        req.Caption,
 		Available:      req.Available,
 		FetchAt:        time.Now(),
 	}
@@ -157,7 +160,7 @@ func UpdateProduct(c *gin.Context) {
 		return
 	}
 
-	upd := make(map[string]interface{})
+	upd := make(map[string]any)
 
 	if req.URL != "" {
 		upd["url"] = req.URL
@@ -191,6 +194,9 @@ func UpdateProduct(c *gin.Context) {
 	}
 	if req.Desc != "" {
 		upd["desc"] = req.Desc
+	}
+	if req.Caption != "" {
+		upd["caption"] = req.Caption
 	}
 	if req.Tags != nil {
 		upd["tags"] = ConvertToJSONB(req.Tags)

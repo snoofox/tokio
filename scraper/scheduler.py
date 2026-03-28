@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from redis.asyncio import Redis
 from sqlalchemy import or_
@@ -16,7 +16,7 @@ CHECK_INTERVAL = 300  # seconds between scheduler ticks
 
 def _stores_due(db: Session) -> list[Store]:
     now = datetime.now(timezone.utc)
-    return (
+    stores = (
         db.query(Store)
         .filter(
             Store.config != None,
@@ -24,13 +24,20 @@ def _stores_due(db: Session) -> list[Store]:
                 Store.status == "active",
                 Store.status == "pending",
             ),
-            or_(
-                Store.last_crawled == None,
-                Store.last_crawled + Store.crawl_interval <= now,  # type: ignore
-            ),
+            Store.last_crawled == None,
         )
         .all()
     )
+    due: list[Store] = []
+    for s in stores:
+        if s.last_crawled is None:
+            due.append(s)
+        else:
+            from datetime import timedelta
+
+            if s.last_crawled + timedelta(seconds=s.crawl_interval) <= now:
+                due.append(s)
+    return due
 
 
 def _store_url(store: Store) -> str | None:

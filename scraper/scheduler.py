@@ -1,8 +1,8 @@
 import asyncio
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 
 from redis.asyncio import Redis
-from sqlalchemy import or_
+from sqlalchemy import or_, text
 from sqlalchemy.orm import Session
 
 from scraper.config import SCRAPE_QUEUE, get_logger
@@ -16,28 +16,28 @@ CHECK_INTERVAL = 300  # seconds between scheduler ticks
 
 def _stores_due(db: Session) -> list[Store]:
     now = datetime.now(timezone.utc)
-    stores = (
-        db.query(Store)
-        .filter(
-            Store.config != None,
-            or_(
-                Store.status == "active",
-                Store.status == "pending",
-            ),
-            Store.last_crawled == None,
-        )
-        .all()
+    result = db.execute(
+        text("""
+            SELECT id, domain, config, last_crawled, status, crawl_interval, scraper_type FROM stores
+            WHERE config IS NOT NULL
+            AND (status = 'active' OR status = 'pending')
+            AND (last_crawled IS NULL OR last_crawled + (crawl_interval || ' seconds')::interval <= :now)
+        """),
+        {"now": now},
     )
-    due: list[Store] = []
-    for s in stores:
-        if s.last_crawled is None:
-            due.append(s)
-        else:
-            from datetime import timedelta
-
-            if s.last_crawled + timedelta(seconds=s.crawl_interval) <= now:
-                due.append(s)
-    return due
+    rows = result.fetchall()
+    stores = []
+    for row in rows:
+        store = Store()
+        store.id = row[0]
+        store.domain = row[1]
+        store.config = row[2]
+        store.last_crawled = row[3]
+        store.status = row[4]
+        store.crawl_interval = row[5]
+        store.scraper_type = row[6]
+        stores.append(store)
+    return stores
 
 
 def _store_url(store: Store) -> str | None:

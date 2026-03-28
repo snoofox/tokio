@@ -135,11 +135,9 @@ def ensure_collections() -> None:
             log.info(f"created collection: {name}")
             if name == PRODUCT_COLL:
                 for field, typ in [
-                    ("available", PayloadSchemaType.BOOL),
                     ("currency", PayloadSchemaType.KEYWORD),
                     ("gender", PayloadSchemaType.KEYWORD),
                     ("category", PayloadSchemaType.KEYWORD),
-                    ("price", PayloadSchemaType.FLOAT),
                 ]:
                     qd.create_payload_index(name, field, typ)
                 log.info(f"created payload indexes: {name}")
@@ -196,7 +194,7 @@ def process_product(pid: str, conn: Any) -> None:
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT title, images, category, gender, available, currency, price FROM products WHERE id = %s",
+                "SELECT title, images, category, gender, currency FROM products WHERE id = %s",
                 [pid],
             )
             row = cur.fetchone()
@@ -204,7 +202,7 @@ def process_product(pid: str, conn: Any) -> None:
                 log_fail(pid, "not found in db")
                 return
 
-            title, imgs_json, category, gender, available, currency, price = row
+            title, imgs_json, category, gender, currency = row
             imgs = (
                 imgs_json
                 if isinstance(imgs_json, list)
@@ -236,9 +234,7 @@ def process_product(pid: str, conn: Any) -> None:
                             "pid": pid,
                             "category": category,
                             "gender": gender,
-                            "available": available,
                             "currency": currency,
-                            "price": float(price),
                         },
                     )
                 ],

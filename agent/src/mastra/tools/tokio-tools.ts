@@ -63,26 +63,16 @@ export const searchTool = createTool({
       if (!embedData.text) return [];
 
       const filters: any[] = [
-        { key: "available", match: { value: true } },
         { key: "currency", match: { value: currency } },
       ];
       if (gender) {
         filters.push({ key: "gender", match: { value: gender } });
       }
-      if (minPrice !== undefined || maxPrice !== undefined) {
-        filters.push({
-          key: "price",
-          range: {
-            gte: minPrice,
-            lte: maxPrice,
-          },
-        });
-      }
 
       const searchResult = await qd.search("products", {
         vector: { name: "txt", vector: embedData.text },
         filter: { must: filters },
-        limit: 5,
+        limit: 50,
       });
 
       if (!searchResult.length) return [];
@@ -91,12 +81,44 @@ export const searchTool = createTool({
         .map((r) => r.payload?.pid as string)
         .filter(Boolean);
 
-      const res = await sql`
-        SELECT p.*
-        FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
-        JOIN products p ON p.id = t.id
-        ORDER BY t.ord
-      `;
+      let res;
+      if (minPrice !== undefined && maxPrice !== undefined) {
+        res = await sql`
+          SELECT p.*
+          FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
+          JOIN products p ON p.id = t.id
+          WHERE p.available = true AND p.price >= ${minPrice} AND p.price <= ${maxPrice}
+          ORDER BY t.ord
+          LIMIT 5
+        `;
+      } else if (minPrice !== undefined) {
+        res = await sql`
+          SELECT p.*
+          FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
+          JOIN products p ON p.id = t.id
+          WHERE p.available = true AND p.price >= ${minPrice}
+          ORDER BY t.ord
+          LIMIT 5
+        `;
+      } else if (maxPrice !== undefined) {
+        res = await sql`
+          SELECT p.*
+          FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
+          JOIN products p ON p.id = t.id
+          WHERE p.available = true AND p.price <= ${maxPrice}
+          ORDER BY t.ord
+          LIMIT 5
+        `;
+      } else {
+        res = await sql`
+          SELECT p.*
+          FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
+          JOIN products p ON p.id = t.id
+          WHERE p.available = true
+          ORDER BY t.ord
+          LIMIT 5
+        `;
+      }
 
       return res.map((r) => ({
         id: r.id as string,

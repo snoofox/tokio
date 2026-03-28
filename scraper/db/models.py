@@ -7,6 +7,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from scraper.db.base import Base
 
 
+DEFAULT_CRAWL_INTERVAL = 7200  # 2 hours
+
+
 class Store(Base):
     __tablename__ = "stores"
 
@@ -17,6 +20,8 @@ class Store(Base):
     config: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     last_crawled: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     status: Mapped[str] = mapped_column(String(50), default="pending")
+    crawl_interval: Mapped[int] = mapped_column(default=DEFAULT_CRAWL_INTERVAL)
+    scraper_type: Mapped[str] = mapped_column(String(50), default="shopify")
 
 
 class Product(Base):
@@ -42,11 +47,14 @@ class Product(Base):
     tags: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     images: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     available: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    embed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     fetch_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
     )
 
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc)
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)
     )
@@ -68,6 +76,8 @@ class PriceHistory(Base):
     price: Mapped[float] = mapped_column(Float, nullable=False)
     compare_at_price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     available: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    seen_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+    seen_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc)
+    )
 
     product: Mapped["Product"] = relationship("Product", back_populates="price_history")

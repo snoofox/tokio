@@ -215,6 +215,7 @@ const deepSearchStep = createStep({
       SELECT p.*
       FROM unnest(${productIds}::text[]) WITH ORDINALITY AS t(id, ord)
       JOIN products p ON p.id = t.id
+      WHERE p.available = true
       ORDER BY t.ord
     `;
 

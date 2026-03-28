@@ -22,6 +22,8 @@ class StoreResponse(BaseModel):
     config: Optional[StoreConfig] = None
     last_crawled: Optional[datetime] = None
     status: str
+    crawl_interval: int = 7200
+    scraper_type: str = "shopify"
 
     class Config:
         from_attributes = True

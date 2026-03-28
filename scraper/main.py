@@ -12,6 +12,7 @@ from scraper.core import crawl
 from scraper.db import init_db
 from scraper.db.database import SessionLocal
 from scraper.db.sync import flush, save
+from scraper.scheduler import run as scheduler_run
 
 setup_logging()
 logger = get_logger(__name__)
@@ -40,6 +41,7 @@ async def main():
     init_db()
     r = redis.from_url(REDIS_URL)
     asyncio.create_task(pusher())
+    asyncio.create_task(scheduler_run(r))
 
     try:
         while True:

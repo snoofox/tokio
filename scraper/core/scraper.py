@@ -3,7 +3,13 @@ from typing import AsyncIterator, Optional
 from urllib.parse import urlparse
 
 import httpx
-from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
+from tenacity import (
+    AsyncRetrying,
+    retry,
+    retry_if_exception,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from scraper.config import get_logger
 from scraper.core.extraction import classify_categories
@@ -336,20 +342,21 @@ def process_products(
     return out
 
 
-@retry(
-    stop=stop_after_attempt(4),
-    wait=wait_exponential(min=1, max=10),
-    retry=retry_if_exception(
-        lambda e: isinstance(e, (httpx.TimeoutException, httpx.HTTPStatusError))
-    ),
-)
 async def fetch_products(client: httpx.AsyncClient, url: str) -> AsyncIterator[dict]:
     base = url if "limit=" in url else f"{url}?limit=250"
     page = 1
     while True:
-        data = await client.get(f"{base}&page={page}")
-        data.raise_for_status()
-        body = data.json()
+        r: httpx.Response | None = None
+        async for attempt in AsyncRetrying(
+            stop=stop_after_attempt(4),
+            wait=wait_exponential(min=1, max=10),
+            retry=retry_if_exception(lambda e: isinstance(e, (httpx.HTTPStatusError))),
+        ):
+            with attempt:
+                r = await client.get(f"{base}&page={page}")
+                r.raise_for_status()
+        assert r is not None
+        body = r.json()
         if not body.get("products"):
             break
         yield body

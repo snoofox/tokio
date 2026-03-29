@@ -128,8 +128,9 @@ def ensure_collections() -> None:
         try:
             qd.get_collection(name)
             log.info(f"collection exists: {name}")
-        except UnexpectedResponse as e:
-            if e.status_code != 404:
+        except Exception as e:
+            msg = str(e).lower()
+            if not ("not found" in msg and "doesn't exist" in msg):
                 raise  # network/auth error — don't silently swallow
             qd.create_collection(collection_name=name, **cfg)
             log.info(f"created collection: {name}")

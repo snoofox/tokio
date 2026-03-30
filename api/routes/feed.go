@@ -138,7 +138,6 @@ func Feed(c *gin.Context) {
 
 	filter := &qdrant.Filter{
 		Must: []*qdrant.Condition{
-			qdrant.NewMatchBool("available", true),
 			qdrant.NewMatchKeywords("gender", user.Gender, "unisex"),
 		},
 		Should: []*qdrant.Condition{
@@ -233,6 +232,7 @@ func Feed(c *gin.Context) {
 		       COALESCE(p.images->>0, '') AS image
 		FROM products p
 		JOIN unnest(?::text[]) WITH ORDINALITY AS t(id, ord) ON p.id = t.id
+		WHERE p.available = true
 		ORDER BY t.ord
 		`
 

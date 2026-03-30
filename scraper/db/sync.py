@@ -51,7 +51,7 @@ async def flush(db: Session) -> bool:
             "tags": p.tags,
             "images": p.images,
             "available": p.available,
-            "embed": True,
+            "embed": p.embed,
         }
         for p in pending
     ]
@@ -61,11 +61,15 @@ async def flush(db: Session) -> bool:
         now = datetime.now(timezone.utc)
         for p in pending:
             p.last_synced_at = now
+            p.embed = False
         db.commit()
         return True
     except Exception as e:
         db.rollback()
         raise e
+
+
+VOLATILE_FIELDS = {"price", "compare_at_price", "available"}
 
 
 def save(db: Session, products: list[dict]):
@@ -77,23 +81,29 @@ def save(db: Session, products: list[dict]):
 
         p = db.query(Product).filter(Product.id == item["id"]).first()
         history_needed = False
-        changed = False
+        needs_embed = False
 
         if p:
+            old_price = p.price
+            old_available = p.available
+
             for k, v in item.items():
                 if hasattr(p, k):
                     curr = getattr(p, k)
                     if curr != v:
                         setattr(p, k, v)
-                        changed = True
+                        if k not in VOLATILE_FIELDS:
+                            needs_embed = True
 
-            if changed:
-                p.updated_at = now
-
-            if p.price != item.get("price") or p.available != item.get("available"):
+            if old_price != item.get("price") or old_available != item.get("available"):
                 history_needed = True
+
+            if needs_embed:
+                p.embed = True
+                p.updated_at = now
         else:
             p = Product(**item)
+            p.embed = True
             p.updated_at = now
             db.add(p)
             history_needed = True

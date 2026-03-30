@@ -216,7 +216,6 @@ func Search(c *gin.Context) {
 		sendStreamEvent("status", "On it! Searching through the catalog...")
 
 		var qdFilters []*qdrant.Condition
-		qdFilters = append(qdFilters, qdrant.NewMatchBool("available", true))
 		if category != "" && category != "All" {
 			qdFilters = append(qdFilters, qdrant.NewMatchKeyword("category", category))
 		}
@@ -258,6 +257,7 @@ func Search(c *gin.Context) {
 				   COALESCE(p.images->>0, '') AS image
 			FROM products p
 			JOIN unnest(?::text[]) WITH ORDINALITY AS t(id, ord) ON p.id = t.id
+			WHERE p.available = true
 			ORDER BY t.ord
 			`
 			if err := db.Raw(pgQuery, pq.Array(ids)).Scan(&results).Error; err != nil {

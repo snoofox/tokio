@@ -71,6 +71,9 @@ const filters = [
     { value: "true", label: "Available" },
     { value: "false", label: "Unavailable" },
   ]},
+  { key: "has_caption", label: "Caption", type: "select" as const, options: [
+    { value: "true", label: "Has caption" },
+  ]},
 ];
 
 const Products = () => {

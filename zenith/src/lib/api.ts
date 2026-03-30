@@ -29,9 +29,13 @@ export async function apiFetch<T = unknown>(
   });
 
   if (res.status === 401) {
+    const hadToken = !!token;
     clearToken();
-    window.location.href = "/login";
-    throw new Error("Unauthorized");
+    if (hadToken) {
+      window.location.href = "/login";
+    }
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || body.message || "Unauthorized");
   }
 
   if (!res.ok) {

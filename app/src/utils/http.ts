@@ -99,7 +99,14 @@ const refreshAuthLogic = async (failedReq: AxiosError) => {
 };
 
 createAuthRefreshInterceptor(http, refreshAuthLogic, {
-  statusCodes: [401],
+  shouldRefresh: (err) => {
+    const url = err.config?.url || "";
+    return (
+      !url.includes("/auth/login") &&
+      !url.includes("/auth/register") &&
+      !url.includes("/auth/refresh")
+    );
+  },
 });
 
 export default http;

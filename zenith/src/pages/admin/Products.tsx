@@ -16,6 +16,7 @@ interface Product {
   Gender: string;
   Category: string;
   Desc: string;
+  Caption: string;
   Tags: string[];
   Images: string[];
   Available: boolean;
@@ -23,11 +24,15 @@ interface Product {
 }
 
 const columns = [
-  { key: "ID", label: "ID" },
   { key: "Title", label: "Title" },
   { key: "Brand", label: "Brand" },
   { key: "Price", label: "Price", render: (p: Product) => `${p.Currency || 'USD'} ${p.Price ?? 0}` },
   { key: "Category", label: "Category" },
+  { key: "Caption", label: "Caption", render: (p: Product) => (
+    <span className="max-w-[200px] truncate block" title={p.Caption || undefined}>
+      {p.Caption || "—"}
+    </span>
+  )},
   { key: "Gender", label: "Gender" },
   { key: "Available", label: "Status", render: (p: Product) => (
     <span className={p.Available ? "text-green-600" : "text-muted-foreground"}>
@@ -49,6 +54,7 @@ const fields = [
   { key: "gender", label: "Gender", dataKey: "Gender", required: false },
   { key: "category", label: "Category", dataKey: "Category", required: false },
   { key: "desc", label: "Description", dataKey: "Desc", textarea: true, required: false },
+  { key: "caption", label: "Caption", dataKey: "Caption", textarea: true, required: false },
   { key: "tags", label: "Tags (JSON array)", dataKey: "Tags", textarea: true, required: false },
   { key: "images", label: "Images (JSON array)", dataKey: "Images", textarea: true, required: false },
   { key: "available", label: "Available", dataKey: "Available", type: "boolean" },

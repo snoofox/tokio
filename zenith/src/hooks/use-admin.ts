@@ -47,7 +47,10 @@ export function useAdminResource<T = unknown>(
   }, [page, filters]);
 
   const path = `/admin/${resource}?${queryParams}`;
-  const { data, error, isLoading } = useSWR<PaginatedResponse<T>>(path, fetcher);
+  const { data, error, isLoading } = useSWR<PaginatedResponse<T>>(path, fetcher, {
+    revalidateOnFocus: false,
+    revalidateIfStale: false,
+  });
 
   const items = data ? extractData<T>(data, resource) : [];
   const pagination = {

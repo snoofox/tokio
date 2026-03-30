@@ -33,7 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Pencil, Trash2, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Plus, Pencil, Trash2, ChevronLeft, ChevronRight, X, Copy } from "lucide-react";
 import { toast } from "sonner";
 import type { FilterConfig } from "@/hooks/use-admin";
 
@@ -334,6 +334,17 @@ export function AdminCrudPage<T extends HasId>({
             <DialogTitle className="font-serif">
               {editItem ? "Edit" : "Create"} {title.replace(/s$/, "")}
             </DialogTitle>
+            {editItem && (
+              <button
+                type="button"
+                onClick={() => navigator.clipboard.writeText(String(getId(editItem)))}
+                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mt-1"
+                title="Copy ID"
+              >
+                <Copy className="h-3 w-3" />
+                <span>ID: {String(getId(editItem)).slice(0, 8)}…</span>
+              </button>
+            )}
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4 mt-2">
             {fields.map((field) => (

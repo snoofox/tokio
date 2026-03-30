@@ -72,8 +72,10 @@ func GetProducts(c *gin.Context) {
 	if a := c.Query("available"); a != "" {
 		q = q.Where("available = ?", a == "true")
 	}
-	if c.Query("has_caption") == "true" {
+	if hc := c.Query("has_caption"); hc == "true" {
 		q = q.Where("caption IS NOT NULL AND caption != ''")
+	} else if hc == "false" {
+		q = q.Where("caption IS NULL OR caption = ''")
 	}
 
 	var total int64

@@ -73,6 +73,7 @@ const filters = [
   ]},
   { key: "has_caption", label: "Caption", type: "select" as const, options: [
     { value: "true", label: "Has caption" },
+    { value: "false", label: "No caption" },
   ]},
 ];
 

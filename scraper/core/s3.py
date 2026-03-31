@@ -66,10 +66,10 @@ async def process_images(
     if not urls:
         return [], []
 
-    new_urls = []
-    og_urls = []
+    new_urls: list[str] = []
+    og_urls: list[str] = []
 
-    async def _process_one(url: str):
+    async def _process_one(url: str) -> tuple[str, str]:
         try:
             buf, ctype = await _download(client, url)
             

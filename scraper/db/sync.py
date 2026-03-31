@@ -26,7 +26,7 @@ async def flush() -> bool:
             db.query(Product)
             .filter(
                 or_(
-                    Product.last_synced_at == None,
+                    Product.last_synced_at.is_(None),
                     Product.last_synced_at < Product.updated_at,
                 )
             )

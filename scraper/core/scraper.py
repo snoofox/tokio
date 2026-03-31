@@ -1,6 +1,6 @@
 import asyncio
 import re
-from typing import AsyncIterator, Optional
+from typing import AsyncIterator
 from urllib.parse import urlparse
 
 import httpx
@@ -40,7 +40,7 @@ async def fetch_json(client: httpx.AsyncClient, url: str) -> dict:
     return r.json()
 
 
-def get_store_config(domain: str) -> Optional[StoreConfig]:
+def get_store_config(domain: str) -> StoreConfig | None:
     db = SessionLocal()
     try:
         store = db.query(Store).filter(Store.domain == domain).first()
@@ -400,7 +400,6 @@ async def crawl(urls: list[str]):
                     async for products_json in fetch_products(client, url):
                         products = process_products(products_json, cfg, domain)
 
-                        # where all tasks would share the last loop value of `p`.
                         async def _upload(p):
                             async with _image_sem:
                                 if p.get("images"):

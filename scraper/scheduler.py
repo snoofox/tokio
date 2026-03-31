@@ -1,7 +1,7 @@
 import asyncio
 from datetime import datetime, timezone
 
-from sqlalchemy import or_, text
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from scraper.config import get_logger
@@ -25,7 +25,7 @@ def _stores_due(db: Session) -> list[Store]:
         {"now": now},
     )
     rows = result.fetchall()
-    stores = []
+    stores: list[Store] = []
     for row in rows:
         store = Store()
         store.id = row[0]
@@ -45,7 +45,7 @@ def _store_url(store: Store) -> str | None:
     return None
 
 
-async def run(queue: asyncio.Queue):
+async def run(queue: asyncio.Queue[str]) -> None:
     """Periodically queue stores that are due for a re-crawl."""
     logger.info("scheduler_started", check_interval=CHECK_INTERVAL)
     while True:

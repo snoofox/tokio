@@ -16,7 +16,7 @@ setup_logging()
 logger = get_logger(__name__)
 
 
-async def pusher():
+async def pusher() -> None:
     """Background worker to flush products to API."""
     logger.info("pusher_started")
     while True:
@@ -31,12 +31,11 @@ async def pusher():
             await asyncio.sleep(300)
 
 
-
-async def main():
+async def main() -> None:
     init_db()
     
     # Simple in-memory queue
-    queue = asyncio.Queue()
+    queue: asyncio.Queue[str] = asyncio.Queue()
     
     asyncio.create_task(pusher())
     asyncio.create_task(scheduler_run(queue))

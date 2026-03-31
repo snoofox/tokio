@@ -1,83 +1,79 @@
 from datetime import datetime
-from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class StoreConfig(BaseModel):
-    color_option: Optional[str] = Field(default=None, pattern="^option[123]$")
-    size_option: Optional[str] = Field(default=None, pattern="^option[123]$")
-    currency: Optional[str] = Field(default=None, pattern="^INR$|^USD$|^GBP$")
+    color_option: str | None = Field(default=None, pattern="^option[123]$")
+    size_option: str | None = Field(default=None, pattern="^option[123]$")
+    currency: str | None = Field(default=None, pattern="^INR$|^USD$|^GBP$")
 
 
 class StoreCreate(BaseModel):
     domain: str
-    config: Optional[StoreConfig] = None
+    config: StoreConfig | None = None
     status: str = "pending"
 
 
 class StoreResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     domain: str
-    config: Optional[StoreConfig] = None
-    last_crawled: Optional[datetime] = None
+    config: StoreConfig | None = None
+    last_crawled: datetime | None = None
     status: str
     crawl_interval: int = 7200
     scraper_type: str = "shopify"
-
-    class Config:
-        from_attributes = True
 
 
 class ProductCreate(BaseModel):
     id: str
     url: str
     title: str
-    brand: Optional[str] = None
+    brand: str | None = None
     category: str
-    color: Optional[str] = None
-    gender: Optional[str] = None
+    color: str | None = None
+    gender: str | None = None
     price: float
-    compare_at_price: Optional[float] = None
+    compare_at_price: float | None = None
     available: bool = False
-    images: Optional[List[str]] = None
-    tags: Optional[List[str]] = None
-    desc: Optional[str] = None
+    images: list[str] | None = None
+    tags: list[str] | None = None
+    desc: str | None = None
 
 
 class ProductResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     url: str
     title: str
-    brand: Optional[str] = None
+    brand: str | None = None
     category: str
-    color: Optional[str] = None
-    gender: Optional[str] = None
+    color: str | None = None
+    gender: str | None = None
     price: float
-    compare_at_price: Optional[float] = None
+    compare_at_price: float | None = None
     available: bool
-    images: Optional[List[str]] = None
-    tags: Optional[List[str]] = None
-    desc: Optional[str] = None
-
-    class Config:
-        from_attributes = True
+    images: list[str] | None = None
+    tags: list[str] | None = None
+    desc: str | None = None
 
 
 class PriceHistoryCreate(BaseModel):
     product_id: str
     price: float
-    compare_at_price: Optional[float] = None
+    compare_at_price: float | None = None
     available: bool = False
 
 
 class PriceHistoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     product_id: str
     price: float
-    compare_at_price: Optional[float] = None
+    compare_at_price: float | None = None
     available: bool
     seen_at: datetime
-
-    class Config:
-        from_attributes = True

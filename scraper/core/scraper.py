@@ -1,3 +1,4 @@
+import asyncio
 import re
 from typing import AsyncIterator, Optional
 from urllib.parse import urlparse
@@ -12,6 +13,7 @@ from tenacity import (
 )
 
 from scraper.config import get_logger
+from scraper.core.s3 import process_images
 from scraper.core.extraction import classify_categories
 from scraper.db.database import SessionLocal
 from scraper.db.models import Store
@@ -19,6 +21,8 @@ from scraper.db.schemas import StoreConfig
 from scraper.db.sync import mark_done
 
 logger = get_logger(__name__)
+
+_image_sem = asyncio.Semaphore(10)
 
 
 @retry(
@@ -391,20 +395,20 @@ async def crawl(urls: list[str]):
 
                     async for page in fetch_products(client, url):
                         products = process_products(page, cfg, domain)
-                        
-                        from scraper.core.s3 import process_images
-                        import asyncio
-                        
-                        sem = asyncio.Semaphore(10)
-                        
-                        async def update_product_images(p):
-                            async with sem:
-                                if p.get("images"):
-                                    new_imgs, og_imgs = await process_images(client, p["images"], p["id"])
+
+                        # Default arg `p=p` captures the current value at definition
+                        # time, avoiding the classic async closure late-binding bug
+                        # where all tasks would share the last loop value of `p`.
+                        async def _upload(p=None):
+                            async with _image_sem:
+                                if p and p.get("images"):
+                                    new_imgs, og_imgs = await process_images(
+                                        client, p["images"], p["id"]
+                                    )
                                     p["images"] = new_imgs
                                     p["original_images"] = og_imgs
 
-                        await asyncio.gather(*(update_product_images(p) for p in products))
+                        await asyncio.gather(*(_upload(p) for p in products))
 
                         yield products
 

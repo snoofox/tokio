@@ -54,8 +54,6 @@ async def run(r: Redis):
         db = SessionLocal()
         try:
             due = _stores_due(db)
-            if not due:
-                continue
             for store in due:
                 url = _store_url(store)
                 if url is None:

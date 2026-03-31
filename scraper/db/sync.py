@@ -102,8 +102,16 @@ def save(db: Session, products: list[dict]):
         needs_embed = False
 
         if p:
-            old_price = p.price
             needs_update = False
+            
+            # Check history triggers before updates
+            new_price = item.get("price")
+            new_avail = item.get("available")
+            
+            if new_price is not None and not math.isclose(p.price, float(new_price), rel_tol=1e-5):
+                history_needed = True
+            if new_avail is not None and p.available != new_avail:
+                history_needed = True
 
             for k, v in item.items():
                 if hasattr(p, k):
@@ -119,10 +127,6 @@ def save(db: Session, products: list[dict]):
                         needs_update = True
                         if k not in VOLATILE_FIELDS:
                             needs_embed = True
-
-            new_price = item.get("price")
-            if new_price is not None and not math.isclose(old_price, float(new_price), rel_tol=1e-5):
-                history_needed = True
 
             if needs_update:
                 p.updated_at = now

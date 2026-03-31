@@ -65,6 +65,12 @@ async def run(r: Redis):
                         scraper_type=store.scraper_type,
                     )
                     continue
+                
+                # Lock it so next tick doesn't aggressively queue it if crawl is slow
+                store.status = 'crawling'
+                store.last_crawled = datetime.now(timezone.utc)
+                db.commit()
+
                 await r.lpush(SCRAPE_QUEUE, url)
                 logger.info(
                     "queued_store", domain=store.domain, interval=store.crawl_interval

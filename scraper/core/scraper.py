@@ -391,9 +391,29 @@ async def crawl(urls: list[str]):
 
                     async for page in fetch_products(client, url):
                         products = process_products(page, cfg, domain)
+                        
+                        from scraper.core.s3 import process_images
+                        import asyncio
+                        
+                        sem = asyncio.Semaphore(10)
+                        
+                        async def update_product_images(p):
+                            async with sem:
+                                if p.get("images"):
+                                    new_imgs, og_imgs = await process_images(client, p["images"], p["id"])
+                                    p["images"] = new_imgs
+                                    p["original_images"] = og_imgs
+
+                        await asyncio.gather(*(update_product_images(p) for p in products))
+
                         yield products
 
                     mark_done(db, store.id)
+                except Exception as e:
+                    if 'store' in locals() and store:
+                        store.status = 'active'
+                        db.commit()
+                    raise e
                 finally:
                     db.close()
             except Exception as e:

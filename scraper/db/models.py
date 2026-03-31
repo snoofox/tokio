@@ -46,6 +46,7 @@ class Product(Base):
     desc: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     tags: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     images: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
+    original_images: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     available: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     embed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     fetch_at: Mapped[datetime] = mapped_column(

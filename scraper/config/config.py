@@ -19,5 +19,10 @@ BACKEND_URL = get_env_variable("BACKEND_URL")
 SCRAPER_EMAIL = get_env_variable("SCRAPER_EMAIL")
 SCRAPER_PASSWORD = get_env_variable("SCRAPER_PASSWORD")
 REDIS_URL = get_env_variable("REDIS_URL")
+S3_ENDPOINT = get_env_variable("S3_ENDPOINT")
+S3_ACCESS_KEY = get_env_variable("S3_ACCESS_KEY")
+S3_SECRET_KEY = get_env_variable("S3_SECRET_KEY")
+S3_BUCKET = get_env_variable("S3_BUCKET")
+S3_PUBLIC_URL = get_env_variable("S3_PUBLIC_URL")
 SCRAPE_QUEUE = "scrape"
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"

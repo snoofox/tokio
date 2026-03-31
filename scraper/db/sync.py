@@ -1,3 +1,4 @@
+import math
 from datetime import datetime, timezone
 
 from sqlalchemy import or_
@@ -75,32 +76,46 @@ VOLATILE_FIELDS = {"price", "compare_at_price", "available"}
 def save(db: Session, products: list[dict]):
     """Save products to local DB and mark for sync."""
     now = datetime.now(timezone.utc)
+    
+    ids = [item["id"] for item in products]
+    existing = db.query(Product).filter(Product.id.in_(ids)).all()
+    p_map = {p.id: p for p in existing}
+
     for item in products:
         item = item.copy()
         item.pop("embed", None)
 
-        p = db.query(Product).filter(Product.id == item["id"]).first()
+        p = p_map.get(item["id"])
         history_needed = False
         needs_embed = False
 
         if p:
             old_price = p.price
-            old_available = p.available
+            needs_update = False
 
             for k, v in item.items():
                 if hasattr(p, k):
                     curr = getattr(p, k)
-                    if curr != v:
+                    if isinstance(curr, float) and isinstance(v, (float, int)):
+                        if not math.isclose(curr, float(v), rel_tol=1e-5):
+                            setattr(p, k, v)
+                            needs_update = True
+                            if k not in VOLATILE_FIELDS:
+                                needs_embed = True
+                    elif curr != v:
                         setattr(p, k, v)
+                        needs_update = True
                         if k not in VOLATILE_FIELDS:
                             needs_embed = True
 
-            if old_price != item.get("price") or old_available != item.get("available"):
+            new_price = item.get("price")
+            if new_price is not None and not math.isclose(old_price, float(new_price), rel_tol=1e-5):
                 history_needed = True
 
+            if needs_update:
+                p.updated_at = now
             if needs_embed:
                 p.embed = True
-                p.updated_at = now
         else:
             p = Product(**item)
             p.embed = True

@@ -9,6 +9,7 @@ from .config import (
     S3_PUBLIC_URL,
     SCRAPER_EMAIL,
     SCRAPER_PASSWORD,
+    PUSH_INTERVAL,
 )
 from .logger import get_logger, setup_logging
 
@@ -23,6 +24,7 @@ __all__ = [
     "S3_BUCKET",
     "S3_PUBLIC_URL",
     "DEBUG",
+    "PUSH_INTERVAL",
     "setup_logging",
     "get_logger",
 ]

@@ -23,47 +23,47 @@ async def flush() -> bool:
     db = SessionLocal()
     try:
         pending = (
-        db.query(Product)
-        .filter(
-            or_(
-                Product.last_synced_at == None,
-                Product.last_synced_at < Product.updated_at,
+            db.query(Product)
+            .filter(
+                or_(
+                    Product.last_synced_at == None,
+                    Product.last_synced_at < Product.updated_at,
+                )
             )
+            .limit(100)
+            .all()
         )
-        .limit(100)
-        .all()
-    )
 
-    if not pending:
+        if not pending:
+            return False
+
+        data = [
+            {
+                "id": p.id,
+                "url": p.url,
+                "title": p.title,
+                "brand": p.brand,
+                "price": p.price,
+                "compare_at_price": p.compare_at_price,
+                "currency": p.currency,
+                "color": p.color,
+                "fabric": p.fabric,
+                "fit": p.fit,
+                "gender": p.gender,
+                "category": p.category,
+                "desc": p.desc,
+                "tags": p.tags,
+                "images": p.images,
+                "available": p.available,
+                "embed": p.embed,
+            }
+            for p in pending
+        ]
+        pending_ids = [p["id"] for p in data]
+        
+        # Close connection while doing network IO
         db.close()
-        return False
 
-    data = [
-        {
-            "id": p.id,
-            "url": p.url,
-            "title": p.title,
-            "brand": p.brand,
-            "price": p.price,
-            "compare_at_price": p.compare_at_price,
-            "currency": p.currency,
-            "color": p.color,
-            "fabric": p.fabric,
-            "fit": p.fit,
-            "gender": p.gender,
-            "category": p.category,
-            "desc": p.desc,
-            "tags": p.tags,
-            "images": p.images,
-            "available": p.available,
-            "embed": p.embed,
-        }
-        for p in pending
-    ]
-    pending_ids = [p["id"] for p in data]
-    db.close()
-
-    try:
         await sync_products(SCRAPER_EMAIL, SCRAPER_PASSWORD, data)
         
         db = SessionLocal()
@@ -77,6 +77,8 @@ async def flush() -> bool:
         finally:
             db.close()
     except Exception as e:
+        if db:
+            db.close()
         raise e
 
 

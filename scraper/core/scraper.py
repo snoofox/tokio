@@ -383,6 +383,7 @@ async def crawl(urls: list[str]):
             logger.info("crawling_url", url=url)
             try:
                 domain = urlparse(url).netloc
+                store_id = None
 
                 db = SessionLocal()
                 try:
@@ -394,10 +395,15 @@ async def crawl(urls: list[str]):
                         logger.warning("store_config_missing_skipping", domain=domain)
                         continue
                     cfg = StoreConfig.model_validate(store.config)
+                    store_id = store.id
+
+                    async for products_json in fetch_products(client, url):
+                        products = process_products(products_json, cfg, domain)
+
                         # where all tasks would share the last loop value of `p`.
-                        async def _upload(p=None):
+                        async def _upload(p):
                             async with _image_sem:
-                                if p and p.get("images"):
+                                if p.get("images"):
                                     new_imgs, og_imgs = await process_images(
                                         client, p["images"], p["id"]
                                     )
@@ -414,7 +420,7 @@ async def crawl(urls: list[str]):
                     finally:
                         db.close()
                 except Exception as e:
-                    if 'store_id' in locals():
+                    if store_id is not None:
                         db = SessionLocal()
                         try:
                             store = db.query(Store).filter(Store.id == store_id).first()

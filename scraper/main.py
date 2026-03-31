@@ -5,7 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import asyncio
 
-from scraper.config import get_logger, setup_logging
+from scraper.config import PUSH_INTERVAL, get_logger, setup_logging
 from scraper.core import crawl
 from scraper.db import init_db
 from scraper.db.database import SessionLocal
@@ -29,11 +29,7 @@ async def pusher():
             logger.error("flush_failed", error=str(e))
             # Critical failure (after tenacity retries): wait 5 mins
             await asyncio.sleep(300)
-        finally:
-            db.close()
 
-        if not work_done:
-            await asyncio.sleep(2)
 
 
 async def main():

@@ -87,7 +87,7 @@ async def process_images(
 
             await asyncio.to_thread(_upload, buf, key, ctype)
 
-            return f"{S3_PUBLIC_URL}/{key}", url
+            return f"{S3_PUBLIC_URL.rstrip('/')}/{key}", url
         except Exception as err:
             logger.error("image_processing_failed", url=url, err=str(err))
             return url, url

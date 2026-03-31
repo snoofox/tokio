@@ -3,7 +3,7 @@ import sys
 
 import structlog
 
-from scraper.config import DEBUG
+from .config import DEBUG
 
 
 def setup_logging():

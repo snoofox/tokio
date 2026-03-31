@@ -24,3 +24,4 @@ S3_SECRET_KEY = get_env_variable("S3_SECRET_KEY")
 S3_BUCKET = get_env_variable("S3_BUCKET")
 S3_PUBLIC_URL = get_env_variable("S3_PUBLIC_URL")
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
+PUSH_INTERVAL = int(os.environ.get("PUSH_INTERVAL", "60"))

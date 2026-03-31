@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from scraper.config import SCRAPER_EMAIL, SCRAPER_PASSWORD, get_logger
+from scraper.db.database import SessionLocal
 from scraper.db.models import PriceHistory, Product, Store
 from scraper.sync.client import sync_products
 
@@ -17,9 +18,11 @@ logger = get_logger(__name__)
     wait=wait_exponential(multiplier=1, min=4, max=60),
     reraise=True,
 )
-async def flush(db: Session) -> bool:
+async def flush() -> bool:
     """Push pending products to Go API."""
-    pending = (
+    db = SessionLocal()
+    try:
+        pending = (
         db.query(Product)
         .filter(
             or_(
@@ -32,6 +35,7 @@ async def flush(db: Session) -> bool:
     )
 
     if not pending:
+        db.close()
         return False
 
     data = [
@@ -56,17 +60,23 @@ async def flush(db: Session) -> bool:
         }
         for p in pending
     ]
+    pending_ids = [p["id"] for p in data]
+    db.close()
 
     try:
         await sync_products(SCRAPER_EMAIL, SCRAPER_PASSWORD, data)
-        now = datetime.now(timezone.utc)
-        for p in pending:
-            p.last_synced_at = now
-            p.embed = False
-        db.commit()
-        return True
+        
+        db = SessionLocal()
+        try:
+            now = datetime.now(timezone.utc)
+            db.query(Product).filter(Product.id.in_(pending_ids)).update(
+                {"last_synced_at": now, "embed": False}, synchronize_session=False
+            )
+            db.commit()
+            return True
+        finally:
+            db.close()
     except Exception as e:
-        db.rollback()
         raise e
 
 

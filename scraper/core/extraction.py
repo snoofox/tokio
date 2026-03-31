@@ -10,7 +10,7 @@ MODEL = "roaringguts/DistilBERT"
 logger.info("loading_classifier", model=MODEL)
 tok = AutoTokenizer.from_pretrained(MODEL)
 tok.model_input_names = [k for k in tok.model_input_names if k != "token_type_ids"]
-clf = pipeline("text-classification", model=MODEL, tokenizer=tok)
+clf = pipeline("text-classification", model=MODEL, tokenizer=tok, truncation=True)
 
 
 def classify_categories(titles: list[str]) -> list[str]:

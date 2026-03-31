@@ -20,12 +20,13 @@ async def pusher():
     """Background worker to flush products to API."""
     logger.info("pusher_started")
     while True:
-        db = SessionLocal()
-        work_done = False
+        await asyncio.sleep(PUSH_INTERVAL)
         try:
-            work_done = await flush(db)
+            flushed = await flush()
+            if flushed:
+                logger.info("flushed_batch_to_backend")
         except Exception as e:
-            logger.error("pusher_error", error=str(e))
+            logger.error("flush_failed", error=str(e))
             # Critical failure (after tenacity retries): wait 5 mins
             await asyncio.sleep(300)
         finally:

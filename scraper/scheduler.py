@@ -1,11 +1,10 @@
 import asyncio
 from datetime import datetime, timezone
 
-from redis.asyncio import Redis
 from sqlalchemy import or_, text
 from sqlalchemy.orm import Session
 
-from scraper.config import SCRAPE_QUEUE, get_logger
+from scraper.config import get_logger
 from scraper.db.database import SessionLocal
 from scraper.db.models import Store
 
@@ -46,7 +45,7 @@ def _store_url(store: Store) -> str | None:
     return None
 
 
-async def run(r: Redis):
+async def run(queue: asyncio.Queue):
     """Periodically queue stores that are due for a re-crawl."""
     logger.info("scheduler_started", check_interval=CHECK_INTERVAL)
     while True:
@@ -69,7 +68,7 @@ async def run(r: Redis):
                 store.last_crawled = datetime.now(timezone.utc)
                 db.commit()
 
-                await r.lpush(SCRAPE_QUEUE, url)
+                await queue.put(url)
                 logger.info(
                     "queued_store", domain=store.domain, interval=store.crawl_interval
                 )

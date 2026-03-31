@@ -1,5 +1,5 @@
 import asyncio
-import uuid
+import hashlib
 from urllib.parse import urlparse
 
 import boto3
@@ -79,8 +79,11 @@ async def process_images(
             if not name or "." not in name:
                 name = "image.jpg"
                 
+            # Create a 8-char hash of the URL to guarantee unique, deterministic filenames
+            url_hash = hashlib.md5(url.encode()).hexdigest()[:8]
+                
             # Use product_id dir to avoid any domain/provider collisions deterministically
-            key = f"images/{product_id}/{name}"
+            key = f"images/{product_id}/{url_hash}_{name}"
 
             await asyncio.to_thread(_upload, buf, key, ctype)
 

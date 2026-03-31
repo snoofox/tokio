@@ -29,7 +29,7 @@ _image_sem = asyncio.Semaphore(10)
     stop=stop_after_attempt(4),
     wait=wait_exponential(min=1, max=10),
     retry=retry_if_exception(
-        lambda e: isinstance(e, (httpx.TimeoutException, httpx.HTTPStatusError))
+        lambda e: isinstance(e, (httpx.TimeoutException, httpx.HTTPStatusError, httpx.RequestError))
     ),
 )
 async def fetch_json(client: httpx.AsyncClient, url: str) -> dict:
@@ -354,7 +354,9 @@ async def fetch_products(client: httpx.AsyncClient, url: str) -> AsyncIterator[d
         async for attempt in AsyncRetrying(
             stop=stop_after_attempt(4),
             wait=wait_exponential(min=1, max=10),
-            retry=retry_if_exception(lambda e: isinstance(e, (httpx.HTTPStatusError))),
+            retry=retry_if_exception(
+                lambda e: isinstance(e, (httpx.HTTPStatusError, httpx.RequestError))
+            ),
         ):
             with attempt:
                 r = await client.get(f"{base}&page={page}")
@@ -392,12 +394,6 @@ async def crawl(urls: list[str]):
                         logger.warning("store_config_missing_skipping", domain=domain)
                         continue
                     cfg = StoreConfig.model_validate(store.config)
-
-                    async for page in fetch_products(client, url):
-                        products = process_products(page, cfg, domain)
-
-                        # Default arg `p=p` captures the current value at definition
-                        # time, avoiding the classic async closure late-binding bug
                         # where all tasks would share the last loop value of `p`.
                         async def _upload(p=None):
                             async with _image_sem:
@@ -412,13 +408,21 @@ async def crawl(urls: list[str]):
 
                         yield products
 
-                    mark_done(db, store.id)
+                    db = SessionLocal()
+                    try:
+                        mark_done(db, store_id)
+                    finally:
+                        db.close()
                 except Exception as e:
-                    if 'store' in locals() and store:
-                        store.status = 'active'
-                        db.commit()
+                    if 'store_id' in locals():
+                        db = SessionLocal()
+                        try:
+                            store = db.query(Store).filter(Store.id == store_id).first()
+                            if store:
+                                store.status = 'active'
+                                db.commit()
+                        finally:
+                            db.close()
                     raise e
-                finally:
-                    db.close()
             except Exception as e:
                 logger.error("crawl_error", url=url, error=str(e), exc_info=True)

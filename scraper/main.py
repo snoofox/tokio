@@ -5,9 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import asyncio
 
-import redis.asyncio as redis
-
-from scraper.config import REDIS_URL, SCRAPE_QUEUE, get_logger, setup_logging
+from scraper.config import get_logger, setup_logging
 from scraper.core import crawl
 from scraper.db import init_db
 from scraper.db.database import SessionLocal
@@ -39,30 +37,33 @@ async def pusher():
 
 async def main():
     init_db()
-    r = redis.from_url(REDIS_URL)
+    
+    # Simple in-memory queue
+    queue = asyncio.Queue()
+    
     asyncio.create_task(pusher())
-    asyncio.create_task(scheduler_run(r))
+    asyncio.create_task(scheduler_run(queue))
 
     try:
         while True:
             logger.info("waiting_for_url")
-            result = await r.brpop([SCRAPE_QUEUE], timeout=0)  # type: ignore
-            if result:
-                _, url = result
-                url = url.decode("utf-8")
-                logger.info("processing", url=url)
+            url = await queue.get()
+            logger.info("processing", url=url)
 
-                db = SessionLocal()
-                try:
-                    async for batch in crawl([url]):
+            try:
+                async for batch in crawl([url]):
+                    db = SessionLocal()
+                    try:
                         save(db, batch)
                         logger.info("saved_batch", count=len(batch))
-                except Exception as e:
-                    logger.error("crawl_failed", url=url, error=str(e))
-                finally:
-                    db.close()
-    finally:
-        await r.aclose()
+                    finally:
+                        db.close()
+            except Exception as e:
+                logger.error("crawl_failed", url=url, error=str(e))
+            finally:
+                queue.task_done()
+    except asyncio.CancelledError:
+        pass
 
 
 if __name__ == "__main__":

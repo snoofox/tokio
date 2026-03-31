@@ -65,3 +65,8 @@ uploads/
 .cocoindex_code
 yarn.lock
 pnpm-lock.yaml
+
+# caption artifacts
+products_cache.json
+caption/output.jsonl
+caption/images/

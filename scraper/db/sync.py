@@ -20,8 +20,9 @@ logger = get_logger(__name__)
 )
 async def flush() -> bool:
     """Push pending products to Go API."""
-    db = SessionLocal()
+    db = None
     try:
+        db = SessionLocal()
         pending = (
             db.query(Product)
             .filter(
@@ -63,23 +64,20 @@ async def flush() -> bool:
         
         # Close connection while doing network IO
         db.close()
+        db = None
 
         await sync_products(SCRAPER_EMAIL, SCRAPER_PASSWORD, data)
         
         db = SessionLocal()
-        try:
-            now = datetime.now(timezone.utc)
-            db.query(Product).filter(Product.id.in_(pending_ids)).update(
-                {"last_synced_at": now, "embed": False}, synchronize_session=False
-            )
-            db.commit()
-            return True
-        finally:
-            db.close()
-    except Exception as e:
+        now = datetime.now(timezone.utc)
+        db.query(Product).filter(Product.id.in_(pending_ids)).update(
+            {"last_synced_at": now, "embed": False}, synchronize_session=False
+        )
+        db.commit()
+        return True
+    finally:
         if db:
             db.close()
-        raise e
 
 
 VOLATILE_FIELDS = {"price", "compare_at_price", "available"}

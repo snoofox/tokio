@@ -54,49 +54,42 @@ async def _download(client: httpx.AsyncClient, url: str) -> tuple[bytes, str]:
 
 def _upload(buf: bytes, key: str, ctype: str):
     s3 = _get_s3()
-    s3.put_object(
-        Bucket=S3_BUCKET, Key=key, Body=buf, ContentType=ctype, ACL="public-read"
-    )
+    s3.put_object(Bucket=S3_BUCKET, Key=key, Body=buf, ContentType=ctype)
 
 
 async def process_images(
-    client: httpx.AsyncClient, urls: list[str], product_id: str
+    client: httpx.AsyncClient,
+    urls: list[str],
+    product_id: str,
+    cache: dict[str, str] | None = None,
 ) -> tuple[list[str], list[str]]:
-    """Downloads images and uploads them to S3. Returns (new_urls, og_urls)."""
+    """Downloads images and uploads them to S3. Returns (new_urls, og_urls).
+
+    cache: {original_url: s3_url} for images already uploaded in a previous crawl.
+    Those URLs are returned immediately from the cache — no network call needed.
+    """
     if not urls:
         return [], []
 
-    new_urls: list[str] = []
-    og_urls: list[str] = []
+    cache = cache or {}
 
     async def _process_one(url: str) -> tuple[str, str]:
+        if url in cache:
+            return cache[url], url
+        path = urlparse(url).path
+        name = path.split("/")[-1]
+        if not name or "." not in name:
+            name = "image.jpg"
+        url_hash = hashlib.md5(url.encode()).hexdigest()[:8]
+        key = f"images/{product_id}/{url_hash}_{name}"
+        s3_url = f"{S3_PUBLIC_URL.rstrip('/')}/{key}"
         try:
             buf, ctype = await _download(client, url)
-            
-            # Use original filename prefix but enforce uniqueness and normalize ext
-            path = urlparse(url).path
-            name = path.split("/")[-1]
-            if not name or "." not in name:
-                name = "image.jpg"
-                
-            # Create a 8-char hash of the URL to guarantee unique, deterministic filenames
-            url_hash = hashlib.md5(url.encode()).hexdigest()[:8]
-                
-            # Use product_id dir to avoid any domain/provider collisions deterministically
-            key = f"images/{product_id}/{url_hash}_{name}"
-
             await asyncio.to_thread(_upload, buf, key, ctype)
-
-            return f"{S3_PUBLIC_URL.rstrip('/')}/{key}", url
+            return s3_url, url
         except Exception as err:
             logger.error("image_processing_failed", url=url, err=str(err))
             return url, url
 
-    tasks = [_process_one(u) for u in urls]
-    results = await asyncio.gather(*tasks)
-
-    for n, o in results:
-        new_urls.append(n)
-        og_urls.append(o)
-
-    return new_urls, og_urls
+    results = await asyncio.gather(*[_process_one(u) for u in urls])
+    return [n for n, _ in results], [o for _, o in results]

@@ -48,6 +48,15 @@ def _store_url(store: Store) -> str | None:
 async def run(queue: asyncio.Queue[str]) -> None:
     """Periodically queue stores that are due for a re-crawl."""
     logger.info("scheduler_started", check_interval=CHECK_INTERVAL)
+
+    # Auto-recover stuck stores
+    db = SessionLocal()
+    try:
+        db.execute(text("UPDATE stores SET status = 'active' WHERE status = 'crawling'"))
+        db.commit()
+    finally:
+        db.close()
+
     while True:
         await asyncio.sleep(CHECK_INTERVAL)
         db = SessionLocal()
@@ -65,7 +74,6 @@ async def run(queue: asyncio.Queue[str]) -> None:
                 
                 # Lock it so next tick doesn't aggressively queue it if crawl is slow
                 store.status = 'crawling'
-                store.last_crawled = datetime.now(timezone.utc)
                 db.commit()
 
                 await queue.put(url)

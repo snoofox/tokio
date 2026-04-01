@@ -1,6 +1,6 @@
 import asyncio
 import re
-from typing import AsyncIterator
+from collections.abc import AsyncIterator
 from urllib.parse import urlparse
 
 import httpx
@@ -16,7 +16,7 @@ from scraper.config import get_logger
 from scraper.core.s3 import process_images
 from scraper.core.extraction import classify_categories
 from scraper.db.database import SessionLocal
-from scraper.db.models import Store
+from scraper.db.models import Product, Store
 from scraper.db.schemas import StoreConfig
 from scraper.db.sync import mark_done
 
@@ -268,38 +268,13 @@ def process_products(
     products_json: dict, cfg: StoreConfig | None, domain: str
 ) -> list[dict]:
     products = products_json.get("products", [])
-    titles = [p["title"] for p in products]
-    categories = classify_categories(titles)
-
     currency = cfg.currency if cfg else None
-    out = []
     skipped = 0
 
-    for i, product in enumerate(products):
-        tokens = _tokenize(_get_search_text(product))
-        gender = _extract_gender(tokens)
-        fabric = _extract_fabric(tokens)
-        fit = _extract_fit(tokens)
+    valid_items = []
+    titles_to_classify = []
 
-        handle = product["handle"]
-
-        tags = product.get("tags", [])
-        if isinstance(tags, str):
-            tags = [t.strip() for t in tags.split(",") if t.strip()]
-
-        base = {
-            "url": f"https://{domain}/products/{handle}",
-            "title": product["title"],
-            "brand": product.get("vendor"),
-            "category": categories[i],
-            "desc": product.get("body_html"),
-            "tags": tags,
-            "gender": gender,
-            "fabric": fabric,
-            "fit": fit,
-            "currency": currency,
-        }
-
+    for product in products:
         variants = product.get("variants", [])
         if not variants:
             skipped += 1
@@ -310,10 +285,10 @@ def process_products(
         for v in variants:
             color = _variant_color(v, product.get("options", []), cfg)
             by_color.setdefault(color, []).append(v)
-
+            
+        product_variants_out = []
         for color, cvariants in by_color.items():
             v = cvariants[0]
-
             price = v.get("price")
             cap = v.get("compare_at_price")
             imgs = _variant_images(product, v)
@@ -329,18 +304,52 @@ def process_products(
 
             color_slug = color.lower().replace(" ", "-") if color else "default"
             product_id = f"shopify:{domain}:{product['id']}:{color_slug}"
+            
+            product_variants_out.append({
+                "id": product_id,
+                "color": color,
+                "price": float(price) if price else 0.0,
+                "compare_at_price": float(cap) if cap else None,
+                "available": v.get("available", False),
+                "images": imgs,
+            })
+            
+        if product_variants_out:
+            valid_items.append((product, product_variants_out))
+            titles_to_classify.append(product["title"])
 
-            out.append(
-                {
-                    **base,
-                    "id": product_id,
-                    "color": color,
-                    "price": float(price) if price else 0.0,
-                    "compare_at_price": float(cap) if cap else None,
-                    "available": v.get("available", False),
-                    "images": imgs,
-                }
-            )
+    if not valid_items:
+        return []
+
+    categories = classify_categories(titles_to_classify)
+    out = []
+
+    for (product, variants_out), cat in zip(valid_items, categories):
+        tokens = _tokenize(_get_search_text(product))
+        gender = _extract_gender(tokens)
+        fabric = _extract_fabric(tokens)
+        fit = _extract_fit(tokens)
+
+        handle = product["handle"]
+        tags = product.get("tags", [])
+        if isinstance(tags, str):
+            tags = [t.strip() for t in tags.split(",") if t.strip()]
+
+        base = {
+            "url": f"https://{domain}/products/{handle}",
+            "title": product["title"],
+            "brand": product.get("vendor"),
+            "category": cat,
+            "desc": product.get("body_html"),
+            "tags": tags,
+            "gender": gender,
+            "fabric": fabric,
+            "fit": fit,
+            "currency": currency,
+        }
+
+        for v_out in variants_out:
+            out.append({**base, **v_out})
 
     logger.debug("processed_products", count=len(out), skipped=skipped)
     return out
@@ -396,18 +405,33 @@ async def crawl(urls: list[str]):
                         continue
                     cfg = StoreConfig.model_validate(store.config)
                     store_id = store.id
+                finally:
+                    db.close()
 
+                try:
                     async for products_json in fetch_products(client, url):
                         products = process_products(products_json, cfg, domain)
 
                         async def _upload(p):
                             async with _image_sem:
-                                if p.get("images"):
-                                    new_imgs, og_imgs = await process_images(
-                                        client, p["images"], p["id"]
-                                    )
-                                    p["images"] = new_imgs
-                                    p["original_images"] = og_imgs
+                                if not p.get("images"):
+                                    return
+                                # Check DB for already-uploaded images and build a
+                                # {original_url: s3_url} cache — skip download for those.
+                                db = SessionLocal()
+                                try:
+                                    existing = db.query(Product).filter(Product.id == p["id"]).first()
+                                    if existing and existing.original_images and existing.images:
+                                        cache = dict(zip(existing.original_images, existing.images))
+                                    else:
+                                        cache = {}
+                                finally:
+                                    db.close()
+                                new_imgs, og_imgs = await process_images(
+                                    client, p["images"], p["id"], cache
+                                )
+                                p["images"] = new_imgs
+                                p["original_images"] = og_imgs
 
                         await asyncio.gather(*(_upload(p) for p in products))
 

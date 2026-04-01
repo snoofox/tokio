@@ -2,34 +2,6 @@
 
 Guidance for AI coding agents working in this repo.
 
----
-
-## cocoindex-code MCP
-
-Semantic code search over this repo. Use it to find relevant code instead of grepping blindly or loading whole files.
-
-### `search` tool
-
-```
-search(
-    query: str,               # natural language or code snippet
-    limit: int = 10,          # 1–100
-    offset: int = 0,          # pagination
-    refresh_index: bool = True  # set False for fast consecutive queries
-)
-```
-
-Returns: file path, language, code chunk, line range, similarity score.
-
-### When to use it
-
-- Searching for code by meaning or description rather than exact text
-- Exploring unfamiliar parts of the codebase
-- Looking for implementations without knowing exact names
-- Finding similar code patterns or related functionality
-
----
-
 ## Coding Rules
 
 ### Naming

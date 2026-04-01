@@ -80,7 +80,7 @@ async def flush() -> bool:
             db.close()
 
 
-VOLATILE_FIELDS = {"price", "compare_at_price", "available"}
+VOLATILE_FIELDS = {"price", "compare_at_price", "available", "images", "original_images"}
 
 
 def save(db: Session, products: list[dict]):
@@ -120,6 +120,10 @@ def save(db: Session, products: list[dict]):
                             needs_update = True
                             if k not in VOLATILE_FIELDS:
                                 needs_embed = True
+                    elif k == "tags" and isinstance(curr, list) and isinstance(v, list):
+                        if set(curr or []) != set(v or []):
+                            setattr(p, k, v)
+                            needs_update = True
                     elif curr != v:
                         setattr(p, k, v)
                         needs_update = True

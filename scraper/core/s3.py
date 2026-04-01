@@ -76,6 +76,7 @@ async def process_images(
     async def _process_one(url: str) -> tuple[str, str]:
         if url in cache:
             return cache[url], url
+        logger.debug("image_cache_miss", url=url)
         path = urlparse(url).path
         name = path.split("/")[-1]
         if not name or "." not in name:

@@ -13,6 +13,8 @@ def setup_logging():
         level=logging.DEBUG if DEBUG else logging.INFO,
     )
 
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,

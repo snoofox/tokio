@@ -26,8 +26,7 @@ async def pusher() -> None:
             if flushed:
                 logger.info("flushed_batch_to_backend")
         except Exception as e:
-            logger.error("flush_failed", error=str(e))
-            # Critical failure (after tenacity retries): wait 5 mins
+            logger.error("flush_giveup", error=str(e))
             await asyncio.sleep(300)
 
 

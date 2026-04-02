@@ -61,12 +61,17 @@ async def flush() -> bool:
             for p in pending
         ]
         pending_ids = [p["id"] for p in data]
-        
+        count = len(data)
+
         # Close connection while doing network IO
         db.close()
         db = None
 
-        await sync_products(SCRAPER_EMAIL, SCRAPER_PASSWORD, data)
+        try:
+            await sync_products(SCRAPER_EMAIL, SCRAPER_PASSWORD, data)
+        except Exception as e:
+            logger.warning("flush_retry", count=count, error=str(e))
+            raise
         
         db = SessionLocal()
         now = datetime.now(timezone.utc)

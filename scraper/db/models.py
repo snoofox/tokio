@@ -5,8 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from scraper.db.base import Base
 
-
-DEFAULT_CRAWL_INTERVAL = 7200  # 2 hours
+DEFAULT_CRAWL_INTERVAL = 86400  # 24 hours
 
 
 class Store(Base):
@@ -34,14 +33,10 @@ class Product(Base):
     compare_at_price: Mapped[float | None] = mapped_column(Float, nullable=True)
     currency: Mapped[str] = mapped_column(String(10), nullable=False)
     color: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
-    fabric: Mapped[str | None] = mapped_column(
-        String(100), nullable=True, index=True
-    )
+    fabric: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
     fit: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
     gender: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
-    category: Mapped[str | None] = mapped_column(
-        String(255), nullable=True, index=True
-    )
+    category: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     desc: Mapped[str | None] = mapped_column(Text, nullable=True)
     tags: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     images: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)

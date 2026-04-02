@@ -1,7 +1,6 @@
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { Message } from "@/types/chat";
-import { IMAGE_CDN } from "@/utils/cfg";
 import React, { memo, useMemo } from "react";
 import { ViewStyle, TouchableOpacity } from "react-native";
 import { Image } from "expo-image";
@@ -57,7 +56,7 @@ export const MessageBubble = memo(
           >
             {item.sharedProduct.image && (
               <Image
-                source={`${IMAGE_CDN}${item.sharedProduct.image}`}
+                source={item.sharedProduct.image}
                 style={{ width: 24, height: 24, borderRadius: 4, marginRight: 8 }}
                 contentFit="cover"
                 transition={200}
@@ -79,7 +78,7 @@ export const MessageBubble = memo(
           {item.images?.map((img, idx) => (
             <Image
               key={idx}
-              source={img.startsWith("data:") ? img : `${IMAGE_CDN}${img}`}
+              source={img}
               style={{ width: 200, height: 200, borderRadius: 12, marginBottom: 8 }}
               contentFit="cover"
               transition={300}

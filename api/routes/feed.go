@@ -2,6 +2,7 @@ package routes
 
 import (
 	"api/models"
+	"api/util"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -62,6 +63,8 @@ func ProductDetails(c *gin.Context) {
 	if err := db.Where("user_id = ? AND product_id = ?", uid, pid).First(&b).Error; err == nil {
 		isBookmarked = true
 	}
+
+	p.Images = util.ProxyImagesJSON(p.Images)
 
 	c.JSON(http.StatusOK, gin.H{
 		"product":       p,
@@ -243,6 +246,10 @@ func Feed(c *gin.Context) {
 		}
 	} else {
 		products = []FeedProduct{}
+	}
+
+	for i := range products {
+		products[i].Image = util.ProxyImageURL(products[i].Image)
 	}
 
 	c.JSON(http.StatusOK, gin.H{

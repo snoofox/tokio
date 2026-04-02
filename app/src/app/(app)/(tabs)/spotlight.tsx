@@ -12,7 +12,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Box, Text } from "@/components/ui/primitives";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Theme } from "@/theme";
-import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
+import { BASE_URL } from "@/utils/cfg";
 import { useQuery } from "@tanstack/react-query";
 import http, { getAuthHeaders } from "@/utils/http";
 import { useAuth } from "@/ctx/auth";
@@ -609,7 +609,7 @@ export default function Spotlight() {
                 >
                   {sharedProduct.image && (
                     <Image
-                      source={`${IMAGE_CDN}${sharedProduct.image}`}
+                      source={sharedProduct.image}
                       style={{ width: 32, height: 32, borderRadius: 4, marginRight: 8 }}
                     />
                   )}

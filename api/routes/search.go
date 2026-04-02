@@ -322,7 +322,7 @@ func Search(c *gin.Context) {
 			Currency: r.Currency,
 			Category: r.Category,
 			Fabric:   r.Fabric,
-			Image:    r.Image,
+			Image:    util.ProxyImageURL(r.Image),
 		}
 	}
 

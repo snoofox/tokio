@@ -3,7 +3,6 @@ import { TouchableOpacity } from "react-native";
 import { Image } from "expo-image";
 import { Box, Text } from "./ui/primitives";
 import { Card } from "./ui/card";
-import { IMAGE_CDN } from "@/utils/cfg";
 
 const getCurrencySymbol = (currency: string) => {
   switch (currency) {
@@ -40,7 +39,7 @@ export const ProductCard = memo(
         <Box width="100%" backgroundColor="muted" position="relative" style={{ aspectRatio: 0.75 }}>
           {image && (
             <Image
-              source={image.startsWith("http") ? image : `${IMAGE_CDN}${image}`}
+              source={image}
               style={{ width: "100%", height: "100%" }}
               contentFit="cover"
               transition={200}

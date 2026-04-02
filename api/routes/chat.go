@@ -205,7 +205,7 @@ func GetChatHistory(c *gin.Context) {
 													if imagesArr, ok := rMap["images"].([]any); ok {
 														for _, img := range imagesArr {
 															if imgStr, ok := img.(string); ok {
-																prod.Images = append(prod.Images, imgStr)
+																prod.Images = append(prod.Images, util.ProxyImageURL(imgStr))
 															}
 														}
 													}
@@ -282,7 +282,7 @@ func GetChatHistory(c *gin.Context) {
 							if imagesArr, ok := rMap["images"].([]any); ok {
 								for _, img := range imagesArr {
 									if imgStr, ok := img.(string); ok {
-										prod.Images = append(prod.Images, imgStr)
+										prod.Images = append(prod.Images, util.ProxyImageURL(imgStr))
 									}
 								}
 							}

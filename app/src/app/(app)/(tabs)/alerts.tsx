@@ -25,7 +25,6 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import http from "@/utils/http";
 import { PriceAlert, Product, SearchProduct } from "@/types/api";
-import { IMAGE_CDN } from "@/utils/cfg";
 import { Button } from "@/components/ui/button";
 import TrackedSkeleton from "@/components/skeletons/tracked-skeleton";
 import EmptyAlertsSvg from "@/assets/svg/undraw_empty_4zx0.svg";
@@ -168,7 +167,7 @@ export default function AlertsScreen() {
             <Box width={64} height={64} borderRadius="m" backgroundColor="muted" overflow="hidden">
               {p.Images?.[0] && (
                 <Image
-                  source={`${IMAGE_CDN}${p.Images[0]}`}
+                  source={p.Images?.[0]}
                   style={{ width: "100%", height: "100%" }}
                   contentFit="cover"
                 />
@@ -261,7 +260,7 @@ export default function AlertsScreen() {
         borderBottomWidth={1}
         borderColor="muted"
       >
-        <Image source={`${IMAGE_CDN}${p.image}`} style={styles.rowThumb} contentFit="cover" />
+        <Image source={p.image} style={styles.rowThumb} contentFit="cover" />
         <Box flex={1} marginLeft="m" marginRight="s">
           <Text variant="bodySemiBold" fontSize={13} numberOfLines={1}>
             {p.Title}
@@ -591,7 +590,7 @@ export default function AlertsScreen() {
                         overflow="hidden"
                       >
                         <Image
-                          source={`${IMAGE_CDN}${selectedProduct.Images?.[0]}`}
+                          source={selectedProduct.Images?.[0]}
                           style={{ width: "100%", height: "100%" }}
                           contentFit="cover"
                         />

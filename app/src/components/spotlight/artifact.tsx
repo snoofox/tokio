@@ -4,7 +4,6 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { Product } from "@/types/chat";
-import { IMAGE_CDN } from "@/utils/cfg";
 
 interface ArtifactProps {
   onOpen: () => void;
@@ -23,10 +22,9 @@ function imageUri(item: Product): string | null {
   try {
     const parsed = typeof item.images === "string" ? JSON.parse(item.images) : item.images;
     const first = Array.isArray(parsed) ? parsed[0] : parsed;
-    if (typeof first === "string") return first.startsWith("http") ? first : `${IMAGE_CDN}${first}`;
+    if (typeof first === "string") return first;
   } catch {
-    if (typeof item.images === "string")
-      return item.images.startsWith("http") ? item.images : `${IMAGE_CDN}${item.images}`;
+    if (typeof item.images === "string") return item.images;
   }
   return null;
 }

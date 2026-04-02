@@ -2,7 +2,6 @@ import React, { useState, memo } from "react";
 import { ScrollView } from "react-native";
 import { Image } from "expo-image";
 import { Box } from "@/components/ui/primitives";
-import { IMAGE_CDN } from "@/utils/cfg";
 
 interface ProductCarouselProps {
   images?: string[];
@@ -38,7 +37,7 @@ export const ProductCarousel = memo(
           {images.map((img, i) => (
             <Box key={i} width={width} height="100%" backgroundColor="card">
               <Image
-                source={`${IMAGE_CDN}${img}`}
+                source={img}
                 style={{ width: "100%", height: "100%" }}
                 contentFit="contain"
                 transition={200}

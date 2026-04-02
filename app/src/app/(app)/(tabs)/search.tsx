@@ -25,7 +25,7 @@ import http, { getAuthHeaders } from "@/utils/http";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import BrowsingSvg from "@/assets/svg/undraw_browsing_z5g5.svg";
 import SearchSkeleton from "@/components/skeletons/search-skeleton";
-import { IMAGE_CDN, BASE_URL } from "@/utils/cfg";
+import { BASE_URL } from "@/utils/cfg";
 import { DesktopContainer } from "@/components/desktop-container";
 import { useAuth } from "@/ctx/auth";
 import { Paywall } from "@/components/ui/paywall";
@@ -325,10 +325,7 @@ export default function Search() {
             >
               {imageURL ? (
                 <Box width={24} height={24} borderRadius="s" overflow="hidden">
-                  <Image
-                    source={imageURL.startsWith("http") ? imageURL : `${IMAGE_CDN}${imageURL}`}
-                    style={{ width: "100%", height: "100%" }}
-                  />
+                  <Image source={imageURL} style={{ width: "100%", height: "100%" }} />
                 </Box>
               ) : (
                 <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />

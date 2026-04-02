@@ -2,6 +2,7 @@ package routes
 
 import (
 	"api/models"
+	"api/util"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -75,9 +76,9 @@ func ToggleBookmark(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "database error"})
 		return
 	}
-	}
+}
 
-	func GetBookmarks(c *gin.Context) {
+func GetBookmarks(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 	uidStr, ok := c.Get("uid")
 	if !ok {
@@ -96,8 +97,9 @@ func ToggleBookmark(c *gin.Context) {
 
 	ps := make([]models.Product, len(bs))
 	for i, b := range bs {
+		b.Product.Images = util.ProxyImagesJSON(b.Product.Images)
 		ps[i] = b.Product
 	}
 
 	c.JSON(http.StatusOK, ps)
-	}
+}

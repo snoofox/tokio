@@ -87,6 +87,10 @@ func GetProducts(c *gin.Context) {
 		return
 	}
 
+	for i := range ps {
+		ps[i].Images = util.ProxyImagesJSON(ps[i].Images)
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"products": ps,
 		"page":     pg,
@@ -141,6 +145,8 @@ func CreateProduct(c *gin.Context) {
 	if req.Embed {
 		util.QueueProductEmbedding(c.Request.Context(), p.ID)
 	}
+
+	p.Images = util.ProxyImagesJSON(p.Images)
 
 	c.JSON(http.StatusCreated, gin.H{"product": p})
 }
@@ -220,6 +226,7 @@ func UpdateProduct(c *gin.Context) {
 	}
 
 	db.First(&p, "id = ?", id)
+	p.Images = util.ProxyImagesJSON(p.Images)
 	c.JSON(http.StatusOK, gin.H{"product": p})
 }
 

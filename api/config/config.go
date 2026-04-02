@@ -30,6 +30,7 @@ type Config struct {
 	EmbedURL               string
 	ResendAPIKey           string
 	BackendURL             string
+	ImageProxy             string
 }
 
 var cfg *Config
@@ -59,6 +60,7 @@ func Load() (*Config, error) {
 		EmbedURL:               os.Getenv("EMBED_SERVICE_URL"),
 		ResendAPIKey:           os.Getenv("RESEND_API_KEY"),
 		BackendURL:             os.Getenv("BACKEND_URL"),
+		ImageProxy:             getEnv("IMAGE_PROXY", "https://external-content.duckduckgo.com/iu/?u="),
 	}
 
 	if err := cfg.Validate(); err != nil {

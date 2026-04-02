@@ -229,6 +229,7 @@ FABRIC_TERMS = {
     "bandhani",
 }
 
+# ambiguous outside tags — city names, common words, generic terms
 _FABRIC_TAG_ONLY = {
     "net",
     "mesh",
@@ -243,10 +244,55 @@ _FABRIC_TAG_ONLY = {
     "oxford",
 }
 
+# weave/construction (3) beats blend (2) beats raw fiber (1)
+_FABRIC_SPECIFICITY: dict[str, int] = {
+    # tier 3 — weave/construction, most specific
+    "flannel": 3, "denim": 3, "corduroy": 3, "tweed": 3, "chambray": 3,
+    "chiffon": 3, "georgette": 3, "velvet": 3, "velour": 3, "velveteen": 3,
+    "satin": 3, "sateen": 3, "crepe": 3, "jacquard": 3, "brocade": 3,
+    "damask": 3, "poplin": 3, "voile": 3, "muslin": 3, "cambric": 3,
+    "percale": 3, "lawn": 3, "organza": 3, "organdi": 3, "tulle": 3,
+    "dobby": 3, "waffle": 3, "ripstop": 3, "pique": 3, "oxford": 3,
+    "interlock": 3, "ottoman": 3, "terry": 3, "terrycloth": 3,
+    "mulmul": 3, "kora": 3, "khadi": 3, "khaddar": 3,
+    "ikat": 3, "chanderi": 3, "bandhani": 3,
+    "twill": 3, "net": 3, "mesh": 3, "canvas": 3, "fleece": 3,
+    "suede": 3, "nubuck": 3,
+    # tier 2 — blends and treated fabrics
+    "cotton blend": 2, "cotton polyester": 2, "cotton spandex": 2, "cotton lycra": 2,
+    "silk blend": 2, "linen blend": 2, "wool blend": 2,
+    "polyester blend": 2, "viscose blend": 2, "rayon blend": 2,
+    "stretch denim": 2, "washed denim": 2, "raw denim": 2, "acid wash": 2,
+    "washed cotton": 2, "brushed cotton": 2,
+    "microfiber": 2, "microfibre": 2,
+    "lyocell": 2, "tencel": 2, "modal": 2,
+    # tier 1 — raw fiber, least specific
+    "cotton": 1, "silk": 1, "linen": 1, "flax": 1, "wool": 1,
+    "polyester": 1, "rayon": 1, "viscose": 1, "nylon": 1, "bamboo": 1,
+    "leather": 1, "cashmere": 1, "kashmir": 1, "merino": 1,
+    "alpaca": 1, "angora": 1, "mohair": 1, "mulberry": 1,
+    "tussar": 1, "tussah": 1, "dupioni": 1, "charmeuse": 1, "habotai": 1, "noil": 1,
+    "elastane": 1, "spandex": 1, "lycra": 1,
+}
+
 _FABRIC_ANCHOR = re.compile(
     r"(?:fabric|material|made (?:of|from)|crafted from|composition)[^.]{0,40}"
 )
 _BLEND_RE = re.compile(r"(\d+)\s*%\s*([a-z]+)")
+
+
+def _best_fabric(hits: set[str]) -> str | None:
+    if not hits:
+        return None
+    ranked = sorted(hits, key=lambda t: (_FABRIC_SPECIFICITY.get(t, 1), len(t)), reverse=True)
+    if len(ranked) == 1:
+        return ranked[0]
+    if (_FABRIC_SPECIFICITY.get(ranked[0], 1), len(ranked[0])) > (
+        _FABRIC_SPECIFICITY.get(ranked[1], 1),
+        len(ranked[1]),
+    ):
+        return ranked[0]
+    return None
 
 
 def _extract_blend(body: str) -> str | None:
@@ -263,12 +309,12 @@ def _extract_blend(body: str) -> str | None:
 def _extract_fabric_heuristic(product: dict) -> str | None:
     tag_text, title, body = _search_layers(product)
 
-    hit = _best_hit((FABRIC_TERMS | _FABRIC_TAG_ONLY) & _tokenize(tag_text))
+    hit = _best_fabric((FABRIC_TERMS | _FABRIC_TAG_ONLY) & _tokenize(tag_text))
     if hit:
         return hit
 
     safe = FABRIC_TERMS - _FABRIC_TAG_ONLY
-    hit = _best_hit(safe & _tokenize(title))
+    hit = _best_fabric(safe & _tokenize(title))
     if hit:
         return hit
 
@@ -278,7 +324,7 @@ def _extract_fabric_heuristic(product: dict) -> str | None:
 
     anchored = " ".join(_FABRIC_ANCHOR.findall(body))
     if anchored:
-        return _best_hit(safe & _tokenize(anchored))
+        return _best_fabric(safe & _tokenize(anchored))
 
     return None
 

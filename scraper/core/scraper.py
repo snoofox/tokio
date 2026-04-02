@@ -1,4 +1,3 @@
-import asyncio
 import re
 from collections.abc import AsyncIterator
 from urllib.parse import urlparse
@@ -13,16 +12,13 @@ from tenacity import (
 )
 
 from scraper.config import get_logger
-from scraper.core.s3 import process_images
 from scraper.core.extraction import classify_categories
 from scraper.db.database import SessionLocal
-from scraper.db.models import Product, Store
+from scraper.db.models import Store
 from scraper.db.schemas import StoreConfig
 from scraper.db.sync import mark_done
 
 logger = get_logger(__name__)
-
-_image_sem = asyncio.Semaphore(10)
 
 
 @retry(
@@ -411,29 +407,6 @@ async def crawl(urls: list[str]):
                 try:
                     async for products_json in fetch_products(client, url):
                         products = process_products(products_json, cfg, domain)
-
-                        async def _upload(p):
-                            async with _image_sem:
-                                if not p.get("images"):
-                                    return
-                                # Check DB for already-uploaded images and build a
-                                # {original_url: s3_url} cache — skip download for those.
-                                db = SessionLocal()
-                                try:
-                                    existing = db.query(Product).filter(Product.id == p["id"]).first()
-                                    if existing and existing.original_images and existing.images:
-                                        cache = dict(zip(existing.original_images, existing.images))
-                                    else:
-                                        cache = {}
-                                finally:
-                                    db.close()
-                                new_imgs, og_imgs = await process_images(
-                                    client, p["images"], p["id"], cache
-                                )
-                                p["images"] = new_imgs
-                                p["original_images"] = og_imgs
-
-                        await asyncio.gather(*(_upload(p) for p in products))
 
                         yield products
 

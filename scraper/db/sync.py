@@ -80,7 +80,7 @@ async def flush() -> bool:
             db.close()
 
 
-VOLATILE_FIELDS = {"price", "compare_at_price", "available", "images", "original_images"}
+VOLATILE_FIELDS = {"price", "compare_at_price", "available", "images"}
 
 
 def save(db: Session, products: list[dict]):

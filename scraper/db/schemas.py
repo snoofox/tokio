@@ -10,6 +10,7 @@ class StoreConfig(BaseModel):
     gender_field: str | None = None
     fit_field: str | None = None
     fabric_field: str | None = None
+    swap_vendor_title: bool = False
 
 
 class StoreCreate(BaseModel):

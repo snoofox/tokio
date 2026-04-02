@@ -162,7 +162,9 @@ def process_products(
 
         if product_variants_out:
             valid_items.append((product, product_variants_out))
-            titles_to_classify.append(product["title"])
+            swap_title = cfg.swap_vendor_title if cfg else False
+            real_title = product.get("vendor") if swap_title else product["title"]
+            titles_to_classify.append(real_title or product["title"])
 
     if not valid_items:
         return []
@@ -170,7 +172,18 @@ def process_products(
     categories = classify_categories(titles_to_classify)
     out = []
 
+    swap = cfg.swap_vendor_title if cfg else False
+
     for (product, variants_out), cat in zip(valid_items, categories):
+        raw_title = product["title"]
+        raw_vendor = product.get("vendor")
+        if swap:
+            title = raw_vendor or raw_title
+            brand = raw_title
+        else:
+            title = raw_title
+            brand = raw_vendor
+
         gender = extract_gender(product, cfg)
         fabric = extract_fabric(product, cfg)
         fit = extract_fit(product, cfg)
@@ -182,8 +195,8 @@ def process_products(
 
         base = {
             "url": f"https://{domain}/products/{handle}",
-            "title": product["title"],
-            "brand": product.get("vendor"),
+            "title": title,
+            "brand": brand,
             "category": cat,
             "desc": product.get("body_html"),
             "tags": tags,

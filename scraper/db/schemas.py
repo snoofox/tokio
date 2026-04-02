@@ -7,6 +7,9 @@ class StoreConfig(BaseModel):
     color_option: str | None = Field(default=None, pattern="^option[123]$")
     size_option: str | None = Field(default=None, pattern="^option[123]$")
     currency: str | None = Field(default=None, pattern="^INR$|^USD$|^GBP$")
+    gender_field: str | None = None
+    fit_field: str | None = None
+    fabric_field: str | None = None
 
 
 class StoreCreate(BaseModel):

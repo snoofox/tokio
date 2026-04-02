@@ -1,4 +1,3 @@
-import re
 from collections.abc import AsyncIterator
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
@@ -13,7 +12,12 @@ from tenacity import (
 )
 
 from scraper.config import get_logger
-from scraper.core.extraction import classify_categories
+from scraper.core.extraction import (
+    classify_categories,
+    extract_fabric,
+    extract_fit,
+    extract_gender,
+)
 from scraper.db.database import SessionLocal
 from scraper.db.models import Store
 from scraper.db.schemas import StoreConfig
@@ -44,7 +48,9 @@ async def _get_robots(client: httpx.AsyncClient, domain: str) -> RobotFileParser
     stop=stop_after_attempt(4),
     wait=wait_exponential(min=1, max=10),
     retry=retry_if_exception(
-        lambda e: isinstance(e, (httpx.TimeoutException, httpx.HTTPStatusError, httpx.RequestError))
+        lambda e: isinstance(
+            e, (httpx.TimeoutException, httpx.HTTPStatusError, httpx.RequestError)
+        )
     ),
 )
 async def fetch_json(client: httpx.AsyncClient, url: str) -> dict:
@@ -67,179 +73,6 @@ def get_store_config(domain: str) -> StoreConfig | None:
         db.close()
 
 
-def _ngrams(words: list[str], n: int):
-    return (" ".join(words[i : i + n]) for i in range(len(words) - n + 1))
-
-
-def _tokenize(text: str) -> set[str]:
-    # Replace non-alphanumeric (except space) with space to handle Women's, men-shirt, etc.
-    cleaned = re.sub(r"[^a-zA-Z0-9\s]", " ", text)
-    words = cleaned.split()
-    unigrams = set(words)
-    bigrams = set(_ngrams(words, 2))
-    trigrams = set(_ngrams(words, 3))
-    return unigrams | bigrams | trigrams
-
-
-GENDER_TAGS = {
-    "women": {
-        "women",
-        "womens",
-        "woman",
-        "womenswear",
-        "women's",
-        "female",
-        "feminine",
-        "femme",
-        "girls",
-        "girl",
-        "ladies",
-        "lady",
-        "her",
-        "she",
-    },
-    "men": {
-        "men",
-        "mens",
-        "man",
-        "menswear",
-        "men's",
-        "male",
-        "masculine",
-        "boys",
-        "boy",
-        "gents",
-        "gentleman",
-        "him",
-        "his",
-    },
-}
-
-FABRIC_TERMS = {
-    "cotton",
-    "cambric",
-    "poplin",
-    "voile",
-    "muslin",
-    "calico",
-    "percale",
-    "lawn",
-    "silk",
-    "mulberry",
-    "tussar",
-    "tussah",
-    "dupioni",
-    "charmeuse",
-    "habotai",
-    "noil",
-    "linen",
-    "flax",
-    "chambray",
-    "wool",
-    "merino",
-    "cashmere",
-    "kashmir",
-    "tweed",
-    "flannel",
-    "fleece",
-    "angora",
-    "mohair",
-    "alpaca",
-    "polyester",
-    "microfiber",
-    "microfibre",
-    "nylon",
-    "lycra",
-    "spandex",
-    "elastane",
-    "rayon",
-    "viscose",
-    "modal",
-    "lyocell",
-    "tencel",
-    "bamboo",
-    "chiffon",
-    "georgette",
-    "crepe",
-    "velvet",
-    "velour",
-    "velveteen",
-    "denim",
-    "leather",
-    "suede",
-    "nubuck",
-    "satin",
-    "sateen",
-    "jacquard",
-    "brocade",
-    "damask",
-    "net",
-    "mesh",
-    "tulle",
-    "organza",
-    "organdi",
-    "khadi",
-    "khaddar",
-    "terry",
-    "terrycloth",
-    "canvas",
-}
-
-FIT_TERMS = {
-    "regular",
-    "slim",
-    "skinny",
-    "fitted",
-    "tapered",
-    "bodycon",
-    "form fitting",
-    "body hugging",
-    "loose",
-    "flowy",
-    "boxy",
-    "relaxed",
-    "oversized",
-    "baggy",
-    "roomy",
-    "longline",
-    "drop shoulder",
-    "tailored",
-    "structured",
-    "athletic",
-    "compression",
-    "straight",
-    "cropped",
-    "wide leg",
-    "palazzo",
-    "flared",
-    "bootcut",
-    "bell bottom",
-    "plus",
-    "curvy",
-}
-
-
-def _get_search_text(product: dict) -> str:
-    tags = product.get("tags", [])
-    if isinstance(tags, str):
-        tags = [t.strip() for t in tags.split(",")]
-    body = re.sub(r"<[^>]+>", "", product.get("body_html") or "")
-    return " ".join([*tags, product.get("title", ""), body]).lower()
-
-
-def _extract_gender(tokens: set[str]) -> str:
-    has = {g for g, terms in GENDER_TAGS.items() if terms & tokens}
-    return has.pop() if len(has) == 1 else "unisex"
-
-
-def _extract_fabric(tokens: set[str]) -> str | None:
-    return next((t for t in FABRIC_TERMS if t in tokens), None)
-
-
-def _extract_fit(tokens: set[str]) -> str | None:
-    return next((t for t in FIT_TERMS if t in tokens), None)
-
-
 def _variant_color(
     variant: dict, product_options: list, cfg: StoreConfig | None
 ) -> str | None:
@@ -257,18 +90,15 @@ def _variant_images(product: dict, variant: dict) -> list[str] | None:
     vid = variant["id"]
     imgs = product.get("images", [])
 
-    # check if any image is scoped to a specific variant on this product
     any_scoped = any(img.get("variant_ids") for img in imgs)
 
     if any_scoped:
-        # filtering is meaningful — only take images that belong to this variant
         relevant = [
             img["src"]
             for img in imgs
             if not img.get("variant_ids") or vid in img["variant_ids"]
         ]
     else:
-        # no tagging at all — all images belong to the product, take everything
         relevant = [img["src"] for img in imgs]
 
     if not relevant and not fi_src:
@@ -295,12 +125,11 @@ def process_products(
             skipped += 1
             continue
 
-        # group by color; products with no color option are keyed to None
         by_color: dict[str | None, list[dict]] = {}
         for v in variants:
             color = _variant_color(v, product.get("options", []), cfg)
             by_color.setdefault(color, []).append(v)
-            
+
         product_variants_out = []
         for color, cvariants in by_color.items():
             v = cvariants[0]
@@ -319,16 +148,18 @@ def process_products(
 
             color_slug = color.lower().replace(" ", "-") if color else "default"
             product_id = f"shopify:{domain}:{product['id']}:{color_slug}"
-            
-            product_variants_out.append({
-                "id": product_id,
-                "color": color,
-                "price": float(price) if price else 0.0,
-                "compare_at_price": float(cap) if cap else None,
-                "available": v.get("available", False),
-                "images": imgs,
-            })
-            
+
+            product_variants_out.append(
+                {
+                    "id": product_id,
+                    "color": color,
+                    "price": float(price) if price else 0.0,
+                    "compare_at_price": float(cap) if cap else None,
+                    "available": v.get("available", False),
+                    "images": imgs,
+                }
+            )
+
         if product_variants_out:
             valid_items.append((product, product_variants_out))
             titles_to_classify.append(product["title"])
@@ -340,10 +171,9 @@ def process_products(
     out = []
 
     for (product, variants_out), cat in zip(valid_items, categories):
-        tokens = _tokenize(_get_search_text(product))
-        gender = _extract_gender(tokens)
-        fabric = _extract_fabric(tokens)
-        fit = _extract_fit(tokens)
+        gender = extract_gender(product, cfg)
+        fabric = extract_fabric(product, cfg)
+        fit = extract_fit(product, cfg)
 
         handle = product["handle"]
         tags = product.get("tags", [])
@@ -431,7 +261,6 @@ async def crawl(urls: list[str]):
                 try:
                     async for products_json in fetch_products(client, url):
                         products = process_products(products_json, cfg, domain)
-
                         yield products
 
                     db = SessionLocal()
@@ -445,7 +274,7 @@ async def crawl(urls: list[str]):
                         try:
                             store = db.query(Store).filter(Store.id == store_id).first()
                             if store:
-                                store.status = 'active'
+                                store.status = "active"
                                 db.commit()
                         finally:
                             db.close()

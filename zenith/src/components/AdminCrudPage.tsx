@@ -33,7 +33,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Pencil, Trash2, ChevronLeft, ChevronRight, X, Copy } from "lucide-react";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Copy,
+} from "lucide-react";
 import { toast } from "sonner";
 import type { FilterConfig } from "@/hooks/use-admin";
 
@@ -50,6 +58,7 @@ export interface FieldConfig {
   required?: boolean;
   textarea?: boolean;
   dataKey?: string;
+  json?: boolean;
   options?: { label: string; value: string | number }[];
 }
 
@@ -77,7 +86,10 @@ interface Props<T extends HasId> {
   pagination?: Pagination;
   onPageChange?: (page: number) => void;
   onCreate?: (body: Record<string, unknown>) => Promise<void>;
-  onUpdate?: (id: number | string, body: Record<string, unknown>) => Promise<void>;
+  onUpdate?: (
+    id: number | string,
+    body: Record<string, unknown>,
+  ) => Promise<void>;
   onDelete?: (id: number | string) => Promise<void>;
 }
 
@@ -118,7 +130,12 @@ export function AdminCrudPage<T extends HasId>({
     const fd: Record<string, string> = {};
     fields.forEach((f) => {
       const srcKey = f.dataKey ?? f.key;
-      fd[f.key] = String((item as Record<string, unknown>)[srcKey] ?? "");
+      const val = (item as Record<string, unknown>)[srcKey];
+      if (f.json && val !== null && val !== undefined) {
+        fd[f.key] = JSON.stringify(val, null, 2);
+      } else {
+        fd[f.key] = String(val ?? "");
+      }
     });
     setFormData(fd);
     setDialogOpen(true);
@@ -131,14 +148,22 @@ export function AdminCrudPage<T extends HasId>({
       const body: Record<string, unknown> = {};
       fields.forEach((f) => {
         const val = formData[f.key] ?? "";
-        // If type is number, try to convert it.
-        // Also handle the case where it's a select field that should return a number.
-        if (f.type === "number" || (f.type === "select" && f.options?.some(o => typeof o.value === "number"))) {
-           body[f.key] = val === "" ? null : Number(val);
+        if (f.json) {
+          try {
+            body[f.key] = val ? JSON.parse(val) : null;
+          } catch (e) {
+            throw new Error(`Invalid JSON in ${f.label}`);
+          }
+        } else if (
+          f.type === "number" ||
+          (f.type === "select" &&
+            f.options?.some((o) => typeof o.value === "number"))
+        ) {
+          body[f.key] = val === "" ? null : Number(val);
         } else if (f.type === "boolean" || f.type === "checkbox") {
-           body[f.key] = val === "true";
+          body[f.key] = val === "true";
         } else {
-           body[f.key] = val;
+          body[f.key] = val;
         }
       });
 
@@ -177,7 +202,9 @@ export function AdminCrudPage<T extends HasId>({
   return (
     <div className="animate-fade-in">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-serif font-semibold text-foreground">{title}</h1>
+        <h1 className="text-2xl font-serif font-semibold text-foreground">
+          {title}
+        </h1>
         {fields.length > 0 && onCreate && (
           <Button onClick={openCreate} size="sm" className="gap-1.5">
             <Plus className="h-3.5 w-3.5" />
@@ -190,7 +217,9 @@ export function AdminCrudPage<T extends HasId>({
         <div className="flex flex-wrap items-center gap-3 mb-6 p-4 bg-card border border-border rounded-md">
           {filters.map((filter) => (
             <div key={filter.key} className="flex items-center gap-2">
-              <Label className="text-xs text-muted-foreground">{filter.label}</Label>
+              <Label className="text-xs text-muted-foreground">
+                {filter.label}
+              </Label>
               {filter.type === "select" ? (
                 <Select
                   value={filterValues[filter.key] || undefined}
@@ -219,7 +248,12 @@ export function AdminCrudPage<T extends HasId>({
             </div>
           ))}
           {hasActiveFilters && (
-            <Button variant="ghost" size="sm" onClick={onClearFilters} className="h-8 gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onClearFilters}
+              className="h-8 gap-1"
+            >
               <X className="h-3 w-3" />
               Clear
             </Button>
@@ -228,9 +262,13 @@ export function AdminCrudPage<T extends HasId>({
       )}
 
       {isLoading ? (
-        <div className="text-center py-20 text-muted-foreground text-sm">Loading…</div>
+        <div className="text-center py-20 text-muted-foreground text-sm">
+          Loading…
+        </div>
       ) : data.length === 0 ? (
-        <div className="text-center py-20 text-muted-foreground text-sm">No records found</div>
+        <div className="text-center py-20 text-muted-foreground text-sm">
+          No records found
+        </div>
       ) : (
         <div className="border border-border rounded-md overflow-hidden zen-shadow overflow-x-auto">
           <Table>
@@ -253,7 +291,10 @@ export function AdminCrudPage<T extends HasId>({
             </TableHeader>
             <TableBody>
               {data.map((item) => (
-                <TableRow key={String(getId(item))} className="hover:bg-secondary/30">
+                <TableRow
+                  key={String(getId(item))}
+                  className="hover:bg-secondary/30"
+                >
                   {columns.map((col) => (
                     <TableCell key={String(col.key)} className="text-sm py-3">
                       {col.render
@@ -337,7 +378,9 @@ export function AdminCrudPage<T extends HasId>({
             {editItem && (
               <button
                 type="button"
-                onClick={() => navigator.clipboard.writeText(String(getId(editItem)))}
+                onClick={() =>
+                  navigator.clipboard.writeText(String(getId(editItem)))
+                }
                 className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mt-1"
                 title="Copy ID"
               >
@@ -356,13 +399,16 @@ export function AdminCrudPage<T extends HasId>({
                   <textarea
                     value={formData[field.key] ?? ""}
                     onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))
+                      setFormData((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))
                     }
                     className="flex min-h-[80px] w-full rounded-md border border-input bg-card px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 ) : field.type === "select" ? (
                   <Select
-                    value={formData[field.key] || ""}
+                    value={formData[field.key]}
                     onValueChange={(value) =>
                       setFormData((prev) => ({ ...prev, [field.key]: value }))
                     }
@@ -372,7 +418,10 @@ export function AdminCrudPage<T extends HasId>({
                     </SelectTrigger>
                     <SelectContent>
                       {field.options?.map((opt) => (
-                        <SelectItem key={String(opt.value)} value={String(opt.value)}>
+                        <SelectItem
+                          key={String(opt.value)}
+                          value={String(opt.value)}
+                        >
                           {opt.label}
                         </SelectItem>
                       ))}
@@ -385,11 +434,17 @@ export function AdminCrudPage<T extends HasId>({
                       id={field.key}
                       checked={formData[field.key] === "true"}
                       onChange={(e) =>
-                        setFormData((prev) => ({ ...prev, [field.key]: String(e.target.checked) }))
+                        setFormData((prev) => ({
+                          ...prev,
+                          [field.key]: String(e.target.checked),
+                        }))
                       }
                       className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
                     />
-                    <Label htmlFor={field.key} className="text-sm font-normal cursor-pointer">
+                    <Label
+                      htmlFor={field.key}
+                      className="text-sm font-normal cursor-pointer"
+                    >
                       {field.label}
                     </Label>
                   </div>
@@ -398,7 +453,10 @@ export function AdminCrudPage<T extends HasId>({
                     type={field.type || "text"}
                     value={formData[field.key] ?? ""}
                     onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))
+                      setFormData((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))
                     }
                     required={field.required !== false}
                     className="h-10 bg-card"
@@ -407,7 +465,11 @@ export function AdminCrudPage<T extends HasId>({
               </div>
             ))}
             <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setDialogOpen(false)}
+              >
                 Cancel
               </Button>
               <Button type="submit" disabled={submitting}>
@@ -419,17 +481,25 @@ export function AdminCrudPage<T extends HasId>({
       </Dialog>
 
       {/* Delete Confirmation */}
-      <AlertDialog open={deleteId !== null} onOpenChange={() => setDeleteId(null)}>
+      <AlertDialog
+        open={deleteId !== null}
+        onOpenChange={() => setDeleteId(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-serif">Delete record?</AlertDialogTitle>
+            <AlertDialogTitle className="font-serif">
+              Delete record?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            <AlertDialogAction
+              onClick={handleDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>

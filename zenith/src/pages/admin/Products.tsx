@@ -23,6 +23,22 @@ interface Product {
   [key: string]: unknown;
 }
 
+const fashionCategories = [
+  "Tops",
+  "Bottoms",
+  "Dresses",
+  "Outerwear",
+  "Footwear",
+  "Bags",
+  "Jewellery",
+  "Ethnicwear",
+  "Activewear",
+  "Innerwear",
+  "Headwear",
+];
+
+const categoryOptions = fashionCategories.map(c => ({ value: c, label: c }));
+
 const columns = [
   { key: "Title", label: "Title" },
   { key: "Brand", label: "Brand" },
@@ -51,12 +67,16 @@ const fields = [
   { key: "color", label: "Color", dataKey: "Color", required: false },
   { key: "fabric", label: "Fabric", dataKey: "Fabric", required: false },
   { key: "fit", label: "Fit", dataKey: "Fit", required: false },
-  { key: "gender", label: "Gender", dataKey: "Gender", required: false },
-  { key: "category", label: "Category", dataKey: "Category", required: false },
+  { key: "gender", label: "Gender", dataKey: "Gender", required: false, type: "select" as const, options: [
+    { value: "men", label: "Men" },
+    { value: "women", label: "Women" },
+    { value: "unisex", label: "Unisex" },
+  ]},
+  { key: "category", label: "Category", dataKey: "Category", required: false, type: "select" as const, options: categoryOptions },
   { key: "desc", label: "Description", dataKey: "Desc", textarea: true, required: false },
   { key: "caption", label: "Caption", dataKey: "Caption", textarea: true, required: false },
-  { key: "tags", label: "Tags (JSON array)", dataKey: "Tags", textarea: true, required: false },
-  { key: "images", label: "Images (JSON array)", dataKey: "Images", textarea: true, required: false },
+  { key: "tags", label: "Tags (JSON array)", dataKey: "Tags", textarea: true, required: false, json: true },
+  { key: "images", label: "Images (JSON array)", dataKey: "Images", textarea: true, required: false, json: true },
   { key: "available", label: "Available", dataKey: "Available", type: "boolean" },
 ];
 
@@ -67,7 +87,7 @@ const filters = [
     { value: "women", label: "Women" },
     { value: "unisex", label: "Unisex" },
   ]},
-  { key: "category", label: "Category", type: "text" as const },
+  { key: "category", label: "Category", type: "select" as const, options: categoryOptions },
   { key: "available", label: "Status", type: "select" as const, options: [
     { value: "true", label: "Available" },
     { value: "false", label: "Unavailable" },

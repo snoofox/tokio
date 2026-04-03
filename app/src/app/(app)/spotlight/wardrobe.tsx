@@ -196,7 +196,6 @@ export default function Wardrobe() {
         title={item.Title}
         price=""
         currency=""
-        subtitle={item.Category}
         onPress={() => {}}
         overlay={
           <TouchableOpacity

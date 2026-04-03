@@ -246,7 +246,6 @@ export function SearchSheet({
                         title={item.title}
                         price={item.price}
                         currency={item.currency}
-                        subtitle={[item.fabric, item.brand].filter(Boolean).join(" • ")}
                         onPress={() => onSelectProduct(item.id)}
                       />
                     </View>

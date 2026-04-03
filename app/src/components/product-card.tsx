@@ -27,13 +27,12 @@ interface ProductCardProps {
   title: string;
   price: string | number;
   currency: string;
-  subtitle?: string;
   onPress: () => void;
   overlay?: React.ReactNode;
 }
 
 export const ProductCard = memo(
-  ({ id, image, title, price, currency, subtitle, onPress, overlay }: ProductCardProps) => (
+  ({ id, image, title, price, currency, onPress, overlay }: ProductCardProps) => (
     <TouchableOpacity onPress={onPress} activeOpacity={0.8}>
       <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">
         <Box width="100%" backgroundColor="muted" position="relative" style={{ aspectRatio: 0.75 }}>
@@ -64,14 +63,9 @@ export const ProductCard = memo(
           {overlay}
         </Box>
         <Box padding="m">
-          <Text variant="bodyBold" marginBottom="xs" numberOfLines={2}>
+          <Text variant="bodyBold" marginBottom="xs" numberOfLines={3}>
             {title}
           </Text>
-          {subtitle && (
-            <Text variant="captionSemiBold" color="mutedForeground" numberOfLines={1}>
-              {subtitle}
-            </Text>
-          )}
         </Box>
       </Card>
     </TouchableOpacity>

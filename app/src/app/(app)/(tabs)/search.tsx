@@ -455,7 +455,6 @@ export default function Search() {
           title={item.Title}
           price={item.Price}
           currency={item.Currency}
-          subtitle={[item.Fabric, item.Brand].filter(Boolean).join(" • ")}
           onPress={() =>
             router.push({ pathname: `/product/[id]`, params: { id: item.ID.toString() } })
           }

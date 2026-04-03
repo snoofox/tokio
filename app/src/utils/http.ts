@@ -13,6 +13,7 @@ const http = axios.create({
 interface LogoutEmitter {
   emit(): void;
 }
+
 let logoutEmitter: LogoutEmitter | null = null;
 export const setLogoutEmitter = (e: LogoutEmitter) => {
   logoutEmitter = e;
@@ -27,35 +28,18 @@ const getTokens = async (): Promise<TokenPair | null> => {
   }
 };
 
-const isExpired = (token: string, bufSecs = 0): boolean => {
+const isDecodable = (token: string): boolean => {
   try {
-    return jwtDecode<JwtPayload>(token).exp <= Date.now() / 1000 + bufSecs;
-  } catch {
+    jwtDecode<JwtPayload>(token);
     return true;
+  } catch {
+    return false;
   }
 };
 
 export const getAuthHeaders = async (): Promise<Record<string, string>> => {
-  let tokens = await getTokens();
-  if (!tokens?.access) return {};
-
-  if (isExpired(tokens.access, 30)) {
-    if (!tokens.refresh || isExpired(tokens.refresh, 0)) {
-      logoutEmitter?.emit();
-      return {};
-    }
-    try {
-      const { data } = await axios.post<TokenPair>(`${BASE_URL}/auth/refresh`, {
-        refresh: tokens.refresh,
-      });
-      await storage.setItem("token", JSON.stringify(data));
-      tokens = data;
-    } catch {
-      logoutEmitter?.emit();
-      return {};
-    }
-  }
-
+  const tokens = await getTokens();
+  if (!tokens?.access || !isDecodable(tokens.access)) return {};
   return { Authorization: `Bearer ${tokens.access}` };
 };
 
@@ -81,25 +65,27 @@ http.interceptors.request.use(
 
 const refreshAuthLogic = async (failedReq: AxiosError) => {
   const tokens = await getTokens();
-  if (!tokens || isExpired(tokens.refresh, 0)) {
+  if (!tokens?.refresh) {
     logoutEmitter?.emit();
     return Promise.reject(failedReq);
   }
+
   try {
     const { data } = await axios.post<TokenPair>(`${BASE_URL}/auth/refresh`, {
       refresh: tokens.refresh,
     });
     await storage.setItem("token", JSON.stringify(data));
-    // No need to set headers here — request interceptor re-reads storage on retry
     return Promise.resolve();
-  } catch {
-    logoutEmitter?.emit();
+  } catch (err) {
+    const status = (err as AxiosError).response?.status;
+    if (status === 400 || status === 401 || status === 403) logoutEmitter?.emit();
     return Promise.reject(failedReq);
   }
 };
 
 createAuthRefreshInterceptor(http, refreshAuthLogic, {
   shouldRefresh: (err) => {
+    if (err.response?.status !== 401) return false;
     const url = err.config?.url || "";
     return (
       !url.includes("/auth/login") &&
@@ -107,6 +93,7 @@ createAuthRefreshInterceptor(http, refreshAuthLogic, {
       !url.includes("/auth/refresh")
     );
   },
+  deduplicateRefresh: true, // queues parallel 401s, fires one refresh
 });
 
 export default http;

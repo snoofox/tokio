@@ -67,6 +67,7 @@ const filters = [
     { value: "women", label: "Women" },
     { value: "unisex", label: "Unisex" },
   ]},
+  { key: "category", label: "Category", type: "text" as const },
   { key: "available", label: "Status", type: "select" as const, options: [
     { value: "true", label: "Available" },
     { value: "false", label: "Unavailable" },

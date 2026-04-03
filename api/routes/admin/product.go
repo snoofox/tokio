@@ -69,6 +69,9 @@ func GetProducts(c *gin.Context) {
 	if g := c.Query("gender"); g != "" {
 		q = q.Where("gender = ?", g)
 	}
+	if cat := c.Query("category"); cat != "" {
+		q = q.Where("category = ?", cat)
+	}
 	if a := c.Query("available"); a != "" {
 		q = q.Where("available = ?", a == "true")
 	}

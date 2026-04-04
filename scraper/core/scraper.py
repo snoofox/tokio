@@ -114,12 +114,18 @@ def process_products(
 ) -> list[dict]:
     products = products_json.get("products", [])
     currency = cfg.currency if cfg else None
+    swap = cfg.swap_vendor_title if cfg else False
     skipped = 0
 
     valid_items = []
     titles_to_classify = []
 
     for product in products:
+        if swap:
+            orig_title = product.get("title")
+            product["title"] = product.get("vendor") or orig_title
+            product["vendor"] = orig_title
+
         variants = product.get("variants", [])
         if not variants:
             skipped += 1
@@ -162,9 +168,7 @@ def process_products(
 
         if product_variants_out:
             valid_items.append((product, product_variants_out))
-            swap_title = cfg.swap_vendor_title if cfg else False
-            real_title = product.get("vendor") if swap_title else product["title"]
-            titles_to_classify.append(real_title or product["title"])
+            titles_to_classify.append(product["title"])
 
     if not valid_items:
         return []
@@ -172,18 +176,7 @@ def process_products(
     categories = classify_categories(titles_to_classify)
     out = []
 
-    swap = cfg.swap_vendor_title if cfg else False
-
     for (product, variants_out), cat in zip(valid_items, categories):
-        raw_title = product["title"]
-        raw_vendor = product.get("vendor")
-        if swap:
-            title = raw_vendor or raw_title
-            brand = raw_title
-        else:
-            title = raw_title
-            brand = raw_vendor
-
         gender = extract_gender(product, cfg)
         fabric = extract_fabric(product, cfg)
         fit = extract_fit(product, cfg)
@@ -195,8 +188,8 @@ def process_products(
 
         base = {
             "url": f"https://{domain}/products/{handle}",
-            "title": title,
-            "brand": brand,
+            "title": product["title"],
+            "brand": product.get("vendor"),
             "category": cat,
             "desc": product.get("body_html"),
             "tags": tags,

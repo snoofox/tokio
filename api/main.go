@@ -161,6 +161,10 @@ func main() {
 	adminAPI := r.Group("/admin")
 	adminAPI.Use(middleware.AuthMiddleware)
 	adminAPI.Use(middleware.AdminMiddleware)
+	adminAPI.Use(func(c *gin.Context) {
+		c.Set("vector", client)
+		c.Next()
+	})
 	{
 		adminAPI.GET("/products", admin.GetProducts)
 		adminAPI.POST("/products", admin.CreateProduct)

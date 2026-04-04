@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/gorm/clause"
 )
 
@@ -240,6 +242,21 @@ func DeleteProduct(c *gin.Context) {
 	}
 
 	id := c.Param("id")
+
+	if q, ok := GetVector(c); ok {
+		qid := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(id)).String()
+		ctx := c.Request.Context()
+		_, err := q.Delete(ctx, &qdrant.DeletePoints{
+			CollectionName: "products",
+			Points:         qdrant.NewPointsSelector(qdrant.NewIDUUID(qid)),
+			Wait:           qdrant.PtrOf(true),
+		})
+		if err != nil {
+			slog.Error("failed to delete product embedding from qdrant", "err", err, "id", id, "qid", qid)
+		} else {
+			slog.Info("deleted product embedding from qdrant", "id", id, "qid", qid)
+		}
+	}
 
 	if err := db.Delete(&models.Product{}, "id = ?", id).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete product"})

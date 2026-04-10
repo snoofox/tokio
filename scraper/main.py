@@ -55,7 +55,7 @@ async def main() -> None:
                 finally:
                     db.close()
                 
-                async for batch in crawl([url]):
+                async for batch in crawl([url], existing):
                     db = SessionLocal()
                     try:
                         save(db, batch, existing)

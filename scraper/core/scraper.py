@@ -110,7 +110,8 @@ def _variant_images(product: dict, variant: dict) -> list[str] | None:
 
 
 def process_products(
-    products_json: dict, cfg: StoreConfig | None, domain: str
+    products_json: dict, cfg: StoreConfig | None, domain: str,
+    existing: dict | None = None
 ) -> list[dict]:
     products = products_json.get("products", [])
     currency = cfg.currency if cfg else None
@@ -118,7 +119,7 @@ def process_products(
     skipped = 0
 
     valid_items = []
-    titles_to_classify = []
+    new_product_indices = []
 
     for product in products:
         if swap:
@@ -167,16 +168,30 @@ def process_products(
             )
 
         if product_variants_out:
+            # Check if any variant is new (not in existing)
+            is_new = existing is None or not any(v["id"] in existing for v in product_variants_out)
+            if is_new:
+                new_product_indices.append(len(valid_items))
             valid_items.append((product, product_variants_out))
-            titles_to_classify.append(product["title"])
 
     if not valid_items:
         return []
 
-    categories = classify_categories(titles_to_classify)
+    # Only classify new products
+    titles_to_classify = [valid_items[i][0]["title"] for i in new_product_indices]
+    categories = classify_categories(titles_to_classify) if titles_to_classify else []
+    
     out = []
+    cat_idx = 0
 
-    for (product, variants_out), cat in zip(valid_items, categories):
+    for idx, (product, variants_out) in enumerate(valid_items):
+        # Get category for new products, None for existing
+        if idx in new_product_indices and cat_idx < len(categories):
+            cat = categories[cat_idx]
+            cat_idx += 1
+        else:
+            cat = None
+
         gender = extract_gender(product, cfg)
         fabric = extract_fabric(product, cfg)
         fit = extract_fit(product, cfg)
@@ -229,7 +244,7 @@ async def fetch_products(client: httpx.AsyncClient, url: str) -> AsyncIterator[d
         page += 1
 
 
-async def crawl(urls: list[str]):
+async def crawl(urls: list[str], existing: dict | None = None):
     async with httpx.AsyncClient(
         timeout=10,
         follow_redirects=True,
@@ -266,7 +281,7 @@ async def crawl(urls: list[str]):
 
                 try:
                     async for products_json in fetch_products(client, url):
-                        products = process_products(products_json, cfg, domain)
+                        products = process_products(products_json, cfg, domain, existing)
                         yield products
 
                     db = SessionLocal()

@@ -40,6 +40,7 @@ const CATEGORIES = [
   "Footwear",
   "Bags",
   "Jewellery",
+  "Accessories",
   "Ethnicwear",
   "Activewear",
   "Innerwear",

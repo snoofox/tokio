@@ -11,6 +11,7 @@ const fashionCategories = [
   "Footwear",
   "Bags",
   "Jewellery",
+  "Accessories",
   "Ethnicwear",
   "Activewear",
   "Innerwear",

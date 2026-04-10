@@ -31,6 +31,7 @@ const fashionCategories = [
   "Footwear",
   "Bags",
   "Jewellery",
+  "Accessories",
   "Ethnicwear",
   "Activewear",
   "Innerwear",
@@ -44,17 +45,21 @@ const columns = [
   { key: "Brand", label: "Brand" },
   { key: "Price", label: "Price", render: (p: Product) => `${p.Currency || 'USD'} ${p.Price ?? 0}` },
   { key: "Category", label: "Category" },
-  { key: "Caption", label: "Caption", render: (p: Product) => (
-    <span className="max-w-[200px] truncate block" title={p.Caption || undefined}>
-      {p.Caption || "—"}
-    </span>
-  )},
+  {
+    key: "Caption", label: "Caption", render: (p: Product) => (
+      <span className="max-w-[200px] truncate block" title={p.Caption || undefined}>
+        {p.Caption || "—"}
+      </span>
+    )
+  },
   { key: "Gender", label: "Gender" },
-  { key: "Available", label: "Status", render: (p: Product) => (
-    <span className={p.Available ? "text-green-600" : "text-muted-foreground"}>
-      {p.Available ? "Available" : "Unavailable"}
-    </span>
-  )},
+  {
+    key: "Available", label: "Status", render: (p: Product) => (
+      <span className={p.Available ? "text-green-600" : "text-muted-foreground"}>
+        {p.Available ? "Available" : "Unavailable"}
+      </span>
+    )
+  },
 ];
 
 const fields = [
@@ -67,11 +72,13 @@ const fields = [
   { key: "color", label: "Color", dataKey: "Color", required: false },
   { key: "fabric", label: "Fabric", dataKey: "Fabric", required: false },
   { key: "fit", label: "Fit", dataKey: "Fit", required: false },
-  { key: "gender", label: "Gender", dataKey: "Gender", required: false, type: "select" as const, options: [
-    { value: "men", label: "Men" },
-    { value: "women", label: "Women" },
-    { value: "unisex", label: "Unisex" },
-  ]},
+  {
+    key: "gender", label: "Gender", dataKey: "Gender", required: false, type: "select" as const, options: [
+      { value: "men", label: "Men" },
+      { value: "women", label: "Women" },
+      { value: "unisex", label: "Unisex" },
+    ]
+  },
   { key: "category", label: "Category", dataKey: "Category", required: false, type: "select" as const, options: categoryOptions },
   { key: "desc", label: "Description", dataKey: "Desc", textarea: true, required: false },
   { key: "caption", label: "Caption", dataKey: "Caption", textarea: true, required: false },
@@ -82,20 +89,26 @@ const fields = [
 
 const filters = [
   { key: "search", label: "Search", type: "text" as const },
-  { key: "gender", label: "Gender", type: "select" as const, options: [
-    { value: "men", label: "Men" },
-    { value: "women", label: "Women" },
-    { value: "unisex", label: "Unisex" },
-  ]},
+  {
+    key: "gender", label: "Gender", type: "select" as const, options: [
+      { value: "men", label: "Men" },
+      { value: "women", label: "Women" },
+      { value: "unisex", label: "Unisex" },
+    ]
+  },
   { key: "category", label: "Category", type: "select" as const, options: categoryOptions },
-  { key: "available", label: "Status", type: "select" as const, options: [
-    { value: "true", label: "Available" },
-    { value: "false", label: "Unavailable" },
-  ]},
-  { key: "has_caption", label: "Caption", type: "select" as const, options: [
-    { value: "true", label: "Has caption" },
-    { value: "false", label: "No caption" },
-  ]},
+  {
+    key: "available", label: "Status", type: "select" as const, options: [
+      { value: "true", label: "Available" },
+      { value: "false", label: "Unavailable" },
+    ]
+  },
+  {
+    key: "has_caption", label: "Caption", type: "select" as const, options: [
+      { value: "true", label: "Has caption" },
+      { value: "false", label: "No caption" },
+    ]
+  },
 ];
 
 const Products = () => {

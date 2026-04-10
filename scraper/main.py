@@ -4,12 +4,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import asyncio
+from urllib.parse import urlparse
 
 from scraper.config import PUSH_INTERVAL, get_logger, setup_logging
 from scraper.core import crawl
 from scraper.db import init_db
 from scraper.db.database import SessionLocal
-from scraper.db.sync import flush, save
+from scraper.db.sync import flush, get_existing_products, save
 from scraper.scheduler import run as scheduler_run
 
 setup_logging()
@@ -33,7 +34,6 @@ async def pusher() -> None:
 async def main() -> None:
     init_db()
     
-    # Simple in-memory queue
     queue: asyncio.Queue[str] = asyncio.Queue()
     
     asyncio.create_task(pusher())
@@ -46,10 +46,19 @@ async def main() -> None:
             logger.info("processing", url=url)
 
             try:
+                domain = urlparse(url).netloc
+                
+                db = SessionLocal()
+                try:
+                    existing = get_existing_products(db, domain)
+                    logger.info("fetched_existing", domain=domain, count=len(existing))
+                finally:
+                    db.close()
+                
                 async for batch in crawl([url]):
                     db = SessionLocal()
                     try:
-                        save(db, batch)
+                        save(db, batch, existing)
                         logger.info("saved_batch", count=len(batch))
                     finally:
                         db.close()

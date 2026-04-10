@@ -85,69 +85,74 @@ async def flush() -> bool:
             db.close()
 
 
-VOLATILE_FIELDS = {"price", "compare_at_price", "available", "images"}
+def get_existing_products(db: Session, domain: str) -> dict[str, Product]:
+    """Fetch all products for a domain, keyed by ID."""
+    products = (
+        db.query(Product)
+        .filter(Product.id.like(f"shopify:{domain}:%"))
+        .all()
+    )
+    return {p.id: p for p in products}
 
 
-def save(db: Session, products: list[dict]):
-    """Save products to local DB and mark for sync."""
+def save(db: Session, products: list[dict], existing: dict[str, Product] | None = None):
+    """Save products to local DB and mark for sync.
+    
+    For existing products, only update volatile fields (price, availability, images).
+    Other fields like category, title, desc are left untouched to preserve manual edits.
+    """
     now = datetime.now(timezone.utc)
     
-    ids = [item["id"] for item in products]
-    existing = db.query(Product).filter(Product.id.in_(ids)).all()
-    p_map = {p.id: p for p in existing}
+    if existing is None:
+        ids = [item["id"] for item in products]
+        existing_list = db.query(Product).filter(Product.id.in_(ids)).all()
+        existing = {p.id: p for p in existing_list}
 
     for item in products:
-        item = item.copy()
-        item.pop("embed", None)
-
-        p = p_map.get(item["id"])
+        p = existing.get(item["id"])
         history_needed = False
-        needs_embed = False
 
         if p:
-            needs_update = False
-            
-            # Check history triggers before updates
+            # Only update volatile fields for existing products
             new_price = item.get("price")
+            new_cap = item.get("compare_at_price")
             new_avail = item.get("available")
-            
+            new_images = item.get("images")
+
             if new_price is not None and not math.isclose(p.price, float(new_price), rel_tol=1e-5):
-                history_needed = True
-            if new_avail is not None and p.available != new_avail:
-                history_needed = True
-
-            for k, v in item.items():
-                if hasattr(p, k):
-                    curr = getattr(p, k)
-                    if isinstance(curr, float) and isinstance(v, (float, int)):
-                        if not math.isclose(curr, float(v), rel_tol=1e-5):
-                            setattr(p, k, v)
-                            needs_update = True
-                            if k not in VOLATILE_FIELDS:
-                                needs_embed = True
-                    elif k == "tags" and isinstance(curr, list) and isinstance(v, list):
-                        if set(curr or []) != set(v or []):
-                            setattr(p, k, v)
-                            needs_update = True
-                    elif curr != v:
-                        setattr(p, k, v)
-                        needs_update = True
-                        if k not in VOLATILE_FIELDS:
-                            needs_embed = True
-
-            if needs_update:
+                p.price = float(new_price)
                 p.updated_at = now
-            if needs_embed:
-                p.embed = True
+                history_needed = True
+
+            if new_cap is not None:
+                cap_val = float(new_cap) if new_cap else None
+                if p.compare_at_price != cap_val:
+                    p.compare_at_price = cap_val
+                    p.updated_at = now
+
+            if new_avail is not None and p.available != new_avail:
+                p.available = new_avail
+                p.updated_at = now
+                history_needed = True
+
+            if new_images is not None:
+                curr_imgs = p.images or []
+                if isinstance(curr_imgs, list) and isinstance(new_images, list):
+                    if curr_imgs != new_images:
+                        p.images = new_images
+                        p.updated_at = now
         else:
+            # New product - insert everything
+            item = item.copy()
+            item.pop("embed", None)
             p = Product(**item)
             p.embed = True
             p.updated_at = now
             db.add(p)
+            db.flush()
             history_needed = True
 
         if history_needed:
-            db.flush()
             db.add(
                 PriceHistory(
                     product_id=p.id,

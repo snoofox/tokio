@@ -7,15 +7,8 @@ const fashionCategories = [
   "Tops",
   "Bottoms",
   "Dresses",
-  "Outerwear",
   "Footwear",
-  "Bags",
-  "Jewellery",
   "Accessories",
-  "Ethnicwear",
-  "Activewear",
-  "Innerwear",
-  "Headwear",
 ] as const;
 
 export const searchTool = createTool({

@@ -27,15 +27,8 @@ const fashionCategories = [
   "Tops",
   "Bottoms",
   "Dresses",
-  "Outerwear",
   "Footwear",
-  "Bags",
-  "Jewellery",
   "Accessories",
-  "Ethnicwear",
-  "Activewear",
-  "Innerwear",
-  "Headwear",
 ];
 
 const categoryOptions = fashionCategories.map(c => ({ value: c, label: c }));

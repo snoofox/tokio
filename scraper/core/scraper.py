@@ -182,35 +182,26 @@ def process_products(
     if not valid_items:
         return []
 
-    map_indices = []
-    for i in new_product_indices:
-        if use_map and cfg:
-            raw = valid_items[i][0].get(cfg.category_field)
-            if not raw or map_cat(raw) is None:
-                map_indices.append(i)
-        else:
-            map_indices.append(i)
+    cats: dict[int, str | None] = {}
 
-    titles_to_classify = [valid_items[i][0]["title"] for i in map_indices]
-    ml_cats = classify_categories(titles_to_classify) if titles_to_classify else []
+    # map hits
+    if use_map and cfg:
+        for i in new_product_indices:
+            raw = valid_items[i][0].get(cfg.category_field)
+            if raw and (cat := map_cat(raw)):
+                cats[i] = cat
+
+    # ML for misses
+    misses = [i for i in new_product_indices if i not in cats]
+    titles = [valid_items[i][0]["title"] for i in misses]
+    ml_cats = classify_categories(titles) if titles else []
+    for i, cat in zip(misses, ml_cats):
+        cats[i] = cat
 
     out = []
-    ml_idx = 0
 
     for idx, (product, variants_out) in enumerate(valid_items):
-        if idx not in new_product_indices:
-            cat = None
-        elif use_map and cfg:
-            raw = product.get(cfg.category_field)
-            cat = map_cat(raw) if raw else None
-            if cat is None:
-                cat = ml_cats[ml_idx] if ml_idx < len(ml_cats) else None
-                ml_idx += 1
-        elif ml_idx < len(ml_cats):
-            cat = ml_cats[ml_idx]
-            ml_idx += 1
-        else:
-            cat = None
+        cat = cats.get(idx)
 
         gender = extract_gender(product, cfg)
         fabric = extract_fabric(product, cfg)

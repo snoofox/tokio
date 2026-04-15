@@ -12,6 +12,7 @@ from tenacity import (
 )
 
 from scraper.config import get_logger
+from scraper.core.cat_map import CAT_MAP
 from scraper.core.extraction import (
     classify_categories,
     extract_fabric,
@@ -110,12 +111,15 @@ def _variant_images(product: dict, variant: dict) -> list[str] | None:
 
 
 def process_products(
-    products_json: dict, cfg: StoreConfig | None, domain: str,
-    existing: dict | None = None
+    products_json: dict,
+    cfg: StoreConfig | None,
+    domain: str,
+    existing: dict | None = None,
 ) -> list[dict]:
     products = products_json.get("products", [])
     currency = cfg.currency if cfg else None
     swap = cfg.swap_vendor_title if cfg else False
+    use_map = cfg and cfg.category_field
     skipped = 0
 
     valid_items = []
@@ -168,8 +172,9 @@ def process_products(
             )
 
         if product_variants_out:
-            # Check if any variant is new (not in existing)
-            is_new = existing is None or not any(v["id"] in existing for v in product_variants_out)
+            is_new = existing is None or not any(
+                v["id"] in existing for v in product_variants_out
+            )
             if is_new:
                 new_product_indices.append(len(valid_items))
             valid_items.append((product, product_variants_out))
@@ -177,18 +182,34 @@ def process_products(
     if not valid_items:
         return []
 
-    # Only classify new products
-    titles_to_classify = [valid_items[i][0]["title"] for i in new_product_indices]
-    categories = classify_categories(titles_to_classify) if titles_to_classify else []
-    
+    map_indices = []
+    for i in new_product_indices:
+        if use_map and cfg:
+            product = valid_items[i][0]  # fixed: was stale loop variable
+            raw = product.get(cfg.category_field)
+            if raw not in CAT_MAP:
+                map_indices.append(i)
+        else:
+            map_indices.append(i)
+
+    titles_to_classify = [valid_items[i][0]["title"] for i in map_indices]
+    ml_cats = classify_categories(titles_to_classify) if titles_to_classify else []
+
     out = []
-    cat_idx = 0
+    ml_idx = 0
 
     for idx, (product, variants_out) in enumerate(valid_items):
-        # Get category for new products, None for existing
-        if idx in new_product_indices and cat_idx < len(categories):
-            cat = categories[cat_idx]
-            cat_idx += 1
+        if idx not in new_product_indices:
+            cat = None
+        elif use_map and cfg:
+            raw = product.get(cfg.category_field)
+            cat = CAT_MAP.get(raw)
+            if cat is None:
+                cat = ml_cats[ml_idx] if ml_idx < len(ml_cats) else None
+                ml_idx += 1
+        elif ml_idx < len(ml_cats):
+            cat = ml_cats[ml_idx]
+            ml_idx += 1
         else:
             cat = None
 
@@ -281,7 +302,9 @@ async def crawl(urls: list[str], existing: dict | None = None):
 
                 try:
                     async for products_json in fetch_products(client, url):
-                        products = process_products(products_json, cfg, domain, existing)
+                        products = process_products(
+                            products_json, cfg, domain, existing
+                        )
                         yield products
 
                     db = SessionLocal()

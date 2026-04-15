@@ -12,7 +12,7 @@ from tenacity import (
 )
 
 from scraper.config import get_logger
-from scraper.core.cat_map import CAT_MAP
+from scraper.core.cat_map import classify as map_cat
 from scraper.core.extraction import (
     classify_categories,
     extract_fabric,
@@ -185,9 +185,8 @@ def process_products(
     map_indices = []
     for i in new_product_indices:
         if use_map and cfg:
-            product = valid_items[i][0]  # fixed: was stale loop variable
-            raw = product.get(cfg.category_field)
-            if raw not in CAT_MAP:
+            raw = valid_items[i][0].get(cfg.category_field)
+            if not raw or map_cat(raw) is None:
                 map_indices.append(i)
         else:
             map_indices.append(i)
@@ -203,7 +202,7 @@ def process_products(
             cat = None
         elif use_map and cfg:
             raw = product.get(cfg.category_field)
-            cat = CAT_MAP.get(raw)
+            cat = map_cat(raw) if raw else None
             if cat is None:
                 cat = ml_cats[ml_idx] if ml_idx < len(ml_cats) else None
                 ml_idx += 1

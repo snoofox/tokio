@@ -23,9 +23,6 @@ def classify_categories(titles: list[str]) -> list[str]:
     return [cast(dict[str, Any], r)["label"] for r in results]  # type: ignore[arg-type]
 
 
-def classify_category(title: str) -> str:
-    return classify_categories([title])[0]
-
 
 # ── token helpers ─────────────────────────────────────────────────────
 

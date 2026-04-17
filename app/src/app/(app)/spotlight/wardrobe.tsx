@@ -31,7 +31,20 @@ import { ScreenHeader } from "@/components/screen-header";
 import { DesktopContainer } from "@/components/desktop-container";
 import { ProductCard } from "@/components/product-card";
 
-const FASHION_CATEGORIES = ["Tops", "Bottoms", "Dresses", "Footwear", "Accessories"];
+const FASHION_CATEGORIES = [
+  "Tops",
+  "Bottoms",
+  "Dresses",
+  "Outerwear",
+  "Footwear",
+  "Bags",
+  "Jewellery",
+  "Headwear",
+  "Activewear",
+  "Ethnicwear",
+  "Innerwear",
+  "Accessories",
+];
 
 function getCols(w: number): number {
   if (w >= 1024) return 4;

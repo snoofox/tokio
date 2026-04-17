@@ -7,7 +7,14 @@ const fashionCategories = [
   "Tops",
   "Bottoms",
   "Dresses",
+  "Outerwear",
   "Footwear",
+  "Bags",
+  "Jewellery",
+  "Headwear",
+  "Activewear",
+  "Ethnicwear",
+  "Innerwear",
   "Accessories",
 ] as const;
 

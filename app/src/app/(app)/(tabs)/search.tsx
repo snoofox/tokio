@@ -31,7 +31,21 @@ import { useAuth } from "@/ctx/auth";
 import { Paywall } from "@/components/ui/paywall";
 import { ProductCard } from "@/components/product-card";
 
-const CATEGORIES = ["All", "Tops", "Bottoms", "Dresses", "Footwear", "Accessories"];
+const CATEGORIES = [
+  "All",
+  "Tops",
+  "Bottoms",
+  "Dresses",
+  "Outerwear",
+  "Footwear",
+  "Bags",
+  "Jewellery",
+  "Headwear",
+  "Activewear",
+  "Ethnicwear",
+  "Innerwear",
+  "Accessories",
+];
 
 const SORT_OPTIONS = [
   { label: "Recommended", value: "relevance" },

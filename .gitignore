@@ -70,3 +70,4 @@ pnpm-lock.yaml
 products_cache.json
 caption/output.jsonl
 caption/images/
+.aider*

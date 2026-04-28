@@ -54,7 +54,7 @@ func Register(c *gin.Context) {
 		Age      uint8    `json:"age" binding:"required,min=13,max=120"`
 		Gender   string   `json:"gender" binding:"required"`
 		Region   string   `json:"region" binding:"required"`
-		Pics     []string `json:"pics" binding:"required,min=1,max=5"`
+		Pics     []string `json:"pics" binding:"required,max=5"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok {

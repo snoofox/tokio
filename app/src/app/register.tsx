@@ -17,6 +17,7 @@ import { useRegions } from "@/hooks/use-regions";
 import { SITE_URL } from "@/utils/cfg";
 import { getAuthHeaders } from "@/utils/http";
 import { BASE_URL } from "@/utils/cfg";
+import { Dialog } from "@/components/ui/dialog";
 
 const accountSchema = z.object({
   name: z
@@ -58,6 +59,7 @@ export default function Register() {
 
   const [secureTextEntry, setSecureTextEntry] = useState(true);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [showSkipDialog, setShowSkipDialog] = useState(false);
 
   const [data, setData] = useState<OnboardingData>({
     name: "",
@@ -174,7 +176,13 @@ export default function Register() {
     else if (step === "photos") setStep("profile");
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (forceSkip = false) => {
+    if (data.pics.length === 0 && !forceSkip) {
+      setShowSkipDialog(true);
+      return;
+    }
+
+    setShowSkipDialog(false);
     setError(null);
     setLoading(true);
 
@@ -484,8 +492,8 @@ export default function Register() {
                 )}
                 <Box style={{ flex: 1 }}>
                   <Button
-                    label={step === "photos" ? "Done!" : "Next"}
-                    onPress={step === "photos" ? handleSubmit : handleNext}
+                    label={step === "photos" ? (data.pics.length > 0 ? "Done!" : "Skip") : "Next"}
+                    onPress={step === "photos" ? () => handleSubmit() : handleNext}
                     isLoading={loading}
                     variant="primary"
                     block
@@ -538,6 +546,45 @@ export default function Register() {
             </Box>
           </ScrollView>
         </KeyboardAvoidingView>
+
+        <Dialog
+          visible={showSkipDialog}
+          onClose={() => setShowSkipDialog(false)}
+          title="Missing Photos?"
+        >
+          <Box alignItems="center" marginBottom="l">
+            <Box
+              width={60}
+              height={60}
+              borderRadius="full"
+              backgroundColor="accent"
+              alignItems="center"
+              justifyContent="center"
+              marginBottom="m"
+            >
+              <Ionicons name="camera-outline" size={32} color={theme.colors.primary} />
+            </Box>
+            <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
+              To get the best AI style and fit suggestions, we recommend uploading at least one
+              clear picture of your face.
+            </Text>
+          </Box>
+
+          <Box gap="m">
+            <Button
+              label="Add Photos"
+              variant="primary"
+              onPress={() => setShowSkipDialog(false)}
+              block
+            />
+            <Button
+              label="Skip anyway"
+              variant="outline"
+              onPress={() => handleSubmit(true)}
+              block
+            />
+          </Box>
+        </Dialog>
       </Box>
     </SafeAreaView>
   );

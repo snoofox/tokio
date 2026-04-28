@@ -10,7 +10,7 @@ logger = get_logger(__name__)
 
 # ── category classifier ──────────────────────────────────────────────
 
-MODEL = "kash620/fashion-classifier"
+MODEL = "kash620/fashion-classifier-v2"
 
 logger.info("loading_classifier", model=MODEL)
 tok = AutoTokenizer.from_pretrained(MODEL)
@@ -21,7 +21,6 @@ clf = pipeline("text-classification", model=MODEL, tokenizer=tok, truncation=Tru
 def classify_categories(titles: list[str]) -> list[str]:
     results = clf(titles)  # type: ignore[arg-type]
     return [cast(dict[str, Any], r)["label"] for r in results]  # type: ignore[arg-type]
-
 
 
 # ── token helpers ─────────────────────────────────────────────────────

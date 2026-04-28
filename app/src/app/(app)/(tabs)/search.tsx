@@ -23,29 +23,12 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import http, { getAuthHeaders } from "@/utils/http";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
-import BrowsingSvg from "@/assets/svg/undraw_browsing_z5g5.svg";
 import SearchSkeleton from "@/components/skeletons/search-skeleton";
 import { BASE_URL } from "@/utils/cfg";
 import { DesktopContainer } from "@/components/desktop-container";
 import { useAuth } from "@/ctx/auth";
 import { Paywall } from "@/components/ui/paywall";
 import { ProductCard } from "@/components/product-card";
-
-const CATEGORIES = [
-  "All",
-  "Tops",
-  "Bottoms",
-  "Dresses",
-  "Outerwear",
-  "Footwear",
-  "Bags",
-  "Jewellery",
-  "Headwear",
-  "Activewear",
-  "Ethnicwear",
-  "Innerwear",
-  "Accessories",
-];
 
 const SORT_OPTIONS = [
   { label: "Recommended", value: "relevance" },
@@ -143,20 +126,11 @@ export default function Search() {
   const [imageURL, setImageURL] = useState("");
   const searchToken = useRef("");
   const [streamStatus, setStreamStatus] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedPriceRange, setSelectedPriceRange] = useState(PRICE_RANGES[0]);
   const [selectedSort, setSelectedSort] = useState(SORT_OPTIONS[0]);
   const [filterVisible, setFilterVisible] = useState(false);
 
   const [showPaywall, setShowPaywall] = useState(false);
-
-  const hasSearched = !!(
-    activeQuery ||
-    imageURL ||
-    selectedCategory !== "All" ||
-    selectedPriceRange.min > 0 ||
-    selectedSort.value !== "relevance"
-  );
 
   const {
     data: searchData,
@@ -168,7 +142,6 @@ export default function Search() {
       "/search",
       activeQuery,
       imageURL,
-      selectedCategory,
       selectedPriceRange,
       selectedSort.value,
       user?.Gender,
@@ -178,7 +151,6 @@ export default function Search() {
         sort: selectedSort.value,
       };
       if (activeQuery) query.q = activeQuery;
-      if (selectedCategory !== "All") query.category = selectedCategory;
       if (selectedPriceRange.min > 0) query.min_price = selectedPriceRange.min.toString();
       if (selectedPriceRange.max > 0) query.max_price = selectedPriceRange.max.toString();
       if (user?.Gender) query.gender = user.Gender;
@@ -263,7 +235,7 @@ export default function Search() {
         }
       }
     },
-    enabled: hasSearched,
+    enabled: true,
     retry: false,
   });
 
@@ -411,38 +383,6 @@ export default function Search() {
             </Box>
           </TouchableOpacity>
         </Box>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingRight: 20 }}
-        >
-          {CATEGORIES.map((cat) => {
-            const active = selectedCategory === cat;
-            return (
-              <Pressable key={cat} onPress={() => setSelectedCategory(cat)}>
-                <Box marginRight="s" marginBottom="s">
-                  <Box
-                    paddingHorizontal="m"
-                    paddingVertical="s"
-                    borderRadius="full"
-                    backgroundColor={active ? "primary" : "transparent"}
-                    borderWidth={1}
-                    borderColor={active ? "primary" : "muted"}
-                  >
-                    <Text
-                      variant={active ? "bodyBold" : "bodyMedium"}
-                      fontSize={13}
-                      color={active ? "primaryForeground" : "mutedForeground"}
-                    >
-                      {cat}
-                    </Text>
-                  </Box>
-                </Box>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
       </Box>
     </Box>
   );
@@ -474,14 +414,10 @@ export default function Search() {
       paddingTop="xl"
     >
       <Box alignItems="center" marginBottom="xl">
-        {hasSearched ? (
-          <VoidSvg width={200} height={150} style={{ marginBottom: 24 }} />
-        ) : (
-          <BrowsingSvg width={200} height={150} style={{ marginBottom: 24 }} />
-        )}
+        <VoidSvg width={200} height={150} style={{ marginBottom: 24 }} />
       </Box>
       <Text variant="header" textAlign="center" marginBottom="s">
-        {hasSearched ? "No matches found" : "Discover Your Style"}
+        No matches found
       </Text>
       <Text
         variant="body"
@@ -490,35 +426,8 @@ export default function Search() {
         lineHeight={22}
         marginBottom="l"
       >
-        {hasSearched
-          ? "Try changing your keywords or removing some filters to see more results."
-          : "Search for brands, products, and styles to find exactly what you're looking for."}
+        Try changing your keywords or removing some filters to see more results.
       </Text>
-      {!hasSearched && (
-        <Box flexDirection="row" flexWrap="wrap" justifyContent="center" gap="s" marginTop="m">
-          {["Summer Dress", "Leather Jacket", "Sneakers"].map((tag) => (
-            <TouchableOpacity
-              key={tag}
-              onPress={() => {
-                setInputText(tag);
-                setHasDraft(true);
-                setActiveQuery(tag);
-              }}
-            >
-              <Box
-                paddingHorizontal="m"
-                paddingVertical="s"
-                borderRadius="full"
-                backgroundColor="muted"
-              >
-                <Text variant="bodySemiBold" color="primary" fontSize={13}>
-                  {tag}
-                </Text>
-              </Box>
-            </TouchableOpacity>
-          ))}
-        </Box>
-      )}
     </Box>
   );
 

@@ -63,18 +63,32 @@ const discoveryStep = createStep({
     productId: z.string().optional(),
     attribute: AttributeEnum.optional(),
   }),
-  execute: async ({ inputData, requestContext, suspend, resumeData, suspendData }) => {
+  execute: async ({
+    inputData,
+    requestContext,
+    suspend,
+    resumeData,
+    suspendData,
+  }) => {
     const sd = suspendData as DiscoverySuspendData | undefined;
 
     let phase: "pick" | "attribute" = sd?.phase ?? "pick";
     let round = sd?.round ?? 1;
     let triedKeywords: string[] = sd?.triedKeywords ?? [];
-    let picks: Array<{ productId: string; attribute: Attribute }> = sd?.picks ?? [];
+    let picks: Array<{ productId: string; attribute: Attribute }> =
+      sd?.picks ?? [];
     let pendingProductId: string | undefined = sd?.pendingProductId;
 
     if (resumeData) {
-      if (resumeData.action === "attribute" && resumeData.attribute && pendingProductId) {
-        picks = [...picks, { productId: pendingProductId, attribute: resumeData.attribute }];
+      if (
+        resumeData.action === "attribute" &&
+        resumeData.attribute &&
+        pendingProductId
+      ) {
+        picks = [
+          ...picks,
+          { productId: pendingProductId, attribute: resumeData.attribute },
+        ];
         pendingProductId = undefined;
         round += 1;
         phase = "pick";
@@ -102,12 +116,15 @@ const discoveryStep = createStep({
       return { status: "success" as const, picks };
     }
 
-    const avoidText = triedKeywords.length > 0 ? ` Avoid: ${triedKeywords.join(", ")}.` : "";
+    const avoidText =
+      triedKeywords.length > 0 ? ` Avoid: ${triedKeywords.join(", ")}.` : "";
     const prompt = `Generate 4 short, distinct search queries (2–5 words max) for: "${inputData.userPrompt}".${avoidText} Focus on color, material, garment type only. Return JSON array of strings.`;
 
     const response = await tokioAgent.generate(prompt, {
       activeTools: [],
-      structuredOutput: { schema: z.object({ queries: z.array(z.string()).max(4) }) },
+      structuredOutput: {
+        schema: z.object({ queries: z.array(z.string()).max(4) }),
+      },
     });
 
     const queries = response.object?.queries || [inputData.userPrompt];
@@ -155,7 +172,11 @@ const deepSearchStep = createStep({
     recommendations: z.array(ProductSchema),
   }),
   execute: async ({ inputData }) => {
-    if (inputData.status === "gave_up" || !inputData.picks || inputData.picks.length === 0) {
+    if (
+      inputData.status === "gave_up" ||
+      !inputData.picks ||
+      inputData.picks.length === 0
+    ) {
       return { recommendations: [] };
     }
 
@@ -175,7 +196,9 @@ const deepSearchStep = createStep({
       const { attribute } = picks[i];
       if (attribute === "Something else") continue;
       const fieldName = attribute.toLowerCase();
-      const payload = productVectors[i]?.payload as Record<string, string> | undefined;
+      const payload = productVectors[i]?.payload as
+        | Record<string, string>
+        | undefined;
       const val = payload?.[fieldName];
       if (val) {
         if (!attrValues[fieldName]) attrValues[fieldName] = new Set();

@@ -63,9 +63,7 @@ export const searchTool = createTool({
       const embedData = (await embedRes.json()) as { text: number[] | null };
       if (!embedData.text) return [];
 
-      const filters: any[] = [
-        { key: "currency", match: { value: currency } },
-      ];
+      const filters: any[] = [{ key: "currency", match: { value: currency } }];
       if (gender) {
         filters.push({ key: "gender", match: { value: gender } });
       }

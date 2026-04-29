@@ -52,7 +52,7 @@ function saveMsg(
         } satisfies MastraDBMessage,
       ],
     })
-    .then(() => { });
+    .then(() => {});
 }
 
 interface DiscoverySuspend {
@@ -116,13 +116,17 @@ app.post("/api/workflow/deep-search", async (c) => {
     if (disc.phase === "pick") {
       const products = disc.products ?? [];
       await saveMsg(
-        threadId, resourceId, "assistant",
+        threadId,
+        resourceId,
+        "assistant",
         `Round 1 of 3: Here are some products. Pick one you like, or tap Skip.`,
         { products, round: disc.round, phase: "pick", deepSearchId: run.runId },
       );
     } else {
       await saveMsg(
-        threadId, resourceId, "assistant",
+        threadId,
+        resourceId,
+        "assistant",
         `What do you like about this product?`,
         { round: disc.round, phase: "attribute", deepSearchId: run.runId },
       );
@@ -131,7 +135,9 @@ app.post("/api/workflow/deep-search", async (c) => {
   }
 
   const recommendations =
-    result.status === "success" ? (result.result as WorkflowResult).recommendations : [];
+    result.status === "success"
+      ? (result.result as WorkflowResult).recommendations
+      : [];
   await saveMsg(
     threadId,
     resourceId,
@@ -147,7 +153,11 @@ app.post("/api/workflow/deep-search/resume", async (c) => {
     runId: string;
     threadId: string;
     resourceId: string;
-    resumeData: { action?: "select" | "skip" | "attribute"; productId?: string; attribute?: string };
+    resumeData: {
+      action?: "select" | "skip" | "attribute";
+      productId?: string;
+      attribute?: string;
+    };
   }>();
 
   const { runId, threadId, resourceId, resumeData } = body;
@@ -169,9 +179,12 @@ app.post("/api/workflow/deep-search/resume", async (c) => {
   const result = await run.resume({ resumeData });
 
   if (result.status === "success") {
-    const recommendations = (result.result as WorkflowResult).recommendations ?? [];
+    const recommendations =
+      (result.result as WorkflowResult).recommendations ?? [];
     await saveMsg(
-      threadId, resourceId, "assistant",
+      threadId,
+      resourceId,
+      "assistant",
       `I found ${recommendations.length} similar items for you:`,
       { recommendations, deepSearchId: runId },
     );
@@ -181,22 +194,28 @@ app.post("/api/workflow/deep-search/resume", async (c) => {
     if (disc?.phase === "pick") {
       const products = disc.products ?? [];
       await saveMsg(
-        threadId, resourceId, "assistant",
+        threadId,
+        resourceId,
+        "assistant",
         `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
         { products, round: disc.round, phase: "pick", deepSearchId: runId },
       );
     } else if (disc?.phase === "attribute") {
       await saveMsg(
-        threadId, resourceId, "assistant",
+        threadId,
+        resourceId,
+        "assistant",
         `What do you like about this product?`,
         { round: disc.round, phase: "attribute", deepSearchId: runId },
       );
     }
   } else {
     await saveMsg(
-      threadId, resourceId, "assistant",
+      threadId,
+      resourceId,
+      "assistant",
       `Sorry, I couldn't find the perfect match this time.`,
-      { deepSearchId: runId }
+      { deepSearchId: runId },
     );
   }
 

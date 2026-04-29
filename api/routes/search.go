@@ -37,6 +37,14 @@ func Search(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 
 	q := c.DefaultQuery("q", c.PostForm("q"))
+	if q == "" {
+		c.JSON(http.StatusOK, gin.H{
+			"products": []SearchResponse{},
+			"page":     1,
+			"next":     false,
+		})
+		return
+	}
 	category := c.DefaultQuery("category", c.PostForm("category"))
 	minPriceStr := c.DefaultQuery("min_price", c.PostForm("min_price"))
 	maxPriceStr := c.DefaultQuery("max_price", c.PostForm("max_price"))

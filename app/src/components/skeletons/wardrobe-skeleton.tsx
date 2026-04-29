@@ -19,19 +19,13 @@ const SkeletonItem = () => (
     <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">
       <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
         <Shimmer width="100%" height="100%" borderRadius={0} />
-        <Box
-          position="absolute"
-          top={8}
-          right={8}
-          width={32}
-          height={32}
-          borderRadius="s"
-          backgroundColor="muted"
-        />
+        <Box position="absolute" top={8} right={8}>
+          <Shimmer width={32} height={32} borderRadius={6} />
+        </Box>
       </Box>
       <Box padding="m">
-        <Shimmer height={16} width="70%" style={{ marginBottom: 8 }} />
-        <Shimmer height={12} width="50%" />
+        <Shimmer height={14} width="90%" style={{ marginBottom: 6 }} />
+        <Shimmer height={14} width="60%" />
       </Box>
     </Card>
   </Box>

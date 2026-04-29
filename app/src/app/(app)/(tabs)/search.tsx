@@ -20,6 +20,7 @@ import { Theme } from "@/theme";
 import http from "@/utils/http";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import SearchSkeleton from "@/components/skeletons/search-skeleton";
+import WindowShoppingSvg from "@/assets/svg/undraw_window-shopping_9l2k.svg";
 import { DesktopContainer } from "@/components/desktop-container";
 import { useAuth } from "@/ctx/auth";
 import { Paywall } from "@/components/ui/paywall";
@@ -30,7 +31,9 @@ const SORT_OPTIONS = [
   { label: "Price: Low to High", value: "price_asc" },
   { label: "Price: High to Low", value: "price_desc" },
   { label: "Newest Arrivals", value: "newest" },
-];
+] as const;
+
+type SortOption = (typeof SORT_OPTIONS)[number];
 
 const getCurrencySymbol = (currency: string) => {
   switch (currency) {
@@ -49,13 +52,16 @@ const getCurrencySymbol = (currency: string) => {
   }
 };
 
-const getPriceRanges = (symbol: string) => [
-  { label: "Any Price", min: 0, max: 0 },
-  { label: `Under ${symbol}1,000`, min: 0, max: 1000 },
-  { label: `${symbol}1,000 - ${symbol}3,000`, min: 1000, max: 3000 },
-  { label: `${symbol}3,000 - ${symbol}10,000`, min: 3000, max: 10000 },
-  { label: `Luxury (${symbol}10,000+)`, min: 10000, max: 0 },
-];
+const getPriceRanges = (symbol: string) =>
+  [
+    { label: "Any Price", min: 0, max: 0 },
+    { label: `Under ${symbol}1,000`, min: 0, max: 1000 },
+    { label: `${symbol}1,000 - ${symbol}3,000`, min: 1000, max: 3000 },
+    { label: `${symbol}3,000 - ${symbol}10,000`, min: 3000, max: 10000 },
+    { label: `Luxury (${symbol}10,000+)`, min: 10000, max: 0 },
+  ] as const;
+
+type PriceRange = ReturnType<typeof getPriceRanges>[number];
 
 interface Product {
   ID: number;
@@ -114,15 +120,19 @@ export default function Search() {
   const [inputText, setInputText] = useState("");
   const [hasDraft, setHasDraft] = useState(false);
 
-  const currencySymbol = getCurrencySymbol(user?.Region || "INR");
-  const PRICE_RANGES = getPriceRanges(currencySymbol);
+  const currencySymbol = React.useMemo(
+    () => getCurrencySymbol(user?.Region || "INR"),
+    [user?.Region],
+  );
+  const PRICE_RANGES = React.useMemo(() => getPriceRanges(currencySymbol), [currencySymbol]);
 
   const [activeQuery, setActiveQuery] = useState("");
-  const [selectedPriceRange, setSelectedPriceRange] = useState(PRICE_RANGES[0]);
-  const [selectedSort, setSelectedSort] = useState(SORT_OPTIONS[0]);
+  const [selectedPriceRange, setSelectedPriceRange] = useState<PriceRange>(PRICE_RANGES[0]);
+  const [selectedSort, setSelectedSort] = useState<SortOption>(SORT_OPTIONS[0]);
   const [filterVisible, setFilterVisible] = useState(false);
 
   const [showPaywall, setShowPaywall] = useState(false);
+  const [focused, setFocused] = useState(false);
 
   const {
     data: searchData,
@@ -130,12 +140,22 @@ export default function Search() {
     isRefetching,
     refetch,
   } = useQuery<{ products: Product[] }>({
-    queryKey: ["/search", activeQuery, selectedPriceRange, selectedSort.value, user?.Gender],
+    queryKey: [
+      "search",
+      activeQuery,
+      selectedSort.value,
+      selectedPriceRange.min,
+      selectedPriceRange.max,
+      user?.Gender,
+    ],
     queryFn: async () => {
+      const trimmedQuery = activeQuery.trim();
+      if (!trimmedQuery) return { products: [] };
+
       const query: Record<string, string> = {
         sort: selectedSort.value,
+        q: trimmedQuery,
       };
-      if (activeQuery) query.q = activeQuery;
       if (selectedPriceRange.min > 0) query.min_price = selectedPriceRange.min.toString();
       if (selectedPriceRange.max > 0) query.max_price = selectedPriceRange.max.toString();
       if (user?.Gender) query.gender = user.Gender;
@@ -155,7 +175,7 @@ export default function Search() {
         throw err;
       }
     },
-    enabled: true,
+    enabled: !!activeQuery.trim(),
     retry: false,
   });
 
@@ -188,10 +208,10 @@ export default function Search() {
               alignItems="center"
               backgroundColor="card"
               borderWidth={1}
-              borderColor="muted"
               borderRadius="m"
               height={48}
               paddingHorizontal="m"
+              borderColor={focused ? "primary" : "muted"}
             >
               <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
               <TextInput
@@ -214,6 +234,8 @@ export default function Search() {
                 }}
                 onSubmitEditing={commitSearch}
                 returnKeyType="search"
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
               />
               {hasDraft && (
                 <TouchableOpacity onPress={clearInput} hitSlop={8}>
@@ -271,14 +293,20 @@ export default function Search() {
     [],
   );
 
+  const initialEmptyState = (
+    <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
+      <WindowShoppingSvg width={220} height={160} style={{ marginBottom: 32 }} />
+      <Text variant="header" textAlign="center" marginBottom="s">
+        Search
+      </Text>
+      <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
+        Find your favorite items by title or brand
+      </Text>
+    </Box>
+  );
+
   const emptyState = (
-    <Box
-      flex={1}
-      alignItems="center"
-      justifyContent="center"
-      paddingHorizontal="xl"
-      paddingTop="xl"
-    >
+    <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
       <Box alignItems="center" marginBottom="xl">
         <VoidSvg width={200} height={150} style={{ marginBottom: 24 }} />
       </Box>
@@ -310,14 +338,18 @@ export default function Search() {
             renderItem={renderItem}
             numColumns={cols}
             key={cols}
-            ListEmptyComponent={isLoading ? <SearchSkeleton /> : emptyState}
-            contentContainerStyle={{ paddingBottom: 20 }}
+            ListEmptyComponent={
+              isLoading ? <SearchSkeleton /> : !activeQuery ? initialEmptyState : emptyState
+            }
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }}
             refreshControl={
-              <RefreshControl
-                refreshing={isRefetching}
-                onRefresh={refetch}
-                tintColor={theme.colors.primary}
-              />
+              activeQuery.trim() ? (
+                <RefreshControl
+                  refreshing={isRefetching}
+                  onRefresh={refetch}
+                  tintColor={theme.colors.primary}
+                />
+              ) : undefined
             }
           />
         </DesktopContainer>

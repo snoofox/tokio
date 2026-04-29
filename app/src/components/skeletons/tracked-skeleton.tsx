@@ -12,17 +12,41 @@ export default function TrackedSkeleton() {
           marginBottom="m"
           borderRadius="m"
           padding="m"
-          flexDirection="row"
-          alignItems="center"
+          borderWidth={1}
+          borderColor="muted"
         >
-          <Shimmer width={60} height={60} borderRadius={8} />
-          <Box flex={1} marginLeft="m">
-            <Box marginBottom="s">
-              <Shimmer width="80%" height={18} />
+          <Box flexDirection="row" alignItems="center">
+            {/* Thumbnail */}
+            <Box width={64} height={64} borderRadius="m" backgroundColor="muted" overflow="hidden">
+              <Shimmer width="100%" height="100%" borderRadius={0} />
             </Box>
-            <Shimmer width="60%" height={12} />
+
+            {/* Info */}
+            <Box flex={1} marginLeft="m">
+              <Box marginBottom="xs">
+                <Shimmer width="90%" height={14} style={{ marginBottom: 4 }} />
+                <Shimmer width="60%" height={14} />
+              </Box>
+              <Box flexDirection="row" alignItems="center" gap="s" marginTop="xs">
+                <Shimmer width={60} height={14} />
+                <Box width={3} height={3} borderRadius="full" backgroundColor="mutedForeground" />
+                <Shimmer width={80} height={14} />
+              </Box>
+            </Box>
+
+            {/* Status */}
+            <Box marginLeft="s">
+              <Shimmer width={32} height={32} borderRadius={16} />
+            </Box>
           </Box>
-          <Shimmer width={24} height={24} borderRadius={12} />
+
+          <Box marginTop="m">
+            <Box flexDirection="row" justifyContent="space-between" marginBottom="xs">
+              <Shimmer width={80} height={10} />
+              <Shimmer width={40} height={10} />
+            </Box>
+            <Shimmer width="100%" height={3} borderRadius={2} />
+          </Box>
         </Box>
       ))}
     </Box>

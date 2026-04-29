@@ -47,8 +47,6 @@ func GetDB() *gorm.DB {
 }
 
 func ensureTriggers(db *gorm.DB) {
-	slog.Info("ensuring database triggers")
-
 	sql := `
 	CREATE OR REPLACE FUNCTION record_price_history()
 	RETURNS TRIGGER AS $$

@@ -2,11 +2,14 @@ package routes
 
 import (
 	"api/models"
+	"api/util"
+	"context"
 	"log/slog"
 	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/gorm"
 )
 
@@ -75,6 +78,12 @@ func Event(c *gin.Context) {
 		slog.Error("Database error during event", "error", result.Error)
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "database error"})
 		return
+	}
+
+	if v, ok := c.Get("vector"); ok {
+		if q, ok := v.(*qdrant.Client); ok {
+			go util.UpdateUserPref(context.Background(), q, db, uid, req.Action)
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "recorded"})

@@ -248,8 +248,6 @@ func DeleteProduct(c *gin.Context) {
 		})
 		if err != nil {
 			slog.Error("failed to delete product embedding from qdrant", "err", err, "id", id, "qid", qid)
-		} else {
-			slog.Info("deleted product embedding from qdrant", "id", id, "qid", qid)
 		}
 	}
 

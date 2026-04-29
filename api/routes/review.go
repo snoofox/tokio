@@ -2,11 +2,14 @@ package routes
 
 import (
 	"api/models"
+	"api/util"
+	"context"
 	"log/slog"
 	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/gorm"
 )
 
@@ -95,6 +98,12 @@ func AddReview(c *gin.Context) {
 		slog.Error("load review", "err", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to load review"})
 		return
+	}
+
+	if v, ok := c.Get("vector"); ok {
+		if q, ok := v.(*qdrant.Client); ok {
+			go util.UpdateUserPref(context.Background(), q, db, uint64(uid), "review")
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "review added", "review": rev})

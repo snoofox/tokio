@@ -130,7 +130,10 @@ func main() {
 		})
 		protected.POST("/bookmark", routes.ToggleBookmark)
 		protected.GET("/bookmarks", routes.GetBookmarks)
-		protected.POST("/review", routes.AddReview)
+		protected.POST("/review", func(c *gin.Context) {
+			c.Set("vector", client)
+			routes.AddReview(c)
+		})
 		protected.GET("/product/:id/reviews", routes.GetReviews)
 		protected.GET("/product/:id/my-review", routes.GetMyReview)
 		protected.DELETE("/review/:id", routes.DeleteReview)

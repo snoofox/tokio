@@ -169,12 +169,6 @@ func Feed(c *gin.Context) {
 			if denseVec == nil || len(denseVec.Data) == 0 {
 				slog.Warn("dense vector missing", "uid", uid)
 			} else {
-				slog.Info(
-					"attempting personalized query",
-					"uid", uid,
-					"vec_dim", len(denseVec.Data),
-				)
-
 				pts, err = q.Query(ctx, &qdrant.QueryPoints{
 					CollectionName: "products",
 					Query: qdrant.NewQueryNearest(
@@ -189,16 +183,12 @@ func Feed(c *gin.Context) {
 
 				if err != nil {
 					slog.Warn("personalized query failed", "uid", uid, "err", err)
-				} else {
-					slog.Info("personalized query success", "uid", uid, "count", len(pts))
 				}
 			}
 		}
 	}
 
 	if len(pts) == 0 {
-		slog.Info("falling back to random feed", "uid", uid)
-
 		pts, err = q.Query(ctx, &qdrant.QueryPoints{
 			CollectionName: "products",
 			Query:          qdrant.NewQuerySample(qdrant.Sample_Random),

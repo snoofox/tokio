@@ -2,7 +2,6 @@ import base64
 import json
 import logging
 import os
-import queue
 import sys
 import threading
 import time
@@ -21,7 +20,6 @@ from fastapi import FastAPI, HTTPException
 from PIL import Image
 from pydantic import BaseModel
 from qdrant_client import QdrantClient
-from qdrant_client.http.exceptions import UnexpectedResponse
 from qdrant_client.models import Distance, PayloadSchemaType, PointStruct, VectorParams
 
 # Load .env
@@ -35,8 +33,6 @@ else:
     print("Non-dev mode: skipping .env loading")
 
 # --- Configuration ---
-PRODUCT_QUEUE: str = "queue"
-USER_PREF_QUEUE: str = "user_queue"
 DATABASE_URL: str = os.getenv("DATABASE_URL")  # type: ignore
 QD_URL: str = os.getenv("QDRANT_URL")  # type: ignore
 QD_API_KEY: str = os.getenv("QDRANT_API_KEY")  # type: ignore
@@ -93,9 +89,10 @@ tokenizer: Any = open_clip.get_tokenizer(CLIP_MODEL)
 preprocess_fn: Any = preprocess
 
 if DEVICE == "cuda":
-    torch.set_num_threads(1)
+    torch.set_num_threads(1)  # type: ignore
 
 cuda_lock = threading.Lock()
+
 
 class EmbedReq(BaseModel):
     text: str | None = None
@@ -237,16 +234,20 @@ def process_product(pid: str, conn: Any) -> None:
                 ],
             )
             log.info(f"embedded pid={pid}")
-            
+
             with conn.cursor() as cur2:
-                cur2.execute("UPDATE products SET embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s", [pid])
-                
+                cur2.execute(
+                    "UPDATE products SET embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
+                    [pid],
+                )
+
     except Exception as e:
         msg = str(e).lower()
         if any(x in msg for x in ["connection", "http error", "closed"]):
             raise e
         log_fail(pid, str(e))
         _mark_product_failed(pid, conn)
+
 
 def _mark_product_failed(pid: str, conn: Any) -> None:
     try:
@@ -256,75 +257,13 @@ def _mark_product_failed(pid: str, conn: Any) -> None:
             if row:
                 rc = row[0] or 0
                 rc += 1
-                delay_sec = min((2 ** rc) * 15, 86400)
-                cur.execute(f"UPDATE products SET retry_count = %s, retry_after = NOW() + INTERVAL '{delay_sec} seconds' WHERE id = %s", [rc, pid])
+                delay_sec = min((2**rc) * 15, 86400)
+                cur.execute(
+                    f"UPDATE products SET retry_count = %s, retry_after = NOW() + INTERVAL '{delay_sec} seconds' WHERE id = %s",
+                    [rc, pid],
+                )
     except Exception as e:
         log.error(f"failed to update retry state for {pid}: {e}")
-
-
-def process_user_pref(uid: int, conn: Any) -> None:
-    weights = {"like": 1.0, "review": 1.5, "comment": 1.5, "view": 0.1, "dislike": -0.5}
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT product_id, action
-                FROM events
-                WHERE user_id = %s
-                ORDER BY created_at DESC
-                LIMIT 50
-                """,
-                [uid],
-            )
-            rows = cur.fetchall()
-            if not rows:
-                log_fail(uid, "no interactions", "user")
-                return
-
-            pids = [row[0] for row in rows]
-            actions = [row[1] for row in rows]
-
-            # Map PIDs to Qdrant IDs
-            qids = [str(uuid.uuid5(uuid.NAMESPACE_DNS, pid)) for pid in pids]
-
-            points = qd.retrieve(
-                collection_name=PRODUCT_COLL, ids=qids, with_vectors=["img"]
-            )
-            vec_map = {p.id: cast(dict, p.vector)["img"] for p in points if p.vector}
-            weighted_vecs: list[np.ndarray[Any, Any]] = []
-            total_weight = 0.0
-
-            for qid, action in zip(qids, actions):
-                vec = vec_map.get(qid)
-                if vec is None:
-                    continue
-
-                w = weights.get(action, 0.0)
-                weighted_vecs.append(np.array(vec) * w)
-                total_weight += abs(w)
-
-            if not weighted_vecs or total_weight == 0:
-                log_fail(uid, "no valid weighted vectors", "user")
-                return
-
-            avg_vec = np.sum(weighted_vecs, axis=0) / total_weight
-            norm = np.linalg.norm(avg_vec)
-            if norm > 0:
-                avg_vec = avg_vec / norm
-
-            qd.upsert(
-                collection_name=USER_COLL,
-                points=[PointStruct(id=uid, vector=avg_vec.tolist(), payload={})],
-            )
-            log.info(
-                f"embedded uid={uid}",
-                extra={"extra_data": {"interactions": len(weighted_vecs)}},
-            )
-    except Exception as e:
-        msg = str(e).lower()
-        if any(x in msg for x in ["connection", "http error", "closed"]):
-            raise e
-        log_fail(uid, str(e), "user")
 
 
 def polling_loop() -> None:
@@ -333,27 +272,10 @@ def polling_loop() -> None:
     while True:
         try:
             with conn.cursor() as cur:
-                # 1. Poll users (high priority)
                 cur.execute("""
-                    SELECT u.id 
-                    FROM users u
-                    WHERE u.prefs_embedded_at IS NULL 
-                       OR EXISTS (SELECT 1 FROM events e WHERE e.user_id = u.id AND e.created_at > u.prefs_embedded_at)
-                    LIMIT 10
-                """)
-                users_to_process = cur.fetchall()
-                if users_to_process:
-                    for (uid,) in users_to_process:
-                        process_user_pref(uid, conn)
-                        with conn.cursor() as update_cur:
-                            update_cur.execute("UPDATE users SET prefs_embedded_at = NOW() WHERE id = %s", [uid])
-                    continue
-                
-                # 2. Poll products
-                cur.execute("""
-                    SELECT id 
-                    FROM products 
-                    WHERE embedded_at IS NULL 
+                    SELECT id
+                    FROM products
+                    WHERE embedded_at IS NULL
                       AND (retry_after IS NULL OR retry_after <= NOW())
                     LIMIT 10
                 """)
@@ -370,8 +292,11 @@ def polling_loop() -> None:
                 conn = psycopg2.connect(DATABASE_URL)
                 conn.autocommit = True
             except Exception as conn_err:
-                log.error("Reconnection failed", extra={"extra_data": {"error": str(conn_err)}})
-                
+                log.error(
+                    "Reconnection failed",
+                    extra={"extra_data": {"error": str(conn_err)}},
+                )
+
         time.sleep(30)
 
 

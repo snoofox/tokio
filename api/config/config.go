@@ -12,7 +12,6 @@ type Config struct {
 	DatabaseURL            string
 	TestDatabaseURL        string
 	JWTSecret              string
-	RedisAddr              string
 	S3Endpoint             string
 	S3AccessKey            string
 	S3SecretKey            string
@@ -42,7 +41,6 @@ func Load() (*Config, error) {
 		DatabaseURL:            os.Getenv("DATABASE_URL"),
 		TestDatabaseURL:        os.Getenv("TEST_DATABASE_URL"),
 		JWTSecret:              os.Getenv("JWT_SECRET"),
-		RedisAddr:              os.Getenv("REDIS_ADDR"),
 		S3Endpoint:             os.Getenv("S3_ENDPOINT"),
 		S3AccessKey:            os.Getenv("S3_ACCESS_KEY"),
 		S3SecretKey:            os.Getenv("S3_SECRET_KEY"),
@@ -85,9 +83,6 @@ func (c *Config) Validate() error {
 	}
 	if c.JWTSecret == "" {
 		missing = append(missing, "JWT_SECRET")
-	}
-	if c.RedisAddr == "" {
-		missing = append(missing, "REDIS_ADDR")
 	}
 	if c.S3Endpoint == "" {
 		missing = append(missing, "S3_ENDPOINT")

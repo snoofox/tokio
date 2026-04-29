@@ -56,8 +56,6 @@ async def flush() -> bool:
                 "tags": p.tags,
                 "images": p.images,
                 "available": p.available,
-                "embed": p.embed,
-            }
             for p in pending
         ]
         pending_ids = [p["id"] for p in data]
@@ -76,7 +74,7 @@ async def flush() -> bool:
         db = SessionLocal()
         now = datetime.now(timezone.utc)
         db.query(Product).filter(Product.id.in_(pending_ids)).update(
-            {"last_synced_at": now, "embed": False}, synchronize_session=False
+            {"last_synced_at": now}, synchronize_session=False
         )
         db.commit()
         return True
@@ -143,10 +141,7 @@ def save(db: Session, products: list[dict], existing: dict[str, Product] | None 
                         p.updated_at = now
         else:
             # New product - insert everything
-            item = item.copy()
-            item.pop("embed", None)
             p = Product(**item)
-            p.embed = True
             p.updated_at = now
             db.add(p)
             db.flush()

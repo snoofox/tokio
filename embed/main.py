@@ -14,7 +14,6 @@ from typing import Any, cast
 import numpy as np
 import open_clip
 import psycopg2
-import redis
 import requests
 import torch
 from dotenv import load_dotenv
@@ -44,11 +43,10 @@ QD_API_KEY: str = os.getenv("QDRANT_API_KEY")  # type: ignore
 QD_PORT: str = os.getenv("QDRANT_PORT")  # type: ignore
 QD_HTTPS: str = os.getenv("QDRANT_HTTPS")  # type: ignore
 PORT: str = os.getenv("PORT") or "5004"  # type: ignore
-REDIS_ADDR: str = os.getenv("REDIS_ADDR")  # type: ignore
 
-if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT, QD_HTTPS, REDIS_ADDR]):
+if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT, QD_HTTPS]):
     print(
-        "Error: Missing required environment variables (DATABASE_URL, QDRANT_URL, QDRANT_API_KEY, QDRANT_PORT, QDRANT_HTTPS, REDIS_ADDR)"
+        "Error: Missing required environment variables (DATABASE_URL, QDRANT_URL, QDRANT_API_KEY, QDRANT_PORT, QDRANT_HTTPS)"
     )
     sys.exit(1)
 
@@ -80,7 +78,6 @@ logging.basicConfig(level=logging.INFO, handlers=[handler])
 log = logging.getLogger(__name__)
 
 # --- Resources ---
-r = redis.from_url(REDIS_ADDR, decode_responses=True)
 qd = QdrantClient(
     host=QD_URL,
     port=int(QD_PORT),
@@ -99,8 +96,6 @@ if DEVICE == "cuda":
     torch.set_num_threads(1)
 
 cuda_lock = threading.Lock()
-prio_q: queue.PriorityQueue[tuple[int, int, str, Any]] = queue.PriorityQueue()
-
 
 class EmbedReq(BaseModel):
     text: str | None = None
@@ -215,6 +210,7 @@ def process_product(pid: str, conn: Any) -> None:
                 imgs = [imgs]
             if not imgs or not isinstance(imgs, list):
                 log_fail(pid, "no images")
+                _mark_product_failed(pid, conn)
                 return
 
             url: str = imgs[0]
@@ -241,11 +237,29 @@ def process_product(pid: str, conn: Any) -> None:
                 ],
             )
             log.info(f"embedded pid={pid}")
+            
+            with conn.cursor() as cur2:
+                cur2.execute("UPDATE products SET embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s", [pid])
+                
     except Exception as e:
         msg = str(e).lower()
         if any(x in msg for x in ["connection", "http error", "closed"]):
             raise e
         log_fail(pid, str(e))
+        _mark_product_failed(pid, conn)
+
+def _mark_product_failed(pid: str, conn: Any) -> None:
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT retry_count FROM products WHERE id = %s", [pid])
+            row = cur.fetchone()
+            if row:
+                rc = row[0] or 0
+                rc += 1
+                delay_sec = min((2 ** rc) * 15, 86400)
+                cur.execute(f"UPDATE products SET retry_count = %s, retry_after = NOW() + INTERVAL '{delay_sec} seconds' WHERE id = %s", [rc, pid])
+    except Exception as e:
+        log.error(f"failed to update retry state for {pid}: {e}")
 
 
 def process_user_pref(uid: int, conn: Any) -> None:
@@ -313,56 +327,59 @@ def process_user_pref(uid: int, conn: Any) -> None:
         log_fail(uid, str(e), "user")
 
 
-def consumer_loop() -> None:
+def polling_loop() -> None:
     conn = psycopg2.connect(cast(str, DATABASE_URL))
     conn.autocommit = True
     while True:
-        timeout = 0 if not prio_q.empty() else 1
-        result: tuple[str, str] | None = r.brpop(
-            [USER_PREF_QUEUE, PRODUCT_QUEUE], timeout=timeout
-        )  # type: ignore
-        if result:
-            q_name, val = result
-            p = 2 if q_name == USER_PREF_QUEUE else 3
-            try:
-                # uid is int, pid is string
-                id_v = int(val) if q_name == USER_PREF_QUEUE else val
-                prio_q.put((p, int(time.time()), q_name, id_v))
-            except:
-                prio_q.put((p, int(time.time()), q_name, val))
-
         try:
-            prio, _ts, typ, id_val = prio_q.get(timeout=1)
-        except queue.Empty:
-            continue
+            with conn.cursor() as cur:
+                # 1. Poll users (high priority)
+                cur.execute("""
+                    SELECT u.id 
+                    FROM users u
+                    WHERE u.prefs_embedded_at IS NULL 
+                       OR EXISTS (SELECT 1 FROM events e WHERE e.user_id = u.id AND e.created_at > u.prefs_embedded_at)
+                    LIMIT 10
+                """)
+                users_to_process = cur.fetchall()
+                if users_to_process:
+                    for (uid,) in users_to_process:
+                        process_user_pref(uid, conn)
+                        with conn.cursor() as update_cur:
+                            update_cur.execute("UPDATE users SET prefs_embedded_at = NOW() WHERE id = %s", [uid])
+                    continue
+                
+                # 2. Poll products
+                cur.execute("""
+                    SELECT id 
+                    FROM products 
+                    WHERE embedded_at IS NULL 
+                      AND (retry_after IS NULL OR retry_after <= NOW())
+                    LIMIT 10
+                """)
+                products_to_process = cur.fetchall()
+                if products_to_process:
+                    for (pid,) in products_to_process:
+                        process_product(pid, conn)
+                    continue
 
-        while True:
+        except Exception as e:
+            log.error("DB Error, reconnecting", extra={"extra_data": {"error": str(e)}})
+            time.sleep(1)
             try:
-                if typ == USER_PREF_QUEUE:
-                    process_user_pref(id_val, conn)
-                else:
-                    process_product(id_val, conn)
-                break
-            except Exception as e:
-                log.error(
-                    "DB Error, reconnecting", extra={"extra_data": {"error": str(e)}}
-                )
-                time.sleep(1)
-                try:
-                    conn = psycopg2.connect(DATABASE_URL)
-                    conn.autocommit = True
-                except Exception as conn_err:
-                    log.error(
-                        "Reconnection failed",
-                        extra={"extra_data": {"error": str(conn_err)}},
-                    )
+                conn = psycopg2.connect(DATABASE_URL)
+                conn.autocommit = True
+            except Exception as conn_err:
+                log.error("Reconnection failed", extra={"extra_data": {"error": str(conn_err)}})
+                
+        time.sleep(30)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     log.info(f"starting on {DEVICE}")
     ensure_collections()
-    t = threading.Thread(target=consumer_loop, daemon=True)
+    t = threading.Thread(target=polling_loop, daemon=True)
     t.start()
     yield
 

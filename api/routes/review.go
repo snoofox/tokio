@@ -2,8 +2,6 @@ package routes
 
 import (
 	"api/models"
-	"api/util"
-	"context"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -97,21 +95,6 @@ func AddReview(c *gin.Context) {
 		slog.Error("load review", "err", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to load review"})
 		return
-	}
-
-	// Trigger embedding update
-	score := int64(20)
-	var count int64
-	db.Model(&models.Event{}).Where("user_id = ?", uid).Count(&count)
-
-	threshold := int64(50)
-	if count <= 5 {
-		threshold = 10
-	}
-
-	should, _ := util.CheckActivity(context.Background(), uid, score, threshold)
-	if should {
-		go util.QueueEmbedding(context.Background(), uid)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "review added", "review": rev})

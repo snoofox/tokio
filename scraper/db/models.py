@@ -41,7 +41,7 @@ class Product(Base):
     tags: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     images: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     available: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    embed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
     fetch_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
     )

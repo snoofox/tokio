@@ -32,7 +32,6 @@ type CreateProductRequest struct {
 	Tags           []string `json:"tags"`
 	Images         []string `json:"images"`
 	Available      bool     `json:"available"`
-	Embed          bool     `json:"embed"`
 }
 
 type UpdateProductRequest struct {
@@ -145,10 +144,6 @@ func CreateProduct(c *gin.Context) {
 	if err := db.Create(&p).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create product"})
 		return
-	}
-
-	if req.Embed {
-		util.QueueProductEmbedding(c.Request.Context(), p.ID)
 	}
 
 	p.Images = util.ProxyImagesJSON(p.Images)
@@ -326,12 +321,6 @@ func SyncProducts(c *gin.Context) {
 		slog.Error("sync batch upsert failed", "err", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "sync failed"})
 		return
-	}
-
-	for _, item := range req {
-		if item.Embed {
-			util.QueueProductEmbedding(c.Request.Context(), item.ID)
-		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"processed": len(ps)})

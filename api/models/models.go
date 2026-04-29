@@ -27,8 +27,9 @@ type User struct {
 	PushToken    string            `gorm:"index" json:"PushToken"`
 	Notify       bool              `gorm:"default:true" json:"Notify"`
 	Verified     bool              `gorm:"default:false" json:"Verified"`
-	Subscription *UserSubscription `gorm:"foreignKey:UserID" json:"Subscription,omitempty"`
-	Stats        *UserStats        `json:"Stats,omitempty" gorm:"-"`
+	Subscription    *UserSubscription `gorm:"foreignKey:UserID" json:"Subscription,omitempty"`
+	Stats           *UserStats        `json:"Stats,omitempty" gorm:"-"`
+	PrefsEmbeddedAt *time.Time        `json:"PrefsEmbeddedAt,omitempty"`
 }
 
 type VerificationToken struct {
@@ -121,7 +122,10 @@ type Product struct {
 	Tags           datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
 	Images         datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
 	Available      bool           `gorm:"not null"`
-	FetchAt        time.Time      `gorm:"not null"`
+	EmbeddedAt     *time.Time
+	RetryAfter     *time.Time
+	RetryCount     int       `gorm:"default:0"`
+	FetchAt        time.Time `gorm:"not null"`
 }
 
 type PriceHistory struct {

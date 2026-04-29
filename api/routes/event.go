@@ -2,8 +2,6 @@ package routes
 
 import (
 	"api/models"
-	"api/util"
-	"context"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -77,35 +75,6 @@ func Event(c *gin.Context) {
 		slog.Error("Database error during event", "error", result.Error)
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "database error"})
 		return
-	}
-
-	var score int64
-	switch req.Action {
-	case "like":
-		score = 10
-	case "view":
-		score = 1
-	case "review":
-		score = 20
-	case "dislike":
-		score = 5
-	default:
-		score = 0
-	}
-
-	if score > 0 {
-		var count int64
-		db.Model(&models.Event{}).Where("user_id = ?", uid).Count(&count)
-
-		threshold := int64(50)
-		if count <= 5 {
-			threshold = 10 // Rapid updates for new users
-		}
-
-		should, _ := util.CheckActivity(context.Background(), uint(uid), score, threshold)
-		if should {
-			go util.QueueEmbedding(context.Background(), uint(uid))
-		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "recorded"})

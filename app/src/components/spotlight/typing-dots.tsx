@@ -1,72 +1,53 @@
-import { Box } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import React, { memo, useEffect } from "react";
+import { View } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withRepeat,
-  withSequence,
   withTiming,
   withDelay,
   Easing,
 } from "react-native-reanimated";
 
 const Dot = ({ delay, color }: { delay: number; color: string }) => {
-  const opacity = useSharedValue(0);
+  const y = useSharedValue(0);
 
   useEffect(() => {
-    opacity.value = withDelay(
+    y.value = withDelay(
       delay,
-      withRepeat(
-        withSequence(
-          withTiming(1, { duration: 600, easing: Easing.inOut(Easing.ease) }),
-          withTiming(0, { duration: 600, easing: Easing.inOut(Easing.ease) }),
-        ),
-        -1,
-        false,
-      ),
+      withRepeat(withTiming(-7, { duration: 380, easing: Easing.inOut(Easing.quad) }), -1, true),
     );
-  }, [delay, opacity]);
+  }, [delay, y]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-  }));
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
 
   return (
     <Animated.View
-      style={[
-        {
-          width: 6,
-          height: 6,
-          borderRadius: 3,
-          backgroundColor: color,
-        },
-        animatedStyle,
-      ]}
+      style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }, style]}
     />
   );
 };
 
-export const TypingDots = memo(({ theme }: { theme: Theme }) => {
-  return (
-    <Box marginVertical="s" paddingHorizontal="m">
-      <Box
-        backgroundColor="card"
-        borderRadius="xl"
-        borderBottomLeftRadius="s"
-        paddingHorizontal="m"
-        paddingVertical="s"
-        alignSelf="flex-start"
-        flexDirection="row"
-        alignItems="center"
-        gap="xs"
-      >
-        <Dot delay={0} color={theme.colors.mutedForeground} />
-        <Dot delay={200} color={theme.colors.mutedForeground} />
-        <Dot delay={400} color={theme.colors.mutedForeground} />
-      </Box>
-    </Box>
-  );
-});
+export const TypingDots = memo(({ theme }: { theme: Theme }) => (
+  <View style={{ paddingHorizontal: 16, paddingVertical: 8, alignItems: "flex-start" }}>
+    <View
+      style={{
+        backgroundColor: theme.colors.card,
+        borderRadius: 20,
+        borderBottomLeftRadius: 4,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 5,
+      }}
+    >
+      <Dot delay={0} color={theme.colors.primary} />
+      <Dot delay={150} color={theme.colors.primary} />
+      <Dot delay={300} color={theme.colors.primary} />
+    </View>
+  </View>
+));
 
 TypingDots.displayName = "TypingDots";

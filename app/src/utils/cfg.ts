@@ -1,3 +1,3 @@
-export const BASE_URL = "https://api.trytokio.in";
+export const BASE_URL = "http://localhost:5002";
 export const APP_URL = "https://web.trytokio.in";
 export const SITE_URL = "https://trytokio.in";

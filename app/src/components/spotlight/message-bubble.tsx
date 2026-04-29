@@ -42,6 +42,9 @@ export const MessageBubble = memo(
       ? "auto-awesome"
       : "shopping-bag";
 
+    // Don't render an empty assistant bubble while streaming
+    if (!isUser && !item.content && !item.products?.length) return null;
+
     return (
       <Box marginVertical="s" paddingHorizontal="m" alignItems={isUser ? "flex-end" : "flex-start"}>
         {isUser && item.sharedProduct && (

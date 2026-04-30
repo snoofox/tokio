@@ -2,7 +2,8 @@ import { cfg } from "./config.js";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { logger } from "hono/logger";
+import { getConnInfo } from "@hono/node-server/conninfo";
+import type { Context, MiddlewareHandler, Next } from "hono";
 import {
   type HonoBindings,
   type HonoVariables,
@@ -12,8 +13,102 @@ import { mastra } from "./mastra/index.js";
 import { memory } from "./mastra/memory.js";
 import type { MastraDBMessage } from "@mastra/core/agent";
 
+const honoLogger = (): MiddlewareHandler => {
+  const c = {
+    reset: "\x1b[0m",
+    bold: "\x1b[1m",
+    dim: "\x1b[2m",
+    // status
+    green: "\x1b[38;5;84m",
+    blue: "\x1b[38;5;111m",
+    yellow: "\x1b[38;5;220m",
+    orange: "\x1b[38;5;215m",
+    red: "\x1b[38;5;203m",
+    // structural
+    pipe: "\x1b[38;5;237m",
+    gray: "\x1b[38;5;245m",
+    muted: "\x1b[38;5;241m",
+    cyan: "\x1b[38;5;80m",
+  };
+
+  const statusColor = (s: number) => {
+    if (s >= 500) return c.red;
+    if (s >= 400) return c.yellow;
+    if (s >= 300) return c.blue;
+    return c.green;
+  };
+
+  const methodColor = (m: string) =>
+    ({
+      GET: c.blue,
+      POST: c.green,
+      PUT: c.yellow,
+      PATCH: c.orange,
+      DELETE: c.red,
+    })[m] ?? c.gray;
+
+  const durColor = (ms: number) => {
+    if (ms > 1000) return c.red;
+    if (ms > 200) return c.yellow;
+    return c.green;
+  };
+
+  const pad = (s: string | number, n: number, right = false) =>
+    right ? String(s).padStart(n) : String(s).padEnd(n);
+
+  const timestamp = () => {
+    const d = new Date();
+    return (
+      [
+        d.getFullYear(),
+        String(d.getMonth() + 1).padStart(2, "0"),
+        String(d.getDate()).padStart(2, "0"),
+      ].join("/") +
+      " " +
+      [
+        String(d.getHours()).padStart(2, "0"),
+        String(d.getMinutes()).padStart(2, "0"),
+        String(d.getSeconds()).padStart(2, "0"),
+      ].join(":")
+    );
+  };
+
+  const SEP = `${c.pipe} │ ${c.reset}`;
+
+  return async (ctx: Context, next: Next) => {
+    const start = performance.now();
+    await next();
+
+    const ms = performance.now() - start;
+    const status = ctx.res.status;
+    const method = ctx.req.method;
+    const path = ctx.req.path;
+    const info = getConnInfo(ctx);
+    const raw =
+      ctx.req.header("x-forwarded-for")?.split(",")[0].trim() ??
+      info.remote.address ??
+      "127.0.0.1";
+    const ip = raw === "::1" ? "127.0.0.1" : raw.replace(/^::ffff:/, "");
+
+    const durStr = `${ms.toFixed(2).padStart(9)}ms`;
+    const url = new URL(ctx.req.url);
+    const qs = url.search ? `${c.muted}${url.search}${c.reset}` : "";
+
+    console.log(
+      [
+        `${c.muted}${timestamp()}${c.reset}`,
+        `${statusColor(status)}${c.bold}${pad(status, 3)}${c.reset}`,
+        `${durColor(ms)}${durStr}${c.reset}`,
+        `${c.muted}${pad(ip, 15, true)}${c.reset}`,
+        `${methodColor(method)}${c.bold}${pad(method, 6)}${c.reset}`,
+        `${c.gray}${path}${qs}`,
+      ].join(SEP),
+    );
+  };
+};
+
 const app = new Hono<{ Bindings: HonoBindings; Variables: HonoVariables }>();
-app.use("*", logger());
+app.use("*", honoLogger());
 app.use(
   "*",
   cors({

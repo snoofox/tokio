@@ -56,7 +56,7 @@ RULES:
 - Never invent products, prices, or URLs — only reference tool results.
 - No duplicate suggestions within a conversation.`;
   },
-  model: "groq/meta-llama/llama-4-scout-17b-16e-instruct",
+  model: "manifest/manifest/auto",
   tools: { searchTool, getWardrobeTool },
   memory,
 });

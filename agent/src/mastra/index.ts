@@ -8,12 +8,16 @@ import {
 } from "@mastra/observability";
 import { tokioAgent } from "./agents/tokio-agent";
 import { shoppingWorkflow } from "./workflows/shopping-workflow";
+import { ManifestGateway } from "./gateway/manifest";
 import { store } from "./memory";
 
 export const mastra = new Mastra({
   agents: { tokioAgent },
   workflows: { shoppingWorkflow },
   storage: store,
+  gateways: {
+    manifest: new ManifestGateway(),
+  },
   logger: new PinoLogger({
     name: "Mastra",
     level: "info",

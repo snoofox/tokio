@@ -2,6 +2,7 @@ import base64
 import json
 import logging
 import os
+import random
 import sys
 import threading
 import time
@@ -147,6 +148,7 @@ def get_image(url: str) -> Image.Image:
     resp = requests.get(url, timeout=10, stream=True)
     resp.raise_for_status()
     img = Image.open(cast(Any, resp.raw))
+    time.sleep(random.uniform(0.5, 1.5))
     return img.convert("RGB")
 
 

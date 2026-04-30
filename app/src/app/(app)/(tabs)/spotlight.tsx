@@ -16,7 +16,7 @@ import { BASE_URL } from "@/utils/cfg";
 import { useQuery } from "@tanstack/react-query";
 import http, { getAuthHeaders } from "@/utils/http";
 import { useAuth } from "@/ctx/auth";
-import { parseApiError } from "@/components/errors";
+
 import { SharedProduct, Product, Message } from "@/types/chat";
 import { MessageBubble } from "@/components/spotlight/message-bubble";
 import { TypingDots } from "@/components/spotlight/typing-dots";
@@ -254,7 +254,13 @@ export default function Spotlight() {
         if (err instanceof AxiosError && err.response?.status === 429) {
           setShowPaywall(true);
         } else {
-          setError(parseApiError(err).message);
+          setError(
+            err instanceof AxiosError
+              ? err.response?.data?.error || err.response?.data?.message || err.message
+              : err instanceof Error
+                ? err.message
+                : "An unexpected error occurred.",
+          );
         }
         setSheetVisible(false);
       } finally {
@@ -332,7 +338,13 @@ export default function Spotlight() {
       });
       abortController.current = { abort: () => es.close() };
     } catch (err) {
-      setError(parseApiError(err).message);
+      setError(
+        err instanceof AxiosError
+          ? err.response?.data?.error || err.response?.data?.message || err.message
+          : err instanceof Error
+            ? err.message
+            : "An unexpected error occurred.",
+      );
       setIsTyping(false);
     }
   };
@@ -421,7 +433,13 @@ export default function Spotlight() {
         setSheetVisible(false);
       }
     } catch (err) {
-      setError(parseApiError(err).message);
+      setError(
+        err instanceof AxiosError
+          ? err.response?.data?.error || err.response?.data?.message || err.message
+          : err instanceof Error
+            ? err.message
+            : "An unexpected error occurred.",
+      );
     } finally {
       setSheetLoading(false);
     }
@@ -485,7 +503,13 @@ export default function Spotlight() {
         setSheetVisible(false);
       }
     } catch (err) {
-      setError(parseApiError(err).message);
+      setError(
+        err instanceof AxiosError
+          ? err.response?.data?.error || err.response?.data?.message || err.message
+          : err instanceof Error
+            ? err.message
+            : "An unexpected error occurred.",
+      );
     } finally {
       setSheetLoading(false);
     }
@@ -539,7 +563,13 @@ export default function Spotlight() {
         setError("Failed to get recommendations");
       }
     } catch (err) {
-      setError(parseApiError(err).message);
+      setError(
+        err instanceof AxiosError
+          ? err.response?.data?.error || err.response?.data?.message || err.message
+          : err instanceof Error
+            ? err.message
+            : "An unexpected error occurred.",
+      );
     } finally {
       setSheetLoading(false);
     }

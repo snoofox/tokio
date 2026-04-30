@@ -1,5 +1,5 @@
 import React from "react";
-import { parseApiError, ParsedError, ErrorType } from "./types";
+import axios from "axios";
 import { RateLimitError } from "./rate-limit-error";
 import { NotFoundError } from "./notfound-error";
 import { ServerError } from "./server-error";
@@ -8,8 +8,6 @@ import { FeatureDisabledError } from "./feature-error";
 import { UnauthorizedError } from "./unauthorized-error";
 import { router } from "expo-router";
 
-export * from "./types";
-
 interface ErrorHandlerProps {
   error: unknown;
   onRetry?: () => void;
@@ -17,47 +15,45 @@ interface ErrorHandlerProps {
 }
 
 export const ErrorHandler: React.FC<ErrorHandlerProps> = ({ error, onRetry, onBack }) => {
-  const parsed: ParsedError = parseApiError(error);
-  switch (parsed.type) {
-    case "rate_limit":
-      return <RateLimitError onRetry={onRetry} message={parsed.message} />;
+  const isNetwork =
+    axios.isAxiosError(error) &&
+    (error.code === "ERR_NETWORK" || error.message === "Network Error");
 
-    case "not_found":
-      return (
-        <NotFoundError
-          message={parsed.message}
-          onRetry={onRetry}
-          onBack={onBack || (() => router.back())}
-        />
-      );
-
-    case "network":
-      return <NetworkError onRetry={onRetry} message={parsed.message} />;
-
-    case "server":
-      if (parsed.status === 503) {
-        return (
-          <FeatureDisabledError message={parsed.message} onBack={onBack || (() => router.back())} />
-        );
-      }
-      return <ServerError onRetry={onRetry} message={parsed.message} />;
-
-    case "unauthorized":
-    case "forbidden":
-      return (
-        <UnauthorizedError
-          title={parsed.type === "unauthorized" ? "Session Expired" : "Access Denied"}
-          message={parsed.message}
-          onAction={onBack || (() => router.replace("/login"))}
-          actionLabel={parsed.type === "unauthorized" ? "Log in" : "Go back"}
-        />
-      );
-
-    default:
-      return <ServerError onRetry={onRetry} message={parsed.message} />;
+  if (isNetwork) {
+    return <NetworkError onRetry={onRetry} />;
   }
-};
 
-export function getErrorType(error: unknown): ErrorType {
-  return parseApiError(error).type;
-}
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+  const message = axios.isAxiosError(error)
+    ? error.response?.data?.error || error.response?.data?.message || error.message
+    : error instanceof Error
+      ? error.message
+      : "An unexpected error occurred.";
+
+  if (status === 429) {
+    return <RateLimitError onRetry={onRetry} message={message} />;
+  }
+
+  if (status === 404) {
+    return (
+      <NotFoundError message={message} onRetry={onRetry} onBack={onBack || (() => router.back())} />
+    );
+  }
+
+  if (status === 503) {
+    return <FeatureDisabledError message={message} onBack={onBack || (() => router.back())} />;
+  }
+
+  if (status === 401 || status === 403) {
+    return (
+      <UnauthorizedError
+        title={status === 401 ? "Session Expired" : "Access Denied"}
+        message={message}
+        onAction={onBack || (() => router.replace("/login"))}
+        actionLabel={status === 401 ? "Log in" : "Go back"}
+      />
+    );
+  }
+
+  return <ServerError onRetry={onRetry} message={message} />;
+};

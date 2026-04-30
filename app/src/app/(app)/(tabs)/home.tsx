@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Theme } from "@/theme";
 import { FeedResponse } from "@/types/api";
 import HomeSkeleton from "@/components/skeletons/home-skeleton";
-import { ErrorHandler, getErrorType } from "@/components/errors";
+import axios from "axios";
+import { ErrorHandler } from "@/components/errors";
 import { DesktopContainer } from "@/components/desktop-container";
 import { ProductCard } from "@/components/product-card";
 
@@ -56,7 +57,7 @@ export default function Home() {
 
   const products = data ? data.pages.flatMap((page) => page?.products ?? []) : [];
   const hasError = !!error;
-  const errorType = error ? getErrorType(error) : null;
+  const isRateLimited = axios.isAxiosError(error) && error.response?.status === 429;
 
   const loadMore = useCallback(() => {
     if (isFocused && hasNextPage && !isFetchingNextPage && !hasError) {
@@ -114,7 +115,7 @@ export default function Home() {
                       marginBottom="m"
                       textAlign="center"
                     >
-                      {errorType === "rate_limit"
+                      {isRateLimited
                         ? "Slow down! Wait a moment before loading more."
                         : "Couldn't load more items"}
                     </Text>

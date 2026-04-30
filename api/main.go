@@ -89,6 +89,7 @@ func main() {
 	})
 
 	util.AlertWorker(database, fcmClient)
+	go util.PullScraper(database)
 
 	r.Static("/uploads", "./uploads")
 
@@ -171,7 +172,6 @@ func main() {
 	{
 		adminAPI.GET("/products", admin.GetProducts)
 		adminAPI.POST("/products", admin.CreateProduct)
-		adminAPI.POST("/products/sync", admin.SyncProducts)
 		adminAPI.PATCH("/products/:id", admin.UpdateProduct)
 		adminAPI.DELETE("/products/:id", admin.DeleteProduct)
 

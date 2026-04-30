@@ -4,41 +4,33 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import asyncio
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from typing import List
 from urllib.parse import urlparse
 
-from scraper.config import PUSH_INTERVAL, get_logger, setup_logging
+import uvicorn
+from fastapi import FastAPI
+from pydantic import BaseModel
+from sqlalchemy import or_
+
+from scraper.config import get_logger, setup_logging
 from scraper.core import crawl
 from scraper.db import init_db
 from scraper.db.database import SessionLocal
-from scraper.db.sync import flush, get_existing_products, save
+from scraper.db.models import Product
+from scraper.db.sync import get_existing_products, save
 from scraper.scheduler import run as scheduler_run
 
 setup_logging()
 logger = get_logger(__name__)
 
 
-async def pusher() -> None:
-    """Background worker to flush products to API."""
-    logger.info("pusher_started")
-    while True:
-        await asyncio.sleep(PUSH_INTERVAL)
-        try:
-            flushed = await flush()
-            if flushed:
-                logger.info("flushed_batch_to_backend")
-        except Exception as e:
-            logger.error("flush_giveup", error=str(e))
-            await asyncio.sleep(300)
+class AckRequest(BaseModel):
+    product_ids: List[str]
 
 
-async def main() -> None:
-    init_db()
-    
-    queue: asyncio.Queue[str] = asyncio.Queue()
-    
-    asyncio.create_task(pusher())
-    asyncio.create_task(scheduler_run(queue))
-
+async def crawler_loop(queue: asyncio.Queue[str]) -> None:
     try:
         while True:
             logger.info("waiting_for_url")
@@ -47,14 +39,14 @@ async def main() -> None:
 
             try:
                 domain = urlparse(url).netloc
-                
+
                 db = SessionLocal()
                 try:
                     existing = get_existing_products(db, domain)
                     logger.info("fetched_existing", domain=domain, count=len(existing))
                 finally:
                     db.close()
-                
+
                 async for batch in crawl([url], existing):
                     db = SessionLocal()
                     try:
@@ -70,5 +62,75 @@ async def main() -> None:
         pass
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    queue: asyncio.Queue[str] = asyncio.Queue()
+
+    crawler_task = asyncio.create_task(crawler_loop(queue))
+    scheduler_task = asyncio.create_task(scheduler_run(queue))
+
+    yield
+
+    crawler_task.cancel()
+    scheduler_task.cancel()
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+@app.get("/products")
+def sync_products(offset: int = 0, limit: int = 500):
+    db = SessionLocal()
+    try:
+        pending = (
+            db.query(Product)
+            .filter(
+                or_(Product.synced_at.is_(None), Product.synced_at < Product.updated_at)
+            )
+            .order_by(Product.updated_at.asc())
+            .offset(offset)
+            .limit(limit)
+            .all()
+        )
+        return [
+            {
+                "id": p.id,
+                "url": p.url,
+                "title": p.title,
+                "brand": p.brand,
+                "price": p.price,
+                "compare_at_price": p.compare_at_price,
+                "currency": p.currency,
+                "color": p.color,
+                "fabric": p.fabric,
+                "fit": p.fit,
+                "gender": p.gender,
+                "category": p.category,
+                "desc": p.desc,
+                "tags": p.tags,
+                "images": p.images,
+                "available": p.available,
+            }
+            for p in pending
+        ]
+    finally:
+        db.close()
+
+
+@app.post("/products/ack")
+def ack_products(req: AckRequest):
+    db = SessionLocal()
+    try:
+        now = datetime.now(timezone.utc)
+        db.query(Product).filter(Product.id.in_(req.product_ids)).update(
+            {"synced_at": now}, synchronize_session=False
+        )
+        db.commit()
+        return {"status": "ok"}
+    finally:
+        db.close()
+
+
 if __name__ == "__main__":
-    asyncio.run(main())
+    uvicorn.run(app, host="0.0.0.0", port=5005)

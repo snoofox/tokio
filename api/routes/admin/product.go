@@ -11,7 +11,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/qdrant/go-client/qdrant"
-	"gorm.io/gorm/clause"
 )
 
 type CreateProductRequest struct {
@@ -257,69 +256,4 @@ func DeleteProduct(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "product deleted"})
-}
-
-func SyncProducts(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
-
-	var req []CreateProductRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	if len(req) == 0 {
-		c.JSON(http.StatusOK, gin.H{"processed": 0})
-		return
-	}
-
-	now := time.Now()
-	ps := make([]models.Product, len(req))
-
-	for i, item := range req {
-		p := models.Product{
-			ID:             item.ID,
-			URL:            item.URL,
-			Title:          item.Title,
-			Brand:          item.Brand,
-			Price:          item.Price,
-			CompareAtPrice: item.CompareAtPrice,
-			Currency:       item.Currency,
-			Color:          item.Color,
-			Fabric:         item.Fabric,
-			Fit:            item.Fit,
-			Gender:         item.Gender,
-			Category:       item.Category,
-			Desc:           item.Desc,
-			Available:      item.Available,
-			FetchAt:        now,
-		}
-		if item.Tags != nil {
-			p.Tags = ConvertToJSONB(item.Tags)
-		}
-		if item.Images != nil {
-			p.Images = ConvertToJSONB(item.Images)
-		}
-		ps[i] = p
-	}
-
-	err := db.Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "id"}},
-		DoUpdates: clause.AssignmentColumns([]string{
-			"url", "title", "brand", "price", "compare_at_price", "currency",
-			"color", "fabric", "fit", "gender", "category", "desc", "tags",
-			"images", "available", "fetch_at", "updated_at",
-		}),
-	}).Create(&ps).Error
-
-	if err != nil {
-		slog.Error("sync batch upsert failed", "err", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "sync failed"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"processed": len(ps)})
 }

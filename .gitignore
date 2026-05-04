@@ -71,3 +71,5 @@ products_cache.json
 caption/output.jsonl
 caption/images/
 .aider*
+
+.zed

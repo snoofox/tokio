@@ -19,7 +19,7 @@ from scraper.core import crawl
 from scraper.db import init_db
 from scraper.db.database import SessionLocal
 from scraper.db.models import Product
-from scraper.db.sync import get_existing_products, save
+from scraper.db.sync import get_existing_products, reset_stuck_stores, save
 from scraper.scheduler import run as scheduler_run
 
 setup_logging()
@@ -65,6 +65,13 @@ async def crawler_loop(queue: asyncio.Queue[str]) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+
+    db = SessionLocal()
+    try:
+        reset_stuck_stores(db)
+    finally:
+        db.close()
+
     queue: asyncio.Queue[str] = asyncio.Queue()
 
     crawler_task = asyncio.create_task(crawler_loop(queue))
@@ -74,6 +81,12 @@ async def lifespan(app: FastAPI):
 
     crawler_task.cancel()
     scheduler_task.cancel()
+
+    db = SessionLocal()
+    try:
+        reset_stuck_stores(db)
+    finally:
+        db.close()
 
 
 app = FastAPI(lifespan=lifespan)

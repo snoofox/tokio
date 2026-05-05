@@ -91,3 +91,13 @@ def mark_done(db: Session, store_id: int):
         s.last_crawled = datetime.now(timezone.utc)
         s.status = "active"
         db.commit()
+
+
+def reset_stuck_stores(db: Session):
+    """Reset all 'crawling' stores back to 'active'."""
+    count = (
+        db.query(Store).filter(Store.status == "crawling").update({"status": "active"})
+    )
+    db.commit()
+    if count > 0:
+        logger.info("reset_stuck_stores", count=count)

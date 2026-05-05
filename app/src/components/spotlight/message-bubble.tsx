@@ -71,6 +71,18 @@ export const MessageBubble = memo(
           </Box>
         )}
 
+        {!isUser && item.products && item.products.length > 0 && onOpenArtifact && (
+          <Box marginTop="s" width="85%">
+            <Artifact
+              onOpen={() => onOpenArtifact(item.deepSearchId || item.id)}
+              theme={theme}
+              title={artifactTitle}
+              icon={artifactIcon}
+              products={item.products}
+            />
+          </Box>
+        )}
+
         <Box
           maxWidth="85%"
           backgroundColor={isUser ? "primary" : "card"}
@@ -125,18 +137,6 @@ export const MessageBubble = memo(
               </TouchableOpacity>
             )}
         </Box>
-
-        {!isUser && item.products && item.products.length > 0 && onOpenArtifact && (
-          <Box marginTop="s" width="85%">
-            <Artifact
-              onOpen={() => onOpenArtifact(item.deepSearchId || item.id)}
-              theme={theme}
-              title={artifactTitle}
-              icon={artifactIcon}
-              products={item.products}
-            />
-          </Box>
-        )}
       </Box>
     );
   },

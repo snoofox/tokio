@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 )
 
 type Config struct {
@@ -29,7 +30,7 @@ type Config struct {
 	EmbedURL               string
 	ResendAPIKey           string
 	BackendURL             string
-	ImageProxy             string
+	ImageProxies           []string
 	ScraperURL             string
 }
 
@@ -60,7 +61,7 @@ func Load() (*Config, error) {
 		ResendAPIKey:           os.Getenv("RESEND_API_KEY"),
 		BackendURL:             os.Getenv("BACKEND_URL"),
 		ScraperURL:             os.Getenv("SCRAPER_URL"),
-		ImageProxy:             getEnv("IMAGE_PROXY", "https://external-content.duckduckgo.com/iu/?u="),
+		ImageProxies:           getEnvSlice("IMAGE_PROXIES", nil),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -188,4 +189,22 @@ func getEnvInt(key string, defaultValue int) int {
 		return defaultValue
 	}
 	return i
+}
+
+func getEnvSlice(key string, defaultValue []string) []string {
+	val := os.Getenv(key)
+	if val == "" {
+		return defaultValue
+	}
+	parts := strings.Split(val, ",")
+	var res []string
+	for _, p := range parts {
+		if trimmed := strings.TrimSpace(p); trimmed != "" {
+			res = append(res, trimmed)
+		}
+	}
+	if len(res) == 0 {
+		return defaultValue
+	}
+	return res
 }

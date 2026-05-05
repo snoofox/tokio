@@ -93,7 +93,8 @@ func TryOn(c *gin.Context) {
 	}
 	defer userReader.Close()
 
-	productResp, err := http.Get(productImageURL)
+	proxiedURL := util.ProxyImageURL(productImageURL)
+	productResp, err := http.Get(proxiedURL)
 	if err != nil {
 		lim.Rollback(uid, "try_on")
 		c.JSON(http.StatusBadGateway, gin.H{"error": "cannot fetch product image"})

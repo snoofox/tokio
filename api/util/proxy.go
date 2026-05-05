@@ -3,6 +3,7 @@ package util
 import (
 	"api/config"
 	"encoding/json"
+	"math/rand"
 	"strings"
 )
 
@@ -10,7 +11,12 @@ func ProxyImageURL(raw string) string {
 	if raw == "" || strings.HasPrefix(raw, "http") {
 		return raw
 	}
-	return config.Get().ImageProxy + raw
+	proxies := config.Get().ImageProxies
+	if len(proxies) == 0 {
+		return raw
+	}
+	proxy := proxies[rand.Intn(len(proxies))]
+	return proxy + raw
 }
 
 func ProxyImagesJSON(data []byte) []byte {

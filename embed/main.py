@@ -40,6 +40,9 @@ QD_API_KEY: str = os.getenv("QDRANT_API_KEY")  # type: ignore
 QD_PORT: str = os.getenv("QDRANT_PORT")  # type: ignore
 QD_HTTPS: str = os.getenv("QDRANT_HTTPS")  # type: ignore
 PORT: str = os.getenv("PORT") or "5004"  # type: ignore
+IMAGE_PROXIES: list[str] = [
+    p.strip() for p in os.getenv("IMAGE_PROXIES", "").split(",") if p.strip()
+]
 
 if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT, QD_HTTPS]):
     print(
@@ -145,7 +148,20 @@ def log_fail(id_val: Any, reason: str, typ: str = "product") -> None:
 
 
 def get_image(url: str) -> Image.Image:
-    resp = requests.get(url, timeout=10, stream=True)
+    target_url = url
+    if IMAGE_PROXIES:
+        proxy = random.choice(IMAGE_PROXIES)
+        target_url = f"{proxy}{url}"
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Accept-Encoding": "gzip, deflate, br",
+        "Connection": "keep-alive",
+    }
+
+    resp = requests.get(target_url, headers=headers, timeout=10, stream=True)
     resp.raise_for_status()
     img = Image.open(cast(Any, resp.raw))
     time.sleep(random.uniform(0.5, 1.5))

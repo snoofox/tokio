@@ -30,11 +30,15 @@ class AckRequest(BaseModel):
     product_ids: List[str]
 
 
-async def crawler_loop(queue: asyncio.Queue[str]) -> None:
+async def crawler_loop(queue: asyncio.Queue[str], stop_event: asyncio.Event) -> None:
     try:
-        while True:
+        while not stop_event.is_set():
             logger.info("waiting_for_url")
-            url = await queue.get()
+            try:
+                url = await asyncio.wait_for(queue.get(), timeout=5.0)
+            except asyncio.TimeoutError:
+                continue
+
             logger.info("processing", url=url)
 
             try:
@@ -48,6 +52,8 @@ async def crawler_loop(queue: asyncio.Queue[str]) -> None:
                     db.close()
 
                 async for batch in crawl([url], existing):
+                    if stop_event.is_set():
+                        break
                     db = SessionLocal()
                     try:
                         save(db, batch, existing)
@@ -72,15 +78,17 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
 
+    stop_event = asyncio.Event()
     queue: asyncio.Queue[str] = asyncio.Queue()
 
-    crawler_task = asyncio.create_task(crawler_loop(queue))
-    scheduler_task = asyncio.create_task(scheduler_run(queue))
+    crawler_task = asyncio.create_task(crawler_loop(queue, stop_event))
+    scheduler_task = asyncio.create_task(scheduler_run(queue, stop_event))
 
     yield
 
-    crawler_task.cancel()
-    scheduler_task.cancel()
+    logger.info("shutting_down")
+    stop_event.set()
+    await asyncio.gather(crawler_task, scheduler_task, return_exceptions=True)
 
     db = SessionLocal()
     try:

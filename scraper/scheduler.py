@@ -31,15 +31,16 @@ def _store_url(scraper_type: str, domain: str) -> str | None:
     return None
 
 
-async def run(queue: asyncio.Queue[str]) -> None:
+async def run(queue: asyncio.Queue[str], stop_event: asyncio.Event) -> None:
     """Periodically queue stores that are due for a re-crawl."""
     logger.info("scheduler_started", check_interval=CHECK_INTERVAL)
-    while True:
-        await asyncio.sleep(CHECK_INTERVAL)
+    while not stop_event.is_set():
         db = SessionLocal()
         try:
             due = _stores_due(db)
             for store in due:
+                if stop_event.is_set():
+                    break
                 url = _store_url(store["scraper_type"], store["domain"])
                 if url is None:
                     logger.debug(
@@ -66,3 +67,9 @@ async def run(queue: asyncio.Queue[str]) -> None:
             logger.error("scheduler_error", error=str(e))
         finally:
             db.close()
+
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=CHECK_INTERVAL)
+            break
+        except asyncio.TimeoutError:
+            continue

@@ -96,6 +96,7 @@ if DEVICE == "cuda":
     torch.set_num_threads(1)  # type: ignore
 
 cuda_lock = threading.Lock()
+shutdown_event = threading.Event()
 
 
 class EmbedReq(BaseModel):
@@ -287,7 +288,7 @@ def _mark_product_failed(pid: str, conn: Any) -> None:
 def polling_loop() -> None:
     conn = psycopg2.connect(cast(str, DATABASE_URL))
     conn.autocommit = True
-    while True:
+    while not shutdown_event.is_set():
         try:
             with conn.cursor() as cur:
                 cur.execute("""
@@ -300,12 +301,15 @@ def polling_loop() -> None:
                 products_to_process = cur.fetchall()
                 if products_to_process:
                     for (pid,) in products_to_process:
+                        if shutdown_event.is_set():
+                            break
                         process_product(pid, conn)
                     continue
 
         except Exception as e:
             log.error("DB Error, reconnecting", extra={"extra_data": {"error": str(e)}})
-            time.sleep(1)
+            if shutdown_event.wait(1):
+                break
             try:
                 conn = psycopg2.connect(DATABASE_URL)
                 conn.autocommit = True
@@ -315,16 +319,20 @@ def polling_loop() -> None:
                     extra={"extra_data": {"error": str(conn_err)}},
                 )
 
-        time.sleep(30)
+        if shutdown_event.wait(30):
+            break
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     log.info(f"starting on {DEVICE}")
     ensure_collections()
-    t = threading.Thread(target=polling_loop, daemon=True)
+    t = threading.Thread(target=polling_loop)
     t.start()
     yield
+    log.info("shutting down")
+    shutdown_event.set()
+    t.join(timeout=35)
 
 
 app = FastAPI(lifespan=lifespan)

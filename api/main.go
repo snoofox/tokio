@@ -9,7 +9,10 @@ import (
 	"api/util"
 	"context"
 	"fmt"
+	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	firebase "firebase.google.com/go/v4"
@@ -88,8 +91,11 @@ func main() {
 		c.Next()
 	})
 
-	util.AlertWorker(database, fcmClient)
-	go util.PullScraper(database)
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+
+	util.AlertWorker(ctx, database, fcmClient)
+	go util.PullScraper(ctx, database)
 
 	r.Static("/uploads", "./uploads")
 
@@ -208,5 +214,29 @@ func main() {
 		adminAPI.POST("/notify", admin.SendNotification)
 	}
 
-	r.Run(":" + cfg.Port)
+	srv := &http.Server{
+		Addr:    ":" + cfg.Port,
+		Handler: r,
+	}
+
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
+		}
+	}()
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	fmt.Fprintln(os.Stderr, "Shutting down server...")
+
+	stop()
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		fmt.Fprintf(os.Stderr, "Server forced to shutdown: %v\n", err)
+	}
+
+	fmt.Fprintln(os.Stderr, "Server exiting")
 }

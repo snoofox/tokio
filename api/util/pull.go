@@ -4,6 +4,7 @@ import (
 	"api/config"
 	"api/models"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -34,16 +35,31 @@ type ScrapedProduct struct {
 	Available      bool     `json:"available"`
 }
 
-func PullScraper(db *gorm.DB) {
+func PullScraper(ctx context.Context, db *gorm.DB) {
 	cfg := config.Get()
 	client := &http.Client{Timeout: 30 * time.Second}
 	ackURL := cfg.ScraperURL + "/products/ack"
 	for {
+		select {
+		case <-ctx.Done():
+			return
+		default:
+		}
+
 		offset := 0
 		for {
-			resp, err := client.Get(fmt.Sprintf("%s/products?offset=%d&limit=500", cfg.ScraperURL, offset))
+			reqURL := fmt.Sprintf("%s/products?offset=%d&limit=500", cfg.ScraperURL, offset)
+			req, err := http.NewRequestWithContext(ctx, "GET", reqURL, nil)
 			if err != nil {
-				slog.Error("pull_scraper_req_err", "err", err)
+				slog.Error("pull_scraper_req_init_err", "err", err)
+				break
+			}
+
+			resp, err := client.Do(req)
+			if err != nil {
+				if ctx.Err() == nil {
+					slog.Error("pull_scraper_req_err", "err", err)
+				}
 				break
 			}
 			if resp.StatusCode != http.StatusOK {
@@ -111,14 +127,16 @@ func PullScraper(db *gorm.DB) {
 				ids = append(ids, p.ID)
 			}
 			payload, _ := json.Marshal(map[string]any{"product_ids": ids})
-			req, err := http.NewRequest("POST", ackURL, bytes.NewBuffer(payload))
+			req, err = http.NewRequestWithContext(ctx, "POST", ackURL, bytes.NewBuffer(payload))
 			if err != nil {
 				slog.Error("pull_scraper_ack_req_err", "err", err)
 			} else {
 				req.Header.Set("Content-Type", "application/json")
 				r, err := client.Do(req)
 				if err != nil {
-					slog.Error("pull_scraper_ack_err", "err", err)
+					if ctx.Err() == nil {
+						slog.Error("pull_scraper_ack_err", "err", err)
+					}
 				} else {
 					if r.StatusCode != http.StatusOK {
 						slog.Error("pull_scraper_ack_status_err", "status", r.StatusCode)
@@ -128,6 +146,11 @@ func PullScraper(db *gorm.DB) {
 			}
 			offset += len(items)
 		}
-		time.Sleep(1 * time.Hour)
+
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(1 * time.Hour):
+		}
 	}
 }

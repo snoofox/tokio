@@ -118,7 +118,7 @@ const discoveryStep = createStep({
 
     const avoidText =
       triedKeywords.length > 0 ? ` Avoid: ${triedKeywords.join(", ")}.` : "";
-    const prompt = `Generate 4 short, distinct search queries (2–5 words max) for: "${inputData.userPrompt}".${avoidText} Focus on color, material, garment type only. Return JSON array of strings.`;
+    const prompt = `Generate 4 short, distinct search queries (2–5 words max) for: "${inputData.userPrompt}".${avoidText} Focus on color, material, garment type only. Return a JSON object with a "queries" key containing an array of up to 4 strings.`;
 
     const response = await tokioAgent.generate(prompt, {
       activeTools: [],

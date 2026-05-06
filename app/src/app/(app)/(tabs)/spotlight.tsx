@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from "react";
+import React, { useRef, useMemo, memo, useState, useEffect, useCallback } from "react";
 import { TextInput, StyleSheet, TouchableOpacity } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from "react-native-reanimated";
@@ -12,53 +12,38 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Box, Text } from "@/components/ui/primitives";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Theme } from "@/theme";
-import { BASE_URL } from "@/utils/cfg";
-import { useQuery } from "@tanstack/react-query";
-import http, { getAuthHeaders } from "@/utils/http";
 import { useAuth } from "@/ctx/auth";
-
-import { SharedProduct, Product, Message } from "@/types/chat";
+import { Message, SharedProduct, DeepSearchState, ContentBlock, Product } from "@/types/chat";
 import { MessageBubble } from "@/components/spotlight/message-bubble";
 import { TypingDots } from "@/components/spotlight/typing-dots";
 import { SearchSheet } from "@/components/spotlight/search-sheet";
 import { Paywall } from "@/components/ui/paywall";
 import ChatSkeleton from "@/components/skeletons/chat-skeleton";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
-import EventSource, { ErrorEvent } from "react-native-sse";
 import { DesktopContainer } from "@/components/desktop-container";
+import http, { getAuthHeaders } from "@/utils/http";
+import { useQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
+import EventSource, { ErrorEvent } from "react-native-sse";
+import { BASE_URL } from "@/utils/cfg";
 
-interface DeepSearchState {
-  id: string;
-  runId: string;
-  products: Product[];
-  stage: "pick" | "attribute" | "similar";
-  round: number; // 1-3
-}
-
-interface AbortRef {
-  abort: () => void;
-}
-
-const getCurrencySymbol = (currency: string) => {
-  switch (currency) {
-    case "INR":
-      return "₹";
-    case "USD":
-      return "$";
-    case "EUR":
-      return "€";
-    case "GBP":
-      return "£";
-    case "JPY":
-      return "¥";
-    default:
-      return currency;
-  }
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  INR: "₹",
+  USD: "$",
+  EUR: "€",
+  GBP: "£",
+  JPY: "¥",
 };
 
+function axiosErrMsg(err: unknown): string {
+  if (err instanceof AxiosError)
+    return err.response?.data?.error || err.response?.data?.message || err.message;
+  if (err instanceof Error) return err.message;
+  return "An unexpected error occurred.";
+}
+
 const EmptyState = memo(
-  ({ setInput, currencySymbol }: { setInput: (v: string) => void; currencySymbol: string }) => (
+  ({ setInput, prompts }: { setInput: (v: string) => void; prompts: string[] }) => (
     <Box
       flex={1}
       alignItems="center"
@@ -74,20 +59,13 @@ const EmptyState = memo(
         Your AI fashion stylist. Ask me anything about fashion!
       </Text>
       <Box width="100%" gap="s">
-        {["Find me casual summer outfits", `Show me formal wear under ${currencySymbol}3000`].map(
-          (t) => (
-            <TouchableOpacity
-              key={t}
-              onPress={() => {
-                setInput(t);
-              }}
-            >
-              <Box backgroundColor="card" padding="m" borderRadius="l">
-                <Text variant="caption">{t}</Text>
-              </Box>
-            </TouchableOpacity>
-          ),
-        )}
+        {prompts.map((t) => (
+          <TouchableOpacity key={t} onPress={() => setInput(t)}>
+            <Box backgroundColor="card" padding="m" borderRadius="l">
+              <Text variant="caption">{t}</Text>
+            </Box>
+          </TouchableOpacity>
+        ))}
       </Box>
     </Box>
   ),
@@ -97,184 +75,142 @@ EmptyState.displayName = "EmptyState";
 export default function Spotlight() {
   const { user } = useAuth();
   const theme = useTheme<Theme>();
-  const params = useLocalSearchParams<{ threadId?: string; sharedProduct?: string }>();
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
+  const params = useLocalSearchParams<{ threadId?: string; sharedProduct?: string }>();
 
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [isTyping, setIsTyping] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [showPaywall, setShowPaywall] = useState(false);
-  const [remainingChat, setRemainingChat] = useState<number | null>(null);
-  const [remainingDeepSearch, setRemainingDeepSearch] = useState<number | null>(null);
+  const threadId = params.threadId || null;
 
-  const [input, setInput] = useState("");
-  const [pendingImage, setPendingImage] = useState<string | null>(null);
-  const [useDeepSearch, setUseDeepSearch] = useState(false);
-  const [inputHeight, setInputHeight] = useState(48);
-
-  const [deepSearch, setDeepSearch] = useState<DeepSearchState | null>(null);
-  const [sheetVisible, setSheetVisible] = useState(false);
-  const [sheetLoading, setSheetLoading] = useState(false);
-  const [activeThreadId, setActiveThreadId] = useState<string | null>(params.threadId || null);
-
-  useEffect(() => {
-    setActiveThreadId(params.threadId || null);
-  }, [params.threadId]);
-
-  const flashListRef = useRef<FlashListRef<Message>>(null);
-  const abortController = useRef<AbortRef | null>(null);
-  const sharedProductAnim = useSharedValue(0);
-
-  const sharedProduct = useMemo(() => {
+  const sharedProduct = useMemo<SharedProduct | null>(() => {
     if (!params.sharedProduct) return null;
     try {
-      return JSON.parse(params.sharedProduct) as SharedProduct;
+      return JSON.parse(params.sharedProduct);
     } catch {
       return null;
     }
   }, [params.sharedProduct]);
 
+  const [liveMessages, setLiveMessages] = useState<Message[]>([]);
+  const [isTyping, setIsTyping] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showPaywall, setShowPaywall] = useState(false);
+  const [remainingChat, setRemainingChat] = useState<number | null>(null);
+  const [remainingDeepSearch, setRemainingDeepSearch] = useState<number | null>(null);
+  const [input, setInput] = useState("");
+  const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [useDeepSearch, setUseDeepSearch] = useState(false);
+  const [inputHeight, setInputHeight] = useState(48);
+  const [deepSearch, setDeepSearch] = useState<DeepSearchState | null>(null);
+  const [sheetVisible, setSheetVisible] = useState(false);
+  const [sheetLoading, setSheetLoading] = useState(false);
+
+  const esRef = useRef<{ close: () => void } | null>(null);
+
+  useEffect(() => () => esRef.current?.close(), []);
+
+  const navigation = useNavigation();
+
   const { data: history, isLoading: loading } = useQuery({
-    queryKey: ["chat-history", activeThreadId],
-    queryFn: async () => (await http.get(`/api/chat/history?id=${activeThreadId}`)).data,
-    enabled: !!activeThreadId && messages.length === 0,
+    queryKey: ["chat-history", threadId],
+    queryFn: async () => (await http.get(`/api/chat/history?id=${threadId}`)).data,
+    enabled: !!threadId && liveMessages.length === 0,
     retry: false,
   });
 
   useEffect(() => {
-    if (history?.messages) setMessages(history.messages);
     if (history?.title) navigation.setOptions({ title: history.title });
-  }, [history, navigation]);
+  }, [history?.title, navigation]);
 
-  const displayRemainingChat = remainingChat ?? history?.remaining;
+  const messages = useMemo(() => {
+    const hist: Message[] = history?.messages ?? [];
+    const histIds = new Set(hist.map((m) => m.id));
+    return [...hist, ...liveMessages.filter((m) => !histIds.has(m.id))];
+  }, [history?.messages, liveMessages]);
 
-  useEffect(() => {
-    if (!activeThreadId) {
-      setMessages([]);
-      setIsTyping(false);
-      setError(null);
-      setDeepSearch(null);
-      setSheetVisible(false);
-      setInput("");
-      setPendingImage(null);
-      navigation.setOptions({ title: "Spotlight" });
-      if (abortController.current) {
-        abortController.current.abort();
-      }
-    }
-  }, [activeThreadId, navigation]);
+  const remainingChat_ = remainingChat ?? history?.remaining;
 
-  useEffect(() => {
-    return () => {
-      if (abortController.current) {
-        abortController.current.abort();
-      }
-    };
-  }, []);
+  const send = async (tid: string): Promise<string | null> => {
+    if ((!input.trim() && !pendingImage) || isTyping) return null;
 
-  useEffect(() => {
-    sharedProductAnim.value = withSpring(sharedProduct ? 1 : 0);
-  }, [sharedProduct, sharedProductAnim]);
-
-  const animatedSharedProductStyle = useAnimatedStyle(() => ({
-    opacity: sharedProductAnim.value,
-    transform: [{ translateY: (1 - sharedProductAnim.value) * 10 }],
-    marginBottom: sharedProductAnim.value > 0 ? 12 : 0,
-  }));
-
-  const scrollToBottom = useCallback(() => {
-    setTimeout(() => flashListRef.current?.scrollToEnd({ animated: true }), 100);
-  }, []);
-
-  const handleSend = async () => {
-    if ((!input.trim() && !pendingImage) || isTyping) return;
+    const userContent: ContentBlock[] = [];
+    if (input.trim()) userContent.push({ type: "text", text: input.trim() });
+    if (pendingImage) userContent.push({ type: "image", url: pendingImage });
+    if (sharedProduct) userContent.push({ type: "shared_product", product: sharedProduct });
 
     const userMsg: Message = {
       id: Date.now().toString(),
       role: "user",
-      content: input.trim(),
-      images: pendingImage ? [pendingImage] : [],
-      sharedProduct: sharedProduct || undefined,
+      content: userContent,
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    setLiveMessages((prev) => [...prev, userMsg]);
     setInput("");
     setPendingImage(null);
     setInputHeight(48);
 
-    let currentThreadId = activeThreadId;
-    if (!currentThreadId) {
-      currentThreadId = `t-${Date.now()}`;
-      router.replace(`/spotlight?threadId=${currentThreadId}`);
-    }
-
     if (useDeepSearch) {
-      setSheetLoading(true);
-      setSheetVisible(true);
-      try {
-        const res = await http.post("/api/workflow/start", {
-          threadId: currentThreadId,
-          inputData: { userPrompt: userMsg.content, currency: user?.Region, gender: user?.Gender },
-        });
-        if (typeof res.data.remaining === "number") setRemainingDeepSearch(res.data.remaining);
-        if (
-          res.data.status === "suspended" &&
-          res.data.suspendPayload?.["discovery"]?.phase === "pick"
-        ) {
-          const disc = res.data.suspendPayload["discovery"];
-          const dsId = `ds-${Date.now()}`;
-          const dsThreadId = res.data.threadId;
-          setDeepSearch({
-            id: dsId,
-            runId: res.data.runId,
-            products: disc.products ?? [],
-            stage: "pick",
-            round: disc.round,
-          });
-          if (dsThreadId && dsThreadId !== currentThreadId) {
-            setActiveThreadId(dsThreadId);
-            router.replace(`/spotlight?threadId=${dsThreadId}`);
-          }
-          setMessages((prev) => [
-            ...prev,
+      return startDeepSearch(userMsg, tid);
+    }
+    streamChat(userMsg, tid);
+    return null;
+  };
+
+  const startDeepSearch = async (userMsg: Message, tid: string): Promise<string | null> => {
+    setSheetLoading(true);
+    setSheetVisible(true);
+    try {
+      const res = await http.post("/api/workflow/start", {
+        threadId: tid,
+        inputData: {
+          userPrompt: userMsg.content.find((b) => b.type === "text")?.text ?? "",
+          currency: user?.Region,
+          gender: user?.Gender,
+        },
+      });
+
+      if (typeof res.data.remaining === "number") setRemainingDeepSearch(res.data.remaining);
+
+      const disc = res.data.suspendPayload?.["discovery"];
+      if (res.data.status !== "suspended" || disc?.phase !== "pick") {
+        setError("Failed to start deep search");
+        setSheetVisible(false);
+        return null;
+      }
+
+      const dsId = `ds-${Date.now()}`;
+      setLiveMessages((prev) => [
+        ...prev,
+        {
+          id: dsId,
+          role: "assistant",
+          content: [
             {
-              id: dsId,
-              role: "assistant",
-              content: `Round 1 of 3: Here are some products. Pick one you like, or tap Skip.`,
-              deepSearchId: dsId,
+              type: "deep_search" as const,
+              runId: res.data.runId,
+              stage: "pick" as const,
+              round: disc.round ?? 1,
               products: disc.products ?? [],
             },
-          ]);
-        } else {
-          setError("Failed to start deep search");
-          setSheetVisible(false);
-        }
-      } catch (err: unknown) {
-        if (err instanceof AxiosError && err.response?.status === 429) {
-          setShowPaywall(true);
-        } else {
-          setError(
-            err instanceof AxiosError
-              ? err.response?.data?.error || err.response?.data?.message || err.message
-              : err instanceof Error
-                ? err.message
-                : "An unexpected error occurred.",
-          );
-        }
-        setSheetVisible(false);
-      } finally {
-        setSheetLoading(false);
-      }
-      return;
-    }
+          ],
+        },
+      ]);
+      setDeepSearch({ msgId: dsId, runId: res.data.runId });
 
+      const serverThreadId: string | undefined = res.data.threadId;
+      return serverThreadId && serverThreadId !== tid ? serverThreadId : null;
+    } catch (err) {
+      if (err instanceof AxiosError && err.response?.status === 429) setShowPaywall(true);
+      else setError(axiosErrMsg(err));
+      setSheetVisible(false);
+      return null;
+    } finally {
+      setSheetLoading(false);
+    }
+  };
+
+  const streamChat = async (userMsg: Message, tid: string) => {
     setIsTyping(true);
     const assistantId = (Date.now() + 1).toString();
-    setMessages((prev) => [
-      ...prev,
-      { id: assistantId, role: "assistant", content: "", products: [] },
-    ]);
+    setLiveMessages((prev) => [...prev, { id: assistantId, role: "assistant", content: [] }]);
 
     try {
       const authHeaders = await getAuthHeaders();
@@ -282,17 +218,23 @@ export default function Spotlight() {
         headers: { "Content-Type": "application/json", ...authHeaders },
         method: "POST",
         body: JSON.stringify({
-          messages: [{ role: "user", content: userMsg.content, images: userMsg.images }],
-          threadId: currentThreadId,
-          sharedProduct: userMsg.sharedProduct,
+          messages: [
+            {
+              role: "user",
+              content: userMsg.content.find((b) => b.type === "text")?.text ?? "",
+              images: userMsg.content.filter((b) => b.type === "image").map((b) => b.url),
+            },
+          ],
+          threadId: tid,
+          sharedProduct: userMsg.content.find((b) => b.type === "shared_product")?.product ?? null,
         }),
       });
+      esRef.current = es;
 
       es.addEventListener("remaining", (e) => {
         if (e.data) setRemainingChat(Number(e.data));
       });
 
-      let content = "";
       es.addEventListener("message", (e) => {
         if (e.data === "[DONE]") {
           es.close();
@@ -303,298 +245,261 @@ export default function Spotlight() {
         try {
           const data = JSON.parse(e.data);
           if (data.type === "text-delta") {
-            content += data.payload.text;
-            setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content } : m)));
+            setLiveMessages((prev) =>
+              prev.map((m) => {
+                if (m.id !== assistantId) return m;
+                const existing = m.content.find((b) => b.type === "text");
+                if (existing) {
+                  return {
+                    ...m,
+                    content: m.content.map((b) =>
+                      b.type === "text" ? { ...b, text: b.text + data.payload.text } : b,
+                    ),
+                  };
+                }
+                return {
+                  ...m,
+                  content: [...m.content, { type: "text" as const, text: data.payload.text }],
+                };
+              }),
+            );
           } else if (data.type === "tool-result" && data.payload?.toolName === "searchTool") {
-            const products = data.payload.result || [];
-            setMessages((prev) =>
+            const products: Product[] = data.payload.result || [];
+            setLiveMessages((prev) =>
               prev.map((m) =>
-                m.id === assistantId ? { ...m, products: [...(m.products || []), ...products] } : m,
+                m.id === assistantId
+                  ? {
+                      ...m,
+                      content: [
+                        ...m.content,
+                        { type: "product_list" as const, source: "search" as const, products },
+                      ],
+                    }
+                  : m,
               ),
             );
           }
-        } catch (err) {
-          console.error("Failed to parse message data:", err);
+        } catch {
+          // malformed SSE frame — skip
         }
       });
 
       es.addEventListener("error", (e) => {
         es.close();
         setIsTyping(false);
-
-        if (content === "") {
-          setMessages((prev) => prev.filter((m) => m.id !== assistantId));
-
-          const err = e as ErrorEvent;
-          const status = err.xhrStatus;
-          if (status === 429) {
-            setShowPaywall(true);
-          } else if (status === 401) {
-            setError("Session expired. Please log in again.");
-          } else {
-            setError("Connection failed. Please check your internet and try again.");
-          }
-        }
+        const hasText = liveMessages
+          .find((m) => m.id === assistantId)
+          ?.content.some((b) => b.type === "text");
+        if (hasText) return;
+        setLiveMessages((prev) => prev.filter((m) => m.id !== assistantId));
+        const status = (e as ErrorEvent).xhrStatus;
+        if (status === 429) setShowPaywall(true);
+        else if (status === 401) setError("Session expired. Please log in again.");
+        else setError("Connection failed. Please check your internet and try again.");
       });
-      abortController.current = { abort: () => es.close() };
     } catch (err) {
-      setError(
-        err instanceof AxiosError
-          ? err.response?.data?.error || err.response?.data?.message || err.message
-          : err instanceof Error
-            ? err.message
-            : "An unexpected error occurred.",
-      );
+      setError(axiosErrMsg(err));
       setIsTyping(false);
     }
   };
 
-  const applyDiscoverySuspend = (payload: {
-    phase: string;
-    round: number;
-    products?: Product[];
-    pendingProductId?: string;
-  }) => {
-    if (payload.phase === "attribute") {
-      setDeepSearch((prev) =>
-        prev ? { ...prev, stage: "attribute", round: payload.round } : null,
-      );
-    } else {
-      setDeepSearch((prev) =>
-        prev
-          ? { ...prev, stage: "pick", products: payload.products ?? [], round: payload.round }
-          : null,
-      );
-    }
-  };
+  const resumeDeepSearch = useCallback(
+    async (resumeData: Record<string, unknown>) => {
+      if (!deepSearch) return;
+      setSheetLoading(true);
+      try {
+        const res = await http.post("/api/workflow/resume", {
+          runId: deepSearch.runId,
+          threadId: threadId || "",
+          resumeData,
+        });
+        const disc = res.data.suspendPayload?.["discovery"];
 
-  const handleDeepSearchSelectProduct = async (productId: number) => {
-    if (!deepSearch) return;
-
-    if (deepSearch.stage === "similar") {
-      router.push(`/product/${productId}`);
-      return;
-    }
-
-    setSheetLoading(true);
-    try {
-      const res = await http.post("/api/workflow/resume", {
-        runId: deepSearch.runId,
-        threadId: activeThreadId || "",
-        resumeData: { action: "select", productId: String(productId) },
-      });
-      const disc = res.data.suspendPayload?.["discovery"];
-
-      if (res.data.status === "suspended" && disc) {
-        applyDiscoverySuspend(disc);
-        if (disc.phase === "attribute") {
-          setMessages((prev) =>
+        if (res.data.status === "suspended" && disc) {
+          if (disc.phase === "attribute") {
+            setLiveMessages((prev) =>
+              prev.map((m) =>
+                m.id === deepSearch.msgId
+                  ? {
+                      ...m,
+                      content: m.content.map((b) =>
+                        b.type === "deep_search"
+                          ? { ...b, stage: "attribute" as const, round: disc.round, products: [] }
+                          : b,
+                      ),
+                    }
+                  : m,
+              ),
+            );
+          } else {
+            setLiveMessages((prev) =>
+              prev.map((m) =>
+                m.id === deepSearch.msgId
+                  ? {
+                      ...m,
+                      content: m.content.map((b) =>
+                        b.type === "deep_search"
+                          ? {
+                              ...b,
+                              stage: "pick" as const,
+                              round: disc.round,
+                              products: disc.products ?? [],
+                            }
+                          : b,
+                      ),
+                    }
+                  : m,
+              ),
+            );
+          }
+        } else if (res.data.status === "success") {
+          const recs: Product[] = res.data.result?.recommendations ?? [];
+          setLiveMessages((prev) =>
             prev.map((m) =>
-              m.deepSearchId === deepSearch.id
+              m.id === deepSearch.msgId
                 ? {
                     ...m,
-                    content: "What do you like about this product?",
+                    content: m.content.map((b) =>
+                      b.type === "deep_search"
+                        ? { ...b, stage: "similar" as const, products: recs }
+                        : b,
+                    ),
                   }
                 : m,
             ),
           );
+          setSheetVisible(false);
         } else {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.deepSearchId === deepSearch.id
-                ? {
-                    ...m,
-                    content: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
-                    products: disc.products,
-                  }
-                : m,
-            ),
-          );
+          setSheetVisible(false);
         }
-      } else if (res.data.status === "success") {
-        const recommendations = res.data.result?.recommendations ?? [];
-        setDeepSearch((prev) =>
-          prev ? { ...prev, products: recommendations, stage: "similar" } : null,
-        );
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.deepSearchId === deepSearch.id
-              ? {
-                  ...m,
-                  content: `I found ${recommendations.length} similar items for you:`,
-                  products: recommendations,
-                }
-              : m,
-          ),
-        );
-        setSheetVisible(false);
-      } else {
-        setError("Workflow ended unexpectedly.");
-        setSheetVisible(false);
+      } catch (err) {
+        if (err instanceof AxiosError && err.response?.status === 429) setShowPaywall(true);
+        else setError(axiosErrMsg(err));
+      } finally {
+        setSheetLoading(false);
       }
-    } catch (err) {
-      setError(
-        err instanceof AxiosError
-          ? err.response?.data?.error || err.response?.data?.message || err.message
-          : err instanceof Error
-            ? err.message
-            : "An unexpected error occurred.",
-      );
-    } finally {
-      setSheetLoading(false);
-    }
-  };
+    },
+    [deepSearch, threadId],
+  );
 
-  const handleDeepSearchSkip = async () => {
-    if (!deepSearch) return;
+  const selectProduct = useCallback(
+    (productId: number): number | null => {
+      if (!deepSearch) return null;
+      const stage = messages
+        .find((m) => m.id === deepSearch.msgId)
+        ?.content.find((b) => b.type === "deep_search")?.stage;
+      if (stage === "similar") return productId;
+      resumeDeepSearch({ action: "select", productId: String(productId) });
+      return null;
+    },
+    [deepSearch, messages, resumeDeepSearch],
+  );
 
-    setSheetLoading(true);
-    try {
-      const res = await http.post("/api/workflow/resume", {
-        runId: deepSearch.runId,
-        threadId: activeThreadId || "",
-        resumeData: { action: "skip" },
-      });
-      const disc = res.data.suspendPayload?.["discovery"];
+  const skip = useCallback(() => resumeDeepSearch({ action: "skip" }), [resumeDeepSearch]);
 
-      if (res.data.status === "suspended" && disc) {
-        applyDiscoverySuspend(disc);
-        if (disc.phase === "pick") {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.deepSearchId === deepSearch.id
-                ? {
-                    ...m,
-                    content: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
-                    products: disc.products,
-                  }
-                : m,
-            ),
-          );
-        }
-      } else if (res.data.status === "success") {
-        const recommendations = res.data.result?.recommendations ?? [];
-        setDeepSearch((prev) =>
-          prev ? { ...prev, products: recommendations, stage: "similar" } : null,
-        );
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.deepSearchId === deepSearch.id
-              ? {
-                  ...m,
-                  content: `I found ${recommendations.length} similar items for you:`,
-                  products: recommendations,
-                }
-              : m,
-          ),
-        );
-        setSheetVisible(false);
+  const selectAttribute = useCallback(
+    (attr: string) => resumeDeepSearch({ action: "attribute", attribute: attr }),
+    [resumeDeepSearch],
+  );
+
+  const openArtifact = useCallback(
+    (id: string) => {
+      const msg = messages.find((m) => m.id === id);
+      const block = msg?.content.find((b) => b.type === "deep_search" || b.type === "product_list");
+      if (!block) return;
+      if (block.type === "deep_search") {
+        setDeepSearch({ msgId: id, runId: block.runId });
       } else {
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.deepSearchId === deepSearch.id
-              ? {
-                  ...m,
-                  content: "Sorry, I couldn't find the perfect match this time.",
-                }
-              : m,
-          ),
-        );
-        setSheetVisible(false);
+        setDeepSearch({ msgId: id, runId: id });
       }
-    } catch (err) {
-      setError(
-        err instanceof AxiosError
-          ? err.response?.data?.error || err.response?.data?.message || err.message
-          : err instanceof Error
-            ? err.message
-            : "An unexpected error occurred.",
-      );
-    } finally {
-      setSheetLoading(false);
-    }
-  };
-
-  const handleDeepSearchAttribute = async (attr: string) => {
-    if (!deepSearch) return;
-
-    setSheetLoading(true);
-    try {
-      const res = await http.post("/api/workflow/resume", {
-        runId: deepSearch.runId,
-        threadId: activeThreadId || "",
-        resumeData: { action: "attribute", attribute: attr },
-      });
-      const disc = res.data.suspendPayload?.["discovery"];
-
-      if (res.data.status === "suspended" && disc) {
-        applyDiscoverySuspend(disc);
-        if (disc.phase === "pick") {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.deepSearchId === deepSearch.id
-                ? {
-                    ...m,
-                    content: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
-                    products: disc.products,
-                  }
-                : m,
-            ),
-          );
-        }
-      } else if (res.data.status === "success") {
-        const recommendations = res.data.result?.recommendations ?? [];
-        setDeepSearch((prev) =>
-          prev ? { ...prev, products: recommendations, stage: "similar" } : null,
-        );
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.deepSearchId === deepSearch.id
-              ? {
-                  ...m,
-                  content: `I found ${recommendations.length} similar items for you:`,
-                  products: recommendations,
-                }
-              : m,
-          ),
-        );
-        setSheetVisible(false);
-      } else {
-        setError("Failed to get recommendations");
-      }
-    } catch (err) {
-      setError(
-        err instanceof AxiosError
-          ? err.response?.data?.error || err.response?.data?.message || err.message
-          : err instanceof Error
-            ? err.message
-            : "An unexpected error occurred.",
-      );
-    } finally {
-      setSheetLoading(false);
-    }
-  };
-
-  const handleOpenArtifact = (id: string) => {
-    if (deepSearch?.id === id) {
       setSheetVisible(true);
-      return;
-    }
+    },
+    [messages],
+  );
 
-    const msg = messages.find((m) => m.id === id || m.deepSearchId === id);
-    if (msg?.products?.length) {
-      setDeepSearch({
-        id: id,
-        runId: id,
-        products: msg.products,
-        stage: "similar",
-        round: 3,
-      });
-      setSheetVisible(true);
-    }
+  const activeDeepSearchBlock = deepSearch
+    ? messages.find((m) => m.id === deepSearch.msgId)?.content.find((b) => b.type === "deep_search")
+    : undefined;
+
+  const sheetStage: "initial" | "attribute" | "similar" =
+    activeDeepSearchBlock?.stage === "similar"
+      ? "similar"
+      : activeDeepSearchBlock?.stage === "attribute"
+        ? "attribute"
+        : "initial";
+
+  const spotlight = {
+    messages,
+    isTyping,
+    error,
+    showPaywall,
+    remainingChat: remainingChat_,
+    remainingDeepSearch,
+    input,
+    pendingImage,
+    useDeepSearch,
+    inputHeight,
+    deepSearch,
+    sheetVisible,
+    sheetLoading,
+    loading,
+    sheetStage,
+    setInput,
+    setPendingImage,
+    setUseDeepSearch,
+    setInputHeight,
+    setSheetVisible,
+    setError,
+    setShowPaywall,
+    send,
+    selectProduct,
+    skip,
+    selectAttribute,
+    openArtifact,
   };
 
-  if (loading && !messages.length) return <ChatSkeleton />;
+  const flashListRef = useRef<FlashListRef<Message>>(null);
+  const sharedProductAnim = useSharedValue(0);
+
+  React.useEffect(() => {
+    sharedProductAnim.value = withSpring(sharedProduct ? 1 : 0);
+  }, [sharedProduct, sharedProductAnim]);
+
+  const animatedSharedProductStyle = useAnimatedStyle(() => ({
+    opacity: sharedProductAnim.value,
+    transform: [{ translateY: (1 - sharedProductAnim.value) * 10 }],
+    marginBottom: sharedProductAnim.value > 0 ? 12 : 0,
+  }));
+
+  const currencySymbol = CURRENCY_SYMBOLS[user?.Region || "INR"] ?? "₹";
+  const suggestPrompts = [
+    "Find me casual summer outfits",
+    `Show me formal wear under ${currencySymbol}3000`,
+  ];
+
+  // Screen owns all navigation decisions
+  const handleSend = async () => {
+    let tid = threadId;
+    if (!tid) {
+      tid = `t-${Date.now()}`;
+      router.replace(`/spotlight?threadId=${tid}`);
+    }
+    const newThreadId = await spotlight.send(tid);
+    if (newThreadId) router.replace(`/spotlight?threadId=${newThreadId}`);
+  };
+
+  const handleSelectProduct = (productId: number) => {
+    const id = spotlight.selectProduct(productId);
+    if (id !== null) router.push(`/product/${id}`);
+  };
+
+  if (spotlight.loading && !spotlight.messages.length) return <ChatSkeleton />;
+
+  const activeBlock = spotlight.deepSearch
+    ? spotlight.messages
+        .find((m) => m.id === spotlight.deepSearch!.msgId)
+        ?.content.find((b) => b.type === "deep_search")
+    : undefined;
 
   return (
     <SafeAreaView
@@ -604,26 +509,26 @@ export default function Spotlight() {
       <DesktopContainer maxWidth={700}>
         <FlashList
           ref={flashListRef}
-          data={messages}
+          data={spotlight.messages}
           renderItem={({ item }) => (
-            <MessageBubble item={item} theme={theme} onOpenArtifact={handleOpenArtifact} />
+            <MessageBubble item={item} theme={theme} onOpenArtifact={spotlight.openArtifact} />
           )}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingBottom: 100, paddingTop: 20 }}
-          onContentSizeChange={scrollToBottom}
-          ListFooterComponent={isTyping ? <TypingDots theme={theme} /> : null}
-          ListEmptyComponent={
-            <EmptyState
-              setInput={setInput}
-              currencySymbol={getCurrencySymbol(user?.Region || "INR")}
-            />
+          onContentSizeChange={() =>
+            setTimeout(() => flashListRef.current?.scrollToEnd({ animated: true }), 100)
           }
+          ListFooterComponent={spotlight.isTyping ? <TypingDots theme={theme} /> : null}
+          ListEmptyComponent={<EmptyState setInput={spotlight.setInput} prompts={suggestPrompts} />}
         />
       </DesktopContainer>
 
-      <ErrorBanner message={error || ""} visible={!!error} onDismiss={() => setError(null)} />
-
-      <Paywall isVisible={showPaywall} onClose={() => setShowPaywall(false)} />
+      <ErrorBanner
+        message={spotlight.error || ""}
+        visible={!!spotlight.error}
+        onDismiss={() => spotlight.setError(null)}
+      />
+      <Paywall isVisible={spotlight.showPaywall} onClose={() => spotlight.setShowPaywall(false)} />
 
       <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom + 50 }}>
         <DesktopContainer maxWidth={700}>
@@ -653,10 +558,16 @@ export default function Spotlight() {
               </Animated.View>
             )}
 
-            {pendingImage && (
+            {spotlight.pendingImage && (
               <Box marginBottom="s" flexDirection="row" alignItems="center">
-                <Image source={pendingImage} style={{ width: 60, height: 60, borderRadius: 4 }} />
-                <TouchableOpacity onPress={() => setPendingImage(null)} style={{ marginLeft: 8 }}>
+                <Image
+                  source={spotlight.pendingImage}
+                  style={{ width: 60, height: 60, borderRadius: 4 }}
+                />
+                <TouchableOpacity
+                  onPress={() => spotlight.setPendingImage(null)}
+                  style={{ marginLeft: 8 }}
+                >
                   <MaterialIcons name="close" size={20} color={theme.colors.mutedForeground} />
                 </TouchableOpacity>
               </Box>
@@ -664,15 +575,15 @@ export default function Spotlight() {
 
             <Box marginBottom="s" flexDirection="row" alignItems="center" gap="s">
               <TouchableOpacity
-                onPress={() => setUseDeepSearch(!useDeepSearch)}
+                onPress={() => spotlight.setUseDeepSearch(!spotlight.useDeepSearch)}
                 activeOpacity={0.8}
-                disabled={isTyping}
+                disabled={spotlight.isTyping}
               >
                 <Box
                   flexDirection="row"
                   alignItems="center"
                   gap="xs"
-                  backgroundColor={useDeepSearch ? "primary" : "muted"}
+                  backgroundColor={spotlight.useDeepSearch ? "primary" : "muted"}
                   paddingHorizontal="m"
                   paddingVertical="xs"
                   borderRadius="full"
@@ -680,24 +591,30 @@ export default function Spotlight() {
                   <MaterialIcons
                     name="auto-awesome"
                     size={14}
-                    color={useDeepSearch ? theme.colors.primaryForeground : theme.colors.foreground}
+                    color={
+                      spotlight.useDeepSearch
+                        ? theme.colors.primaryForeground
+                        : theme.colors.foreground
+                    }
                   />
                   <Text
                     variant="captionBold"
-                    color={useDeepSearch ? "primaryForeground" : "foreground"}
+                    color={spotlight.useDeepSearch ? "primaryForeground" : "foreground"}
                     fontSize={11}
                     style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
                   >
-                    Deep Search {useDeepSearch ? "ON" : "OFF"}{" "}
-                    {useDeepSearch && remainingDeepSearch !== null && `(${remainingDeepSearch})`}
+                    Deep Search {spotlight.useDeepSearch ? "ON" : "OFF"}{" "}
+                    {spotlight.useDeepSearch &&
+                      spotlight.remainingDeepSearch !== null &&
+                      `(${spotlight.remainingDeepSearch})`}
                   </Text>
                 </Box>
               </TouchableOpacity>
 
-              {!useDeepSearch && displayRemainingChat != null && (
+              {!spotlight.useDeepSearch && spotlight.remainingChat != null && (
                 <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
                   <Text variant="captionExtraBold" color="primary" fontSize={10}>
-                    {displayRemainingChat} left
+                    {spotlight.remainingChat} left
                   </Text>
                 </Box>
               )}
@@ -714,7 +631,7 @@ export default function Spotlight() {
                     base64: true,
                   });
                   if (!result.canceled && result.assets[0]?.base64)
-                    setPendingImage(`data:image/jpeg;base64,${result.assets[0].base64}`);
+                    spotlight.setPendingImage(`data:image/jpeg;base64,${result.assets[0].base64}`);
                 }}
                 style={[styles.iconButton, { backgroundColor: theme.colors.muted }]}
               >
@@ -732,28 +649,35 @@ export default function Spotlight() {
                 <TextInput
                   style={[
                     styles.input,
-                    { height: Math.min(inputHeight, 120), color: theme.colors.foreground },
+                    {
+                      height: Math.min(spotlight.inputHeight, 120),
+                      color: theme.colors.foreground,
+                    },
                   ]}
-                  value={input}
-                  onChangeText={setInput}
-                  onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
+                  value={spotlight.input}
+                  onChangeText={spotlight.setInput}
+                  onContentSizeChange={(e) =>
+                    spotlight.setInputHeight(e.nativeEvent.contentSize.height)
+                  }
                   placeholder="Message Tokio..."
                   placeholderTextColor={theme.colors.mutedForeground}
                   multiline
                 />
                 <TouchableOpacity
                   onPress={handleSend}
-                  disabled={!input.trim() && !pendingImage}
+                  disabled={!spotlight.input.trim() && !spotlight.pendingImage}
                   style={[
                     styles.sendButton,
                     {
                       backgroundColor:
-                        input.trim() || pendingImage ? theme.colors.primary : theme.colors.muted,
+                        spotlight.input.trim() || spotlight.pendingImage
+                          ? theme.colors.primary
+                          : theme.colors.muted,
                     },
                   ]}
                 >
                   <MaterialIcons
-                    name={isTyping ? "stop" : "arrow-upward"}
+                    name={spotlight.isTyping ? "stop" : "arrow-upward"}
                     size={20}
                     color={theme.colors.primaryForeground}
                   />
@@ -765,21 +689,15 @@ export default function Spotlight() {
       </KeyboardStickyView>
 
       <SearchSheet
-        visible={sheetVisible}
-        products={deepSearch?.products || []}
-        loading={sheetLoading}
-        stage={
-          deepSearch?.stage === "similar"
-            ? "similar"
-            : deepSearch?.stage === "attribute"
-              ? "attribute"
-              : "initial"
-        }
-        round={deepSearch?.round ?? 1}
-        onSelectProduct={handleDeepSearchSelectProduct}
-        onSelectSkip={handleDeepSearchSkip}
-        onSelectAttribute={handleDeepSearchAttribute}
-        onClose={() => setSheetVisible(false)}
+        visible={spotlight.sheetVisible}
+        products={activeBlock?.products ?? []}
+        loading={spotlight.sheetLoading}
+        stage={spotlight.sheetStage}
+        round={activeBlock?.round ?? 1}
+        onSelectProduct={handleSelectProduct}
+        onSelectSkip={spotlight.skip}
+        onSelectAttribute={spotlight.selectAttribute}
+        onClose={() => spotlight.setSheetVisible(false)}
         theme={theme}
       />
     </SafeAreaView>

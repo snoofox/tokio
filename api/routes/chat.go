@@ -39,6 +39,202 @@ type MastraMessage struct {
 
 func (MastraMessage) TableName() string { return "mastra_messages" }
 
+type chatProduct struct {
+	ID       string   `json:"id"`
+	URL      string   `json:"url"`
+	Title    string   `json:"title"`
+	Brand    string   `json:"brand"`
+	Price    float64  `json:"price"`
+	Currency string   `json:"currency"`
+	Category string   `json:"category"`
+	Color    string   `json:"color"`
+	Fabric   string   `json:"fabric"`
+	Fit      string   `json:"fit"`
+	Images   []string `json:"images"`
+}
+
+type contentBlock struct {
+	Type     string        `json:"type"`
+	Text     string        `json:"text,omitempty"`
+	URL      string        `json:"url,omitempty"`
+	Products []chatProduct `json:"products,omitempty"`
+	Source   string        `json:"source,omitempty"`
+	RunID    string        `json:"runId,omitempty"`
+	Stage    string        `json:"stage,omitempty"`
+	Round    int           `json:"round,omitempty"`
+	Product  any           `json:"product,omitempty"`
+}
+
+type messageResp struct {
+	ID        string         `json:"id"`
+	Role      string         `json:"role"`
+	Content   []contentBlock `json:"content"`
+	CreatedAt time.Time      `json:"createdAt"`
+}
+
+// buildContentBlocks maps a stored MastraMessage to a typed []contentBlock.
+// Deep-search deduplication (last-write-wins on runId) is handled by the caller.
+func buildContentBlocks(m MastraMessage) []contentBlock {
+	var contentData map[string]any
+	if err := json.Unmarshal([]byte(m.Content), &contentData); err != nil {
+		return []contentBlock{{Type: "text", Text: m.Content}}
+	}
+
+	var blocks []contentBlock
+	seen := make(map[string]bool)
+
+	// Parts array (AI SDK message format)
+	if parts, ok := contentData["parts"].([]any); ok {
+		for _, part := range parts {
+			partMap, ok := part.(map[string]any)
+			if !ok {
+				continue
+			}
+			switch partMap["type"] {
+			case "text":
+				if t, ok := partMap["text"].(string); ok {
+					blocks = append(blocks, contentBlock{Type: "text", Text: t})
+				}
+			case "image":
+				var url string
+				if s, ok := partMap["image"].(string); ok {
+					url = s
+				} else if imgMap, ok := partMap["image"].(map[string]any); ok {
+					url, _ = imgMap["url"].(string)
+				} else if s, ok := partMap["url"].(string); ok {
+					url = s
+				}
+				if url != "" {
+					blocks = append(blocks, contentBlock{Type: "image", URL: url})
+				}
+			case "tool-invocation":
+				inv, ok := partMap["toolInvocation"].(map[string]any)
+				if !ok {
+					break
+				}
+				if inv["toolName"] != "searchTool" {
+					break
+				}
+				resultArr, ok := inv["result"].([]any)
+				if !ok {
+					break
+				}
+				var prods []chatProduct
+				for _, r := range resultArr {
+					if rMap, ok := r.(map[string]any); ok {
+						if prod, ok := parseProduct(rMap); ok && !seen[prod.ID] {
+							prods = append(prods, prod)
+							seen[prod.ID] = true
+						}
+					}
+				}
+				blocks = append(blocks, contentBlock{Type: "product_list", Source: "search", Products: prods})
+			}
+		}
+	}
+
+	// Metadata (deep search / shared product annotations)
+	metadata, _ := contentData["metadata"].(map[string]any)
+	if metadata != nil {
+		if sp, ok := metadata["sharedProduct"]; ok {
+			blocks = append(blocks, contentBlock{Type: "shared_product", Product: sp})
+		}
+
+		if dsID, ok := metadata["deepSearchId"].(string); ok && dsID != "" {
+			// Derive stage
+			stage := ""
+			phase, _ := metadata["phase"].(string)
+			switch phase {
+			case "pick":
+				stage = "pick"
+			case "attribute":
+				stage = "attribute"
+			default:
+				if _, hasRec := metadata["recommendations"]; hasRec {
+					stage = "similar"
+				}
+			}
+
+			// Collect products (last-write-wins dedup handled by caller)
+			var rawProducts []any
+			if p, ok := metadata["products"].([]any); ok {
+				rawProducts = p
+			} else if p, ok := metadata["recommendations"].([]any); ok {
+				rawProducts = p
+			}
+			var prods []chatProduct
+			for _, r := range rawProducts {
+				if rMap, ok := r.(map[string]any); ok {
+					if prod, ok := parseProduct(rMap); ok && !seen[prod.ID] {
+						prods = append(prods, prod)
+						seen[prod.ID] = true
+					}
+				}
+			}
+
+			round := 0
+			if r, ok := metadata["round"].(float64); ok {
+				round = int(r)
+			}
+
+			blocks = append(blocks, contentBlock{
+				Type:     "deep_search",
+				RunID:    dsID,
+				Stage:    stage,
+				Round:    round,
+				Products: prods,
+			})
+		}
+	}
+
+	// Fallback: if no blocks produced, use raw content string
+	if len(blocks) == 0 {
+		if text, ok := contentData["content"].(string); ok && text != "" {
+			return []contentBlock{{Type: "text", Text: text}}
+		}
+		return []contentBlock{{Type: "text", Text: m.Content}}
+	}
+
+	return blocks
+}
+
+// parseProduct extracts a chatProduct from a raw map. Returns zero value and false if the map
+// has no usable ID.
+func parseProduct(rMap map[string]any) (chatProduct, bool) {
+	prod := chatProduct{}
+	if id, ok := rMap["id"].(float64); ok {
+		prod.ID = fmt.Sprintf("%.0f", id)
+	} else if id, ok := rMap["id"].(string); ok {
+		prod.ID = id
+	}
+	if prod.ID == "" {
+		return prod, false
+	}
+	strField := func(key string) string {
+		s, _ := rMap[key].(string)
+		return s
+	}
+	prod.Title = strField("title")
+	prod.URL = strField("url")
+	prod.Brand = strField("brand")
+	prod.Currency = strField("currency")
+	prod.Category = strField("category")
+	prod.Color = strField("color")
+	prod.Fabric = strField("fabric")
+	prod.Fit = strField("fit")
+	if price, ok := rMap["price"].(float64); ok {
+		prod.Price = price
+	}
+	if imgs, ok := rMap["images"].([]any); ok {
+		for _, img := range imgs {
+			if s, ok := img.(string); ok {
+				prod.Images = append(prod.Images, util.ProxyImageURL(s))
+			}
+		}
+	}
+	return prod, true
+}
+
 func GetConversations(c *gin.Context) {
 	db := util.GetDB(c)
 	userID, ok := c.Get("uid")
@@ -47,20 +243,18 @@ func GetConversations(c *gin.Context) {
 		return
 	}
 
-	userIDStr := fmt.Sprintf("%v", userID)
-
 	var threads []MastraThread
-	db.Where("\"resourceId\" = ?", userIDStr).Order("\"updatedAt\" DESC").Find(&threads)
+	db.Where("\"resourceId\" = ?", fmt.Sprintf("%v", userID)).Order("\"updatedAt\" DESC").Find(&threads)
 
-	type ConvResp struct {
+	type convResp struct {
 		ID        string         `json:"id"`
 		Title     string         `json:"title"`
 		CreatedAt time.Time      `json:"createdAt"`
 		Metadata  map[string]any `json:"metadata,omitempty"`
 	}
-	res := make([]ConvResp, len(threads))
+	res := make([]convResp, len(threads))
 	for i, t := range threads {
-		cr := ConvResp{ID: t.ID, Title: t.Title, CreatedAt: t.CreatedAt}
+		cr := convResp{ID: t.ID, Title: t.Title, CreatedAt: t.CreatedAt}
 		if len(t.Metadata) > 0 {
 			var md map[string]any
 			if json.Unmarshal(t.Metadata, &md) == nil {
@@ -99,228 +293,29 @@ func GetChatHistory(c *gin.Context) {
 	var msgs []MastraMessage
 	db.Where("thread_id = ?", thread.ID).Order("\"createdAt\" ASC").Find(&msgs)
 
-	type Product struct {
-		ID       string   `json:"id"`
-		URL      string   `json:"url"`
-		Title    string   `json:"title"`
-		Brand    string   `json:"brand"`
-		Price    float64  `json:"price"`
-		Currency string   `json:"currency"`
-		Category string   `json:"category"`
-		Color    string   `json:"color"`
-		Fabric   string   `json:"fabric"`
-		Fit      string   `json:"fit"`
-		Images   []string `json:"images"`
-	}
-
-	type MessageResp struct {
-		ID              string    `json:"id"`
-		Role            string    `json:"role"`
-		Content         string    `json:"content"`
-		Products        []Product `json:"products,omitempty"`
-		SharedProduct   any       `json:"sharedProduct,omitempty"`
-		Images          []string  `json:"images,omitempty"`
-		SharedProductId *string   `json:"sharedProductId,omitempty"`
-		DeepSearchID    string    `json:"deepSearchId,omitempty"`
-		CreatedAt       time.Time `json:"createdAt"`
-	}
-
-	var resp []MessageResp
+	var resp []messageResp
 	dsIndex := make(map[string]int)
 
 	for _, m := range msgs {
-		text := ""
-		var products []Product
-		var images []string
-		var sharedProduct any
-		var sharedProductId *string
-		var deepSearchId string
-		seenProducts := make(map[string]bool)
+		blocks := buildContentBlocks(m)
+		msg := messageResp{ID: m.ID, Role: m.Role, Content: blocks, CreatedAt: m.CreatedAt}
 
-		var contentData map[string]any
-		if err := json.Unmarshal([]byte(m.Content), &contentData); err == nil {
-			if parts, ok := contentData["parts"].([]any); ok {
-				for _, part := range parts {
-					if partMap, ok := part.(map[string]any); ok {
-						if partMap["type"] == "text" {
-							if t, ok := partMap["text"].(string); ok {
-								text += t
-							}
-						}
-						if partMap["type"] == "image" {
-							if imgData, ok := partMap["image"].(string); ok {
-								images = append(images, imgData)
-							} else if imgData, ok := partMap["image"].(map[string]any); ok {
-								if url, ok := imgData["url"].(string); ok {
-									images = append(images, url)
-								}
-							} else if url, ok := partMap["url"].(string); ok {
-								images = append(images, url)
-							}
-						}
-						if partMap["type"] == "tool-invocation" {
-							if inv, ok := partMap["toolInvocation"].(map[string]any); ok {
-								toolName := ""
-								if tn, ok := inv["toolName"].(string); ok {
-									toolName = tn
-								}
-								if toolName == "searchTool" && inv["result"] != nil {
-									if resultArr, ok := inv["result"].([]any); ok {
-										for _, r := range resultArr {
-											if rMap, ok := r.(map[string]any); ok {
-												prod := Product{}
-												if id, ok := rMap["id"].(float64); ok {
-													prod.ID = fmt.Sprintf("%.0f", id)
-												} else if id, ok := rMap["id"].(string); ok {
-													prod.ID = id
-												}
-												if prod.ID != "" && !seenProducts[prod.ID] {
-													if title, ok := rMap["title"].(string); ok {
-														prod.Title = title
-													}
-													if url, ok := rMap["url"].(string); ok {
-														prod.URL = url
-													}
-													if brand, ok := rMap["brand"].(string); ok {
-														prod.Brand = brand
-													}
-													if price, ok := rMap["price"].(float64); ok {
-														prod.Price = price
-													}
-													if currency, ok := rMap["currency"].(string); ok {
-														prod.Currency = currency
-													}
-													if category, ok := rMap["category"].(string); ok {
-														prod.Category = category
-													}
-													if color, ok := rMap["color"].(string); ok {
-														prod.Color = color
-													}
-													if fabric, ok := rMap["fabric"].(string); ok {
-														prod.Fabric = fabric
-													}
-													if fit, ok := rMap["fit"].(string); ok {
-														prod.Fit = fit
-													}
-													if imagesArr, ok := rMap["images"].([]any); ok {
-														for _, img := range imagesArr {
-															if imgStr, ok := img.(string); ok {
-																prod.Images = append(prod.Images, util.ProxyImageURL(imgStr))
-															}
-														}
-													}
-													products = append(products, prod)
-													seenProducts[prod.ID] = true
-												}
-											}
-										}
-									}
-								}
-							}
-						}
+		// Collapse multiple deep-search messages with the same runId into one (last wins)
+		if m.Role == "assistant" {
+			for _, b := range blocks {
+				if b.Type == "deep_search" && b.RunID != "" {
+					if idx, exists := dsIndex[b.RunID]; exists {
+						resp[idx] = msg
+						goto next
 					}
+					dsIndex[b.RunID] = len(resp)
+					break
 				}
-			}
-			if metadata, ok := contentData["metadata"].(map[string]any); ok {
-				if sp, ok := metadata["sharedProduct"]; ok {
-					sharedProduct = sp
-				}
-				if spid, ok := metadata["sharedProductId"]; ok {
-					if id, ok := spid.(string); ok {
-						sharedProductId = &id
-					} else if id, ok := spid.(float64); ok {
-						s := fmt.Sprintf("%.0f", id)
-						sharedProductId = &s
-					}
-				}
-				if dsId, ok := metadata["deepSearchId"].(string); ok {
-					deepSearchId = dsId
-				}
-
-				var rawProducts []any
-				if p, ok := metadata["products"].([]any); ok {
-					rawProducts = p
-				} else if p, ok := metadata["recommendations"].([]any); ok {
-					rawProducts = p
-				}
-				for _, r := range rawProducts {
-					if rMap, ok := r.(map[string]any); ok {
-						prod := Product{}
-						if id, ok := rMap["id"].(float64); ok {
-							prod.ID = fmt.Sprintf("%.0f", id)
-						} else if id, ok := rMap["id"].(string); ok {
-							prod.ID = id
-						}
-						if prod.ID != "" && !seenProducts[prod.ID] {
-							if title, ok := rMap["title"].(string); ok {
-								prod.Title = title
-							}
-							if url, ok := rMap["url"].(string); ok {
-								prod.URL = url
-							}
-							if brand, ok := rMap["brand"].(string); ok {
-								prod.Brand = brand
-							}
-							if price, ok := rMap["price"].(float64); ok {
-								prod.Price = price
-							}
-							if currency, ok := rMap["currency"].(string); ok {
-								prod.Currency = currency
-							}
-							if category, ok := rMap["category"].(string); ok {
-								prod.Category = category
-							}
-							if color, ok := rMap["color"].(string); ok {
-								prod.Color = color
-							}
-							if fabric, ok := rMap["fabric"].(string); ok {
-								prod.Fabric = fabric
-							}
-							if fit, ok := rMap["fit"].(string); ok {
-								prod.Fit = fit
-							}
-							if imagesArr, ok := rMap["images"].([]any); ok {
-								for _, img := range imagesArr {
-									if imgStr, ok := img.(string); ok {
-										prod.Images = append(prod.Images, util.ProxyImageURL(imgStr))
-									}
-								}
-							}
-							products = append(products, prod)
-							seenProducts[prod.ID] = true
-						}
-					}
-				}
-			}
-			if content, ok := contentData["content"].(string); ok && text == "" {
-				text = content
-			}
-		} else {
-			text = m.Content
-		}
-
-		msg := MessageResp{
-			ID:              m.ID,
-			Role:            m.Role,
-			Content:         text,
-			Products:        products,
-			Images:          images,
-			SharedProduct:   sharedProduct,
-			SharedProductId: sharedProductId,
-			DeepSearchID:    deepSearchId,
-			CreatedAt:       m.CreatedAt,
-		}
-
-		if deepSearchId != "" && msg.Role == "assistant" {
-			if idx, exists := dsIndex[deepSearchId]; exists {
-				resp[idx] = msg
-				continue
-			} else {
-				dsIndex[deepSearchId] = len(resp)
 			}
 		}
 
 		resp = append(resp, msg)
+	next:
 	}
 
 	userIDUint, _ := convertUserID(userID)
@@ -342,14 +337,13 @@ func ClearChatHistory(c *gin.Context) {
 		return
 	}
 
-	userIDStr := fmt.Sprintf("%v", userID)
 	threadID := c.Query("id")
-
 	if threadID == "" {
 		c.JSON(400, gin.H{"error": "id required"})
 		return
 	}
 
+	userIDStr := fmt.Sprintf("%v", userID)
 	db.Where("thread_id = ? AND thread_id IN (SELECT id FROM mastra_threads WHERE \"resourceId\" = ?)", threadID, userIDStr).Delete(&MastraMessage{})
 	c.JSON(200, gin.H{"message": "Chat history cleared"})
 }
@@ -362,8 +356,8 @@ func DeleteConversation(c *gin.Context) {
 		return
 	}
 
-	userIDStr := fmt.Sprintf("%v", userID)
 	threadID := c.Param("id")
+	userIDStr := fmt.Sprintf("%v", userID)
 
 	tx := db.Begin()
 	if tx.Error != nil {
@@ -403,12 +397,12 @@ func Chat(c *gin.Context) {
 	userIDStr := fmt.Sprintf("%d", userIDUint)
 
 	limiter := util.NewFeatureLimiter(db)
-	usageResult, err := limiter.CheckAndIncrement(userIDUint, "chat")
+	usage, err := limiter.CheckAndIncrement(userIDUint, "chat")
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to check usage limit"})
 		return
 	}
-	if !usageResult.Allowed {
+	if !usage.Allowed {
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "Daily chat limit exceeded", "remaining": 0})
 		return
 	}
@@ -422,7 +416,6 @@ func Chat(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
 		return
 	}
-
 	if len(req.Messages) == 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Messages required"})
 		return
@@ -431,45 +424,36 @@ func Chat(c *gin.Context) {
 	var user models.User
 	db.First(&user, userIDUint)
 
-	requestContext := map[string]any{
-		"userId": userIDStr,
-	}
+	reqCtx := map[string]any{"userId": userIDStr}
 	if user.ID != 0 {
-		requestContext["userName"] = user.Name
+		reqCtx["userName"] = user.Name
 		if user.Age > 0 {
-			requestContext["userAge"] = user.Age
+			reqCtx["userAge"] = user.Age
 		}
 		if user.Gender != "" {
-			requestContext["userGender"] = util.DenormalizeGender(user.Gender)
+			reqCtx["userGender"] = util.DenormalizeGender(user.Gender)
 		}
 		if user.Region != "" {
-			requestContext["userCurrency"] = user.Region
+			reqCtx["userCurrency"] = user.Region
 		}
 	}
 
 	if req.SharedProduct != nil {
-		requestContext["sharedProduct"] = req.SharedProduct
-
-		// Add metadata to the last message if it's a user message
-		if len(req.Messages) > 0 {
-			lastIdx := len(req.Messages) - 1
-			if role, ok := req.Messages[lastIdx]["role"].(string); ok && role == "user" {
-				metadata := map[string]any{
-					"sharedProduct": req.SharedProduct,
+		reqCtx["sharedProduct"] = req.SharedProduct
+		// Attach shared product metadata to the last user message so it's persisted
+		lastIdx := len(req.Messages) - 1
+		if role, ok := req.Messages[lastIdx]["role"].(string); ok && role == "user" {
+			meta := map[string]any{"sharedProduct": req.SharedProduct}
+			if pm, ok := req.SharedProduct.(map[string]any); ok {
+				if id, ok := pm["id"].(float64); ok {
+					meta["sharedProductId"] = fmt.Sprintf("%.0f", id)
+				} else if id, ok := pm["id"].(int); ok {
+					meta["sharedProductId"] = fmt.Sprintf("%d", id)
+				} else if id, ok := pm["id"].(string); ok {
+					meta["sharedProductId"] = id
 				}
-
-				if productMap, ok := req.SharedProduct.(map[string]any); ok {
-					if id, ok := productMap["id"].(float64); ok {
-						metadata["sharedProductId"] = fmt.Sprintf("%.0f", id)
-					} else if id, ok := productMap["id"].(int); ok {
-						metadata["sharedProductId"] = fmt.Sprintf("%d", id)
-					} else if id, ok := productMap["id"].(string); ok {
-						metadata["sharedProductId"] = id
-					}
-				}
-
-				req.Messages[lastIdx]["metadata"] = metadata
 			}
+			req.Messages[lastIdx]["metadata"] = meta
 		}
 	}
 
@@ -478,71 +462,53 @@ func Chat(c *gin.Context) {
 		threadID = uuid.NewString()
 	}
 
-	// Transform messages for multi-modal support (vision)
-	transformedMessages := make([]map[string]any, len(req.Messages))
+	// Expand image arrays into multi-modal content parts (vision support)
+	transformed := make([]map[string]any, len(req.Messages))
 	for i, m := range req.Messages {
-		transformedMsg := make(map[string]any)
-		maps.Copy(transformedMsg, m)
-
+		msg := make(map[string]any)
+		maps.Copy(msg, m)
 		if images, ok := m["images"].([]any); ok && len(images) > 0 {
-			contentParts := []map[string]any{}
-
-			// Add text part if content exists
+			var parts []map[string]any
 			if content, ok := m["content"].(string); ok && content != "" {
-				contentParts = append(contentParts, map[string]any{
-					"type": "text",
-					"text": content,
-				})
+				parts = append(parts, map[string]any{"type": "text", "text": content})
 			}
-
-			// Add image parts
 			for _, img := range images {
-				if imgStr, ok := img.(string); ok {
-					contentParts = append(contentParts, map[string]any{
-						"type":  "image",
-						"image": imgStr,
-					})
+				if s, ok := img.(string); ok {
+					parts = append(parts, map[string]any{"type": "image", "image": s})
 				}
 			}
-
-			if len(contentParts) > 0 {
-				transformedMsg["content"] = contentParts
+			if len(parts) > 0 {
+				msg["content"] = parts
 			}
 		}
-		transformedMessages[i] = transformedMsg
+		transformed[i] = msg
 	}
 
-	agentReqBody := map[string]any{
-		"messages": transformedMessages,
-		"memory": map[string]any{
-			"resource": userIDStr,
-			"thread":   threadID,
-		},
-		"requestContext": requestContext,
-	}
+	jsonData, _ := json.Marshal(map[string]any{
+		"messages":       transformed,
+		"memory":         map[string]any{"resource": userIDStr, "thread": threadID},
+		"requestContext": reqCtx,
+	})
 
-	jsonData, _ := json.Marshal(agentReqBody)
-
-	agentEndpoint := fmt.Sprintf("%s/api/agents/tokio-agent/stream", config.Get().AgentURL)
-	proxyReq, err := http.NewRequest("POST", agentEndpoint, bytes.NewBuffer(jsonData))
+	agentURL := fmt.Sprintf("%s/api/agents/tokio-agent/stream", config.Get().AgentURL)
+	proxyReq, err := http.NewRequest("POST", agentURL, bytes.NewBuffer(jsonData))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create proxy request"})
 		return
 	}
 	proxyReq.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{}
-	resp, err := client.Do(proxyReq)
+	agentResp, err := (&http.Client{}).Do(proxyReq)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to contact agent"})
 		return
 	}
-	defer resp.Body.Close()
+	defer agentResp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+	if agentResp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(agentResp.Body)
 		fmt.Printf("Agent error body: %s\n", string(body))
-		c.JSON(resp.StatusCode, gin.H{"error": "Agent returned error", "details": string(body)})
+		c.JSON(agentResp.StatusCode, gin.H{"error": "Agent returned error", "details": string(body)})
 		return
 	}
 
@@ -551,7 +517,7 @@ func Chat(c *gin.Context) {
 	c.Header("Connection", "keep-alive")
 	c.Header("X-Accel-Buffering", "no")
 
-	fmt.Fprintf(c.Writer, "event: remaining\ndata: %d\n\n", usageResult.Remaining)
+	fmt.Fprintf(c.Writer, "event: remaining\ndata: %d\n\n", usage.Remaining)
 	c.Writer.Flush()
 
 	flusher, ok := c.Writer.(http.Flusher)
@@ -560,7 +526,7 @@ func Chat(c *gin.Context) {
 		return
 	}
 
-	reader := bufio.NewReader(resp.Body)
+	reader := bufio.NewReader(agentResp.Body)
 	for {
 		line, err := reader.ReadString('\n')
 		if len(line) > 0 {

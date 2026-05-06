@@ -2,7 +2,7 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { Message } from "@/types/chat";
 import React, { memo, useMemo } from "react";
-import { ViewStyle, TouchableOpacity } from "react-native";
+import { ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import Markdown from "react-native-markdown-display";
 import { Artifact } from "./artifact";
@@ -37,51 +37,78 @@ export const MessageBubble = memo(
       [isUser, theme],
     );
 
-    const artifactTitle = item.deepSearchId ? "Deep Search Results" : "Search Results";
-    const artifactIcon: React.ComponentProps<typeof MaterialIcons>["name"] = item.deepSearchId
-      ? "auto-awesome"
-      : "shopping-bag";
-
     // Don't render an empty assistant bubble while streaming
-    if (!isUser && !item.content && !item.products?.length) return null;
+    if (!isUser && item.content.length === 0) return null;
+
+    // Shared product chips render above the bubble box
+    const sharedProductBlocks = item.content.filter((b) => b.type === "shared_product");
+    // Artifact blocks (product_list, deep_search) render above the bubble box
+    const artifactBlocks = item.content.filter(
+      (b) => b.type === "product_list" || b.type === "deep_search",
+    );
+    // Text and image blocks render inside the bubble box
+    const innerBlocks = item.content.filter((b) => b.type === "text" || b.type === "image");
 
     return (
       <Box marginVertical="s" paddingHorizontal="m" alignItems={isUser ? "flex-end" : "flex-start"}>
-        {isUser && item.sharedProduct && (
-          <Box
-            marginBottom="s"
-            backgroundColor="card"
-            borderRadius="l"
-            padding="s"
-            flexDirection="row"
-            alignItems="center"
-            maxWidth="80%"
-          >
-            {item.sharedProduct.image && (
-              <Image
-                source={item.sharedProduct.image}
-                style={{ width: 24, height: 24, borderRadius: 4, marginRight: 8 }}
-                contentFit="cover"
-                transition={200}
-              />
-            )}
-            <Text variant="caption" numberOfLines={1}>
-              {item.sharedProduct.title}
-            </Text>
-          </Box>
-        )}
+        {sharedProductBlocks.map((block, idx) => {
+          if (block.type !== "shared_product") return null;
+          return (
+            <Box
+              key={idx}
+              marginBottom="s"
+              backgroundColor="card"
+              borderRadius="l"
+              padding="s"
+              flexDirection="row"
+              alignItems="center"
+              maxWidth="80%"
+            >
+              {block.product.image && (
+                <Image
+                  source={block.product.image}
+                  style={{ width: 24, height: 24, borderRadius: 4, marginRight: 8 }}
+                  contentFit="cover"
+                  transition={200}
+                />
+              )}
+              <Text variant="caption" numberOfLines={1}>
+                {block.product.title}
+              </Text>
+            </Box>
+          );
+        })}
 
-        {!isUser && item.products && item.products.length > 0 && onOpenArtifact && (
-          <Box marginTop="s" width="85%">
-            <Artifact
-              onOpen={() => onOpenArtifact(item.deepSearchId || item.id)}
-              theme={theme}
-              title={artifactTitle}
-              icon={artifactIcon}
-              products={item.products}
-            />
-          </Box>
-        )}
+        {onOpenArtifact &&
+          artifactBlocks.map((block, idx) => {
+            if (block.type === "product_list") {
+              return (
+                <Box key={idx} marginTop="s" width="85%">
+                  <Artifact
+                    onOpen={() => onOpenArtifact(item.id)}
+                    theme={theme}
+                    title="Search Results"
+                    icon="shopping-bag"
+                    products={block.products}
+                  />
+                </Box>
+              );
+            }
+            if (block.type === "deep_search") {
+              return (
+                <Box key={idx} marginTop="s" width="85%">
+                  <Artifact
+                    onOpen={() => onOpenArtifact(item.id)}
+                    theme={theme}
+                    title="Deep Search Results"
+                    icon="auto-awesome"
+                    products={block.products}
+                  />
+                </Box>
+              );
+            }
+            return null;
+          })}
 
         <Box
           maxWidth="85%"
@@ -90,52 +117,23 @@ export const MessageBubble = memo(
           padding="m"
           style={bubbleStyle}
         >
-          {item.images?.map((img, idx) => (
-            <Image
-              key={idx}
-              source={img}
-              style={{ width: 200, height: 200, borderRadius: 12, marginBottom: 8 }}
-              contentFit="cover"
-              transition={300}
-            />
-          ))}
-          {item.content ? <Markdown style={mdStyles}>{item.content}</Markdown> : null}
-
-          {!isUser &&
-            item.deepSearchId &&
-            (!item.products || item.products.length === 0) &&
-            onOpenArtifact && (
-              <TouchableOpacity
-                onPress={() => onOpenArtifact(item.deepSearchId!)}
-                activeOpacity={0.8}
-                style={{ marginTop: 8 }}
-              >
-                <Box
-                  flexDirection="row"
-                  alignItems="center"
-                  gap="xs"
-                  backgroundColor="primary"
-                  paddingHorizontal="m"
-                  paddingVertical="xs"
-                  borderRadius="full"
-                  alignSelf="flex-start"
-                >
-                  <MaterialIcons
-                    name="grid-view"
-                    size={14}
-                    color={theme.colors.primaryForeground}
-                  />
-                  <Text
-                    variant="captionBold"
-                    color="primaryForeground"
-                    fontSize={11}
-                    style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
-                  >
-                    Show Artifact
-                  </Text>
-                </Box>
-              </TouchableOpacity>
-            )}
+          {innerBlocks.map((block, idx) => {
+            if (block.type === "image") {
+              return (
+                <Image
+                  key={idx}
+                  source={{ uri: block.url }}
+                  style={{ width: 200, height: 200, borderRadius: 12, marginBottom: 8 }}
+                  contentFit="cover"
+                  transition={300}
+                />
+              );
+            }
+            if (block.type === "text") {
+              return <Markdown key={idx} style={mdStyles}>{block.text}</Markdown>;
+            }
+            return null;
+          })}
         </Box>
       </Box>
     );

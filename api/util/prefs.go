@@ -100,12 +100,9 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 			continue
 		}
 
-		// Try to find vector for this event
-		// 1. Try hashed ID
 		u5 := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(e.ProductID)).String()
 		vec, ok := vecByID[u5]
 		if !ok {
-			// 2. Try raw ID
 			vec, ok = vecByID[e.ProductID]
 		}
 

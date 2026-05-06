@@ -27,7 +27,7 @@ func TryOn(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
 		return
 	}
-	uid, err := convertUserID(userID)
+	uid, err := util.ConvertUserID(userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "invalid user ID"})
 		return

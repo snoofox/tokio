@@ -72,8 +72,6 @@ type messageResp struct {
 	CreatedAt time.Time      `json:"createdAt"`
 }
 
-// buildContentBlocks maps a stored MastraMessage to a typed []contentBlock.
-// Deep-search deduplication (last-write-wins on runId) is handled by the caller.
 func buildContentBlocks(m MastraMessage) []contentBlock {
 	var contentData map[string]any
 	if err := json.Unmarshal([]byte(m.Content), &contentData); err != nil {
@@ -83,7 +81,6 @@ func buildContentBlocks(m MastraMessage) []contentBlock {
 	var blocks []contentBlock
 	seen := make(map[string]bool)
 
-	// Parts array (AI SDK message format)
 	if parts, ok := contentData["parts"].([]any); ok {
 		for _, part := range parts {
 			partMap, ok := part.(map[string]any)
@@ -133,7 +130,6 @@ func buildContentBlocks(m MastraMessage) []contentBlock {
 		}
 	}
 
-	// Metadata (deep search / shared product annotations)
 	metadata, _ := contentData["metadata"].(map[string]any)
 	if metadata != nil {
 		if sp, ok := metadata["sharedProduct"]; ok {
@@ -141,7 +137,6 @@ func buildContentBlocks(m MastraMessage) []contentBlock {
 		}
 
 		if dsID, ok := metadata["deepSearchId"].(string); ok && dsID != "" {
-			// Derive stage
 			stage := ""
 			phase, _ := metadata["phase"].(string)
 			switch phase {
@@ -155,7 +150,6 @@ func buildContentBlocks(m MastraMessage) []contentBlock {
 				}
 			}
 
-			// Collect products (last-write-wins dedup handled by caller)
 			var rawProducts []any
 			if p, ok := metadata["products"].([]any); ok {
 				rawProducts = p
@@ -187,7 +181,6 @@ func buildContentBlocks(m MastraMessage) []contentBlock {
 		}
 	}
 
-	// Fallback: if no blocks produced, use raw content string
 	if len(blocks) == 0 {
 		if text, ok := contentData["content"].(string); ok && text != "" {
 			return []contentBlock{{Type: "text", Text: text}}
@@ -198,8 +191,6 @@ func buildContentBlocks(m MastraMessage) []contentBlock {
 	return blocks
 }
 
-// parseProduct extracts a chatProduct from a raw map. Returns zero value and false if the map
-// has no usable ID.
 func parseProduct(rMap map[string]any) (chatProduct, bool) {
 	prod := chatProduct{}
 	if id, ok := rMap["id"].(float64); ok {
@@ -300,7 +291,6 @@ func GetChatHistory(c *gin.Context) {
 		blocks := buildContentBlocks(m)
 		msg := messageResp{ID: m.ID, Role: m.Role, Content: blocks, CreatedAt: m.CreatedAt}
 
-		// Collapse multiple deep-search messages with the same runId into one (last wins)
 		if m.Role == "assistant" {
 			for _, b := range blocks {
 				if b.Type == "deep_search" && b.RunID != "" {
@@ -318,7 +308,7 @@ func GetChatHistory(c *gin.Context) {
 	next:
 	}
 
-	userIDUint, _ := convertUserID(userID)
+	userIDUint, _ := util.ConvertUserID(userID)
 	lim := util.NewFeatureLimiter(db)
 	remaining, _, _ := lim.GetRemainingUsage(userIDUint, "chat")
 
@@ -389,7 +379,7 @@ func Chat(c *gin.Context) {
 		return
 	}
 
-	userIDUint, err := convertUserID(userID)
+	userIDUint, err := util.ConvertUserID(userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid user ID format"})
 		return
@@ -462,7 +452,6 @@ func Chat(c *gin.Context) {
 		threadID = uuid.NewString()
 	}
 
-	// Expand image arrays into multi-modal content parts (vision support)
 	transformed := make([]map[string]any, len(req.Messages))
 	for i, m := range req.Messages {
 		msg := make(map[string]any)
@@ -536,18 +525,5 @@ func Chat(c *gin.Context) {
 		if err != nil {
 			break
 		}
-	}
-}
-
-func convertUserID(userID any) (uint, error) {
-	switch v := userID.(type) {
-	case uint:
-		return v, nil
-	case string:
-		var n uint64
-		fmt.Sscanf(v, "%d", &n)
-		return uint(n), nil
-	default:
-		return 0, fmt.Errorf("invalid user ID type: %T", v)
 	}
 }

@@ -43,7 +43,7 @@ func StartShoppingWorkflow(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
 		return
 	}
-	userIDUint, err := convertUserID(userID)
+	userIDUint, err := util.ConvertUserID(userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid user ID format"})
 		return
@@ -157,7 +157,7 @@ func ResumeShoppingWorkflow(c *gin.Context) {
 		return
 	}
 
-	userIDUint, _ := convertUserID(userID)
+	userIDUint, _ := util.ConvertUserID(userID)
 	userIDStr := fmt.Sprintf("%d", userIDUint)
 
 	jsonData, err := json.Marshal(map[string]any{

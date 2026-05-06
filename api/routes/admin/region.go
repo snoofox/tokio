@@ -6,150 +6,118 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-type CreateRegionRequest struct {
+type regionIn struct {
 	Code        string `json:"code" binding:"required"`
 	Name        string `json:"name" binding:"required"`
 	CountryCode string `json:"countryCode" binding:"required"`
 }
 
-type UpdateRegionRequest struct {
+type regionUpd struct {
 	Code        string `json:"code"`
 	Name        string `json:"name"`
 	CountryCode string `json:"countryCode"`
 }
 
 func GetRegions(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
+	db := c.MustGet("db").(*gorm.DB)
+
+	q := db.Model(&models.Region{})
+
+	if s := c.Query("search"); s != "" {
+		q = q.Where("name ILIKE ? OR code ILIKE ?", "%"+s+"%", "%"+s+"%")
 	}
 
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	limit := 20
-	offset := (page - 1) * limit
+	var rs []models.Region
+	res := paginate(c, q, &rs)
 
-	query := db.Model(&models.Region{})
-
-	if search := c.Query("search"); search != "" {
-		query = query.Where("name ILIKE ? OR code ILIKE ?", "%"+search+"%", "%"+search+"%")
-	}
-
-	var total int64
-	query.Count(&total)
-
-	var regions []models.Region
-	if err := query.Offset(offset).Limit(limit).Order("id desc").Find(&regions).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch regions"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"regions": regions,
-		"page":    page,
-		"total":   total,
-		"pages":   (total + int64(limit) - 1) / int64(limit),
-	})
+	c.JSON(http.StatusOK, gin.H{"regions": rs, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
 func CreateRegion(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	var req CreateRegionRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var in regionIn
+	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	region := models.Region{
-		Code:        req.Code,
-		Name:        req.Name,
-		CountryCode: req.CountryCode,
+	r := models.Region{
+		Code:        in.Code,
+		Name:        in.Name,
+		CountryCode: in.CountryCode,
 	}
 
-	if err := db.Create(&region).Error; err != nil {
+	if err := db.Create(&r).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create region"})
 		return
 	}
 
-	c.JSON(http.StatusCreated, gin.H{"region": region})
+	c.JSON(http.StatusCreated, gin.H{"region": r})
 }
 
 func UpdateRegion(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	regionID := c.Param("id")
-	rid, err := strconv.ParseUint(regionID, 10, 32)
+	rid, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid region id"})
 		return
 	}
 
-	var region models.Region
-	if err := db.First(&region, rid).Error; err != nil {
+	var r models.Region
+	if err := db.First(&r, rid).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "region not found"})
 		return
 	}
 
-	var req UpdateRegionRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var in regionUpd
+	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	updates := make(map[string]interface{})
-	if req.Code != "" {
-		updates["code"] = req.Code
+	upd := map[string]any{}
+	if in.Code != "" {
+		upd["code"] = in.Code
 	}
-	if req.Name != "" {
-		updates["name"] = req.Name
+	if in.Name != "" {
+		upd["name"] = in.Name
 	}
-	if req.CountryCode != "" {
-		updates["country_code"] = req.CountryCode
+	if in.CountryCode != "" {
+		upd["country_code"] = in.CountryCode
 	}
 
-	if len(updates) > 0 {
-		if err := db.Model(&region).Updates(updates).Error; err != nil {
+	if len(upd) > 0 {
+		if err := db.Model(&r).Updates(upd).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update region"})
 			return
 		}
 	}
 
-	if err := db.First(&region, rid).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch updated region"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"region": region})
+	db.First(&r, rid)
+	c.JSON(http.StatusOK, gin.H{"region": r})
 }
 
 func DeleteRegion(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	regionID := c.Param("id")
-	rid, err := strconv.ParseUint(regionID, 10, 32)
+	rid, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid region id"})
 		return
 	}
 
-	var region models.Region
-	if err := db.First(&region, rid).Error; err != nil {
+	var r models.Region
+	if err := db.First(&r, rid).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "region not found"})
 		return
 	}
 
-	if err := db.Delete(&region).Error; err != nil {
+	if err := db.Delete(&r).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete region"})
 		return
 	}

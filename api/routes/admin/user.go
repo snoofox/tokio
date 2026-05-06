@@ -6,9 +6,10 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-type UpdateUserRequest struct {
+type userUpd struct {
 	Name   string `json:"name"`
 	Role   string `json:"role"`
 	Region string `json:"region"`
@@ -17,49 +18,27 @@ type UpdateUserRequest struct {
 }
 
 func GetUsers(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	limit := 20
-	offset := (page - 1) * limit
+	q := db.Model(&models.User{})
 
-	query := db.Model(&models.User{})
-
-	if search := c.Query("search"); search != "" {
-		query = query.Where("name ILIKE ? OR email ILIKE ?", "%"+search+"%", "%"+search+"%")
+	if s := c.Query("search"); s != "" {
+		q = q.Where("name ILIKE ? OR email ILIKE ?", "%"+s+"%", "%"+s+"%")
 	}
 	if role := c.Query("role"); role != "" {
-		query = query.Where("role = ?", role)
+		q = q.Where("role = ?", role)
 	}
-
-	var total int64
-	query.Count(&total)
 
 	var users []models.User
-	if err := query.Offset(offset).Limit(limit).Order("id desc").Find(&users).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch users"})
-		return
-	}
+	res := paginate(c, q, &users)
 
-	c.JSON(http.StatusOK, gin.H{
-		"users": users,
-		"page":  page,
-		"total": total,
-		"pages": (total + int64(limit) - 1) / int64(limit),
-	})
+	c.JSON(http.StatusOK, gin.H{"users": users, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
 func GetUser(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	userID := c.Param("id")
-	uid, err := strconv.ParseUint(userID, 10, 32)
+	uid, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
@@ -75,13 +54,9 @@ func GetUser(c *gin.Context) {
 }
 
 func UpdateUser(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	userID := c.Param("id")
-	uid, err := strconv.ParseUint(userID, 10, 32)
+	uid, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
@@ -93,52 +68,44 @@ func UpdateUser(c *gin.Context) {
 		return
 	}
 
-	var req UpdateUserRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var in userUpd
+	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	updates := make(map[string]interface{})
-	if req.Name != "" {
-		updates["name"] = req.Name
+	upd := map[string]any{}
+	if in.Name != "" {
+		upd["name"] = in.Name
 	}
-	if req.Role != "" {
-		updates["role"] = req.Role
+	if in.Role != "" {
+		upd["role"] = in.Role
 	}
-	if req.Region != "" {
-		updates["region"] = req.Region
+	if in.Region != "" {
+		upd["region"] = in.Region
 	}
-	if req.Age != nil {
-		updates["age"] = *req.Age
+	if in.Age != nil {
+		upd["age"] = *in.Age
 	}
-	if req.Gender != "" {
-		updates["gender"] = req.Gender
+	if in.Gender != "" {
+		upd["gender"] = in.Gender
 	}
 
-	if len(updates) > 0 {
-		if err := db.Model(&user).Updates(updates).Error; err != nil {
+	if len(upd) > 0 {
+		if err := db.Model(&user).Updates(upd).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update user"})
 			return
 		}
 	}
 
-	if err := db.First(&user, uid).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch updated user"})
-		return
-	}
-
+	db.First(&user, uid)
 	c.JSON(http.StatusOK, gin.H{"user": user})
 }
 
 func DeleteUser(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	userID := c.Param("id")
-	uid, err := strconv.ParseUint(userID, 10, 32)
+	uid, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return

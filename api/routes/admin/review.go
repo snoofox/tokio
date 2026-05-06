@@ -6,70 +6,49 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-type ReviewStatusRequest struct {
+type reviewStatusIn struct {
 	Status string `json:"status" binding:"required,oneof=approved rejected"`
 }
 
 func GetReviews(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	limit := 20
-	offset := (page - 1) * limit
-
-	query := db.Model(&models.Review{})
+	q := db.Model(&models.Review{})
 
 	if userID := c.Query("userId"); userID != "" {
-		query = query.Where("user_id = ?", userID)
+		q = q.Where("user_id = ?", userID)
 	}
 	if productID := c.Query("productId"); productID != "" {
-		query = query.Where("product_id = ?", productID)
+		q = q.Where("product_id = ?", productID)
 	}
 	if status := c.Query("status"); status != "" {
-		query = query.Where("status = ?", status)
+		q = q.Where("status = ?", status)
 	}
 	if rating := c.Query("rating"); rating != "" {
-		query = query.Where("rating = ?", rating)
+		q = q.Where("rating = ?", rating)
 	}
-
-	var total int64
-	query.Count(&total)
 
 	var reviews []models.Review
-	if err := query.Preload("User").Preload("Images").
-		Offset(offset).Limit(limit).Order("id desc").Find(&reviews).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch reviews"})
-		return
-	}
+	q.Preload("User").Preload("Images")
+	res := paginate(c, q, &reviews)
 
-	c.JSON(http.StatusOK, gin.H{
-		"reviews": reviews,
-		"page":    page,
-		"total":   total,
-		"pages":   (total + int64(limit) - 1) / int64(limit),
-	})
+	c.JSON(http.StatusOK, gin.H{"reviews": reviews, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
 func UpdateReviewStatus(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	reviewID := c.Param("id")
-	rid, err := strconv.ParseUint(reviewID, 10, 32)
+	rid, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid review id"})
 		return
 	}
 
-	var req ReviewStatusRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var in reviewStatusIn
+	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request: status must be 'approved' or 'rejected'"})
 		return
 	}
@@ -80,7 +59,7 @@ func UpdateReviewStatus(c *gin.Context) {
 		return
 	}
 
-	review.Status = req.Status
+	review.Status = in.Status
 	if err := db.Save(&review).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update review status"})
 		return
@@ -90,13 +69,9 @@ func UpdateReviewStatus(c *gin.Context) {
 }
 
 func DeleteReview(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	reviewID := c.Param("id")
-	rid, err := strconv.ParseUint(reviewID, 10, 32)
+	rid, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid review id"})
 		return

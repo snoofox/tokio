@@ -3,17 +3,19 @@ package admin
 import (
 	"api/models"
 	"api/util"
+	"encoding/json"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/qdrant/go-client/qdrant"
+	"gorm.io/datatypes"
+	"gorm.io/gorm"
 )
 
-type CreateProductRequest struct {
+type productIn struct {
 	ID             string   `json:"id" binding:"required"`
 	URL            string   `json:"url" binding:"required"`
 	Title          string   `json:"title" binding:"required"`
@@ -33,7 +35,7 @@ type CreateProductRequest struct {
 	Available      bool     `json:"available"`
 }
 
-type UpdateProductRequest struct {
+type productUpd struct {
 	URL       string   `json:"url"`
 	Title     string   `json:"title"`
 	Brand     string   `json:"brand"`
@@ -51,15 +53,16 @@ type UpdateProductRequest struct {
 	Available *bool    `json:"available"`
 }
 
-func GetProducts(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
+func toJSONB(items []string) datatypes.JSON {
+	if len(items) == 0 {
+		return nil
 	}
+	data, _ := json.Marshal(items)
+	return data
+}
 
-	pg, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	l := 20
-	off := (pg - 1) * l
+func GetProducts(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
 
 	q := db.Model(&models.Product{})
 
@@ -81,63 +84,49 @@ func GetProducts(c *gin.Context) {
 		q = q.Where("caption IS NULL OR caption = ''")
 	}
 
-	var total int64
-	q.Count(&total)
-
 	var ps []models.Product
-	if err := q.Offset(off).Limit(l).Order("created_at desc").Find(&ps).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch products"})
-		return
-	}
+	res := paginate(c, q, &ps)
 
 	for i := range ps {
 		ps[i].Images = util.ProxyImagesJSON(ps[i].Images)
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"products": ps,
-		"page":     pg,
-		"total":    total,
-		"pages":    (total + int64(l) - 1) / int64(l),
-	})
+	c.JSON(http.StatusOK, gin.H{"products": ps, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
 func CreateProduct(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	var req CreateProductRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var in productIn
+	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
 	p := models.Product{
-		ID:             req.ID,
-		URL:            req.URL,
-		Title:          req.Title,
-		Brand:          req.Brand,
-		Price:          req.Price,
-		CompareAtPrice: req.CompareAtPrice,
-		Currency:       req.Currency,
-		Color:          req.Color,
-		Fabric:         req.Fabric,
-		Fit:            req.Fit,
-		Gender:         req.Gender,
-		Category:       req.Category,
-		Desc:           req.Desc,
-		Caption:        req.Caption,
-		Available:      req.Available,
+		ID:             in.ID,
+		URL:            in.URL,
+		Title:          in.Title,
+		Brand:          in.Brand,
+		Price:          in.Price,
+		CompareAtPrice: in.CompareAtPrice,
+		Currency:       in.Currency,
+		Color:          in.Color,
+		Fabric:         in.Fabric,
+		Fit:            in.Fit,
+		Gender:         in.Gender,
+		Category:       in.Category,
+		Desc:           in.Desc,
+		Caption:        in.Caption,
+		Available:      in.Available,
 		FetchAt:        time.Now(),
 	}
 
-	if req.Tags != nil {
-		p.Tags = ConvertToJSONB(req.Tags)
+	if in.Tags != nil {
+		p.Tags = toJSONB(in.Tags)
 	}
-	if req.Images != nil {
-		p.Images = ConvertToJSONB(req.Images)
+	if in.Images != nil {
+		p.Images = toJSONB(in.Images)
 	}
 
 	if err := db.Create(&p).Error; err != nil {
@@ -151,11 +140,7 @@ func CreateProduct(c *gin.Context) {
 }
 
 func UpdateProduct(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
-
+	db := c.MustGet("db").(*gorm.DB)
 	id := c.Param("id")
 
 	var p models.Product
@@ -164,59 +149,59 @@ func UpdateProduct(c *gin.Context) {
 		return
 	}
 
-	var req UpdateProductRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var in productUpd
+	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	upd := make(map[string]any)
+	upd := map[string]any{}
+	if in.URL != "" {
+		upd["url"] = in.URL
+	}
+	if in.Title != "" {
+		upd["title"] = in.Title
+	}
+	if in.Brand != "" {
+		upd["brand"] = in.Brand
+	}
+	if in.Price != nil {
+		upd["price"] = *in.Price
+	}
+	if in.Currency != "" {
+		upd["currency"] = in.Currency
+	}
+	if in.Color != "" {
+		upd["color"] = in.Color
+	}
+	if in.Fabric != "" {
+		upd["fabric"] = in.Fabric
+	}
+	if in.Fit != "" {
+		upd["fit"] = in.Fit
+	}
+	if in.Gender != "" {
+		upd["gender"] = in.Gender
+	}
+	if in.Category != "" {
+		upd["category"] = in.Category
+	}
+	if in.Desc != "" {
+		upd["desc"] = in.Desc
+	}
+	if in.Caption != "" {
+		upd["caption"] = in.Caption
+	}
+	if in.Tags != nil {
+		upd["tags"] = toJSONB(in.Tags)
+	}
+	if in.Images != nil {
+		upd["images"] = toJSONB(in.Images)
+	}
+	if in.Available != nil {
+		upd["available"] = *in.Available
+	}
 
-	if req.URL != "" {
-		upd["url"] = req.URL
-	}
-	if req.Title != "" {
-		upd["title"] = req.Title
-	}
-	if req.Brand != "" {
-		upd["brand"] = req.Brand
-	}
-	if req.Price != nil {
-		upd["price"] = *req.Price
-	}
-	if req.Currency != "" {
-		upd["currency"] = req.Currency
-	}
-	if req.Color != "" {
-		upd["color"] = req.Color
-	}
-	if req.Fabric != "" {
-		upd["fabric"] = req.Fabric
-	}
-	if req.Fit != "" {
-		upd["fit"] = req.Fit
-	}
-	if req.Gender != "" {
-		upd["gender"] = req.Gender
-	}
-	if req.Category != "" {
-		upd["category"] = req.Category
-	}
-	if req.Desc != "" {
-		upd["desc"] = req.Desc
-	}
-	if req.Caption != "" {
-		upd["caption"] = req.Caption
-	}
-	if req.Tags != nil {
-		upd["tags"] = ConvertToJSONB(req.Tags)
-	}
-	if req.Images != nil {
-		upd["images"] = ConvertToJSONB(req.Images)
-	}
-	if req.Available != nil {
-		upd["available"] = *req.Available
-	}
 	if len(upd) > 0 {
 		if err := db.Model(&p).Updates(upd).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update product"})
@@ -230,17 +215,13 @@ func UpdateProduct(c *gin.Context) {
 }
 
 func DeleteProduct(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
-
+	db := c.MustGet("db").(*gorm.DB)
 	id := c.Param("id")
 
-	if q, ok := GetVector(c); ok {
+	if v, ok := c.Get("vector"); ok {
+		q := v.(*qdrant.Client)
 		qid := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(id)).String()
-		ctx := c.Request.Context()
-		_, err := q.Delete(ctx, &qdrant.DeletePoints{
+		_, err := q.Delete(c.Request.Context(), &qdrant.DeletePoints{
 			CollectionName: "products",
 			Points:         qdrant.NewPointsSelector(qdrant.NewIDUUID(qid)),
 			Wait:           qdrant.PtrOf(true),

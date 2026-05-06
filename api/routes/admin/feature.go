@@ -6,9 +6,10 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-type CreateFeatureRequest struct {
+type featureIn struct {
 	Key           string `json:"key" binding:"required"`
 	Name          string `json:"name" binding:"required"`
 	Description   string `json:"description"`
@@ -16,7 +17,7 @@ type CreateFeatureRequest struct {
 	Active        *bool  `json:"active"`
 }
 
-type UpdateFeatureRequest struct {
+type featureUpd struct {
 	Key           string `json:"key"`
 	Name          string `json:"name"`
 	Description   string `json:"description"`
@@ -25,148 +26,115 @@ type UpdateFeatureRequest struct {
 }
 
 func GetFeatures(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
+	db := c.MustGet("db").(*gorm.DB)
+
+	q := db.Model(&models.Feature{})
+
+	if s := c.Query("search"); s != "" {
+		q = q.Where("name ILIKE ? OR key ILIKE ?", "%"+s+"%", "%"+s+"%")
+	}
+	if a := c.Query("active"); a != "" {
+		q = q.Where("active = ?", a == "true")
 	}
 
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	limit := 20
-	offset := (page - 1) * limit
+	var fs []models.Feature
+	res := paginate(c, q, &fs)
 
-	query := db.Model(&models.Feature{})
-
-	if search := c.Query("search"); search != "" {
-		query = query.Where("name ILIKE ? OR key ILIKE ?", "%"+search+"%", "%"+search+"%")
-	}
-	if active := c.Query("active"); active != "" {
-		query = query.Where("active = ?", active == "true")
-	}
-
-	var total int64
-	query.Count(&total)
-
-	var features []models.Feature
-	if err := query.Offset(offset).Limit(limit).Order("id desc").Find(&features).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch features"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"features": features,
-		"page":     page,
-		"total":    total,
-		"pages":    (total + int64(limit) - 1) / int64(limit),
-	})
+	c.JSON(http.StatusOK, gin.H{"features": fs, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
 func CreateFeature(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	var req CreateFeatureRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var in featureIn
+	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	feature := models.Feature{
-		Key:           req.Key,
-		Name:          req.Name,
-		Description:   req.Description,
-		ResetInterval: req.ResetInterval,
+	f := models.Feature{
+		Key:           in.Key,
+		Name:          in.Name,
+		Description:   in.Description,
+		ResetInterval: in.ResetInterval,
 	}
-	if feature.ResetInterval == "" {
-		feature.ResetInterval = "daily"
+	if f.ResetInterval == "" {
+		f.ResetInterval = "daily"
 	}
-	if req.Active != nil {
-		feature.Active = *req.Active
+	if in.Active != nil {
+		f.Active = *in.Active
 	} else {
-		feature.Active = true
+		f.Active = true
 	}
 
-	if err := db.Create(&feature).Error; err != nil {
+	if err := db.Create(&f).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create feature"})
 		return
 	}
 
-	c.JSON(http.StatusCreated, gin.H{"feature": feature})
+	c.JSON(http.StatusCreated, gin.H{"feature": f})
 }
 
 func UpdateFeature(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	featureID := c.Param("id")
-	fid, err := strconv.ParseUint(featureID, 10, 32)
+	fid, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid feature id"})
 		return
 	}
 
-	var feature models.Feature
-	if err := db.First(&feature, fid).Error; err != nil {
+	var f models.Feature
+	if err := db.First(&f, fid).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "feature not found"})
 		return
 	}
 
-	var req UpdateFeatureRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var in featureUpd
+	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	updates := make(map[string]interface{})
-	if req.Key != "" {
-		updates["key"] = req.Key
+	upd := map[string]any{}
+	if in.Key != "" {
+		upd["key"] = in.Key
 	}
-	if req.Name != "" {
-		updates["name"] = req.Name
+	if in.Name != "" {
+		upd["name"] = in.Name
 	}
-	if req.Description != "" {
-		updates["description"] = req.Description
+	if in.Description != "" {
+		upd["description"] = in.Description
 	}
-	if req.ResetInterval != "" {
-		updates["reset_interval"] = req.ResetInterval
+	if in.ResetInterval != "" {
+		upd["reset_interval"] = in.ResetInterval
 	}
-	if req.Active != nil {
-		updates["active"] = *req.Active
+	if in.Active != nil {
+		upd["active"] = *in.Active
 	}
 
-	if len(updates) > 0 {
-		if err := db.Model(&feature).Updates(updates).Error; err != nil {
+	if len(upd) > 0 {
+		if err := db.Model(&f).Updates(upd).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update feature"})
 			return
 		}
 	}
 
-	if err := db.First(&feature, fid).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch updated feature"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"feature": feature})
+	db.First(&f, fid)
+	c.JSON(http.StatusOK, gin.H{"feature": f})
 }
 
 func DeleteFeature(c *gin.Context) {
-	db, ok := GetDB(c)
-	if !ok {
-		return
-	}
+	db := c.MustGet("db").(*gorm.DB)
 
-	featureID := c.Param("id")
-	fid, err := strconv.ParseUint(featureID, 10, 32)
+	fid, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid feature id"})
 		return
 	}
 
-	var feature models.Feature
-	if err := db.First(&feature, fid).Error; err != nil {
+	var f models.Feature
+	if err := db.First(&f, fid).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "feature not found"})
 		return
 	}
@@ -177,15 +145,13 @@ func DeleteFeature(c *gin.Context) {
 		return
 	}
 
-	// Delete associated limits
 	if err := tx.Where("feature_id = ?", fid).Delete(&models.PlanFeatureLimit{}).Error; err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete associated plan limits"})
 		return
 	}
 
-	// Delete the feature
-	if err := tx.Delete(&feature).Error; err != nil {
+	if err := tx.Delete(&f).Error; err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete feature"})
 		return

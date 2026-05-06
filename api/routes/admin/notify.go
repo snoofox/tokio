@@ -2,7 +2,6 @@ package admin
 
 import (
 	"api/models"
-	"api/util"
 	"context"
 	"fmt"
 	"log/slog"
@@ -10,9 +9,10 @@ import (
 
 	"firebase.google.com/go/v4/messaging"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-type NotificationRequest struct {
+type notifIn struct {
 	UserID uint           `json:"userId"` // 0 for all users
 	Title  string         `json:"title" binding:"required"`
 	Body   string         `json:"body" binding:"required"`
@@ -20,7 +20,7 @@ type NotificationRequest struct {
 }
 
 func SendNotification(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	fcmRaw, ok := c.Get("fcm")
 	if !ok {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "FCM client not initialized"})
@@ -28,7 +28,7 @@ func SendNotification(c *gin.Context) {
 	}
 	fcm := fcmRaw.(*messaging.Client)
 
-	var in NotificationRequest
+	var in notifIn
 	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
@@ -57,7 +57,6 @@ func SendNotification(c *gin.Context) {
 		return
 	}
 
-	// Prepare FCM data (convert map[string]any to map[string]string)
 	fcmData := make(map[string]string)
 	for k, v := range in.Data {
 		fcmData[k] = fmt.Sprintf("%v", v)
@@ -65,9 +64,7 @@ func SendNotification(c *gin.Context) {
 
 	successCount := 0
 	for i := 0; i < len(tokens); i += 500 {
-		end := min(i+500, len(tokens))
-
-		chunk := tokens[i:end]
+		chunk := tokens[i:min(i+500, len(tokens))]
 		var messages []*messaging.Message
 		for _, token := range chunk {
 			messages = append(messages, &messaging.Message{

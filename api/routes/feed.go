@@ -25,12 +25,7 @@ type FeedProduct struct {
 }
 
 func ProductDetails(c *gin.Context) {
-	d, ok := c.Get("db")
-	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not in context"})
-		return
-	}
-	db := d.(*gorm.DB)
+	db := c.MustGet("db").(*gorm.DB)
 
 	pid := c.Param("id")
 
@@ -74,12 +69,7 @@ func ProductDetails(c *gin.Context) {
 }
 
 func ProductPriceHistory(c *gin.Context) {
-	d, ok := c.Get("db")
-	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not in context"})
-		return
-	}
-	db := d.(*gorm.DB)
+	db := c.MustGet("db").(*gorm.DB)
 
 	pid := c.Param("id")
 
@@ -95,7 +85,7 @@ func ProductPriceHistory(c *gin.Context) {
 func Feed(c *gin.Context) {
 	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
 	if err != nil || page < 1 {
-		c.JSON(http.StatusBadRequest, gin.H{"message": "page must be >= 1"})
+		c.JSON(http.StatusBadRequest, gin.H{"message": "page must be >=1"})
 		return
 	}
 
@@ -110,12 +100,7 @@ func Feed(c *gin.Context) {
 		return
 	}
 
-	d, ok := c.Get("db")
-	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not in context"})
-		return
-	}
-	db := d.(*gorm.DB)
+	db := c.MustGet("db").(*gorm.DB)
 
 	uidStr, ok := c.Get("uid")
 	if !ok {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 type MastraThread struct {
@@ -87,98 +88,13 @@ func buildContentBlocks(m MastraMessage) []contentBlock {
 			if !ok {
 				continue
 			}
-			switch partMap["type"] {
-			case "text":
-				if t, ok := partMap["text"].(string); ok {
-					blocks = append(blocks, contentBlock{Type: "text", Text: t})
-				}
-			case "image":
-				var url string
-				if s, ok := partMap["image"].(string); ok {
-					url = s
-				} else if imgMap, ok := partMap["image"].(map[string]any); ok {
-					url, _ = imgMap["url"].(string)
-				} else if s, ok := partMap["url"].(string); ok {
-					url = s
-				}
-				if url != "" {
-					blocks = append(blocks, contentBlock{Type: "image", URL: url})
-				}
-			case "tool-invocation":
-				inv, ok := partMap["toolInvocation"].(map[string]any)
-				if !ok {
-					break
-				}
-				if inv["toolName"] != "searchTool" {
-					break
-				}
-				resultArr, ok := inv["result"].([]any)
-				if !ok {
-					break
-				}
-				var prods []chatProduct
-				for _, r := range resultArr {
-					if rMap, ok := r.(map[string]any); ok {
-						if prod, ok := parseProduct(rMap); ok && !seen[prod.ID] {
-							prods = append(prods, prod)
-							seen[prod.ID] = true
-						}
-					}
-				}
-				blocks = append(blocks, contentBlock{Type: "product_list", Source: "search", Products: prods})
-			}
+			blocks = append(blocks, parsePart(partMap, seen)...)
 		}
 	}
 
 	metadata, _ := contentData["metadata"].(map[string]any)
 	if metadata != nil {
-		if sp, ok := metadata["sharedProduct"]; ok {
-			blocks = append(blocks, contentBlock{Type: "shared_product", Product: sp})
-		}
-
-		if dsID, ok := metadata["deepSearchId"].(string); ok && dsID != "" {
-			stage := ""
-			phase, _ := metadata["phase"].(string)
-			switch phase {
-			case "pick":
-				stage = "pick"
-			case "attribute":
-				stage = "attribute"
-			default:
-				if _, hasRec := metadata["recommendations"]; hasRec {
-					stage = "similar"
-				}
-			}
-
-			var rawProducts []any
-			if p, ok := metadata["products"].([]any); ok {
-				rawProducts = p
-			} else if p, ok := metadata["recommendations"].([]any); ok {
-				rawProducts = p
-			}
-			var prods []chatProduct
-			for _, r := range rawProducts {
-				if rMap, ok := r.(map[string]any); ok {
-					if prod, ok := parseProduct(rMap); ok && !seen[prod.ID] {
-						prods = append(prods, prod)
-						seen[prod.ID] = true
-					}
-				}
-			}
-
-			round := 0
-			if r, ok := metadata["round"].(float64); ok {
-				round = int(r)
-			}
-
-			blocks = append(blocks, contentBlock{
-				Type:     "deep_search",
-				RunID:    dsID,
-				Stage:    stage,
-				Round:    round,
-				Products: prods,
-			})
-		}
+		blocks = append(blocks, parseMetadata(metadata, seen)...)
 	}
 
 	if len(blocks) == 0 {
@@ -189,6 +105,125 @@ func buildContentBlocks(m MastraMessage) []contentBlock {
 	}
 
 	return blocks
+}
+
+func parsePart(partMap map[string]any, seen map[string]bool) []contentBlock {
+	var blocks []contentBlock
+	switch partMap["type"] {
+	case "text":
+		if t, ok := partMap["text"].(string); ok {
+			blocks = append(blocks, contentBlock{Type: "text", Text: t})
+		}
+	case "image":
+		url := getImageUrl(partMap)
+		if url != "" {
+			blocks = append(blocks, contentBlock{Type: "image", URL: url})
+		}
+	case "tool-invocation":
+		if prods := parseToolInvocation(partMap, seen); len(prods) > 0 {
+			blocks = append(blocks, contentBlock{Type: "product_list", Source: "search", Products: prods})
+		}
+	}
+	return blocks
+}
+
+func getImageUrl(partMap map[string]any) string {
+	if s, ok := partMap["image"].(string); ok {
+		return s
+	}
+	if imgMap, ok := partMap["image"].(map[string]any); ok {
+		url, _ := imgMap["url"].(string)
+		return url
+	}
+	if s, ok := partMap["url"].(string); ok {
+		return s
+	}
+	return ""
+}
+
+func parseToolInvocation(partMap map[string]any, seen map[string]bool) []chatProduct {
+	inv, ok := partMap["toolInvocation"].(map[string]any)
+	if !ok || inv["toolName"] != "searchTool" {
+		return nil
+	}
+	resultArr, ok := inv["result"].([]any)
+	if !ok {
+		return nil
+	}
+	var prods []chatProduct
+	for _, r := range resultArr {
+		if rMap, ok := r.(map[string]any); ok {
+			if prod, ok := parseProduct(rMap); ok && !seen[prod.ID] {
+				prods = append(prods, prod)
+				seen[prod.ID] = true
+			}
+		}
+	}
+	return prods
+}
+
+func parseMetadata(metadata map[string]any, seen map[string]bool) []contentBlock {
+	var blocks []contentBlock
+	if sp, ok := metadata["sharedProduct"]; ok {
+		blocks = append(blocks, contentBlock{Type: "shared_product", Product: sp})
+	}
+
+	dsID, _ := metadata["deepSearchId"].(string)
+	if dsID == "" {
+		return blocks
+	}
+
+	stage := getDeepSearchStage(metadata)
+	prods := getDeepSearchProducts(metadata, seen)
+
+	round := 0
+	if r, ok := metadata["round"].(float64); ok {
+		round = int(r)
+	}
+
+	blocks = append(blocks, contentBlock{
+		Type:     "deep_search",
+		RunID:    dsID,
+		Stage:    stage,
+		Round:    round,
+		Products: prods,
+	})
+	return blocks
+}
+
+func getDeepSearchStage(metadata map[string]any) string {
+	phase, _ := metadata["phase"].(string)
+	switch phase {
+	case "pick":
+		return "pick"
+	case "attribute":
+		return "attribute"
+	default:
+		if _, hasRec := metadata["recommendations"]; hasRec {
+			return "similar"
+		}
+	}
+	return ""
+}
+
+func getDeepSearchProducts(metadata map[string]any, seen map[string]bool) []chatProduct {
+	var rawProducts []any
+	if p, ok := metadata["products"].([]any); ok {
+		rawProducts = p
+	} else if p, ok := metadata["recommendations"].([]any); ok {
+		rawProducts = p
+	}
+
+	var prods []chatProduct
+	for _, r := range rawProducts {
+		if rMap, ok := r.(map[string]any); ok {
+			if prod, ok := parseProduct(rMap); ok && !seen[prod.ID] {
+				prods = append(prods, prod)
+				seen[prod.ID] = true
+			}
+		}
+	}
+	return prods
 }
 
 func parseProduct(rMap map[string]any) (chatProduct, bool) {
@@ -227,7 +262,7 @@ func parseProduct(rMap map[string]any) (chatProduct, bool) {
 }
 
 func GetConversations(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
@@ -235,7 +270,10 @@ func GetConversations(c *gin.Context) {
 	}
 
 	var threads []MastraThread
-	db.Where("\"resourceId\" = ?", fmt.Sprintf("%v", userID)).Order("\"updatedAt\" DESC").Find(&threads)
+	if err := db.Where("\"resourceId\" = ?", fmt.Sprintf("%v", userID)).Order("\"updatedAt\" DESC").Find(&threads).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch conversations"})
+		return
+	}
 
 	type convResp struct {
 		ID        string         `json:"id"`
@@ -254,11 +292,11 @@ func GetConversations(c *gin.Context) {
 		}
 		res[i] = cr
 	}
-	c.JSON(200, res)
+	c.JSON(http.StatusOK, res)
 }
 
 func GetChatHistory(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
@@ -271,12 +309,12 @@ func GetChatHistory(c *gin.Context) {
 	var thread MastraThread
 	if threadID != "" {
 		if err := db.Where("id = ? AND \"resourceId\" = ?", threadID, userIDStr).First(&thread).Error; err != nil {
-			c.JSON(404, gin.H{"error": "Thread not found"})
+			c.JSON(http.StatusNotFound, gin.H{"error": "Thread not found"})
 			return
 		}
 	} else {
 		if err := db.Where("\"resourceId\" = ?", userIDStr).Order("\"updatedAt\" DESC").First(&thread).Error; err != nil {
-			c.JSON(200, gin.H{"messages": []MastraMessage{}, "threadId": ""})
+			c.JSON(http.StatusOK, gin.H{"messages": []MastraMessage{}, "threadId": ""})
 			return
 		}
 	}
@@ -312,7 +350,7 @@ func GetChatHistory(c *gin.Context) {
 	lim := util.NewFeatureLimiter(db)
 	remaining, _, _ := lim.GetRemainingUsage(userIDUint, "chat")
 
-	c.JSON(200, gin.H{
+	c.JSON(http.StatusOK, gin.H{
 		"messages":  resp,
 		"threadId":  thread.ID,
 		"remaining": remaining,
@@ -320,7 +358,7 @@ func GetChatHistory(c *gin.Context) {
 }
 
 func ClearChatHistory(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
@@ -329,17 +367,17 @@ func ClearChatHistory(c *gin.Context) {
 
 	threadID := c.Query("id")
 	if threadID == "" {
-		c.JSON(400, gin.H{"error": "id required"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id required"})
 		return
 	}
 
 	userIDStr := fmt.Sprintf("%v", userID)
 	db.Where("thread_id = ? AND thread_id IN (SELECT id FROM mastra_threads WHERE \"resourceId\" = ?)", threadID, userIDStr).Delete(&MastraMessage{})
-	c.JSON(200, gin.H{"message": "Chat history cleared"})
+	c.JSON(http.StatusOK, gin.H{"message": "Chat history cleared"})
 }
 
 func DeleteConversation(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
@@ -372,7 +410,7 @@ func DeleteConversation(c *gin.Context) {
 }
 
 func Chat(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})

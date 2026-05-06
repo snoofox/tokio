@@ -12,12 +12,7 @@ import (
 )
 
 func GetSubscriptionPlans(c *gin.Context) {
-	d, ok := c.Get("db")
-	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
-		return
-	}
-	db := d.(*gorm.DB)
+	db := c.MustGet("db").(*gorm.DB)
 
 	var plans []models.SubscriptionPlan
 	if err := db.Where("active = ?", true).Find(&plans).Error; err != nil {

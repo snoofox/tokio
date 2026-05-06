@@ -14,12 +14,13 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 const defaultTryOnPrompt = "Show how the clothing item in the second image would look when worn by the person in the first image. Generate a realistic virtual try-on result with proper fit, drape, and lighting."
 
 func TryOn(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	cfg := config.Get()
 
 	userID, ok := c.Get("uid")

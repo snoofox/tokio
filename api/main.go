@@ -46,7 +46,11 @@ func main() {
 		return
 	}
 
-	database := db.GetDB()
+	db, err := db.InitDB()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
+		return
+	}
 
 	app, err := firebase.NewApp(context.Background(), nil, option.WithCredentialsJSON([]byte(cfg.FirebaseServiceAccount)))
 	if err != nil {
@@ -54,7 +58,7 @@ func main() {
 		return
 	}
 
-	fcmClient, err := app.Messaging(context.Background())
+	fcm, err := app.Messaging(context.Background())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize FCM client: %v\n", err)
 		return
@@ -86,16 +90,16 @@ func main() {
 
 	r.Use(middleware.RateLimitMiddleware())
 	r.Use(func(c *gin.Context) {
-		c.Set("db", database)
-		c.Set("fcm", fcmClient)
+		c.Set("db", db)
+		c.Set("fcm", fcm)
 		c.Next()
 	})
 
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	util.AlertWorker(ctx, database, fcmClient)
-	go util.PullScraper(ctx, database)
+	go util.AlertWorker(ctx, db, fcm)
+	go util.PullScraper(ctx, db)
 
 	r.Static("/uploads", "./uploads")
 
@@ -109,10 +113,7 @@ func main() {
 		auth.PUT("/me", middleware.AuthMiddleware, routes.UpdateMe)
 		auth.PUT("/push-token", middleware.AuthMiddleware, routes.UpdatePushToken)
 		auth.POST("/verify-email", middleware.AuthMiddleware, routes.SendVerificationEmail)
-		auth.DELETE("/me", middleware.AuthMiddleware, func(c *gin.Context) {
-			c.Set("vector", client)
-			routes.DeleteMe(c)
-		})
+		auth.DELETE("/me", middleware.AuthMiddleware, middleware.VectorMiddleware(client), routes.DeleteMe)
 	}
 
 	r.GET("/regions", routes.GetRegions)
@@ -122,25 +123,13 @@ func main() {
 	protected.Use(middleware.AuthMiddleware)
 	{
 		protected.GET("/", routes.Ping)
-		protected.GET("/feed", func(c *gin.Context) {
-			c.Set("vector", client)
-			routes.Feed(c)
-		})
-		protected.POST("/event", func(c *gin.Context) {
-			c.Set("vector", client)
-			routes.Event(c)
-		})
+		protected.GET("/feed", middleware.VectorMiddleware(client), routes.Feed)
+		protected.POST("/event", middleware.VectorMiddleware(client), routes.Event)
 		protected.GET("/product/:id", routes.ProductDetails)
-		protected.Match([]string{"GET", "POST"}, "/search", func(c *gin.Context) {
-			c.Set("vector", client)
-			routes.Search(c)
-		})
+		protected.Match([]string{"GET", "POST"}, "/search", middleware.VectorMiddleware(client), routes.Search)
 		protected.POST("/bookmark", routes.ToggleBookmark)
 		protected.GET("/bookmarks", routes.GetBookmarks)
-		protected.POST("/review", func(c *gin.Context) {
-			c.Set("vector", client)
-			routes.AddReview(c)
-		})
+		protected.POST("/review", middleware.VectorMiddleware(client), routes.AddReview)
 		protected.GET("/product/:id/reviews", routes.GetReviews)
 		protected.GET("/product/:id/my-review", routes.GetMyReview)
 		protected.DELETE("/review/:id", routes.DeleteReview)
@@ -171,10 +160,7 @@ func main() {
 	adminAPI := r.Group("/admin")
 	adminAPI.Use(middleware.AuthMiddleware)
 	adminAPI.Use(middleware.AdminMiddleware)
-	adminAPI.Use(func(c *gin.Context) {
-		c.Set("vector", client)
-		c.Next()
-	})
+	adminAPI.Use(middleware.VectorMiddleware(client))
 	{
 		adminAPI.GET("/products", admin.GetProducts)
 		adminAPI.POST("/products", admin.CreateProduct)

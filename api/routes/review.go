@@ -13,19 +13,6 @@ import (
 	"gorm.io/gorm"
 )
 
-type ReviewRequest struct {
-	ProductID string   `json:"product_id" binding:"required"`
-	Rating    int      `json:"rating" binding:"required,min=1,max=5"`
-	Text      string   `json:"text"`
-	Images    []string `json:"images"`
-}
-
-type ReplyRequest struct {
-	ReviewID uint   `json:"review_id" binding:"required"`
-	Text     string `json:"text" binding:"required"`
-	ParentID *uint  `json:"parent_id"`
-}
-
 func uid(c *gin.Context) (uint, bool) {
 	s, ok := c.Get("uid")
 	if !ok {
@@ -48,7 +35,12 @@ func dbFrom(c *gin.Context) (*gorm.DB, bool) {
 }
 
 func AddReview(c *gin.Context) {
-	var req ReviewRequest
+	var req struct {
+		ProductID string   `json:"product_id" binding:"required"`
+		Rating    int      `json:"rating" binding:"required,min=1,max=5"`
+		Text      string   `json:"text"`
+		Images    []string `json:"images"`
+	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid request"})
 		return
@@ -250,7 +242,11 @@ func DeleteReview(c *gin.Context) {
 // Replies
 
 func AddReply(c *gin.Context) {
-	var req ReplyRequest
+	var req struct {
+		ReviewID uint   `json:"review_id" binding:"required"`
+		Text     string `json:"text" binding:"required"`
+		ParentID *uint  `json:"parent_id"`
+	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid request"})
 		return

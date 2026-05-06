@@ -12,20 +12,20 @@ import (
 func AuthMiddleware(c *gin.Context) {
 	tok := c.GetHeader("Authorization")
 	if tok == "" {
-		c.AbortWithStatusJSON(401, gin.H{"error": "missing token"})
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing token"})
 		return
 	}
 	if len(tok) > 7 && tok[:7] == "Bearer " {
 		tok = tok[7:]
 	}
 	if tok == "" {
-		c.AbortWithStatusJSON(401, gin.H{"error": "invalid token format"})
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid token format"})
 		return
 	}
 	claims, err := util.ParseJwt(tok)
 	if err != nil {
 		slog.Warn("Unauthorized access attempt", "error", err)
-		c.AbortWithStatusJSON(401, gin.H{"error": "unauthorized"})
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
 	c.Set("uid", claims.UserID)
@@ -35,13 +35,13 @@ func AuthMiddleware(c *gin.Context) {
 func AdminMiddleware(c *gin.Context) {
 	uid, exists := c.Get("uid")
 	if !exists {
-		c.AbortWithStatusJSON(401, gin.H{"error": "unauthorized"})
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
 
 	d, ok := c.Get("db")
 	if !ok {
-		c.AbortWithStatusJSON(500, gin.H{"error": "db not in context"})
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "db not in context"})
 		return
 	}
 	db := d.(*gorm.DB)
@@ -49,7 +49,7 @@ func AdminMiddleware(c *gin.Context) {
 	var role string
 	err := db.Table("users").Select("role").Where("id = ?", uid).Scan(&role).Error
 	if err != nil {
-		c.AbortWithStatusJSON(500, gin.H{"error": "failed to check user role"})
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "failed to check user role"})
 		return
 	}
 

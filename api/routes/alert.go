@@ -10,13 +10,12 @@ import (
 	"gorm.io/gorm"
 )
 
-type PriceAlertRequest struct {
-	ProductID   string  `json:"product_id"`
-	TargetPrice float64 `json:"target_price"`
-}
-
 func CreatePriceAlert(c *gin.Context) {
-	var req PriceAlertRequest
+	db := c.MustGet("db").(*gorm.DB)
+	var req struct {
+		ProductID   string  `json:"product_id"`
+		TargetPrice float64 `json:"target_price"`
+	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid request"})
 		return
@@ -32,7 +31,6 @@ func CreatePriceAlert(c *gin.Context) {
 		return
 	}
 
-	db := util.GetDB(c)
 	uidStr, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthenticated"})
@@ -102,7 +100,7 @@ func CreatePriceAlert(c *gin.Context) {
 }
 
 func GetPriceAlerts(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	uidStr, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthenticated"})
@@ -128,8 +126,8 @@ func GetPriceAlerts(c *gin.Context) {
 }
 
 func DeletePriceAlert(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
 	id := c.Param("id")
-	db := util.GetDB(c)
 	uidStr, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthenticated"})
@@ -151,8 +149,8 @@ func DeletePriceAlert(c *gin.Context) {
 }
 
 func GetProductAlert(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
 	pid := c.Param("id")
-	db := util.GetDB(c)
 	uidStr, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthenticated"})

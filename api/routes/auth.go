@@ -18,7 +18,7 @@ import (
 )
 
 func Login(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	var in struct {
 		Email    string `json:"email" binding:"required,email"`
 		Password string `json:"password" binding:"required"`
@@ -39,14 +39,14 @@ func Login(c *gin.Context) {
 	access, refresh, err := util.GetJwt(strconv.FormatInt(int64(user.ID), 10))
 	if err != nil {
 		slog.Error("Token generation failed", "error", err)
-		c.JSON(500, gin.H{"error": "token failed"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "token failed"})
 		return
 	}
-	c.JSON(200, gin.H{"access": access, "refresh": refresh})
+	c.JSON(http.StatusOK, gin.H{"access": access, "refresh": refresh})
 }
 
 func Register(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	var in struct {
 		Name     string   `json:"name" binding:"required,min=2,max=30"`
 		Email    string   `json:"email" binding:"required,email"`
@@ -76,7 +76,7 @@ func Register(c *gin.Context) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
 	if err != nil {
 		slog.Error("Password hash failed", "error", err)
-		c.JSON(500, gin.H{"error": "hash failed"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "hash failed"})
 		return
 	}
 	picsJSON, err := json.Marshal(in.Pics)
@@ -101,16 +101,16 @@ func Register(c *gin.Context) {
 			return
 		}
 		slog.Error("User creation failed", "error", result.Error)
-		c.JSON(500, gin.H{"error": "db failed"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db failed"})
 		return
 	}
 	access, refresh, err := util.GetJwt(strconv.FormatInt(int64(user.ID), 10))
 	if err != nil {
 		slog.Error("Token generation failed during register", "error", err)
-		c.JSON(500, gin.H{"error": "token failed"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "token failed"})
 		return
 	}
-	c.JSON(201, gin.H{"access": access, "refresh": refresh})
+	c.JSON(http.StatusCreated, gin.H{"access": access, "refresh": refresh})
 }
 
 func Refresh(c *gin.Context) {
@@ -129,14 +129,22 @@ func Refresh(c *gin.Context) {
 	access, err := util.GetAccessToken(claims.UserID)
 	if err != nil {
 		slog.Error("Access token generation failed", "error", err)
-		c.JSON(500, gin.H{"error": "token failed"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "token failed"})
 		return
 	}
-	c.JSON(200, gin.H{"access": access})
+	c.JSON(http.StatusOK, gin.H{"access": access})
+}
+
+func getUserStats(db *gorm.DB, userID uint) *models.UserStats {
+	var stats models.UserStats
+	db.Model(&models.Event{}).Where("user_id = ? AND action = ?", userID, "like").Count(&stats.Likes)
+	db.Model(&models.Review{}).Where("user_id = ?", userID).Count(&stats.Reviews)
+	db.Model(&models.Bookmark{}).Where("user_id = ?", userID).Count(&stats.Saved)
+	return &stats
 }
 
 func Me(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	uid, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
@@ -147,15 +155,11 @@ func Me(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 		return
 	}
-	var stats models.UserStats
-	db.Model(&models.Event{}).Where("user_id = ? AND action = ?", user.ID, "like").Count(&stats.Likes)
-	db.Model(&models.Review{}).Where("user_id = ?", user.ID).Count(&stats.Reviews)
-	db.Model(&models.Bookmark{}).Where("user_id = ?", user.ID).Count(&stats.Saved)
-	user.Stats = &stats
 
+	user.Stats = getUserStats(db, user.ID)
 	displayGender := util.DenormalizeGender(user.Gender)
 
-	c.JSON(200, gin.H{
+	c.JSON(http.StatusOK, gin.H{
 		"ID":        user.ID,
 		"Name":      user.Name,
 		"Email":     user.Email,
@@ -174,7 +178,7 @@ func Me(c *gin.Context) {
 }
 
 func UpdateMe(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	uid, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
@@ -233,13 +237,9 @@ func UpdateMe(c *gin.Context) {
 		return
 	}
 
-	var stats models.UserStats
-	db.Model(&models.Event{}).Where("user_id = ? AND action = ?", user.ID, "like").Count(&stats.Likes)
-	db.Model(&models.Review{}).Where("user_id = ?", user.ID).Count(&stats.Reviews)
-	db.Model(&models.Bookmark{}).Where("user_id = ?", user.ID).Count(&stats.Saved)
-	user.Stats = &stats
+	user.Stats = getUserStats(db, user.ID)
 
-	c.JSON(200, gin.H{
+	c.JSON(http.StatusOK, gin.H{
 		"ID":        user.ID,
 		"Name":      user.Name,
 		"Email":     user.Email,
@@ -258,7 +258,7 @@ func UpdateMe(c *gin.Context) {
 }
 
 func UpdatePushToken(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	uid, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
@@ -275,11 +275,11 @@ func UpdatePushToken(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update push token"})
 		return
 	}
-	c.JSON(200, gin.H{"message": "push token updated"})
+	c.JSON(http.StatusOK, gin.H{"message": "push token updated"})
 }
 
 func DeleteMe(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	uid, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})

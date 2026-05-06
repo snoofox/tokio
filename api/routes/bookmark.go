@@ -11,24 +11,15 @@ import (
 	"gorm.io/gorm"
 )
 
-type BookmarkRequest struct {
-	ProductID string `json:"product_id" binding:"required"`
-}
-
 func ToggleBookmark(c *gin.Context) {
-	var req BookmarkRequest
+	db := c.MustGet("db").(*gorm.DB)
+	var req struct {
+		ProductID string `json:"product_id" binding:"required"`
+	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid request"})
 		return
 	}
-
-	d, ok := c.Get("db")
-	if !ok {
-		slog.Error("DB not found in context")
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
-		return
-	}
-	db := d.(*gorm.DB)
 
 	uidStr, ok := c.Get("uid")
 	if !ok {

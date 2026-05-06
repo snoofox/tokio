@@ -2,14 +2,14 @@ package routes
 
 import (
 	"api/models"
-	"api/util"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 func GetRegions(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	var regions []models.Region
 	if err := db.Find(&regions).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch regions"})

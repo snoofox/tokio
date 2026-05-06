@@ -3,7 +3,6 @@ package routes
 import (
 	"api/config"
 	"api/models"
-	"api/util"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 var (
@@ -39,7 +39,7 @@ func rateLimit(ctx context.Context, key string, cooldown time.Duration) (remaini
 const verifyCooldown = 60 * time.Second
 
 func SendVerificationEmail(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	uid, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
@@ -102,7 +102,7 @@ func SendVerificationEmail(c *gin.Context) {
 }
 
 func VerifyEmail(c *gin.Context) {
-	db := util.GetDB(c)
+	db := c.MustGet("db").(*gorm.DB)
 	token := c.Query("token")
 
 	if token == "" {

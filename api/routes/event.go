@@ -13,25 +13,16 @@ import (
 	"gorm.io/gorm"
 )
 
-type EventRequest struct {
-	ProductID string `json:"product_id" binding:"required"`
-	Action    string `json:"action" binding:"required"`
-}
-
 func Event(c *gin.Context) {
-	var req EventRequest
+	db := c.MustGet("db").(*gorm.DB)
+	var req struct {
+		ProductID string `json:"product_id" binding:"required"`
+		Action    string `json:"action" binding:"required"`
+	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid request"})
 		return
 	}
-
-	d, ok := c.Get("db")
-	if !ok {
-		slog.Error("DB not found in context")
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
-		return
-	}
-	db := d.(*gorm.DB)
 
 	uidStr, ok := c.Get("uid")
 	if !ok {

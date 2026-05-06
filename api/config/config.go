@@ -79,64 +79,31 @@ func Get() *Config {
 }
 
 func (c *Config) Validate() error {
+	required := map[string]string{
+		c.DatabaseURL:            "DATABASE_URL",
+		c.JWTSecret:               "JWT_SECRET",
+		c.S3Endpoint:             "S3_ENDPOINT",
+		c.S3AccessKey:            "S3_ACCESS_KEY",
+		c.S3SecretKey:            "S3_SECRET_KEY",
+		c.S3Bucket:               "S3_BUCKET",
+		c.S3PublicURL:            "S3_PUBLIC_URL",
+		c.AgentURL:               "AGENT_URL",
+		c.QdrantURL:              "QDRANT_URL",
+		c.QdrantAPIKey:           "QDRANT_API_KEY",
+		c.FirebaseServiceAccount: "FIREBASE_SERVICE_ACCOUNT",
+		c.CFAccountID:            "CF_ACC_ID",
+		c.CFToken:                "CF_TOKEN",
+		c.EmbedURL:               "EMBED_SERVICE_URL",
+		c.ResendAPIKey:           "RESEND_API_KEY",
+		c.BackendURL:             "BACKEND_URL",
+		c.ScraperURL:             "SCRAPER_URL",
+	}
+
 	var missing []string
-
-	if c.DatabaseURL == "" {
-		missing = append(missing, "DATABASE_URL")
-	}
-	if c.JWTSecret == "" {
-		missing = append(missing, "JWT_SECRET")
-	}
-	if c.S3Endpoint == "" {
-		missing = append(missing, "S3_ENDPOINT")
-	}
-	if c.S3AccessKey == "" {
-		missing = append(missing, "S3_ACCESS_KEY")
-	}
-	if c.S3SecretKey == "" {
-		missing = append(missing, "S3_SECRET_KEY")
-	}
-	if c.S3Bucket == "" {
-		missing = append(missing, "S3_BUCKET")
-	}
-	if c.S3PublicURL == "" {
-		missing = append(missing, "S3_PUBLIC_URL")
-	}
-	if c.AgentURL == "" {
-		missing = append(missing, "AGENT_URL")
-	}
-	if c.QdrantURL == "" {
-		missing = append(missing, "QDRANT_URL")
-	}
-	if c.QdrantAPIKey == "" {
-		missing = append(missing, "QDRANT_API_KEY")
-	}
-	if c.FirebaseServiceAccount == "" {
-		missing = append(missing, "FIREBASE_SERVICE_ACCOUNT")
-	}
-
-	if c.CFAccountID == "" {
-		missing = append(missing, "CF_ACC_ID")
-	}
-
-	if c.CFToken == "" {
-		missing = append(missing, "CF_TOKEN")
-	}
-
-	if c.EmbedURL == "" {
-		missing = append(missing, "EMBED_SERVICE_URL")
-	}
-
-	if c.ResendAPIKey == "" {
-		missing = append(missing, "RESEND_API_KEY")
-	}
-
-	if c.BackendURL == "" {
-		missing = append(missing, "BACKEND_URL")
-	}
-
-	if c.ScraperURL == "" {
-		missing = append(missing, "SCRAPER_URL")
+	for val, name := range required {
+		if val == "" {
+			missing = append(missing, name)
+		}
 	}
 
 	if len(missing) > 0 {

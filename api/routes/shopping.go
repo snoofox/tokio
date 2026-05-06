@@ -11,33 +11,29 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
-
-type ShoppingWorkflowInput struct {
-	UserPrompt string   `json:"userPrompt"`
-	Currency   string   `json:"currency"`
-	Gender     string   `json:"gender"`
-	MinPrice   *float64 `json:"minPrice,omitempty"`
-	MaxPrice   *float64 `json:"maxPrice,omitempty"`
-}
-
-type StartWorkflowRequest struct {
-	ThreadID  string                `json:"threadId"`
-	InputData ShoppingWorkflowInput `json:"inputData"`
-}
-
-type ResumeWorkflowRequest struct {
-	RunID      string         `json:"runId"`
-	ThreadID   string         `json:"threadId"`
-	ResumeData map[string]any `json:"resumeData"`
-}
 
 func mastraClient(timeout time.Duration) *http.Client {
 	return &http.Client{Timeout: timeout}
 }
 
 func StartShoppingWorkflow(c *gin.Context) {
-	db := util.GetDB(c)
+	var req struct {
+		ThreadID  string `json:"threadId"`
+		InputData struct {
+			UserPrompt string   `json:"userPrompt"`
+			Currency   string   `json:"currency"`
+			Gender     string   `json:"gender"`
+			MinPrice   *float64 `json:"minPrice,omitempty"`
+			MaxPrice   *float64 `json:"maxPrice,omitempty"`
+		} `json:"inputData"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
+		return
+	}
+	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := c.Get("uid")
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
@@ -59,11 +55,6 @@ func StartShoppingWorkflow(c *gin.Context) {
 		return
 	}
 
-	var req StartWorkflowRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
-		return
-	}
 	if req.InputData.UserPrompt == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "userPrompt required"})
 		return
@@ -147,7 +138,11 @@ func ResumeShoppingWorkflow(c *gin.Context) {
 		return
 	}
 
-	var req ResumeWorkflowRequest
+	var req struct {
+		RunID      string         `json:"runId"`
+		ThreadID   string         `json:"threadId"`
+		ResumeData map[string]any `json:"resumeData"`
+	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
 		return

@@ -3,24 +3,24 @@ package db
 import (
 	"api/config"
 	"api/models"
-	"log/slog"
+	"fmt"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
-func GetDB() *gorm.DB {
+func InitDB() (*gorm.DB, error) {
 	cfg := config.Get()
 	if cfg.DatabaseURL == "" {
-		slog.Error("DATABASE_URL environment variable is not set")
+		return nil, fmt.Errorf("DATABASE_URL environment variable is not set")
 	}
 
 	db, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{})
 	if err != nil {
-		slog.Error("gorm.Open failed", "error", err)
+		return nil, fmt.Errorf("failed to connect to database: %w", err)
 	}
 
-	db.AutoMigrate(
+	if err := db.AutoMigrate(
 		&models.User{},
 		&models.Region{},
 		&models.Product{},
@@ -39,14 +39,18 @@ func GetDB() *gorm.DB {
 		&models.ReviewImage{},
 		&models.ReviewReply{},
 		&models.VerificationToken{},
-	)
+	); err != nil {
+		return nil, fmt.Errorf("failed to migrate database: %w", err)
+	}
 
-	ensureTriggers(db)
+	if err := ensureTriggers(db); err != nil {
+		return nil, err
+	}
 
-	return db
+	return db, nil
 }
 
-func ensureTriggers(db *gorm.DB) {
+func ensureTriggers(db *gorm.DB) error {
 	sql := `
 	CREATE OR REPLACE FUNCTION record_price_history()
 	RETURNS TRIGGER AS $$
@@ -88,6 +92,7 @@ func ensureTriggers(db *gorm.DB) {
 	`
 
 	if err := db.Exec(sql).Error; err != nil {
-		slog.Error("failed to ensure triggers", "err", err)
+		return fmt.Errorf("failed to ensure triggers: %w", err)
 	}
+	return nil
 }

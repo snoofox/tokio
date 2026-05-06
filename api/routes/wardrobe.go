@@ -9,14 +9,12 @@ import (
 	"gorm.io/gorm"
 )
 
-type AddWardrobeItemRequest struct {
-	Image    string `json:"image" binding:"required"`
-	Title    string `json:"title" binding:"required"`
-	Category string `json:"category"`
-}
-
 func AddWardrobeItem(c *gin.Context) {
-	var req AddWardrobeItemRequest
+	var req struct {
+		Image    string `json:"image" binding:"required"`
+		Title    string `json:"title" binding:"required"`
+		Category string `json:"category"`
+	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return

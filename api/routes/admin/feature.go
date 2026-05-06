@@ -38,7 +38,11 @@ func GetFeatures(c *gin.Context) {
 	}
 
 	var fs []models.Feature
-	res := paginate(c, q, &fs)
+	res, err := paginate(c, q, &fs)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{"features": fs, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }

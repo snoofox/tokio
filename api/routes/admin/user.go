@@ -30,7 +30,11 @@ func GetUsers(c *gin.Context) {
 	}
 
 	var users []models.User
-	res := paginate(c, q, &users)
+	res, err := paginate(c, q, &users)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{"users": users, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }

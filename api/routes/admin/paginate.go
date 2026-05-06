@@ -13,7 +13,7 @@ type pageRes struct {
 	Pages int64 `json:"pages"`
 }
 
-func paginate(c *gin.Context, q *gorm.DB, dst any) pageRes {
+func paginate(c *gin.Context, q *gorm.DB, dst any) (pageRes, error) {
 	pg, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	const l = 20
 	off := (pg - 1) * l
@@ -22,8 +22,8 @@ func paginate(c *gin.Context, q *gorm.DB, dst any) pageRes {
 	q.Count(&total)
 
 	if err := q.Offset(off).Limit(l).Order("id desc").Find(dst).Error; err != nil {
-		panic(err)
+		return pageRes{}, err
 	}
 
-	return pageRes{pg, total, (total + l - 1) / l}
+	return pageRes{pg, total, (total + l - 1) / l}, nil
 }

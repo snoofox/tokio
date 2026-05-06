@@ -32,8 +32,12 @@ func GetReviews(c *gin.Context) {
 	}
 
 	var reviews []models.Review
-	q.Preload("User").Preload("Images")
-	res := paginate(c, q, &reviews)
+	q = q.Preload("User").Preload("Images")
+	res, err := paginate(c, q, &reviews)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{"reviews": reviews, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }

@@ -46,7 +46,11 @@ func GetSubscriptionPlans(c *gin.Context) {
 	}
 
 	var plans []models.SubscriptionPlan
-	res := paginate(c, q, &plans)
+	res, err := paginate(c, q, &plans)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{"plans": plans, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }

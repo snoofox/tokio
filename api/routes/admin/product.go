@@ -85,7 +85,11 @@ func GetProducts(c *gin.Context) {
 	}
 
 	var ps []models.Product
-	res := paginate(c, q, &ps)
+	res, err := paginate(c, q, &ps)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		return
+	}
 
 	for i := range ps {
 		ps[i].Images = util.ProxyImagesJSON(ps[i].Images)

@@ -31,7 +31,11 @@ func GetRegions(c *gin.Context) {
 	}
 
 	var rs []models.Region
-	res := paginate(c, q, &rs)
+	res, err := paginate(c, q, &rs)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{"regions": rs, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }

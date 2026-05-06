@@ -31,7 +31,11 @@ func GetPlanFeatureLimits(c *gin.Context) {
 	}
 
 	var ls []models.PlanFeatureLimit
-	res := paginate(c, q, &ls)
+	res, err := paginate(c, q, &ls)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{"limits": ls, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }

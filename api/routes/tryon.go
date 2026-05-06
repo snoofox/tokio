@@ -94,16 +94,16 @@ func TryOn(c *gin.Context) {
 	}
 	defer userReader.Close()
 
-	proxiedURL := util.ProxyImageURL(productImageURL)
-	productResp, err := http.Get(proxiedURL)
+	pURL := util.ProxyImageURL(productImageURL)
+	pResp, err := http.Get(pURL)
 	if err != nil {
 		lim.Rollback(uid, "try_on")
 		c.JSON(http.StatusBadGateway, gin.H{"error": "cannot fetch product image"})
 		return
 	}
-	defer productResp.Body.Close()
+	defer pResp.Body.Close()
 
-	if productResp.StatusCode != http.StatusOK {
+	if pResp.StatusCode != http.StatusOK {
 		lim.Rollback(uid, "try_on")
 		c.JSON(http.StatusBadGateway, gin.H{"error": "cannot fetch product image"})
 		return
@@ -114,8 +114,8 @@ func TryOn(c *gin.Context) {
 		cfg.CFAccountID,
 	)
 
-	var body bytes.Buffer
-	w := multipart.NewWriter(&body)
+	var b bytes.Buffer
+	w := multipart.NewWriter(&b)
 
 	w.WriteField("prompt", prompt)
 	w.WriteField("width", width)
@@ -128,17 +128,17 @@ func TryOn(c *gin.Context) {
 	}
 	io.Copy(part, userReader)
 
-	part, err = w.CreateFormFile("input_image_1", "product"+extFromMime(productResp.Header.Get("Content-Type")))
+	part, err = w.CreateFormFile("input_image_1", "product"+extFromMime(pResp.Header.Get("Content-Type")))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "form error"})
 		return
 	}
-	io.Copy(part, productResp.Body)
+	io.Copy(part, pResp.Body)
 
 	w.Close()
 
-	httpClient := &http.Client{}
-	req, err := http.NewRequest("POST", cfURL, &body)
+	cli := &http.Client{}
+	req, err := http.NewRequest("POST", cfURL, &b)
 	if err != nil {
 		lim.Rollback(uid, "try_on")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "request error"})
@@ -147,16 +147,16 @@ func TryOn(c *gin.Context) {
 	req.Header.Set("Authorization", "Bearer "+cfg.CFToken)
 	req.Header.Set("Content-Type", w.FormDataContentType())
 
-	resp, err := httpClient.Do(req)
+	resp, err := cli.Do(req)
 	if err != nil {
-		slog.Error("Cloudflare request failed", "err", err)
+		slog.Error("cf_req_err", "err", err)
 		lim.Rollback(uid, "try_on")
 		c.JSON(http.StatusBadGateway, gin.H{"error": "AI service unavailable"})
 		return
 	}
 	defer resp.Body.Close()
 
-	respBody, err := io.ReadAll(resp.Body)
+	rBody, err := io.ReadAll(resp.Body)
 	if err != nil {
 		lim.Rollback(uid, "try_on")
 		c.JSON(http.StatusBadGateway, gin.H{"error": "read response failed"})
@@ -164,7 +164,7 @@ func TryOn(c *gin.Context) {
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		slog.Error("Cloudflare returned error", "status", resp.StatusCode, "body", string(respBody))
+		slog.Error("cf_err", "status", resp.StatusCode, "body", string(rBody))
 		lim.Rollback(uid, "try_on")
 		c.JSON(http.StatusBadGateway, gin.H{"error": "AI generation failed"})
 		return
@@ -180,7 +180,7 @@ func TryOn(c *gin.Context) {
 		} `json:"errors"`
 	}
 
-	if err := json.Unmarshal(respBody, &cfResp); err != nil {
+	if err := json.Unmarshal(rBody, &cfResp); err != nil {
 		lim.Rollback(uid, "try_on")
 		c.JSON(http.StatusBadGateway, gin.H{"error": "invalid AI response"})
 		return

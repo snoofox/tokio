@@ -8,8 +8,9 @@ import (
 	"strings"
 )
 
-func ConvertUserID(userID any) (uint, error) {
-	switch v := userID.(type) {
+// id is any because it can come from different context providers as string or uint
+func ConvertUserID(id any) (uint, error) {
+	switch v := id.(type) {
 	case uint:
 		return v, nil
 	case string:

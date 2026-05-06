@@ -21,17 +21,17 @@ func AddWardrobeItem(c *gin.Context) {
 	}
 
 	uidStr := c.GetString("uid")
-	uid, err := strconv.ParseUint(uidStr, 10, 64)
+	u64, err := strconv.ParseUint(uidStr, 10, 64)
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid user id"})
 		return
 	}
-	userID := uint(uid)
+	uid := uint(u64)
 
 	db := c.MustGet("db").(*gorm.DB)
 
 	item := models.WardrobeItem{
-		UserID:   userID,
+		UserID:   uid,
 		Image:    req.Image,
 		Title:    req.Title,
 		Category: req.Category,
@@ -47,17 +47,17 @@ func AddWardrobeItem(c *gin.Context) {
 
 func GetWardrobeItems(c *gin.Context) {
 	uidStr := c.GetString("uid")
-	uid, err := strconv.ParseUint(uidStr, 10, 64)
+	u64, err := strconv.ParseUint(uidStr, 10, 64)
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid user id"})
 		return
 	}
-	userID := uint(uid)
+	uid := uint(u64)
 
 	db := c.MustGet("db").(*gorm.DB)
 
 	var items []models.WardrobeItem
-	if err := db.Where("user_id = ?", userID).Find(&items).Error; err != nil {
+	if err := db.Where("user_id = ?", uid).Find(&items).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch wardrobe items"})
 		return
 	}
@@ -68,16 +68,16 @@ func GetWardrobeItems(c *gin.Context) {
 func DeleteWardrobeItem(c *gin.Context) {
 	id := c.Param("id")
 	uidStr := c.GetString("uid")
-	uid, err := strconv.ParseUint(uidStr, 10, 64)
+	u64, err := strconv.ParseUint(uidStr, 10, 64)
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid user id"})
 		return
 	}
-	userID := uint(uid)
+	uid := uint(u64)
 
 	db := c.MustGet("db").(*gorm.DB)
 
-	if err := db.Where("id = ? AND user_id = ?", id, userID).Delete(&models.WardrobeItem{}).Error; err != nil {
+	if err := db.Where("id = ? AND user_id = ?", id, uid).Delete(&models.WardrobeItem{}).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete wardrobe item"})
 		return
 	}

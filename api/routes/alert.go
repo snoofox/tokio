@@ -55,7 +55,7 @@ func CreatePriceAlert(c *gin.Context) {
 		return
 	}
 
-	remaining := usage.Remaining
+	rem := usage.Remaining
 
 	var p models.Product
 	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
@@ -95,7 +95,7 @@ func CreatePriceAlert(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"alert":     a,
-		"remaining": remaining,
+		"remaining": rem,
 	})
 }
 

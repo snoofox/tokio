@@ -84,6 +84,7 @@ func UpdatePlanFeatureLimit(c *gin.Context) {
 		return
 	}
 
+	// map[string]any is used here because values are mixed types as required by GORM's Updates method.
 	upd := map[string]any{}
 	if in.PlanID != 0 {
 		upd["plan_id"] = in.PlanID

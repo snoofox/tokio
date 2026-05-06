@@ -133,6 +133,7 @@ func UpdateSubscriptionPlan(c *gin.Context) {
 		return
 	}
 
+	// map[string]any is used here because values are mixed types as required by GORM's Updates method.
 	upd := map[string]any{}
 	if in.Name != "" {
 		upd["name"] = in.Name

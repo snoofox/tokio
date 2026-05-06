@@ -27,12 +27,13 @@ func ToggleBookmark(c *gin.Context) {
 		return
 	}
 
-	uid, err := strconv.ParseUint(uidStr.(string), 10, 32)
+	u64, err := strconv.ParseUint(uidStr.(string), 10, 32)
 	if err != nil {
-		slog.Error("Invalid user ID", "error", err)
+		slog.Error("uid_parse_err", "err", err)
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid user id"})
 		return
 	}
+	uid := uint(u64)
 
 	var p models.Product
 	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
@@ -41,29 +42,29 @@ func ToggleBookmark(c *gin.Context) {
 	}
 
 	var b models.Bookmark
-	result := db.Where("user_id = ? AND product_id = ?", uid, req.ProductID).First(&b)
+	res := db.Where("user_id = ? AND product_id = ?", uid, req.ProductID).First(&b)
 
-	switch result.Error {
+	switch res.Error {
 	case gorm.ErrRecordNotFound:
 		b = models.Bookmark{
-			UserID:    uint(uid),
+			UserID:    uid,
 			ProductID: req.ProductID,
 		}
 		if err := db.Create(&b).Error; err != nil {
-			slog.Error("Failed to create bookmark", "error", err)
+			slog.Error("bookmark_create_err", "err", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to bookmark"})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"message": "bookmarked", "is_bookmarked": true})
 	case nil:
 		if err := db.Delete(&b).Error; err != nil {
-			slog.Error("Failed to remove bookmark", "error", err)
+			slog.Error("bookmark_remove_err", "err", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to remove bookmark"})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"message": "bookmark removed", "is_bookmarked": false})
 	default:
-		slog.Error("Database error during bookmark toggle", "error", result.Error)
+		slog.Error("db_err", "err", res.Error)
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "database error"})
 		return
 	}

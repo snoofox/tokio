@@ -57,18 +57,19 @@ func SendNotification(c *gin.Context) {
 		return
 	}
 
+	// map[string]string used for FCM Data payload
 	fcmData := make(map[string]string)
 	for k, v := range in.Data {
 		fcmData[k] = fmt.Sprintf("%v", v)
 	}
 
-	successCount := 0
+	success := 0
 	for i := 0; i < len(tokens); i += 500 {
 		chunk := tokens[i:min(i+500, len(tokens))]
-		var messages []*messaging.Message
-		for _, token := range chunk {
-			messages = append(messages, &messaging.Message{
-				Token: token,
+		var msgs []*messaging.Message
+		for _, tok := range chunk {
+			msgs = append(msgs, &messaging.Message{
+				Token: tok,
 				Notification: &messaging.Notification{
 					Title: in.Title,
 					Body:  in.Body,
@@ -77,17 +78,17 @@ func SendNotification(c *gin.Context) {
 			})
 		}
 
-		response, err := fcm.SendEach(context.Background(), messages)
+		resp, err := fcm.SendEach(context.Background(), msgs)
 		if err != nil {
-			slog.Error("FCM send failed", "error", err)
+			slog.Error("fcm_send_err", "err", err)
 			continue
 		}
-		successCount += response.SuccessCount
+		success += resp.SuccessCount
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"message":      "notifications sent",
-		"total_tokens": len(tokens),
-		"success":      successCount,
+		"message": "notifications sent",
+		"total":   len(tokens),
+		"success": success,
 	})
 }

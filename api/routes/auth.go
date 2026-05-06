@@ -38,7 +38,7 @@ func Login(c *gin.Context) {
 	}
 	access, refresh, err := util.GetJwt(strconv.FormatInt(int64(user.ID), 10))
 	if err != nil {
-		slog.Error("Token generation failed", "error", err)
+		slog.Error("jwt_gen_err", "err", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "token failed"})
 		return
 	}
@@ -75,13 +75,13 @@ func Register(c *gin.Context) {
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
 	if err != nil {
-		slog.Error("Password hash failed", "error", err)
+		slog.Error("hash_err", "err", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "hash failed"})
 		return
 	}
 	picsJSON, err := json.Marshal(in.Pics)
 	if err != nil {
-		slog.Error("Pics marshaling failed", "error", err)
+		slog.Error("pics_marshal_err", "err", err)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pics format"})
 		return
 	}
@@ -100,13 +100,13 @@ func Register(c *gin.Context) {
 			c.JSON(http.StatusConflict, gin.H{"error": "email already registered"})
 			return
 		}
-		slog.Error("User creation failed", "error", result.Error)
+		slog.Error("user_create_err", "err", result.Error)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "db failed"})
 		return
 	}
 	access, refresh, err := util.GetJwt(strconv.FormatInt(int64(user.ID), 10))
 	if err != nil {
-		slog.Error("Token generation failed during register", "error", err)
+		slog.Error("jwt_gen_err", "err", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "token failed"})
 		return
 	}
@@ -128,18 +128,18 @@ func Refresh(c *gin.Context) {
 	}
 	access, err := util.GetAccessToken(claims.UserID)
 	if err != nil {
-		slog.Error("Access token generation failed", "error", err)
+		slog.Error("access_tok_err", "err", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "token failed"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"access": access})
 }
 
-func getUserStats(db *gorm.DB, userID uint) *models.UserStats {
+func getUserStats(db *gorm.DB, uid uint) *models.UserStats {
 	var stats models.UserStats
-	db.Model(&models.Event{}).Where("user_id = ? AND action = ?", userID, "like").Count(&stats.Likes)
-	db.Model(&models.Review{}).Where("user_id = ?", userID).Count(&stats.Reviews)
-	db.Model(&models.Bookmark{}).Where("user_id = ?", userID).Count(&stats.Saved)
+	db.Model(&models.Event{}).Where("user_id = ? AND action = ?", uid, "like").Count(&stats.Likes)
+	db.Model(&models.Review{}).Where("user_id = ?", uid).Count(&stats.Reviews)
+	db.Model(&models.Bookmark{}).Where("user_id = ?", uid).Count(&stats.Saved)
 	return &stats
 }
 

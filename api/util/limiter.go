@@ -21,137 +21,130 @@ type UsageResult struct {
 	Limit     int
 }
 
-func (f *FeatureLimiter) CheckAndIncrement(userID uint, featureKey string) (*UsageResult, error) {
+func (f *FeatureLimiter) getLimit(featureKey string, userID uint) (*models.Feature, *models.PlanFeatureLimit, error) {
 	planID, err := f.GetUserPlanID(userID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	var feature models.Feature
-	if err := f.db.Where("key = ? AND active = ?", featureKey, true).First(&feature).Error; err != nil {
-		return nil, err
+	var feat models.Feature
+	if err := f.db.Where("key = ? AND active = ?", featureKey, true).First(&feat).Error; err != nil {
+		return nil, nil, err
 	}
 
-	var limit models.PlanFeatureLimit
-	if err := f.db.Where("plan_id = ? AND feature_id = ?", planID, feature.ID).First(&limit).Error; err != nil {
+	var lim models.PlanFeatureLimit
+	if err := f.db.Where("plan_id = ? AND feature_id = ?", planID, feat.ID).First(&lim).Error; err != nil {
+		return &feat, nil, err
+	}
+
+	return &feat, &lim, nil
+}
+
+func (f *FeatureLimiter) CheckAndIncrement(uid uint, key string) (*UsageResult, error) {
+	feat, lim, err := f.getLimit(key, uid)
+	if err != nil {
 		if err == gorm.ErrRecordNotFound {
-			return &UsageResult{Allowed: false, Remaining: 0, Limit: 0}, nil
+			return &UsageResult{Allowed: false}, nil
 		}
 		return nil, err
 	}
 
-	var usage models.UserFeatureUsage
+	var cur models.UserFeatureUsage
 	now := time.Now()
-	resetAt := f.getNextReset(feature.ResetInterval)
+	resetAt := f.getNextReset(feat.ResetInterval)
 
-	if err := f.db.Where("user_id = ? AND feature_id = ?", userID, feature.ID).First(&usage).Error; err != nil {
+	if err := f.db.Where("user_id = ? AND feature_id = ?", uid, feat.ID).First(&cur).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
-			usage = models.UserFeatureUsage{
-				UserID:    userID,
-				FeatureID: feature.ID,
-				Count:     0,
-				ResetAt:   resetAt,
-			}
-			f.db.Create(&usage)
+			cur = models.UserFeatureUsage{UserID: uid, FeatureID: feat.ID, Count: 0, ResetAt: resetAt}
+			f.db.Create(&cur)
 		} else {
 			return nil, err
 		}
 	}
 
-	if now.After(usage.ResetAt) {
-		usage.Count = 0
-		usage.ResetAt = resetAt
+	if now.After(cur.ResetAt) {
+		cur.Count = 0
+		cur.ResetAt = resetAt
 	}
 
-	if usage.Count >= limit.Limit {
-		return &UsageResult{Allowed: false, Remaining: 0, Limit: limit.Limit}, nil
+	if cur.Count >= lim.Limit {
+		return &UsageResult{Allowed: false, Remaining: 0, Limit: lim.Limit}, nil
 	}
 
-	usage.Count++
-	if err := f.db.Save(&usage).Error; err != nil {
+	cur.Count++
+	if err := f.db.Save(&cur).Error; err != nil {
 		return nil, err
 	}
 
 	return &UsageResult{
 		Allowed:   true,
-		Remaining: limit.Limit - usage.Count,
-		Limit:     limit.Limit,
+		Remaining: lim.Limit - cur.Count,
+		Limit:     lim.Limit,
 	}, nil
 }
 
-func (f *FeatureLimiter) Check(userID uint, featureKey string) (*UsageResult, error) {
-	planID, err := f.GetUserPlanID(userID)
+func (f *FeatureLimiter) Check(uid uint, key string) (*UsageResult, error) {
+	feat, lim, err := f.getLimit(key, uid)
 	if err != nil {
-		return nil, err
-	}
-
-	var feature models.Feature
-	if err := f.db.Where("key = ? AND active = ?", featureKey, true).First(&feature).Error; err != nil {
-		return nil, err
-	}
-
-	var limit models.PlanFeatureLimit
-	if err := f.db.Where("plan_id = ? AND feature_id = ?", planID, feature.ID).First(&limit).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
-			return &UsageResult{Allowed: false, Remaining: 0, Limit: 0}, nil
+			return &UsageResult{Allowed: false}, nil
 		}
 		return nil, err
 	}
 
-	var usage models.UserFeatureUsage
-	now := time.Now()
-	if err := f.db.Where("user_id = ? AND feature_id = ?", userID, feature.ID).First(&usage).Error; err != nil {
+	var cur models.UserFeatureUsage
+	if err := f.db.Where("user_id = ? AND feature_id = ?", uid, feat.ID).First(&cur).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
-			return &UsageResult{Allowed: true, Remaining: limit.Limit, Limit: limit.Limit}, nil
+			return &UsageResult{Allowed: true, Remaining: lim.Limit, Limit: lim.Limit}, nil
 		}
 		return nil, err
 	}
 
-	if now.After(usage.ResetAt) {
-		return &UsageResult{Allowed: true, Remaining: limit.Limit, Limit: limit.Limit}, nil
+	if time.Now().After(cur.ResetAt) {
+		return &UsageResult{Allowed: true, Remaining: lim.Limit, Limit: lim.Limit}, nil
 	}
 
-	if usage.Count >= limit.Limit {
-		return &UsageResult{Allowed: false, Remaining: 0, Limit: limit.Limit}, nil
+	if cur.Count >= lim.Limit {
+		return &UsageResult{Allowed: false, Remaining: 0, Limit: lim.Limit}, nil
 	}
 
 	return &UsageResult{
 		Allowed:   true,
-		Remaining: limit.Limit - usage.Count,
-		Limit:     limit.Limit,
+		Remaining: lim.Limit - cur.Count,
+		Limit:     lim.Limit,
 	}, nil
 }
 
-func (f *FeatureLimiter) Rollback(userID uint, featureKey string) error {
-	var feature models.Feature
-	if err := f.db.Where("key = ? AND active = ?", featureKey, true).First(&feature).Error; err != nil {
+func (f *FeatureLimiter) Rollback(uid uint, key string) error {
+	var feat models.Feature
+	if err := f.db.Where("key = ? AND active = ?", key, true).First(&feat).Error; err != nil {
 		return err
 	}
 
-	var usage models.UserFeatureUsage
-	if err := f.db.Where("user_id = ? AND feature_id = ?", userID, feature.ID).First(&usage).Error; err != nil {
+	var cur models.UserFeatureUsage
+	if err := f.db.Where("user_id = ? AND feature_id = ?", uid, feat.ID).First(&cur).Error; err != nil {
 		return err
 	}
 
-	if usage.Count > 0 {
-		usage.Count--
-		return f.db.Save(&usage).Error
+	if cur.Count > 0 {
+		cur.Count--
+		return f.db.Save(&cur).Error
 	}
 	return nil
 }
 
-func (f *FeatureLimiter) GetUserPlanID(userID uint) (uint, error) {
+func (f *FeatureLimiter) GetUserPlanID(uid uint) (uint, error) {
 	var sub models.UserSubscription
-	err := f.db.Where("user_id = ? AND status = ?", userID, "active").
+	err := f.db.Where("user_id = ? AND status = ?", uid, "active").
 		Where("current_period_end > ?", time.Now()).
 		First(&sub).Error
 
 	if err == gorm.ErrRecordNotFound {
-		var defaultPlan models.SubscriptionPlan
-		if err := f.db.Where("is_default = ? AND active = ?", true, true).First(&defaultPlan).Error; err != nil {
+		var def models.SubscriptionPlan
+		if err := f.db.Where("is_default = ? AND active = ?", true, true).First(&def).Error; err != nil {
 			return 0, err
 		}
-		return defaultPlan.ID, nil
+		return def.ID, nil
 	}
 	if err != nil {
 		return 0, err
@@ -159,43 +152,32 @@ func (f *FeatureLimiter) GetUserPlanID(userID uint) (uint, error) {
 	return sub.PlanID, nil
 }
 
-func (f *FeatureLimiter) GetRemainingUsage(userID uint, featureKey string) (int, int, error) {
-	planID, err := f.GetUserPlanID(userID)
+func (f *FeatureLimiter) GetRemainingUsage(uid uint, key string) (int, int, error) {
+	_, lim, err := f.getLimit(key, uid)
 	if err != nil {
-		return 0, 0, err
-	}
-
-	var feature models.Feature
-	if err := f.db.Where("key = ? AND active = ?", featureKey, true).First(&feature).Error; err != nil {
-		return 0, 0, err
-	}
-
-	var limit models.PlanFeatureLimit
-	if err := f.db.Where("plan_id = ? AND feature_id = ?", planID, feature.ID).First(&limit).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return -1, -1, nil
 		}
 		return 0, 0, err
 	}
 
-	var usage models.UserFeatureUsage
-	now := time.Now()
-	if err := f.db.Where("user_id = ? AND feature_id = ?", userID, feature.ID).First(&usage).Error; err != nil {
+	var cur models.UserFeatureUsage
+	if err := f.db.Where("user_id = ? AND feature_id = ?", uid, lim.FeatureID).First(&cur).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
-			return limit.Limit, limit.Limit, nil
+			return lim.Limit, lim.Limit, nil
 		}
 		return 0, 0, err
 	}
 
-	if now.After(usage.ResetAt) {
-		return limit.Limit, limit.Limit, nil
+	if time.Now().After(cur.ResetAt) {
+		return lim.Limit, lim.Limit, nil
 	}
 
-	remaining := limit.Limit - usage.Count
-	if remaining < 0 {
-		remaining = 0
+	rem := lim.Limit - cur.Count
+	if rem < 0 {
+		rem = 0
 	}
-	return remaining, limit.Limit, nil
+	return rem, lim.Limit, nil
 }
 
 func (f *FeatureLimiter) getNextReset(interval string) time.Time {

@@ -78,6 +78,8 @@ func UpdateUser(c *gin.Context) {
 		return
 	}
 
+	// map[string]any is used here because values are mixed types (string, uint8) 
+	// as required by GORM's Updates method.
 	upd := map[string]any{}
 	if in.Name != "" {
 		upd["name"] = in.Name

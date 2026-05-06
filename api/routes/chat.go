@@ -303,17 +303,17 @@ func GetChatHistory(c *gin.Context) {
 		return
 	}
 
-	userIDStr := fmt.Sprintf("%v", userID)
+	uidStr := fmt.Sprintf("%v", userID)
 	threadID := c.Query("id")
 
 	var thread MastraThread
 	if threadID != "" {
-		if err := db.Where("id = ? AND \"resourceId\" = ?", threadID, userIDStr).First(&thread).Error; err != nil {
+		if err := db.Where("id = ? AND \"resourceId\" = ?", threadID, uidStr).First(&thread).Error; err != nil {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Thread not found"})
 			return
 		}
 	} else {
-		if err := db.Where("\"resourceId\" = ?", userIDStr).Order("\"updatedAt\" DESC").First(&thread).Error; err != nil {
+		if err := db.Where("\"resourceId\" = ?", uidStr).Order("\"updatedAt\" DESC").First(&thread).Error; err != nil {
 			c.JSON(http.StatusOK, gin.H{"messages": []MastraMessage{}, "threadId": ""})
 			return
 		}
@@ -346,9 +346,9 @@ func GetChatHistory(c *gin.Context) {
 	next:
 	}
 
-	userIDUint, _ := util.ConvertUserID(userID)
+	uid, _ := util.ConvertUserID(userID)
 	lim := util.NewFeatureLimiter(db)
-	remaining, _, _ := lim.GetRemainingUsage(userIDUint, "chat")
+	remaining, _, _ := lim.GetRemainingUsage(uid, "chat")
 
 	c.JSON(http.StatusOK, gin.H{
 		"messages":  resp,
@@ -417,15 +417,15 @@ func Chat(c *gin.Context) {
 		return
 	}
 
-	userIDUint, err := util.ConvertUserID(userID)
+	uid, err := util.ConvertUserID(userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid user ID format"})
 		return
 	}
-	userIDStr := fmt.Sprintf("%d", userIDUint)
+	uidStr := fmt.Sprintf("%d", uid)
 
 	limiter := util.NewFeatureLimiter(db)
-	usage, err := limiter.CheckAndIncrement(userIDUint, "chat")
+	usage, err := limiter.CheckAndIncrement(uid, "chat")
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to check usage limit"})
 		return
@@ -450,9 +450,9 @@ func Chat(c *gin.Context) {
 	}
 
 	var user models.User
-	db.First(&user, userIDUint)
+	db.First(&user, uid)
 
-	reqCtx := map[string]any{"userId": userIDStr}
+	reqCtx := map[string]any{"userId": uidStr}
 	if user.ID != 0 {
 		reqCtx["userName"] = user.Name
 		if user.Age > 0 {
@@ -511,9 +511,10 @@ func Chat(c *gin.Context) {
 		transformed[i] = msg
 	}
 
+	// map[string]any used for heterogeneous JSON payload
 	jsonData, _ := json.Marshal(map[string]any{
 		"messages":       transformed,
-		"memory":         map[string]any{"resource": userIDStr, "thread": threadID},
+		"memory":         map[string]any{"resource": uidStr, "thread": threadID},
 		"requestContext": reqCtx,
 	})
 

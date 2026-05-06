@@ -48,23 +48,23 @@ func ProductDetails(c *gin.Context) {
 	}
 
 	var e models.Event
-	userAction := ""
+	act := ""
 	if err := db.Where("user_id = ? AND product_id = ?", uid, pid).First(&e).Error; err == nil {
-		userAction = e.Action
+		act = e.Action
 	}
 
 	var b models.Bookmark
-	isBookmarked := false
+	saved := false
 	if err := db.Where("user_id = ? AND product_id = ?", uid, pid).First(&b).Error; err == nil {
-		isBookmarked = true
+		saved = true
 	}
 
 	p.Images = util.ProxyImagesJSON(p.Images)
 
 	c.JSON(http.StatusOK, gin.H{
 		"product":       p,
-		"user_action":   userAction,
-		"is_bookmarked": isBookmarked,
+		"user_action":   act,
+		"is_bookmarked": saved,
 	})
 }
 
@@ -120,8 +120,8 @@ func Feed(c *gin.Context) {
 		return
 	}
 
-	limit := uint64(10)
-	offset := uint64((page - 1) * 10)
+	lim := uint64(10)
+	off := uint64((page - 1) * 10)
 	ctx := c.Request.Context()
 
 	filter := &qdrant.Filter{
@@ -142,32 +142,32 @@ func Feed(c *gin.Context) {
 	})
 
 	if err != nil {
-		slog.Error("user vector get failed", "uid", uid, "err", err)
+		slog.Error("user_vec_get_err", "uid", uid, "err", err)
 	} else if len(userPt) == 0 {
-		slog.Warn("user vector not found", "uid", uid)
+		slog.Warn("user_vec_not_found", "uid", uid)
 	} else {
 		vec := userPt[0].Vectors.GetVector()
 		if vec == nil {
-			slog.Warn("user vector empty", "uid", uid)
+			slog.Warn("user_vec_empty", "uid", uid)
 		} else {
-			denseVec := vec.GetDenseVector()
-			if denseVec == nil || len(denseVec.Data) == 0 {
-				slog.Warn("dense vector missing", "uid", uid)
+			dense := vec.GetDenseVector()
+			if dense == nil || len(dense.Data) == 0 {
+				slog.Warn("dense_vec_miss", "uid", uid)
 			} else {
 				pts, err = q.Query(ctx, &qdrant.QueryPoints{
 					CollectionName: "products",
 					Query: qdrant.NewQueryNearest(
-						qdrant.NewVectorInputDense(denseVec.Data),
+						qdrant.NewVectorInputDense(dense.Data),
 					),
 					Using:       qdrant.PtrOf("img"),
 					Filter:      filter,
-					Limit:       &limit,
-					Offset:      &offset,
+					Limit:       &lim,
+					Offset:      &off,
 					WithPayload: qdrant.NewWithPayload(true),
 				})
 
 				if err != nil {
-					slog.Warn("personalized query failed", "uid", uid, "err", err)
+					slog.Warn("personalized_query_failed", "uid", uid, "err", err)
 				}
 			}
 		}
@@ -178,13 +178,13 @@ func Feed(c *gin.Context) {
 			CollectionName: "products",
 			Query:          qdrant.NewQuerySample(qdrant.Sample_Random),
 			Filter:         filter,
-			Limit:          &limit,
-			Offset:         &offset,
+			Limit:          &lim,
+			Offset:         &off,
 			WithPayload:    qdrant.NewWithPayload(true),
 		})
 
 		if err != nil {
-			slog.Error("random feed failed", "err", err)
+			slog.Error("random_feed_err", "err", err)
 			c.JSON(http.StatusOK, gin.H{
 				"page":     page,
 				"products": []FeedProduct{},
@@ -230,6 +230,6 @@ func Feed(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"page":     page,
 		"products": products,
-		"next":     len(pts) == int(limit),
+		"next":     len(pts) == int(lim),
 	})
 }

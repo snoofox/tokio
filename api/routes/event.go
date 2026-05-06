@@ -30,12 +30,13 @@ func Event(c *gin.Context) {
 		return
 	}
 
-	uid, err := strconv.ParseUint(uidStr.(string), 10, 32)
+	u64, err := strconv.ParseUint(uidStr.(string), 10, 32)
 	if err != nil {
-		slog.Error("Invalid user ID", "error", err)
+		slog.Error("uid_parse_err", "err", err)
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid user id"})
 		return
 	}
+	uid := uint(u64)
 
 	var p models.Product
 	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
@@ -44,36 +45,36 @@ func Event(c *gin.Context) {
 	}
 
 	var e models.Event
-	result := db.Where("user_id = ? AND product_id = ?", uid, req.ProductID).First(&e)
+	res := db.Where("user_id = ? AND product_id = ?", uid, req.ProductID).First(&e)
 
-	switch result.Error {
+	switch res.Error {
 	case gorm.ErrRecordNotFound:
 		e = models.Event{
-			UserID:    uint(uid),
+			UserID:    uid,
 			ProductID: req.ProductID,
 			Action:    req.Action,
 		}
 
 		if err := db.Create(&e).Error; err != nil {
-			slog.Error("Failed to create event", "error", err)
+			slog.Error("evt_create_err", "err", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to create"})
 			return
 		}
 	case nil:
 		if err := db.Model(&e).Update("action", req.Action).Error; err != nil {
-			slog.Error("Failed to update event", "error", err)
+			slog.Error("evt_upd_err", "err", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to update"})
 			return
 		}
 	default:
-		slog.Error("Database error during event", "error", result.Error)
+		slog.Error("db_err", "err", res.Error)
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "database error"})
 		return
 	}
 
 	if v, ok := c.Get("vector"); ok {
 		if q, ok := v.(*qdrant.Client); ok {
-			go util.UpdateUserPref(context.Background(), q, db, uid, req.Action)
+			go util.UpdateUserPref(context.Background(), q, db, uint64(uid), req.Action)
 		}
 	}
 

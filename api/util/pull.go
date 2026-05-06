@@ -126,6 +126,7 @@ func PullScraper(ctx context.Context, db *gorm.DB) {
 			for _, p := range ps {
 				ids = append(ids, p.ID)
 			}
+			// map[string]any used for JSON payload
 			payload, _ := json.Marshal(map[string]any{"product_ids": ids})
 			req, err = http.NewRequestWithContext(ctx, "POST", ackURL, bytes.NewBuffer(payload))
 			if err != nil {

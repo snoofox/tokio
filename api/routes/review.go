@@ -35,13 +35,13 @@ func dbFrom(c *gin.Context) (*gorm.DB, bool) {
 }
 
 func AddReview(c *gin.Context) {
-	var req struct {
+	var in struct {
 		ProductID string   `json:"product_id" binding:"required"`
 		Rating    int      `json:"rating" binding:"required,min=1,max=5"`
 		Text      string   `json:"text"`
 		Images    []string `json:"images"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid request"})
 		return
 	}
@@ -55,39 +55,39 @@ func AddReview(c *gin.Context) {
 		return
 	}
 	var p models.Product
-	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
+	if err := db.First(&p, "id = ?", in.ProductID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
 		return
 	}
 	var existing models.Review
-	if err := db.Where("user_id = ? AND product_id = ?", uid, req.ProductID).First(&existing).Error; err == nil {
+	if err := db.Where("user_id = ? AND product_id = ?", uid, in.ProductID).First(&existing).Error; err == nil {
 		c.JSON(http.StatusConflict, gin.H{"message": "you have already reviewed this product"})
 		return
 	}
 	rev := models.Review{
 		UserID:    uid,
-		ProductID: req.ProductID,
-		Rating:    req.Rating,
-		Text:      req.Text,
+		ProductID: in.ProductID,
+		Rating:    in.Rating,
+		Text:      in.Text,
 		Status:    "approved",
 	}
 	if err := db.Create(&rev).Error; err != nil {
-		slog.Error("create review", "err", err)
+		slog.Error("rev_create_err", "err", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to create review"})
 		return
 	}
-	if len(req.Images) > 0 {
-		imgs := make([]models.ReviewImage, len(req.Images))
-		for i, url := range req.Images {
+	if len(in.Images) > 0 {
+		imgs := make([]models.ReviewImage, len(in.Images))
+		for i, url := range in.Images {
 			imgs[i] = models.ReviewImage{ReviewID: rev.ID, URL: url}
 		}
 		if err := db.Create(&imgs).Error; err != nil {
-			slog.Error("save review images", "err", err)
+			slog.Error("rev_imgs_err", "err", err)
 		}
 		rev.Images = imgs
 	}
 	if err := db.Preload("User").Preload("Images").First(&rev, rev.ID).Error; err != nil {
-		slog.Error("load review", "err", err)
+		slog.Error("rev_load_err", "err", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to load review"})
 		return
 	}

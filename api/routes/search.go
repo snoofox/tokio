@@ -45,69 +45,69 @@ func Search(c *gin.Context) {
 		})
 		return
 	}
-	category := c.DefaultQuery("category", c.PostForm("category"))
-	minPriceStr := c.DefaultQuery("min_price", c.PostForm("min_price"))
-	maxPriceStr := c.DefaultQuery("max_price", c.PostForm("max_price"))
-	sortOpt := c.DefaultQuery("sort", c.PostForm("sort"))
-	gender := util.NormalizeGender(c.DefaultQuery("gender", c.PostForm("gender")))
+	cat := c.DefaultQuery("category", c.PostForm("category"))
+	minP := c.DefaultQuery("min_price", c.PostForm("min_price"))
+	maxP := c.DefaultQuery("max_price", c.PostForm("max_price"))
+	srt := c.DefaultQuery("sort", c.PostForm("sort"))
+	gen := util.NormalizeGender(c.DefaultQuery("gender", c.PostForm("gender")))
 
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	if page < 1 {
 		page = 1
 	}
 	limit := 20
-	offset := (page - 1) * limit
+	off := (page - 1) * limit
 
 	var results []SearchResult
 
-	query := db.Table("products").
+	qry := db.Table("products").
 		Select("id, title, brand, price, currency, category, fabric, COALESCE(images->>0, '') as image")
 
 	if q != "" {
-		search := "%" + q + "%"
-		query = query.Where("title ILIKE ? OR brand ILIKE ?", search, search)
+		s := "%" + q + "%"
+		qry = qry.Where("title ILIKE ? OR brand ILIKE ?", s, s)
 	}
 
-	if category != "" && category != "All" {
-		query = query.Where("category ILIKE ?", category)
+	if cat != "" && cat != "All" {
+		qry = qry.Where("category ILIKE ?", cat)
 	}
 
-	if gender != "" && gender != "unisex" {
-		query = query.Where("gender IN (?, 'unisex')", gender)
+	if gen != "" && gen != "unisex" {
+		qry = qry.Where("gender IN (?, 'unisex')", gen)
 	}
 
-	if minPriceStr != "" {
-		if p, err := strconv.ParseFloat(minPriceStr, 64); err == nil && p >= 0 {
-			query = query.Where("price >= ?", p)
+	if minP != "" {
+		if p, err := strconv.ParseFloat(minP, 64); err == nil && p >= 0 {
+			qry = qry.Where("price >= ?", p)
 		}
 	}
-	if maxPriceStr != "" {
-		if p, err := strconv.ParseFloat(maxPriceStr, 64); err == nil && p > 0 {
-			query = query.Where("price <= ?", p)
+	if maxP != "" {
+		if p, err := strconv.ParseFloat(maxP, 64); err == nil && p > 0 {
+			qry = qry.Where("price <= ?", p)
 		}
 	}
 
-	switch sortOpt {
+	switch srt {
 	case "price_asc":
-		query = query.Order("price asc")
+		qry = qry.Order("price asc")
 	case "price_desc":
-		query = query.Order("price desc")
+		qry = qry.Order("price desc")
 	case "newest":
-		query = query.Order("created_at desc")
+		qry = qry.Order("created_at desc")
 	case "relevance":
-		query = query.Order("created_at desc")
+		qry = qry.Order("created_at desc")
 	default:
-		query = query.Order("created_at desc")
+		qry = qry.Order("created_at desc")
 	}
 
-	if err := query.Limit(limit).Offset(offset).Scan(&results).Error; err != nil {
+	if err := qry.Limit(limit).Offset(off).Scan(&results).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "search failed"})
 		return
 	}
 
-	response := make([]SearchResponse, len(results))
+	res := make([]SearchResponse, len(results))
 	for i, r := range results {
-		response[i] = SearchResponse{
+		res[i] = SearchResponse{
 			ID:       r.ID,
 			Title:    r.Title,
 			Brand:    r.Brand,
@@ -119,11 +119,9 @@ func Search(c *gin.Context) {
 		}
 	}
 
-	payload := gin.H{
-		"products": response,
+	c.JSON(http.StatusOK, gin.H{
+		"products": res,
 		"page":     page,
 		"next":     len(results) == limit,
-	}
-
-	c.JSON(http.StatusOK, payload)
+	})
 }

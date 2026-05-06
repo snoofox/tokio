@@ -39,13 +39,13 @@ func StartShoppingWorkflow(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
 		return
 	}
-	userIDUint, err := util.ConvertUserID(userID)
+	uid, err := util.ConvertUserID(userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid user ID format"})
 		return
 	}
-	limiter := util.NewFeatureLimiter(db)
-	usage, err := limiter.CheckAndIncrement(userIDUint, "deep_search")
+	lim := util.NewFeatureLimiter(db)
+	usage, err := lim.CheckAndIncrement(uid, "deep_search")
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to check usage limit"})
 		return
@@ -67,8 +67,9 @@ func StartShoppingWorkflow(c *gin.Context) {
 		req.InputData.Gender = "unisex"
 	}
 
-	userIDStr := fmt.Sprintf("%d", userIDUint)
+	uidStr := fmt.Sprintf("%d", uid)
 
+	// map[string]any used for heterogeneous JSON payload
 	inputData := map[string]any{
 		"userPrompt": req.InputData.UserPrompt,
 		"currency":   req.InputData.Currency,
@@ -83,9 +84,10 @@ func StartShoppingWorkflow(c *gin.Context) {
 
 	agentEndpoint := fmt.Sprintf("%s/api/workflow/deep-search", config.Get().AgentURL)
 
+	// map[string]any used for heterogeneous JSON payload
 	reqBody := map[string]any{
 		"threadId":   req.ThreadID,
-		"resourceId": userIDStr,
+		"resourceId": uidStr,
 		"inputData":  inputData,
 	}
 
@@ -109,11 +111,12 @@ func StartShoppingWorkflow(c *gin.Context) {
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		limiter.Rollback(userIDUint, "deep_search")
+		lim.Rollback(uid, "deep_search")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Deep search failed", "status": resp.StatusCode, "body": string(body)})
 		return
 	}
 
+	// map[string]any used for heterogeneous JSON response
 	var result map[string]any
 	if err := json.Unmarshal(body, &result); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid workflow response"})
@@ -122,7 +125,7 @@ func StartShoppingWorkflow(c *gin.Context) {
 
 	status, _ := result["status"].(string)
 	if status != "suspended" {
-		limiter.Rollback(userIDUint, "deep_search")
+		lim.Rollback(uid, "deep_search")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Workflow did not suspend", "status": status})
 		return
 	}
@@ -152,13 +155,14 @@ func ResumeShoppingWorkflow(c *gin.Context) {
 		return
 	}
 
-	userIDUint, _ := util.ConvertUserID(userID)
-	userIDStr := fmt.Sprintf("%d", userIDUint)
+	uid, _ := util.ConvertUserID(userID)
+	uidStr := fmt.Sprintf("%d", uid)
 
+	// map[string]any used for heterogeneous JSON payload
 	jsonData, err := json.Marshal(map[string]any{
 		"runId":      req.RunID,
 		"threadId":   req.ThreadID,
-		"resourceId": userIDStr,
+		"resourceId": uidStr,
 		"resumeData": req.ResumeData,
 	})
 	if err != nil {

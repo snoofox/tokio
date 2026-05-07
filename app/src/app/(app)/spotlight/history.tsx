@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Box, Text } from "@/components/ui/primitives";
 import http from "@/utils/http";
+import { AGENT_URL } from "@/utils/cfg";
 import { router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
@@ -15,7 +16,7 @@ import { DesktopContainer } from "@/components/desktop-container";
 import { ScreenHeader } from "@/components/screen-header";
 
 interface Conversation {
-  id: number;
+  id: string;
   title: string;
   createdAt: string;
 }
@@ -31,27 +32,26 @@ export default function HistoryScreen() {
     error,
     refetch,
   } = useQuery<Conversation[]>({
-    queryKey: ["/api/conversations"],
+    queryKey: ["chat-threads"],
+    queryFn: async () => (await http.get(`${AGENT_URL}/api/chat/threads`)).data,
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: number) => http.delete(`/api/conversations/${id}`),
+    mutationFn: (id: string) => http.delete(`${AGENT_URL}/api/chat/threads/${id}`),
     onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey: ["/api/conversations"] });
-      const previousConversations = queryClient.getQueryData<Conversation[]>([
-        "/api/conversations",
-      ]);
-      queryClient.setQueryData<Conversation[]>(["/api/conversations"], (old) =>
+      await queryClient.cancelQueries({ queryKey: ["chat-threads"] });
+      const previousConversations = queryClient.getQueryData<Conversation[]>(["chat-threads"]);
+      queryClient.setQueryData<Conversation[]>(["chat-threads"], (old) =>
         old?.filter((c) => c.id !== id),
       );
       return { previousConversations };
     },
     onError: (err, id, context) => {
-      queryClient.setQueryData(["/api/conversations"], context?.previousConversations);
+      queryClient.setQueryData(["chat-threads"], context?.previousConversations);
       showAlert("Error", "Failed to delete conversation.");
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
+      queryClient.invalidateQueries({ queryKey: ["chat-threads"] });
     },
   });
 
@@ -59,7 +59,7 @@ export default function HistoryScreen() {
     refetch();
   }, [refetch]);
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (id: string) => {
     deleteMutation.mutate(id);
   };
 
@@ -93,7 +93,7 @@ export default function HistoryScreen() {
 
         <Box flex={1}>
           <Text variant="bodyBold" fontSize={15} numberOfLines={1}>
-            {item.title || `Session #${item.id}`}
+            {item.title || `Session #${item.id.slice(0, 8)}`}
           </Text>
           <Text variant="caption" color="mutedForeground" fontSize={11} style={{ marginTop: 2 }}>
             {new Date(item.createdAt).toLocaleDateString(undefined, {
@@ -144,7 +144,7 @@ export default function HistoryScreen() {
         <Box flex={1} backgroundColor="background">
           <FlatList
             data={conversations}
-            keyExtractor={(item) => item.id.toString()}
+            keyExtractor={(item) => item.id}
             renderItem={renderItem}
             contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
             refreshControl={

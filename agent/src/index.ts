@@ -230,6 +230,28 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
   return c.json({ messages: formattedMessages, threadId: targetThreadId });
 });
 
+app.get("/api/chat/threads", authMiddleware(), async (c) => {
+  const uidStr = String(c.get("uid"));
+  const { threads } = await memory.listThreads({
+    filter: { resourceId: uidStr },
+    orderBy: { field: "updatedAt", direction: "DESC" },
+  });
+  return c.json(threads);
+});
+
+app.delete("/api/chat/threads/:id", authMiddleware(), async (c) => {
+  const threadId = c.req.param("id");
+  console.log(`Deleting thread: ${threadId}`);
+  try {
+    await memory.deleteThread(threadId);
+    console.log(`Successfully deleted thread: ${threadId}`);
+    return c.json({ success: true });
+  } catch (error) {
+    console.error(`Failed to delete thread ${threadId}:`, error);
+    return c.json({ success: false, error: (error as Error).message }, 500);
+  }
+});
+
 app.post("/api/chat", authMiddleware(), rateLimitMiddleware("chat"), async (c) => {
   const body = await c.req.json();
   const messages = body.messages || [];

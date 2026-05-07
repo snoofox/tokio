@@ -152,13 +152,18 @@ function toContentBlocks(content: MastraMessageContentV2): ContentBlock[] {
   const blocks: ContentBlock[] = [];
 
   for (const p of content.parts) {
-    const part = p as MastraMessagePart & { type: string };
-    if (part.type === "text" && "text" in part && typeof part.text === "string") {
+    const part = p as any;
+    if (part.type === "text" && typeof part.text === "string") {
       blocks.push({ type: "text", text: part.text });
-    } else if ((part.type === "image" || part.type === "image_url") && "image_url" in part && typeof (part as { image_url?: { url: string } }).image_url?.url === "string") {
-      blocks.push({ type: "image_url", image_url: { url: (part as { image_url: { url: string } }).image_url.url } });
+    } else if (part.type === "image" || part.type === "image_url") {
+      const url = part.image_url?.url || part.image;
+      if (typeof url === "string") {
+        blocks.push({ type: "image_url", image_url: { url } });
+      }
+    } else if (part.type === "shared_product") {
+      blocks.push({ type: "shared_product", product: part.product });
     } else if (part.type === "tool-invocation" && "toolInvocation" in part) {
-      const inv = (part as { toolInvocation: { toolName: string; result: unknown } }).toolInvocation;
+      const inv = part.toolInvocation;
       if (inv.toolName === "searchTool" && Array.isArray(inv.result)) {
         blocks.push({ type: "product_list", products: inv.result, source: "search" });
       }
@@ -259,15 +264,26 @@ app.post("/api/chat", authMiddleware(), rateLimitMiddleware("chat"), async (c) =
   const uid = c.get("uid");
   const remaining = c.get("remaining") as number;
 
+  const lastMsg = messages[messages.length - 1];
+  const sharedProduct = lastMsg?.content?.find((p: any) => p.type === "shared_product")?.product;
+
+  const cleanedMessages = messages.map((m: any) => ({
+    ...m,
+    content: Array.isArray(m.content)
+      ? m.content.filter((p: any) => p.type !== "shared_product")
+      : m.content,
+  }));
+
   const requestContext = new RequestContext({
     userId: String(uid),
     ...body.context,
     userGender: normalizeGender(body.context?.userGender),
+    sharedProduct: sharedProduct || body.context?.sharedProduct,
   });
 
   const agent = mastra.getAgent("tokioAgent");
   try {
-    const result = await agent.stream(messages, {
+    const result = await agent.stream(cleanedMessages, {
       memory: { resource: String(uid), thread: threadId },
       requestContext,
       abortSignal: c.req.raw.signal,

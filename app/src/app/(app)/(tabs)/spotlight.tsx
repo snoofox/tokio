@@ -121,10 +121,11 @@ export default function Spotlight() {
   }, [history?.title, navigation]);
 
   const messages = useMemo(() => {
+    if (!threadId) return [];
     const hist: Message[] = history?.messages ?? [];
     const histIds = new Set(hist.map((m) => m.id));
     return [...hist, ...liveMessages.filter((m) => !histIds.has(m.id))];
-  }, [history?.messages, liveMessages]);
+  }, [threadId, history?.messages, liveMessages]);
 
   const remainingChat_ = remainingChat ?? history?.remaining;
 

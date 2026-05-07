@@ -48,39 +48,55 @@ export const searchTool = createTool({
     }),
   ),
   execute: async ({ keyword, currency, gender, minPrice, maxPrice }) => {
+    console.log(`[searchTool] executing search | keyword: "${keyword}", currency: ${currency}, gender: ${gender}, range: ${minPrice}-${maxPrice}`);
+
+    const embedServiceUrl = process.env.EMBED_SERVICE_URL;
+    if (!embedServiceUrl) {
+      console.error("[searchTool] aborting: EMBED_SERVICE_URL environment variable is missing");
+      return [];
+    }
+
+    const embedRes = await fetch(`${embedServiceUrl}/embed`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: keyword }),
+    });
+
+    if (!embedRes.ok) {
+      console.error(`[searchTool] embedding failed: embed service returned status ${embedRes.status}`);
+      return [];
+    }
+
+    const embedData = (await embedRes.json()) as { text: number[] | null };
+    if (!embedData.text) {
+      console.error("[searchTool] embedding failed: embed service returned empty vector");
+      return [];
+    }
+
+    const filters: any[] = [{ key: "currency", match: { value: currency } }];
+    if (gender) {
+      filters.push({ key: "gender", match: { value: gender } });
+    }
+
+    const searchResult = await qd.search("products", {
+      vector: { name: "txt", vector: embedData.text },
+      filter: { must: filters },
+      limit: 50,
+    });
+
+    if (!searchResult.length) {
+      console.log("[searchTool] qdrant returned 0 results for the given filters and vector");
+      return [];
+    }
+
+    const ids = searchResult
+      .map((r) => r.payload?.pid as string)
+      .filter(Boolean);
+      
+    console.log(`[searchTool] qdrant found ${ids.length} potential matches. querying postgres for availability/price...`);
+
+    let res;
     try {
-      const embedServiceUrl = process.env.EMBED_SERVICE_URL;
-      if (!embedServiceUrl) {
-        console.error("EMBED_SERVICE_URL environment variable is not set");
-        process.exit(1);
-      }
-      const embedRes = await fetch(`${embedServiceUrl}/embed`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: keyword }),
-      });
-      if (!embedRes.ok) return [];
-      const embedData = (await embedRes.json()) as { text: number[] | null };
-      if (!embedData.text) return [];
-
-      const filters: any[] = [{ key: "currency", match: { value: currency } }];
-      if (gender) {
-        filters.push({ key: "gender", match: { value: gender } });
-      }
-
-      const searchResult = await qd.search("products", {
-        vector: { name: "txt", vector: embedData.text },
-        filter: { must: filters },
-        limit: 50,
-      });
-
-      if (!searchResult.length) return [];
-
-      const ids = searchResult
-        .map((r) => r.payload?.pid as string)
-        .filter(Boolean);
-
-      let res;
       if (minPrice !== undefined && maxPrice !== undefined) {
         res = await sql`
           SELECT p.*
@@ -118,29 +134,31 @@ export const searchTool = createTool({
           LIMIT 5
         `;
       }
-
-      return res.map((r) => ({
-        id: r.id as string,
-        url: r.url as string,
-        title: r.title as string,
-        brand: r.brand as string,
-        price: Number(r.price),
-        currency: r.currency as string,
-        color: (r.color as string) || undefined,
-        fabric: (r.fabric as string) || undefined,
-        fit: (r.fit as string) || undefined,
-        gender: (r.gender as string) || undefined,
-        category: (r.category as string) || undefined,
-        images: r.images
-          ? typeof r.images === "string"
-            ? JSON.parse(r.images)
-            : r.images
-          : undefined,
-      }));
-    } catch (err) {
-      console.error("Search failed:", err);
+    } catch (dbErr) {
+      console.error("[searchTool] postgres query failed:", dbErr);
       return [];
     }
+
+    console.log(`[searchTool] returning ${res.length} valid products from postgres`);
+
+    return res.map((r) => ({
+      id: r.id as string,
+      url: r.url as string,
+      title: r.title as string,
+      brand: r.brand as string,
+      price: Number(r.price),
+      currency: r.currency as string,
+      color: (r.color as string) || undefined,
+      fabric: (r.fabric as string) || undefined,
+      fit: (r.fit as string) || undefined,
+      gender: (r.gender as string) || undefined,
+      category: (r.category as string) || undefined,
+      images: r.images
+        ? typeof r.images === "string"
+          ? JSON.parse(r.images)
+          : r.images
+        : undefined,
+    }));
   },
 });
 

@@ -1,5 +1,5 @@
 import React, { useRef, useMemo, memo, useState, useEffect, useCallback } from "react";
-import { TextInput, StyleSheet, TouchableOpacity } from "react-native";
+import { TextInput, StyleSheet, TouchableOpacity, Keyboard } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { FlashList, FlashListRef } from "@shopify/flash-list";
@@ -25,7 +25,7 @@ import http, { getAuthHeaders } from "@/utils/http";
 import { useQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import EventSource, { ErrorEvent } from "react-native-sse";
-import { BASE_URL } from "@/utils/cfg";
+import { AGENT_URL } from "@/utils/cfg";
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   INR: "₹",
@@ -111,7 +111,7 @@ export default function Spotlight() {
 
   const { data: history, isLoading: loading } = useQuery({
     queryKey: ["chat-history", threadId],
-    queryFn: async () => (await http.get(`/api/chat/history?id=${threadId}`)).data,
+    queryFn: async () => (await http.get(`${AGENT_URL}/api/chat/history?id=${threadId}`)).data,
     enabled: !!threadId && liveMessages.length === 0,
     retry: false,
   });
@@ -133,7 +133,7 @@ export default function Spotlight() {
 
     const userContent: ContentBlock[] = [];
     if (input.trim()) userContent.push({ type: "text", text: input.trim() });
-    if (pendingImage) userContent.push({ type: "image", url: pendingImage });
+    if (pendingImage) userContent.push({ type: "image_url", image_url: { url: pendingImage } });
     if (sharedProduct) userContent.push({ type: "shared_product", product: sharedProduct });
 
     const userMsg: Message = {
@@ -158,7 +158,7 @@ export default function Spotlight() {
     setSheetLoading(true);
     setSheetVisible(true);
     try {
-      const res = await http.post("/api/workflow/start", {
+      const res = await http.post(`${AGENT_URL}/api/workflow/deep-search`, {
         threadId: tid,
         inputData: {
           userPrompt: userMsg.content.find((b) => b.type === "text")?.text ?? "",
@@ -207,6 +207,13 @@ export default function Spotlight() {
     }
   };
 
+  const abort = useCallback(() => {
+    if (esRef.current) {
+      esRef.current.close();
+      setIsTyping(false);
+    }
+  }, []);
+
   const streamChat = async (userMsg: Message, tid: string) => {
     setIsTyping(true);
     const assistantId = (Date.now() + 1).toString();
@@ -214,19 +221,29 @@ export default function Spotlight() {
 
     try {
       const authHeaders = await getAuthHeaders();
-      const es = new EventSource<"remaining">(`${BASE_URL}/api/chat`, {
+      const es = new EventSource<"remaining">(`${AGENT_URL}/api/chat`, {
         headers: { "Content-Type": "application/json", ...authHeaders },
         method: "POST",
         body: JSON.stringify({
           messages: [
             {
               role: "user",
-              content: userMsg.content.find((b) => b.type === "text")?.text ?? "",
-              images: userMsg.content.filter((b) => b.type === "image").map((b) => b.url),
+              content: userMsg.content.map((b) => {
+                if (b.type === "text") return { type: "text", text: b.text };
+                if (b.type === "image_url")
+                  return { type: "image_url", image_url: { url: b.image_url.url } };
+                if (b.type === "shared_product")
+                  return { type: "shared_product", product: b.product };
+                return b;
+              }),
             },
           ],
           threadId: tid,
-          sharedProduct: userMsg.content.find((b) => b.type === "shared_product")?.product ?? null,
+          context: {
+            userName: user?.Name,
+            userGender: user?.Gender,
+            userCurrency: user?.Region,
+          },
         }),
       });
       esRef.current = es;
@@ -244,7 +261,8 @@ export default function Spotlight() {
         if (!e.data) return;
         try {
           const data = JSON.parse(e.data);
-          if (data.type === "text-delta") {
+          const choice = data.choices?.[0]?.delta;
+          if (choice?.content) {
             setLiveMessages((prev) =>
               prev.map((m) => {
                 if (m.id !== assistantId) return m;
@@ -253,18 +271,18 @@ export default function Spotlight() {
                   return {
                     ...m,
                     content: m.content.map((b) =>
-                      b.type === "text" ? { ...b, text: b.text + data.payload.text } : b,
+                      b.type === "text" ? { ...b, text: b.text + choice.content } : b,
                     ),
                   };
                 }
                 return {
                   ...m,
-                  content: [...m.content, { type: "text" as const, text: data.payload.text }],
+                  content: [...m.content, { type: "text" as const, text: choice.content }],
                 };
               }),
             );
-          } else if (data.type === "tool-result" && data.payload?.toolName === "searchTool") {
-            const products: Product[] = data.payload.result || [];
+          } else if (choice?.tool_result && choice?.tool_name === "searchTool") {
+            const products: Product[] = choice.tool_result || [];
             setLiveMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantId
@@ -308,7 +326,7 @@ export default function Spotlight() {
       if (!deepSearch) return;
       setSheetLoading(true);
       try {
-        const res = await http.post("/api/workflow/resume", {
+        const res = await http.post(`${AGENT_URL}/api/workflow/deep-search/resume`, {
           runId: deepSearch.runId,
           threadId: threadId || "",
           resumeData,
@@ -385,10 +403,14 @@ export default function Spotlight() {
   const selectProduct = useCallback(
     (productId: number): number | null => {
       if (!deepSearch) return null;
-      const stage = messages
+      const block = messages
         .find((m) => m.id === deepSearch.msgId)
-        ?.content.find((b) => b.type === "deep_search")?.stage;
-      if (stage === "similar") return productId;
+        ?.content.find((b) => b.type === "deep_search" || b.type === "product_list");
+
+      if (!block) return null;
+      if (block.type === "product_list") return productId;
+      if (block.type === "deep_search" && block.stage === "similar") return productId;
+
       resumeDeepSearch({ action: "select", productId: String(productId) });
       return null;
     },
@@ -417,16 +439,16 @@ export default function Spotlight() {
     [messages],
   );
 
-  const activeDeepSearchBlock = deepSearch
-    ? messages.find((m) => m.id === deepSearch.msgId)?.content.find((b) => b.type === "deep_search")
+  const activeBlock = deepSearch
+    ? (messages
+        .find((m) => m.id === deepSearch.msgId)
+        ?.content.find((b) => b.type === "deep_search" || b.type === "product_list") as
+        | Extract<ContentBlock, { type: "deep_search" | "product_list" }>
+        | undefined)
     : undefined;
 
-  const sheetStage: "initial" | "attribute" | "similar" =
-    activeDeepSearchBlock?.stage === "similar"
-      ? "similar"
-      : activeDeepSearchBlock?.stage === "attribute"
-        ? "attribute"
-        : "initial";
+  const sheetStage: "pick" | "attribute" | "similar" =
+    activeBlock?.type === "deep_search" ? activeBlock.stage : "pick";
 
   const spotlight = {
     messages,
@@ -452,6 +474,7 @@ export default function Spotlight() {
     setError,
     setShowPaywall,
     send,
+    abort,
     selectProduct,
     skip,
     selectAttribute,
@@ -479,6 +502,11 @@ export default function Spotlight() {
 
   // Screen owns all navigation decisions
   const handleSend = async () => {
+    if (spotlight.isTyping) {
+      spotlight.abort();
+      return;
+    }
+    Keyboard.dismiss();
     let tid = threadId;
     if (!tid) {
       tid = `t-${Date.now()}`;
@@ -495,10 +523,10 @@ export default function Spotlight() {
 
   if (spotlight.loading && !spotlight.messages.length) return <ChatSkeleton />;
 
-  const activeBlock = spotlight.deepSearch
+  const renderedActiveBlock = spotlight.deepSearch
     ? spotlight.messages
         .find((m) => m.id === spotlight.deepSearch!.msgId)
-        ?.content.find((b) => b.type === "deep_search")
+        ?.content.find((b) => b.type === "deep_search" || b.type === "product_list")
     : undefined;
 
   return (
@@ -665,12 +693,14 @@ export default function Spotlight() {
                 />
                 <TouchableOpacity
                   onPress={handleSend}
-                  disabled={!spotlight.input.trim() && !spotlight.pendingImage}
+                  disabled={
+                    !spotlight.input.trim() && !spotlight.pendingImage && !spotlight.isTyping
+                  }
                   style={[
                     styles.sendButton,
                     {
                       backgroundColor:
-                        spotlight.input.trim() || spotlight.pendingImage
+                        spotlight.input.trim() || spotlight.pendingImage || spotlight.isTyping
                           ? theme.colors.primary
                           : theme.colors.muted,
                     },
@@ -690,10 +720,11 @@ export default function Spotlight() {
 
       <SearchSheet
         visible={spotlight.sheetVisible}
-        products={activeBlock?.products ?? []}
+        type={renderedActiveBlock?.type ?? "product_list"}
+        products={renderedActiveBlock?.products ?? []}
         loading={spotlight.sheetLoading}
         stage={spotlight.sheetStage}
-        round={activeBlock?.round ?? 1}
+        round={renderedActiveBlock?.type === "deep_search" ? renderedActiveBlock.round : 1}
         onSelectProduct={handleSelectProduct}
         onSelectSkip={spotlight.skip}
         onSelectAttribute={spotlight.selectAttribute}

@@ -20,7 +20,8 @@ interface SearchSheetProps {
   visible: boolean;
   products: Product[];
   loading: boolean;
-  stage: "initial" | "attribute" | "similar";
+  type: "product_list" | "deep_search";
+  stage: "pick" | "attribute" | "similar";
   round: number;
   onSelectProduct: (productId: number) => void;
   onSelectSkip: () => void;
@@ -33,6 +34,7 @@ export function SearchSheet({
   visible,
   products,
   loading,
+  type,
   stage,
   round,
   onSelectProduct,
@@ -84,7 +86,11 @@ export function SearchSheet({
 
   let title = "Pick a product";
   let subtitle = "Select one you like, or Skip to see different options";
-  if (stage === "attribute") {
+
+  if (type === "product_list") {
+    title = "Search Results";
+    subtitle = "Tap any product to view details";
+  } else if (stage === "attribute") {
     title = "What do you like?";
     subtitle = "Tell me what to match for similar items";
   } else if (stage === "similar") {
@@ -157,7 +163,7 @@ export function SearchSheet({
 
           <Box paddingHorizontal="l" marginBottom="m" gap="xs">
             {/* Step indicator for pick/attribute phases */}
-            {stage !== "similar" && (
+            {type === "deep_search" && stage !== "similar" && (
               <Box flexDirection="row" gap="xs" marginBottom="xs">
                 {[1, 2, 3].map((step) => {
                   const stepRound = stage === "attribute" ? round : round;
@@ -252,7 +258,7 @@ export function SearchSheet({
                   ))}
                 </View>
               </ScrollView>
-              {stage === "initial" && (
+              {type === "deep_search" && stage === "pick" && (
                 <Box
                   padding="m"
                   backgroundColor="background"

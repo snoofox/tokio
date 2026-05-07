@@ -24,7 +24,7 @@ export interface Product {
 
 export type ContentBlock =
   | { type: "text"; text: string }
-  | { type: "image"; url: string }
+  | { type: "image_url"; image_url: { url: string } }
   | { type: "product_list"; products: Product[]; source: "search" | "deep_search" }
   | {
       type: "deep_search";

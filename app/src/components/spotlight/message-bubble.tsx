@@ -6,7 +6,6 @@ import { ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import Markdown from "react-native-markdown-display";
 import { Artifact } from "./artifact";
-import { MaterialIcons } from "@expo/vector-icons";
 
 export const MessageBubble = memo(
   ({
@@ -37,17 +36,13 @@ export const MessageBubble = memo(
       [isUser, theme],
     );
 
-    // Don't render an empty assistant bubble while streaming
     if (!isUser && item.content.length === 0) return null;
 
-    // Shared product chips render above the bubble box
     const sharedProductBlocks = item.content.filter((b) => b.type === "shared_product");
-    // Artifact blocks (product_list, deep_search) render above the bubble box
     const artifactBlocks = item.content.filter(
       (b) => b.type === "product_list" || b.type === "deep_search",
     );
-    // Text and image blocks render inside the bubble box
-    const innerBlocks = item.content.filter((b) => b.type === "text" || b.type === "image");
+    const innerBlocks = item.content.filter((b) => b.type === "text" || b.type === "image_url");
 
     return (
       <Box marginVertical="s" paddingHorizontal="m" alignItems={isUser ? "flex-end" : "flex-start"}>
@@ -118,11 +113,11 @@ export const MessageBubble = memo(
           style={bubbleStyle}
         >
           {innerBlocks.map((block, idx) => {
-            if (block.type === "image") {
+            if (block.type === "image_url") {
               return (
                 <Image
                   key={idx}
-                  source={{ uri: block.url }}
+                  source={{ uri: block.image_url.url }}
                   style={{ width: 200, height: 200, borderRadius: 12, marginBottom: 8 }}
                   contentFit="cover"
                   transition={300}
@@ -130,7 +125,11 @@ export const MessageBubble = memo(
               );
             }
             if (block.type === "text") {
-              return <Markdown key={idx} style={mdStyles}>{block.text}</Markdown>;
+              return (
+                <Markdown key={idx} style={mdStyles}>
+                  {block.text}
+                </Markdown>
+              );
             }
             return null;
           })}

@@ -25,6 +25,177 @@ import { getAuthHeaders } from "@/utils/http";
 import { BASE_URL } from "@/utils/cfg";
 import { Paywall } from "@/components/ui/paywall";
 
+type GeneratingOverlayProps = {
+  pulseAnim: Animated.Value;
+  muted: string;
+  accent: string;
+  primary: string;
+};
+
+function GeneratingOverlay({ pulseAnim, muted, accent, primary }: GeneratingOverlayProps) {
+  return (
+    <Box flex={1} alignItems="center" justifyContent="center" gap="l">
+      <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
+        <View style={[styles.orbRing, { borderColor: muted }]}>
+          <View style={[styles.orbInner, { backgroundColor: accent }]}>
+            <MaterialCommunityIcons name="auto-fix" size={40} color={primary} />
+          </View>
+        </View>
+      </Animated.View>
+      <Box alignItems="center" gap="xs">
+        <Text variant="bodyBold" letterSpacing={2} fontSize={13} textTransform="uppercase">
+          Styling your look
+        </Text>
+        <Text variant="caption" color="mutedForeground" textAlign="center" fontSize={12}>
+          Fitting the garment to your body shape…
+        </Text>
+      </Box>
+    </Box>
+  );
+}
+
+type PhotoPickerProps = {
+  compact?: boolean;
+  selected: string | null;
+  result: string | null;
+  pick: () => void;
+  primary: string;
+  card: string;
+  muted: string;
+  green: string;
+};
+
+function PhotoPicker({
+  compact = false,
+  selected,
+  result,
+  pick,
+  primary,
+  card,
+  muted,
+  green,
+}: PhotoPickerProps) {
+  if (selected) {
+    return (
+      <Box flexDirection="row" alignItems="center" gap="m">
+        <View style={styles.thumbOuter}>
+          <Image
+            source={{ uri: selected }}
+            style={compact ? styles.thumbCompact : styles.thumbFull}
+            contentFit="cover"
+          />
+          <TouchableOpacity
+            onPress={pick}
+            style={[styles.thumbEdit, { backgroundColor: card, borderColor: muted }]}
+          >
+            <MaterialIcons name="edit" size={12} color={primary} />
+          </TouchableOpacity>
+        </View>
+        <Box flex={1} gap="xs">
+          <Box flexDirection="row" alignItems="center" gap="xs">
+            <View style={[styles.dot, { backgroundColor: result ? primary : green }]} />
+            <Text variant="captionBold" fontSize={12}>
+              {result ? "Look ready" : "Photo ready"}
+            </Text>
+          </Box>
+          <Text variant="caption" color="mutedForeground" fontSize={11}>
+            {result ? "Your AI generation is complete." : "Tap the edit icon to swap your photo."}
+          </Text>
+        </Box>
+      </Box>
+    );
+  }
+
+  return (
+    <TouchableOpacity onPress={pick} activeOpacity={0.75}>
+      <Box
+        backgroundColor="accent"
+        borderRadius="m"
+        borderWidth={1}
+        borderColor="muted"
+        borderStyle="dashed"
+        paddingVertical="l"
+        alignItems="center"
+        gap="s"
+      >
+        <Box
+          width={44}
+          height={44}
+          borderRadius="full"
+          backgroundColor="card"
+          alignItems="center"
+          justifyContent="center"
+        >
+          <MaterialIcons name="add-a-photo" size={22} color={primary} />
+        </Box>
+        <Text variant="captionBold" color="primary" fontSize={12} letterSpacing={0.5}>
+          Upload your photo
+        </Text>
+        <Text variant="caption" color="mutedForeground" fontSize={11}>
+          Front-facing, good lighting works best
+        </Text>
+      </Box>
+    </TouchableOpacity>
+  );
+}
+
+type GenerateButtonProps = {
+  generate: () => void;
+  isGenerating: boolean;
+  selected: string | null;
+  result: string | null;
+  muted: string;
+  primary: string;
+};
+
+function GenerateButton({
+  generate,
+  isGenerating,
+  selected,
+  result,
+  muted,
+  primary,
+}: GenerateButtonProps) {
+  return (
+    <Box gap="s">
+      <TouchableOpacity
+        onPress={generate}
+        disabled={isGenerating || !selected}
+        activeOpacity={0.8}
+        style={[
+          styles.genBtn,
+          {
+            backgroundColor: !selected || isGenerating ? muted : primary,
+            opacity: !selected || isGenerating ? 0.5 : 1,
+            shadowColor: primary,
+            shadowOpacity: !selected || isGenerating ? 0 : 0.3,
+          },
+        ]}
+      >
+        <Box flexDirection="row" alignItems="center" gap="s">
+          <MaterialIcons
+            name={isGenerating ? "hourglass-empty" : result ? "refresh" : "auto-fix-high"}
+            size={18}
+            color="white"
+          />
+          <Text variant="buttonLabel" letterSpacing={1.5} fontSize={13}>
+            {isGenerating ? "GENERATING…" : result ? "REGENERATE LOOK" : "GENERATE LOOK"}
+          </Text>
+        </Box>
+      </TouchableOpacity>
+      <Text
+        variant="caption"
+        color="mutedForeground"
+        fontSize={10}
+        textAlign="center"
+        style={{ opacity: 0.6 }}
+      >
+        AI generated · results may vary
+      </Text>
+    </Box>
+  );
+}
+
 export default function VisualTryOn() {
   const theme = useTheme<Theme>();
   const router = useRouter();
@@ -43,8 +214,8 @@ export default function VisualTryOn() {
   const [showPaywall, setShowPaywall] = useState(false);
   const [remaining, setRemaining] = useState<number | null>(null);
 
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(1));
+  const [fadeAnim] = useState(() => new Animated.Value(0));
   const loopRef = useRef<Animated.CompositeAnimation | null>(null);
 
   const resizeImage = (blob: Blob, maxDim: number): Promise<Blob> =>
@@ -134,26 +305,40 @@ export default function VisualTryOn() {
   };
 
   useEffect(() => {
-    Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 400,
+      useNativeDriver: true,
+    }).start();
+  }, [fadeAnim]);
 
   useEffect(() => {
     if (isGenerating) {
       loopRef.current = Animated.loop(
         Animated.sequence([
-          Animated.timing(pulseAnim, { toValue: 1.06, duration: 900, useNativeDriver: true }),
-          Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
+          Animated.timing(pulseAnim, {
+            toValue: 1.06,
+            duration: 900,
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseAnim, {
+            toValue: 1,
+            duration: 900,
+            useNativeDriver: true,
+          }),
         ]),
       );
       loopRef.current.start();
     } else {
       loopRef.current?.stop();
-      Animated.timing(pulseAnim, { toValue: 1, duration: 150, useNativeDriver: true }).start();
+      Animated.timing(pulseAnim, {
+        toValue: 1,
+        duration: 150,
+        useNativeDriver: true,
+      }).start();
     }
     return () => loopRef.current?.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isGenerating]);
+  }, [isGenerating, pulseAnim]);
 
   const pick = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -232,132 +417,6 @@ export default function VisualTryOn() {
   const displayUri = result ?? (params.productImage as string | undefined);
   const c = theme.colors;
 
-  const GeneratingOverlay = () => (
-    <Box flex={1} alignItems="center" justifyContent="center" gap="l">
-      <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
-        <View style={[styles.orbRing, { borderColor: c.muted }]}>
-          <View style={[styles.orbInner, { backgroundColor: c.accent }]}>
-            <MaterialCommunityIcons name="auto-fix" size={40} color={c.primary} />
-          </View>
-        </View>
-      </Animated.View>
-      <Box alignItems="center" gap="xs">
-        <Text variant="bodyBold" letterSpacing={2} fontSize={13} textTransform="uppercase">
-          Styling your look
-        </Text>
-        <Text variant="caption" color="mutedForeground" textAlign="center" fontSize={12}>
-          Fitting the garment to your body shape…
-        </Text>
-      </Box>
-    </Box>
-  );
-
-  const PhotoPicker = ({ compact = false }: { compact?: boolean }) => {
-    if (selected) {
-      return (
-        <Box flexDirection="row" alignItems="center" gap="m">
-          <View style={styles.thumbOuter}>
-            <Image
-              source={{ uri: selected }}
-              style={compact ? styles.thumbCompact : styles.thumbFull}
-              contentFit="cover"
-            />
-            <TouchableOpacity
-              onPress={pick}
-              style={[styles.thumbEdit, { backgroundColor: c.card, borderColor: c.muted }]}
-            >
-              <MaterialIcons name="edit" size={12} color={c.primary} />
-            </TouchableOpacity>
-          </View>
-          <Box flex={1} gap="xs">
-            <Box flexDirection="row" alignItems="center" gap="xs">
-              <View style={[styles.dot, { backgroundColor: result ? c.primary : c.green }]} />
-              <Text variant="captionBold" fontSize={12}>
-                {result ? "Look ready" : "Photo ready"}
-              </Text>
-            </Box>
-            <Text variant="caption" color="mutedForeground" fontSize={11}>
-              {result ? "Your AI generation is complete." : "Tap the edit icon to swap your photo."}
-            </Text>
-          </Box>
-        </Box>
-      );
-    }
-
-    return (
-      <TouchableOpacity onPress={pick} activeOpacity={0.75}>
-        <Box
-          backgroundColor="accent"
-          borderRadius="m"
-          borderWidth={1}
-          borderColor="muted"
-          borderStyle="dashed"
-          paddingVertical="l"
-          alignItems="center"
-          gap="s"
-        >
-          <Box
-            width={44}
-            height={44}
-            borderRadius="full"
-            backgroundColor="card"
-            alignItems="center"
-            justifyContent="center"
-          >
-            <MaterialIcons name="add-a-photo" size={22} color={c.primary} />
-          </Box>
-          <Text variant="captionBold" color="primary" fontSize={12} letterSpacing={0.5}>
-            Upload your photo
-          </Text>
-          <Text variant="caption" color="mutedForeground" fontSize={11}>
-            Front-facing, good lighting works best
-          </Text>
-        </Box>
-      </TouchableOpacity>
-    );
-  };
-
-  // ─── Generate button ──────────────────────────────────────────────────────
-
-  const GenerateButton = () => (
-    <Box gap="s">
-      <TouchableOpacity
-        onPress={generate}
-        disabled={isGenerating || !selected}
-        activeOpacity={0.8}
-        style={[
-          styles.genBtn,
-          {
-            backgroundColor: !selected || isGenerating ? c.muted : c.primary,
-            opacity: !selected || isGenerating ? 0.5 : 1,
-            shadowColor: c.primary,
-            shadowOpacity: !selected || isGenerating ? 0 : 0.3,
-          },
-        ]}
-      >
-        <Box flexDirection="row" alignItems="center" gap="s">
-          <MaterialIcons
-            name={isGenerating ? "hourglass-empty" : result ? "refresh" : "auto-fix-high"}
-            size={18}
-            color="white"
-          />
-          <Text variant="buttonLabel" letterSpacing={1.5} fontSize={13}>
-            {isGenerating ? "GENERATING…" : result ? "REGENERATE LOOK" : "GENERATE LOOK"}
-          </Text>
-        </Box>
-      </TouchableOpacity>
-      <Text
-        variant="caption"
-        color="mutedForeground"
-        fontSize={10}
-        textAlign="center"
-        style={{ opacity: 0.6 }}
-      >
-        AI generated · results may vary
-      </Text>
-    </Box>
-  );
-
   const paywall = (
     <Paywall
       isVisible={showPaywall}
@@ -415,7 +474,12 @@ export default function VisualTryOn() {
           borderColor="muted"
         >
           {isGenerating ? (
-            <GeneratingOverlay />
+            <GeneratingOverlay
+              pulseAnim={pulseAnim}
+              muted={c.muted}
+              accent={c.accent}
+              primary={c.primary}
+            />
           ) : displayUri ? (
             <Image
               source={{ uri: displayUri }}
@@ -464,9 +528,24 @@ export default function VisualTryOn() {
         >
           <View style={[styles.handle, { backgroundColor: c.muted }]} />
           <Box marginBottom="l">
-            <PhotoPicker />
+            <PhotoPicker
+              selected={selected}
+              result={result}
+              pick={pick}
+              primary={c.primary}
+              card={c.card}
+              muted={c.muted}
+              green={c.green}
+            />
           </Box>
-          <GenerateButton />
+          <GenerateButton
+            generate={generate}
+            isGenerating={isGenerating}
+            selected={selected}
+            result={result}
+            muted={c.muted}
+            primary={c.primary}
+          />
         </Box>
 
         {paywall}
@@ -512,7 +591,12 @@ export default function VisualTryOn() {
           {/* Studio pane */}
           <Box flex={1} backgroundColor="background" padding="xl">
             {isGenerating ? (
-              <GeneratingOverlay />
+              <GeneratingOverlay
+                pulseAnim={pulseAnim}
+                muted={c.muted}
+                accent={c.accent}
+                primary={c.primary}
+              />
             ) : result ? (
               <Box flex={1} flexDirection="row" gap="l">
                 <Box flex={1} style={[styles.desktopCard, { borderColor: c.muted }]}>
@@ -620,7 +704,16 @@ export default function VisualTryOn() {
                       Your Photo
                     </Text>
                   </Box>
-                  <PhotoPicker compact />
+                  <PhotoPicker
+                    compact
+                    selected={selected}
+                    result={result}
+                    pick={pick}
+                    primary={c.primary}
+                    card={c.card}
+                    muted={c.muted}
+                    green={c.green}
+                  />
                 </Box>
 
                 <View style={[styles.divider, { backgroundColor: c.muted }]} />
@@ -638,7 +731,14 @@ export default function VisualTryOn() {
                       Generate
                     </Text>
                   </Box>
-                  <GenerateButton />
+                  <GenerateButton
+                    generate={generate}
+                    isGenerating={isGenerating}
+                    selected={selected}
+                    result={result}
+                    muted={c.muted}
+                    primary={c.primary}
+                  />
                 </Box>
 
                 {/* Tips — secondary/yellow like Tokio Insight */}

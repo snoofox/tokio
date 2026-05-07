@@ -21,6 +21,7 @@ function require(key: string): string {
 
 export const cfg = {
   db: { url: require("DATABASE_URL") },
+  jwtSecret: require("JWT_SECRET"),
   qdrant: {
     host: require("QDRANT_URL"),
     key: require("QDRANT_API_KEY"),

@@ -49,10 +49,18 @@ export const tokioAgent = new Agent({
     TOOLS:
     - searchTool — find products. Always pass currency and gender. One focused search, broaden if sparse
     - getWardrobeTool — fetch saved items
-
-    RULES:
+    
+    MEMORY:
+    - Update working memory only when the user explicitly states something worth remembering long-term:
+    - a style they love or hate, a brand they care about, or a budget. 
+    - Don't update for one-off requests, vague comments, or things already in their profile.
+    - Keep entries short and specific — "hates oversized fits", "likes quiet luxury brands". 
+    - Clear a field if they contradict something previously saved.
+    
+     RULES:
     - Only reference real tool results. Never invent products or prices
-    - No duplicates within a conversation`;
+    - No duplicates within a conversation
+    `;
   },
   model: "manifest/manifest/auto",
   tools: { searchTool, getWardrobeTool },

@@ -9,5 +9,17 @@ export const store = new PostgresStore({
 
 export const memory = new Memory({
   storage: store,
-  options: { lastMessages: 20 },
+  options: {
+    lastMessages: 20,
+    workingMemory: {
+      enabled: true,
+      scope: "resource",
+      template: `# Style Memory
+- Likes:
+- Dislikes:
+- Brands:
+- Budget:
+`,
+    },
+  },
 });

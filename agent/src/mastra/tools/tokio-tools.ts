@@ -97,43 +97,16 @@ export const searchTool = createTool({
 
     let res;
     try {
-      if (minPrice !== undefined && maxPrice !== undefined) {
-        res = await sql`
+      res = await sql`
           SELECT p.*
           FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
           JOIN products p ON p.id = t.id
-          WHERE p.available = true AND p.price >= ${minPrice} AND p.price <= ${maxPrice}
+          WHERE p.available = true 
+            ${minPrice !== undefined ? sql`AND p.price >= ${minPrice}` : sql``}
+            ${maxPrice !== undefined ? sql`AND p.price <= ${maxPrice}` : sql``}
           ORDER BY t.ord
           LIMIT 5
         `;
-      } else if (minPrice !== undefined) {
-        res = await sql`
-          SELECT p.*
-          FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
-          JOIN products p ON p.id = t.id
-          WHERE p.available = true AND p.price >= ${minPrice}
-          ORDER BY t.ord
-          LIMIT 5
-        `;
-      } else if (maxPrice !== undefined) {
-        res = await sql`
-          SELECT p.*
-          FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
-          JOIN products p ON p.id = t.id
-          WHERE p.available = true AND p.price <= ${maxPrice}
-          ORDER BY t.ord
-          LIMIT 5
-        `;
-      } else {
-        res = await sql`
-          SELECT p.*
-          FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
-          JOIN products p ON p.id = t.id
-          WHERE p.available = true
-          ORDER BY t.ord
-          LIMIT 5
-        `;
-      }
     } catch (dbErr) {
       console.error("[searchTool] postgres query failed:", dbErr);
       return [];

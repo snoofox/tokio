@@ -213,6 +213,13 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
     return c.json({ messages: [], threadId: "" });
   }
 
+  if (threadId) {
+    const thread = await memory.getThreadById({ threadId: targetThreadId });
+    if (!thread || thread.resourceId !== uidStr) {
+      return c.json({ error: "forbidden" }, 403);
+    }
+  }
+
   const { messages: msgs } = await memory.recall({ threadId: targetThreadId });
 
   const dsIndex: Record<string, number> = {};
@@ -255,6 +262,11 @@ app.get("/api/chat/threads", authMiddleware(), async (c) => {
 
 app.delete("/api/chat/threads/:id", authMiddleware(), async (c) => {
   const threadId = c.req.param("id");
+  const uidStr = String(c.get("uid"));
+  const thread = await memory.getThreadById({ threadId });
+  if (!thread || thread.resourceId !== uidStr) {
+    return c.json({ error: "forbidden" }, 403);
+  }
   console.log(`Deleting thread: ${threadId}`);
   try {
     await memory.deleteThread(threadId);
@@ -269,8 +281,18 @@ app.delete("/api/chat/threads/:id", authMiddleware(), async (c) => {
 app.post("/api/chat", authMiddleware(), rateLimitMiddleware("chat"), async (c) => {
   const body = await c.req.json<{ messages: FrontendMessage[]; threadId?: string; context?: { userName?: string; userGender?: string; userCurrency?: string } }>();
   const messages = body.messages || [];
-  const threadId = body.threadId || memory.generateId();
   const uid = c.get("uid");
+
+  let threadId: string;
+  if (body.threadId) {
+    const thread = await memory.getThreadById({ threadId: body.threadId });
+    if (!thread || thread.resourceId !== String(uid)) {
+      return c.json({ error: "forbidden" }, 403);
+    }
+    threadId = body.threadId;
+  } else {
+    threadId = memory.generateId();
+  }
   const remaining = c.get("remaining") as number;
 
   // Only the latest message — Mastra loads history from storage to avoid timestamp ordering bugs
@@ -415,6 +437,9 @@ app.post("/api/workflow/deep-search", authMiddleware(), rateLimitMiddleware("dee
     if (!threadId) return c.json({ error: "threadId required" }, 400);
 
     const existing = await memory.getThreadById({ threadId });
+    if (existing && existing.resourceId !== resourceId) {
+      return c.json({ error: "forbidden" }, 403);
+    }
     if (!existing) {
       await memory.createThread({
         threadId,

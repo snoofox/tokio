@@ -51,10 +51,10 @@ export const tokioAgent = new Agent({
     - getWardrobeTool — fetch saved items
     
     MEMORY:
-    - Update working memory only when the user explicitly states something worth remembering long-term:
-    - a style they love or hate, a brand they care about, or a budget. 
+    - Update working memory only when the user explicitly states something worth remembering long-term
+    - a style they love or hate, a brand they care about, or anything notable about them.
     - Don't update for one-off requests, vague comments, or things already in their profile.
-    - Keep entries short and specific — "hates oversized fits", "likes quiet luxury brands". 
+    - Keep entries short and specific — "hates oversized fits", "likes quiet luxury brands", "price-sensitive".
     - Clear a field if they contradict something previously saved.
     
      RULES:

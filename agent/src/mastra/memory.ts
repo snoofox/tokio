@@ -18,7 +18,7 @@ export const memory = new Memory({
 - Likes:
 - Dislikes:
 - Brands:
-- Budget:
+- Notes:
 `,
     },
   },

@@ -411,23 +411,16 @@ app.post("/api/workflow/deep-search", authMiddleware(), rateLimitMiddleware("dee
       ...body.inputData,
       gender: normalizeGender(body.inputData.gender),
     };
-    let threadId = body.threadId || "";
+    const threadId = body.threadId;
+    if (!threadId) return c.json({ error: "threadId required" }, 400);
 
-    if (threadId) {
-      const existing = await memory.getThreadById({ threadId });
-      if (!existing) {
-        await memory.createThread({
-          threadId,
-          resourceId,
-          title: inputData.userPrompt.slice(0, 60),
-        });
-      }
-    } else {
-      const thread = await memory.createThread({
+    const existing = await memory.getThreadById({ threadId });
+    if (!existing) {
+      await memory.createThread({
+        threadId,
         resourceId,
         title: inputData.userPrompt.slice(0, 60),
       });
-      threadId = thread.id;
     }
 
     await saveMsg(threadId, resourceId, "user", inputData.userPrompt);
@@ -492,17 +485,7 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
   const resourceId = String(c.get("uid"));
   const { runId, threadId, resumeData } = body;
   if (!runId) return c.json({ error: "runId required" }, 400);
-
-  if (threadId) {
-    const existing = await memory.getThreadById({ threadId });
-    if (!existing) {
-      await memory.createThread({
-        threadId,
-        resourceId,
-        title: "Deep Search",
-      });
-    }
-  }
+  if (!threadId) return c.json({ error: "threadId required" }, 400);
 
   const wf = mastra.getWorkflow("shoppingWorkflow");
   const run = await wf.createRun({ runId });

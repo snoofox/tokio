@@ -128,8 +128,8 @@ export default function Spotlight() {
 
   const remainingChat_ = remainingChat ?? history?.remaining;
 
-  const send = async (tid: string): Promise<string | null> => {
-    if ((!input.trim() && !pendingImage) || isTyping) return null;
+  const send = async (tid: string): Promise<void> => {
+    if ((!input.trim() && !pendingImage) || isTyping) return;
 
     const userContent: ContentBlock[] = [];
     if (input.trim()) userContent.push({ type: "text", text: input.trim() });
@@ -148,13 +148,13 @@ export default function Spotlight() {
     setInputHeight(48);
 
     if (useDeepSearch) {
-      return startDeepSearch(userMsg, tid);
+      await startDeepSearch(userMsg, tid);
+      return;
     }
     streamChat(userMsg, tid);
-    return null;
   };
 
-  const startDeepSearch = async (userMsg: Message, tid: string): Promise<string | null> => {
+  const startDeepSearch = async (userMsg: Message, tid: string): Promise<void> => {
     setSheetLoading(true);
     setSheetVisible(true);
     try {
@@ -173,7 +173,7 @@ export default function Spotlight() {
       if (res.data.status !== "suspended" || disc?.phase !== "pick") {
         setError("Failed to start deep search");
         setSheetVisible(false);
-        return null;
+        return;
       }
 
       const dsId = `ds-${Date.now()}`;
@@ -194,14 +194,10 @@ export default function Spotlight() {
         },
       ]);
       setDeepSearch({ msgId: dsId, runId: res.data.runId });
-
-      const serverThreadId: string | undefined = res.data.threadId;
-      return serverThreadId && serverThreadId !== tid ? serverThreadId : null;
     } catch (err) {
       if (err instanceof AxiosError && err.response?.status === 429) setShowPaywall(true);
       else setError(axiosErrMsg(err));
       setSheetVisible(false);
-      return null;
     } finally {
       setSheetLoading(false);
     }
@@ -509,11 +505,10 @@ export default function Spotlight() {
     Keyboard.dismiss();
     let tid = threadId;
     if (!tid) {
-      tid = `t-${Date.now()}`;
+      tid = crypto.randomUUID();
       router.replace(`/spotlight?threadId=${tid}`);
     }
-    const newThreadId = await spotlight.send(tid);
-    if (newThreadId) router.replace(`/spotlight?threadId=${newThreadId}`);
+    await spotlight.send(tid);
   };
 
   const handleSelectProduct = (productId: number) => {

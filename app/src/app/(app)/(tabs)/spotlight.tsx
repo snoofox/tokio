@@ -262,7 +262,7 @@ export default function Spotlight() {
         try {
           const data = JSON.parse(e.data);
           const choice = data.choices?.[0]?.delta;
-          if (choice?.content) {
+          if (choice?.type === "text") {
             setLiveMessages((prev) =>
               prev.map((m) => {
                 if (m.id !== assistantId) return m;
@@ -281,8 +281,8 @@ export default function Spotlight() {
                 };
               }),
             );
-          } else if (choice?.tool_result && choice?.tool_name === "searchTool") {
-            const products: Product[] = choice.tool_result || [];
+          } else if (choice?.type === "tool_result" && choice?.tool_name === "searchTool") {
+            const products: Product[] = choice.result || [];
             setLiveMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantId

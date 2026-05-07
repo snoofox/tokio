@@ -1,6 +1,24 @@
 import type { MiddlewareHandler } from "hono";
 import { sql } from "../db/postgres.js";
 
+export async function getRemainingCount(uid: number, featureKey: string): Promise<number> {
+  const planId = await getUserPlanId(uid);
+  const feature = (await sql`SELECT id FROM features WHERE key = ${featureKey} AND active = true LIMIT 1`)[0];
+  if (!feature) return 0;
+
+  const limitRow = (await sql`SELECT "limit" FROM plan_feature_limits WHERE plan_id = ${planId} AND feature_id = ${feature.id} LIMIT 1`)[0];
+  if (!limitRow) return 0;
+
+  const numLimit = Number(limitRow.limit);
+  if (numLimit === -1) return -1;
+
+  const usage = (await sql`SELECT count, reset_at FROM user_feature_usages WHERE user_id = ${uid} AND feature_id = ${feature.id} LIMIT 1`)[0];
+  if (!usage) return numLimit;
+
+  const count = new Date() > new Date(usage.reset_at) ? 0 : Number(usage.count);
+  return Math.max(0, numLimit - count);
+}
+
 export const rateLimitMiddleware = (featureKey: string): MiddlewareHandler => {
   return async (c, next) => {
     const uid = parseInt(c.get("uid") as string, 10);

@@ -12,15 +12,19 @@ import {
 import { mastra } from "./mastra/index.js";
 import { memory } from "./mastra/memory.js";
 import { RequestContext } from "@mastra/core/request-context";
-import type { MastraDBMessage, MastraMessageContentV2, MastraMessagePart } from "@mastra/core/agent";
+import type { MastraDBMessage, MastraMessageContentV2, UIMessageWithMetadata } from "@mastra/core/agent";
 import { streamSSE } from "hono/streaming";
 import { authMiddleware } from "./middleware/auth.js";
-import { rateLimitMiddleware } from "./middleware/limiter.js";
+import { rateLimitMiddleware, getRemainingCount } from "./middleware/limiter.js";
 
 type AppEnv = {
   Bindings: HonoBindings;
   Variables: HonoVariables & { uid: string; remaining: number };
 };
+
+// Subset of AI SDK v4 types used for UIMessage construction
+type TextUIPart = { type: "text"; text: string };
+type Attachment = { url: string; contentType?: string; name?: string };
 
 const honoLogger = (): MiddlewareHandler => {
   const c = {
@@ -148,24 +152,29 @@ type ContentBlock =
   | { type: "deep_search"; runId: string; stage: "pick" | "attribute" | "similar"; round: number; products: unknown[] }
   | { type: "shared_product"; product: unknown };
 
+type FrontendMessage = {
+  role: "user" | "assistant" | "system";
+  content: ContentBlock[] | string;
+};
+
 function toContentBlocks(content: MastraMessageContentV2): ContentBlock[] {
   const blocks: ContentBlock[] = [];
 
   for (const p of content.parts) {
-    const part = p as any;
-    if (part.type === "text" && typeof part.text === "string") {
-      blocks.push({ type: "text", text: part.text });
-    } else if (part.type === "image" || part.type === "image_url") {
-      const url = part.image_url?.url || part.image;
-      if (typeof url === "string") {
-        blocks.push({ type: "image_url", image_url: { url } });
-      }
-    } else if (part.type === "shared_product") {
-      blocks.push({ type: "shared_product", product: part.product });
-    } else if (part.type === "tool-invocation" && "toolInvocation" in part) {
-      const inv = part.toolInvocation;
+    if (p.type === "text" && "text" in p && typeof p.text === "string") {
+      blocks.push({ type: "text", text: p.text });
+    } else if (p.type === "tool-invocation" && "toolInvocation" in p) {
+      const inv = (p as { type: "tool-invocation"; toolInvocation: { toolName: string; result: unknown } }).toolInvocation;
       if (inv.toolName === "searchTool" && Array.isArray(inv.result)) {
         blocks.push({ type: "product_list", products: inv.result, source: "search" });
+      }
+    }
+  }
+
+  if (Array.isArray(content.experimental_attachments)) {
+    for (const att of content.experimental_attachments as Attachment[]) {
+      if (typeof att.url === "string" && att.contentType?.startsWith("image/")) {
+        blocks.push({ type: "image_url", image_url: { url: att.url } });
       }
     }
   }
@@ -232,7 +241,7 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
     formattedMessages.push(msg);
   }
 
-  return c.json({ messages: formattedMessages, threadId: targetThreadId });
+  return c.json({ messages: formattedMessages, threadId: targetThreadId, remaining: await getRemainingCount(parseInt(uidStr, 10), "chat") });
 });
 
 app.get("/api/chat/threads", authMiddleware(), async (c) => {
@@ -258,32 +267,54 @@ app.delete("/api/chat/threads/:id", authMiddleware(), async (c) => {
 });
 
 app.post("/api/chat", authMiddleware(), rateLimitMiddleware("chat"), async (c) => {
-  const body = await c.req.json();
+  const body = await c.req.json<{ messages: FrontendMessage[]; threadId?: string; context?: { userName?: string; userGender?: string; userCurrency?: string } }>();
   const messages = body.messages || [];
   const threadId = body.threadId || memory.generateId();
   const uid = c.get("uid");
   const remaining = c.get("remaining") as number;
 
+  // Only the latest message — Mastra loads history from storage to avoid timestamp ordering bugs
   const lastMsg = messages[messages.length - 1];
-  const sharedProduct = lastMsg?.content?.find((p: any) => p.type === "shared_product")?.product;
+  if (!lastMsg) return c.json({ error: "no messages" }, 400);
 
-  const cleanedMessages = messages.map((m: any) => ({
-    ...m,
-    content: Array.isArray(m.content)
-      ? m.content.filter((p: any) => p.type !== "shared_product")
-      : m.content,
-  }));
+  const sharedProduct = Array.isArray(lastMsg.content)
+    ? lastMsg.content.find((p) => p.type === "shared_product")?.product
+    : undefined;
 
-  const requestContext = new RequestContext({
-    userId: String(uid),
-    ...body.context,
-    userGender: normalizeGender(body.context?.userGender),
-    sharedProduct: sharedProduct || body.context?.sharedProduct,
-  });
+  const parts: TextUIPart[] = [];
+  const attachments: Attachment[] = [];
+
+  if (Array.isArray(lastMsg.content)) {
+    for (const block of lastMsg.content) {
+      if (block.type === "text") {
+        parts.push({ type: "text", text: block.text });
+      } else if (block.type === "image_url") {
+        attachments.push({ url: block.image_url.url, contentType: "image/jpeg" });
+      }
+    }
+  } else if (typeof lastMsg.content === "string") {
+    parts.push({ type: "text", text: lastMsg.content });
+  }
+
+  const uiMessage: UIMessageWithMetadata = {
+    id: memory.generateId(),
+    role: lastMsg.role,
+    parts,
+    content: parts.find((p) => p.type === "text")?.text ?? "",
+    ...(attachments.length > 0 ? { experimental_attachments: attachments } : {}),
+    ...(sharedProduct ? { metadata: { sharedProduct } } : {}),
+  };
+
+  const requestContext = new RequestContext();
+  requestContext.set("userId", String(uid));
+  requestContext.set("userName", body.context?.userName);
+  requestContext.set("userGender", normalizeGender(body.context?.userGender));
+  requestContext.set("userCurrency", body.context?.userCurrency);
+  requestContext.set("sharedProduct", sharedProduct);
 
   const agent = mastra.getAgent("tokioAgent");
   try {
-    const result = await agent.stream(cleanedMessages, {
+    const result = await agent.stream(uiMessage, {
       memory: { resource: String(uid), thread: threadId },
       requestContext,
       abortSignal: c.req.raw.signal,
@@ -296,14 +327,14 @@ app.post("/api/chat", authMiddleware(), rateLimitMiddleware("chat"), async (c) =
       for await (const chunk of result.fullStream) {
         if (chunk.type === "text-delta") {
           await stream.writeSSE({
-            data: JSON.stringify({ choices: [{ delta: { content: chunk.payload.text } }] })
+            data: JSON.stringify({ choices: [{ delta: { type: "text", content: chunk.payload.text } }] })
           });
         } else if (chunk.type === "tool-result") {
           if (chunk.payload.toolName === "searchTool" && Array.isArray(chunk.payload.result) && chunk.payload.result.length === 0) {
             continue;
           }
           await stream.writeSSE({
-            data: JSON.stringify({ choices: [{ delta: { tool_result: chunk.payload.result, tool_name: chunk.payload.toolName } }] })
+            data: JSON.stringify({ choices: [{ delta: { type: "tool_result", tool_name: chunk.payload.toolName, result: chunk.payload.result } }] })
           });
         }
       }
@@ -320,31 +351,29 @@ app.post("/api/chat", authMiddleware(), rateLimitMiddleware("chat"), async (c) =
   }
 });
 
-function saveMsg(
+async function saveMsg(
   threadId: string,
   resourceId: string,
   role: "user" | "assistant",
   text: string,
   metadata?: Record<string, unknown>,
 ): Promise<void> {
-  return memory
-    .saveMessages({
-      messages: [
-        {
-          id: memory.generateId(),
-          role,
-          content: {
-            format: 2,
-            parts: [{ type: "text", text }],
-            ...(metadata ? { metadata } : {}),
-          },
-          createdAt: new Date(),
-          threadId,
-          resourceId,
-        } satisfies MastraDBMessage,
-      ],
-    })
-    .then(() => { });
+  await memory.saveMessages({
+    messages: [
+      {
+        id: memory.generateId(),
+        role,
+        content: {
+          format: 2,
+          parts: [{ type: "text", text }],
+          ...(metadata ? { metadata } : {}),
+        },
+        createdAt: new Date(),
+        threadId,
+        resourceId,
+      } satisfies MastraDBMessage,
+    ],
+  });
 }
 
 interface DiscoverySuspend {

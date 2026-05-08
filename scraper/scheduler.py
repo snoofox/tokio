@@ -68,8 +68,12 @@ async def run(queue: asyncio.Queue[str], stop_event: asyncio.Event) -> None:
         finally:
             db.close()
 
-        try:
-            await asyncio.wait_for(stop_event.wait(), timeout=CHECK_INTERVAL)
+        stop = asyncio.ensure_future(stop_event.wait())
+        sleep = asyncio.ensure_future(asyncio.sleep(CHECK_INTERVAL))
+        done, pending = await asyncio.wait(
+            {stop, sleep}, return_when=asyncio.FIRST_COMPLETED
+        )
+        for t in pending:
+            t.cancel()
+        if stop in done:
             break
-        except asyncio.TimeoutError:
-            continue

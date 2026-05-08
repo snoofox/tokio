@@ -32,12 +32,19 @@ class AckRequest(BaseModel):
 
 async def crawler_loop(queue: asyncio.Queue[str], stop_event: asyncio.Event) -> None:
     try:
-        while not stop_event.is_set():
+        while True:
             logger.info("waiting_for_url")
-            try:
-                url = await asyncio.wait_for(queue.get(), timeout=5.0)
-            except asyncio.TimeoutError:
-                continue
+            get = asyncio.ensure_future(queue.get())
+            stop = asyncio.ensure_future(stop_event.wait())
+            done, pending = await asyncio.wait(
+                {get, stop}, return_when=asyncio.FIRST_COMPLETED
+            )
+            for t in pending:
+                t.cancel()
+            if stop in done:
+                get.cancel()
+                break
+            url = get.result()
 
             logger.info("processing", url=url)
 

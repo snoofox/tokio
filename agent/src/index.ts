@@ -12,10 +12,17 @@ import {
 import { mastra } from "./mastra/index.js";
 import { memory } from "./mastra/memory.js";
 import { RequestContext } from "@mastra/core/request-context";
-import type { MastraDBMessage, MastraMessageContentV2, UIMessageWithMetadata } from "@mastra/core/agent";
+import type {
+  MastraDBMessage,
+  MastraMessageContentV2,
+  UIMessageWithMetadata,
+} from "@mastra/core/agent";
 import { streamSSE } from "hono/streaming";
 import { authMiddleware } from "./middleware/auth.js";
-import { rateLimitMiddleware, getRemainingCount } from "./middleware/limiter.js";
+import {
+  rateLimitMiddleware,
+  getRemainingCount,
+} from "./middleware/limiter.js";
 
 type AppEnv = {
   Bindings: HonoBindings;
@@ -123,7 +130,8 @@ const honoLogger = (): MiddlewareHandler => {
 function normalizeGender(g?: string): "men" | "women" | "unisex" {
   const s = String(g || "").toLowerCase();
   if (s.startsWith("m") || s.includes("boy")) return "men";
-  if (s.startsWith("w") || s.startsWith("f") || s.includes("girl")) return "women";
+  if (s.startsWith("w") || s.startsWith("f") || s.includes("girl"))
+    return "women";
   return "unisex";
 }
 
@@ -142,14 +150,23 @@ app.use(
 const server = new MastraServer({ app, mastra });
 await server.init();
 
-
 app.get("/", (c) => c.text("OK"));
 
 type ContentBlock =
   | { type: "text"; text: string }
   | { type: "image_url"; image_url: { url: string } }
-  | { type: "product_list"; products: unknown[]; source: "search" | "deep_search" }
-  | { type: "deep_search"; runId: string; stage: "pick" | "attribute" | "similar"; round: number; products: unknown[] }
+  | {
+      type: "product_list";
+      products: unknown[];
+      source: "search" | "deep_search";
+    }
+  | {
+      type: "deep_search";
+      runId: string;
+      stage: "pick" | "attribute" | "similar";
+      round: number;
+      products: unknown[];
+    }
   | { type: "shared_product"; product: unknown };
 
 type FrontendMessage = {
@@ -164,16 +181,28 @@ function toContentBlocks(content: MastraMessageContentV2): ContentBlock[] {
     if (p.type === "text" && "text" in p && typeof p.text === "string") {
       blocks.push({ type: "text", text: p.text });
     } else if (p.type === "tool-invocation" && "toolInvocation" in p) {
-      const inv = (p as { type: "tool-invocation"; toolInvocation: { toolName: string; result: unknown } }).toolInvocation;
+      const inv = (
+        p as {
+          type: "tool-invocation";
+          toolInvocation: { toolName: string; result: unknown };
+        }
+      ).toolInvocation;
       if (inv.toolName === "searchTool" && Array.isArray(inv.result)) {
-        blocks.push({ type: "product_list", products: inv.result, source: "search" });
+        blocks.push({
+          type: "product_list",
+          products: inv.result,
+          source: "search",
+        });
       }
     }
   }
 
   if (Array.isArray(content.experimental_attachments)) {
     for (const att of content.experimental_attachments as Attachment[]) {
-      if (typeof att.url === "string" && att.contentType?.startsWith("image/")) {
+      if (
+        typeof att.url === "string" &&
+        att.contentType?.startsWith("image/")
+      ) {
         blocks.push({ type: "image_url", image_url: { url: att.url } });
       }
     }
@@ -181,17 +210,27 @@ function toContentBlocks(content: MastraMessageContentV2): ContentBlock[] {
 
   const meta = content.metadata;
   if (meta) {
-    if (meta["sharedProduct"]) blocks.push({ type: "shared_product", product: meta["sharedProduct"] });
+    if (meta["sharedProduct"])
+      blocks.push({ type: "shared_product", product: meta["sharedProduct"] });
     const dsId = meta["deepSearchId"];
     if (typeof dsId === "string") {
       const phase = meta["phase"];
-      const stage = phase === "pick" ? "pick" : phase === "attribute" ? "attribute" : "similar";
+      const stage =
+        phase === "pick"
+          ? "pick"
+          : phase === "attribute"
+            ? "attribute"
+            : "similar";
       blocks.push({
         type: "deep_search",
         runId: dsId,
         stage,
         round: typeof meta["round"] === "number" ? meta["round"] : 0,
-        products: Array.isArray(meta["products"]) ? meta["products"] : Array.isArray(meta["recommendations"]) ? meta["recommendations"] : [],
+        products: Array.isArray(meta["products"])
+          ? meta["products"]
+          : Array.isArray(meta["recommendations"])
+            ? meta["recommendations"]
+            : [],
       });
     }
   }
@@ -205,7 +244,11 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
 
   let targetThreadId = threadId;
   if (!targetThreadId) {
-    const { threads } = await memory.listThreads({ filter: { resourceId: uidStr }, perPage: 1, orderBy: { field: "updatedAt", direction: "DESC" } });
+    const { threads } = await memory.listThreads({
+      filter: { resourceId: uidStr },
+      perPage: 1,
+      orderBy: { field: "updatedAt", direction: "DESC" },
+    });
     if (threads.length > 0) targetThreadId = threads[0].id;
   }
 
@@ -223,11 +266,21 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
   const { messages: msgs } = await memory.recall({ threadId: targetThreadId });
 
   const dsIndex: Record<string, number> = {};
-  const formattedMessages: { id: string; role: string; content: ContentBlock[]; createdAt: Date }[] = [];
+  const formattedMessages: {
+    id: string;
+    role: string;
+    content: ContentBlock[];
+    createdAt: Date;
+  }[] = [];
 
   for (const m of msgs) {
     const blocks = toContentBlocks(m.content);
-    const msg = { id: m.id, role: m.role, content: blocks, createdAt: m.createdAt };
+    const msg = {
+      id: m.id,
+      role: m.role,
+      content: blocks,
+      createdAt: m.createdAt,
+    };
 
     if (m.role === "assistant") {
       let replaced = false;
@@ -248,7 +301,11 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
     formattedMessages.push(msg);
   }
 
-  return c.json({ messages: formattedMessages, threadId: targetThreadId, remaining: await getRemainingCount(parseInt(uidStr, 10), "chat") });
+  return c.json({
+    messages: formattedMessages,
+    threadId: targetThreadId,
+    remaining: await getRemainingCount(parseInt(uidStr, 10), "chat"),
+  });
 });
 
 app.get("/api/chat/threads", authMiddleware(), async (c) => {
@@ -278,100 +335,136 @@ app.delete("/api/chat/threads/:id", authMiddleware(), async (c) => {
   }
 });
 
-app.post("/api/chat", authMiddleware(), rateLimitMiddleware("chat"), async (c) => {
-  const body = await c.req.json<{ messages: FrontendMessage[]; threadId?: string; context?: { userName?: string; userGender?: string; userCurrency?: string } }>();
-  const messages = body.messages || [];
-  const uid = c.get("uid");
+app.post(
+  "/api/chat",
+  authMiddleware(),
+  rateLimitMiddleware("chat"),
+  async (c) => {
+    const body = await c.req.json<{
+      messages: FrontendMessage[];
+      threadId?: string;
+      context?: {
+        userName?: string;
+        userGender?: string;
+        userCurrency?: string;
+      };
+    }>();
+    const messages = body.messages || [];
+    const uid = c.get("uid");
 
-  let threadId: string;
-  if (body.threadId) {
-    const thread = await memory.getThreadById({ threadId: body.threadId });
-    if (!thread || thread.resourceId !== String(uid)) {
-      return c.json({ error: "forbidden" }, 403);
-    }
-    threadId = body.threadId;
-  } else {
-    threadId = memory.generateId();
-  }
-  const remaining = c.get("remaining") as number;
-
-  // Only the latest message — Mastra loads history from storage to avoid timestamp ordering bugs
-  const lastMsg = messages[messages.length - 1];
-  if (!lastMsg) return c.json({ error: "no messages" }, 400);
-
-  const sharedProduct = Array.isArray(lastMsg.content)
-    ? lastMsg.content.find((p) => p.type === "shared_product")?.product
-    : undefined;
-
-  const parts: TextUIPart[] = [];
-  const attachments: Attachment[] = [];
-
-  if (Array.isArray(lastMsg.content)) {
-    for (const block of lastMsg.content) {
-      if (block.type === "text") {
-        parts.push({ type: "text", text: block.text });
-      } else if (block.type === "image_url") {
-        attachments.push({ url: block.image_url.url, contentType: "image/jpeg" });
+    let threadId: string;
+    if (body.threadId) {
+      const thread = await memory.getThreadById({ threadId: body.threadId });
+      if (!thread || thread.resourceId !== String(uid)) {
+        return c.json({ error: "forbidden" }, 403);
       }
+      threadId = body.threadId;
+    } else {
+      threadId = memory.generateId();
     }
-  } else if (typeof lastMsg.content === "string") {
-    parts.push({ type: "text", text: lastMsg.content });
-  }
+    const remaining = c.get("remaining") as number;
 
-  const uiMessage: UIMessageWithMetadata = {
-    id: memory.generateId(),
-    role: lastMsg.role,
-    parts,
-    content: parts.find((p) => p.type === "text")?.text ?? "",
-    ...(attachments.length > 0 ? { experimental_attachments: attachments } : {}),
-    ...(sharedProduct ? { metadata: { sharedProduct } } : {}),
-  };
+    // Only the latest message — Mastra loads history from storage to avoid timestamp ordering bugs
+    const lastMsg = messages[messages.length - 1];
+    if (!lastMsg) return c.json({ error: "no messages" }, 400);
 
-  const requestContext = new RequestContext();
-  requestContext.set("userId", String(uid));
-  requestContext.set("userName", body.context?.userName);
-  requestContext.set("userGender", normalizeGender(body.context?.userGender));
-  requestContext.set("userCurrency", body.context?.userCurrency);
-  requestContext.set("sharedProduct", sharedProduct);
+    const sharedProduct = Array.isArray(lastMsg.content)
+      ? lastMsg.content.find((p) => p.type === "shared_product")?.product
+      : undefined;
 
-  const agent = mastra.getAgent("tokioAgent");
-  try {
-    const result = await agent.stream(uiMessage, {
-      memory: { resource: String(uid), thread: threadId },
-      requestContext,
-      abortSignal: c.req.raw.signal,
-    });
+    const parts: TextUIPart[] = [];
+    const attachments: Attachment[] = [];
 
-  return streamSSE(c, async (stream) => {
-    await stream.writeSSE({ event: "remaining", data: String(remaining) });
-
-    try {
-      for await (const chunk of result.fullStream) {
-        if (chunk.type === "text-delta") {
-          await stream.writeSSE({
-            data: JSON.stringify({ choices: [{ delta: { type: "text", content: chunk.payload.text } }] })
-          });
-        } else if (chunk.type === "tool-result") {
-          if (chunk.payload.toolName === "searchTool" && Array.isArray(chunk.payload.result) && chunk.payload.result.length === 0) {
-            continue;
-          }
-          await stream.writeSSE({
-            data: JSON.stringify({ choices: [{ delta: { type: "tool_result", tool_name: chunk.payload.toolName, result: chunk.payload.result } }] })
+    if (Array.isArray(lastMsg.content)) {
+      for (const block of lastMsg.content) {
+        if (block.type === "text") {
+          parts.push({ type: "text", text: block.text });
+        } else if (block.type === "image_url") {
+          attachments.push({
+            url: block.image_url.url,
+            contentType: "image/jpeg",
           });
         }
       }
-    } catch (e) {
-      if ((e as Error).name !== "AbortError") {
-        console.error("stream error", e);
-      }
+    } else if (typeof lastMsg.content === "string") {
+      parts.push({ type: "text", text: lastMsg.content });
     }
-    await stream.writeSSE({ data: "[DONE]" });
-  });
-  } catch (err) {
-    console.error("Chat failed:", err);
-    return c.json({ error: (err as Error).message }, 500);
-  }
-});
+
+    const uiMessage: UIMessageWithMetadata = {
+      id: memory.generateId(),
+      role: lastMsg.role,
+      parts,
+      content: parts.find((p) => p.type === "text")?.text ?? "",
+      ...(attachments.length > 0
+        ? { experimental_attachments: attachments }
+        : {}),
+      ...(sharedProduct ? { metadata: { sharedProduct } } : {}),
+    };
+
+    const requestContext = new RequestContext();
+    requestContext.set("userId", String(uid));
+    requestContext.set("userName", body.context?.userName);
+    requestContext.set("userGender", normalizeGender(body.context?.userGender));
+    requestContext.set("userCurrency", body.context?.userCurrency);
+    requestContext.set("sharedProduct", sharedProduct);
+
+    const agent = mastra.getAgent("tokioAgent");
+    try {
+      const result = await agent.stream(uiMessage, {
+        memory: { resource: String(uid), thread: threadId },
+        requestContext,
+        abortSignal: c.req.raw.signal,
+      });
+
+      return streamSSE(c, async (stream) => {
+        await stream.writeSSE({ event: "remaining", data: String(remaining) });
+
+        try {
+          for await (const chunk of result.fullStream) {
+            if (chunk.type === "text-delta") {
+              await stream.writeSSE({
+                data: JSON.stringify({
+                  choices: [
+                    { delta: { type: "text", content: chunk.payload.text } },
+                  ],
+                }),
+              });
+            } else if (chunk.type === "tool-result") {
+              if (
+                chunk.payload.toolName === "searchTool" &&
+                Array.isArray(chunk.payload.result) &&
+                chunk.payload.result.length === 0
+              ) {
+                continue;
+              }
+              await stream.writeSSE({
+                data: JSON.stringify({
+                  choices: [
+                    {
+                      delta: {
+                        type: "tool_result",
+                        tool_name: chunk.payload.toolName,
+                        result: chunk.payload.result,
+                      },
+                    },
+                  ],
+                }),
+              });
+            }
+          }
+        } catch (e) {
+          if ((e as Error).name !== "AbortError") {
+            console.error("stream error", e);
+          }
+        }
+        await stream.writeSSE({ data: "[DONE]" });
+      });
+    } catch (err) {
+      console.error("Chat failed:", err);
+      return c.json({ error: (err as Error).message }, 500);
+    }
+  },
+);
 
 async function saveMsg(
   threadId: string,
@@ -414,87 +507,97 @@ interface WorkflowResult {
   recommendations: Array<Record<string, unknown>>;
 }
 
-app.post("/api/workflow/deep-search", authMiddleware(), rateLimitMiddleware("deep_search"), async (c) => {
-  try {
-    const body = await c.req.json<{
-      threadId?: string;
-      inputData: {
-        userPrompt: string;
-        currency: string;
-        gender: string;
-        minPrice?: number;
-        maxPrice?: number;
+app.post(
+  "/api/workflow/deep-search",
+  authMiddleware(),
+  rateLimitMiddleware("deep_search"),
+  async (c) => {
+    try {
+      const body = await c.req.json<{
+        threadId?: string;
+        inputData: {
+          userPrompt: string;
+          currency: string;
+          gender: string;
+          minPrice?: number;
+          maxPrice?: number;
+        };
+      }>();
+
+      const resourceId = String(c.get("uid"));
+      const remaining = c.get("remaining");
+      const inputData = {
+        ...body.inputData,
+        gender: normalizeGender(body.inputData.gender),
       };
-    }>();
+      const threadId = body.threadId;
+      if (!threadId) return c.json({ error: "threadId required" }, 400);
 
-    const resourceId = String(c.get("uid"));
-    const remaining = c.get("remaining");
-    const inputData = {
-      ...body.inputData,
-      gender: normalizeGender(body.inputData.gender),
-    };
-    const threadId = body.threadId;
-    if (!threadId) return c.json({ error: "threadId required" }, 400);
+      const existing = await memory.getThreadById({ threadId });
+      if (existing && existing.resourceId !== resourceId) {
+        return c.json({ error: "forbidden" }, 403);
+      }
+      if (!existing) {
+        await memory.createThread({
+          threadId,
+          resourceId,
+          title: inputData.userPrompt.slice(0, 60),
+        });
+      }
 
-    const existing = await memory.getThreadById({ threadId });
-    if (existing && existing.resourceId !== resourceId) {
-      return c.json({ error: "forbidden" }, 403);
-    }
-    if (!existing) {
-      await memory.createThread({
+      await saveMsg(threadId, resourceId, "user", inputData.userPrompt);
+
+      const wf = mastra.getWorkflow("shoppingWorkflow");
+      const run = await wf.createRun({ resourceId });
+      const result = await run.start({ inputData });
+
+      if (result.status === "suspended") {
+        const sp = result.suspendPayload as SuspendPayload;
+        const disc = sp.discovery!;
+        if (disc.phase === "pick") {
+          const products = disc.products ?? [];
+          await saveMsg(
+            threadId,
+            resourceId,
+            "assistant",
+            `Round 1 of 3: Here are some products. Pick one you like, or tap Skip.`,
+            {
+              products,
+              round: disc.round,
+              phase: "pick",
+              deepSearchId: run.runId,
+            },
+          );
+        } else {
+          await saveMsg(
+            threadId,
+            resourceId,
+            "assistant",
+            `What do you like about this product?`,
+            { round: disc.round, phase: "attribute", deepSearchId: run.runId },
+          );
+        }
+        return c.json({ ...result, runId: run.runId, threadId, remaining });
+      }
+
+      const recommendations =
+        result.status === "success"
+          ? (result.result as WorkflowResult).recommendations
+          : [];
+      await saveMsg(
         threadId,
         resourceId,
-        title: inputData.userPrompt.slice(0, 60),
-      });
-    }
-
-    await saveMsg(threadId, resourceId, "user", inputData.userPrompt);
-
-    const wf = mastra.getWorkflow("shoppingWorkflow");
-    const run = await wf.createRun({ resourceId });
-    const result = await run.start({ inputData });
-
-    if (result.status === "suspended") {
-      const sp = result.suspendPayload as SuspendPayload;
-      const disc = sp.discovery!;
-      if (disc.phase === "pick") {
-        const products = disc.products ?? [];
-        await saveMsg(
-          threadId,
-          resourceId,
-          "assistant",
-          `Round 1 of 3: Here are some products. Pick one you like, or tap Skip.`,
-          { products, round: disc.round, phase: "pick", deepSearchId: run.runId },
-        );
-      } else {
-        await saveMsg(
-          threadId,
-          resourceId,
-          "assistant",
-          `What do you like about this product?`,
-          { round: disc.round, phase: "attribute", deepSearchId: run.runId },
-        );
-      }
+        "assistant",
+        `I found ${recommendations.length} similar items for you:`,
+        { recommendations, deepSearchId: run.runId },
+      );
       return c.json({ ...result, runId: run.runId, threadId, remaining });
+    } catch (err) {
+      console.error("Deep search failed:", err);
+      return c.json({ error: (err as Error).message }, 500);
     }
-
-    const recommendations =
-      result.status === "success"
-        ? (result.result as WorkflowResult).recommendations
-        : [];
-    await saveMsg(
-      threadId,
-      resourceId,
-      "assistant",
-      `I found ${recommendations.length} similar items for you:`,
-      { recommendations, deepSearchId: run.runId },
-    );
-    return c.json({ ...result, runId: run.runId, threadId, remaining });
-  } catch (err) {
-    console.error("Deep search failed:", err);
-    return c.json({ error: (err as Error).message }, 500);
-  }
-});
+  },
+);
 
 app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
   const body = await c.req.json<{

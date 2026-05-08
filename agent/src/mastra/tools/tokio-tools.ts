@@ -48,11 +48,15 @@ export const searchTool = createTool({
     }),
   ),
   execute: async ({ keyword, currency, gender, minPrice, maxPrice }) => {
-    console.log(`[searchTool] executing search | keyword: "${keyword}", currency: ${currency}, gender: ${gender}, range: ${minPrice}-${maxPrice}`);
+    console.log(
+      `[searchTool] executing search | keyword: "${keyword}", currency: ${currency}, gender: ${gender}, range: ${minPrice}-${maxPrice}`,
+    );
 
     const embedServiceUrl = process.env.EMBED_SERVICE_URL;
     if (!embedServiceUrl) {
-      console.error("[searchTool] aborting: EMBED_SERVICE_URL environment variable is missing");
+      console.error(
+        "[searchTool] aborting: EMBED_SERVICE_URL environment variable is missing",
+      );
       return [];
     }
 
@@ -63,13 +67,17 @@ export const searchTool = createTool({
     });
 
     if (!embedRes.ok) {
-      console.error(`[searchTool] embedding failed: embed service returned status ${embedRes.status}`);
+      console.error(
+        `[searchTool] embedding failed: embed service returned status ${embedRes.status}`,
+      );
       return [];
     }
 
     const embedData = (await embedRes.json()) as { text: number[] | null };
     if (!embedData.text) {
-      console.error("[searchTool] embedding failed: embed service returned empty vector");
+      console.error(
+        "[searchTool] embedding failed: embed service returned empty vector",
+      );
       return [];
     }
 
@@ -85,15 +93,19 @@ export const searchTool = createTool({
     });
 
     if (!searchResult.length) {
-      console.log("[searchTool] qdrant returned 0 results for the given filters and vector");
+      console.log(
+        "[searchTool] qdrant returned 0 results for the given filters and vector",
+      );
       return [];
     }
 
     const ids = searchResult
       .map((r) => r.payload?.pid as string)
       .filter(Boolean);
-      
-    console.log(`[searchTool] qdrant found ${ids.length} potential matches. querying postgres for availability/price...`);
+
+    console.log(
+      `[searchTool] qdrant found ${ids.length} potential matches. querying postgres for availability/price...`,
+    );
 
     let res;
     try {
@@ -101,7 +113,7 @@ export const searchTool = createTool({
           SELECT p.*
           FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
           JOIN products p ON p.id = t.id
-          WHERE p.available = true 
+          WHERE p.available = true
             ${minPrice !== undefined ? sql`AND p.price >= ${minPrice}` : sql``}
             ${maxPrice !== undefined ? sql`AND p.price <= ${maxPrice}` : sql``}
           ORDER BY t.ord
@@ -112,7 +124,9 @@ export const searchTool = createTool({
       return [];
     }
 
-    console.log(`[searchTool] returning ${res.length} valid products from postgres`);
+    console.log(
+      `[searchTool] returning ${res.length} valid products from postgres`,
+    );
 
     return res.map((r) => ({
       id: r.id as string,

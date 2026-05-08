@@ -12,7 +12,7 @@ export const memory = new Memory({
   options: {
     lastMessages: 20,
     observationalMemory: {
-      scope: 'thread',
+      scope: "thread",
       model: "manifest/manifest/auto",
     },
     workingMemory: {

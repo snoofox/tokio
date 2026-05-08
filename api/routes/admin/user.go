@@ -10,11 +10,12 @@ import (
 )
 
 type userUpd struct {
-	Name   string `json:"name"`
-	Role   string `json:"role"`
-	Region string `json:"region"`
-	Age    *uint8 `json:"age"`
-	Gender string `json:"gender"`
+	Name    string `json:"name"`
+	Role    string `json:"role"`
+	Region  string `json:"region"`
+	Age     *uint8 `json:"age"`
+	Gender  string `json:"gender"`
+	Caption string `json:"caption"`
 }
 
 func GetUsers(c *gin.Context) {
@@ -95,6 +96,9 @@ func UpdateUser(c *gin.Context) {
 	}
 	if in.Gender != "" {
 		upd["gender"] = in.Gender
+	}
+	if in.Caption != "" {
+		upd["caption"] = in.Caption
 	}
 
 	if len(upd) > 0 {

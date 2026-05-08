@@ -27,6 +27,7 @@ type User struct {
 	PushToken    string            `gorm:"index" json:"PushToken"`
 	Notify       bool              `gorm:"default:true" json:"Notify"`
 	Verified     bool              `gorm:"default:false" json:"Verified"`
+	Caption      string            `gorm:"type:text" json:"Caption"`
 	Subscription    *UserSubscription `gorm:"foreignKey:UserID" json:"Subscription,omitempty"`
 	Stats           *UserStats        `json:"Stats,omitempty" gorm:"-"`
 	PrefsEmbeddedAt *time.Time        `json:"PrefsEmbeddedAt,omitempty"`

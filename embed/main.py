@@ -319,7 +319,7 @@ def polling_loop() -> None:
                     extra={"extra_data": {"error": str(conn_err)}},
                 )
 
-        if shutdown_event.wait(30):
+        if shutdown_event.wait(60):
             break
 
 

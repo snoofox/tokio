@@ -7,5 +7,7 @@ psycopg2-binary
 httpx
 tenacity
 structlog
-transformers
-torch
+onnxruntime
+tokenizers
+huggingface_hub
+numpy

@@ -54,6 +54,7 @@ func PullScraper(ctx context.Context, db *gorm.DB) {
 				slog.Error("pull_scraper_req_init_err", "err", err)
 				break
 			}
+			req.Header.Set("X-API-Key", cfg.ScraperAPIKey)
 
 			resp, err := client.Do(req)
 			if err != nil {
@@ -133,6 +134,7 @@ func PullScraper(ctx context.Context, db *gorm.DB) {
 				slog.Error("pull_scraper_ack_req_err", "err", err)
 			} else {
 				req.Header.Set("Content-Type", "application/json")
+				req.Header.Set("X-API-Key", cfg.ScraperAPIKey)
 				r, err := client.Do(req)
 				if err != nil {
 					if ctx.Err() == nil {

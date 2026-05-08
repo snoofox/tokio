@@ -32,6 +32,7 @@ type Config struct {
 	BackendURL             string
 	ImageProxies           []string
 	ScraperURL             string
+	ScraperAPIKey          string
 }
 
 var cfg *Config
@@ -61,6 +62,7 @@ func Load() (*Config, error) {
 		ResendAPIKey:           os.Getenv("RESEND_API_KEY"),
 		BackendURL:             os.Getenv("BACKEND_URL"),
 		ScraperURL:             os.Getenv("SCRAPER_URL"),
+		ScraperAPIKey:          os.Getenv("SCRAPER_API_KEY"),
 		ImageProxies:           getEnvSlice("IMAGE_PROXIES", nil),
 	}
 
@@ -97,6 +99,7 @@ func (c *Config) Validate() error {
 		c.ResendAPIKey:           "RESEND_API_KEY",
 		c.BackendURL:             "BACKEND_URL",
 		c.ScraperURL:             "SCRAPER_URL",
+		c.ScraperAPIKey:          "SCRAPER_API_KEY",
 	}
 
 	var missing []string

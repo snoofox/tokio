@@ -10,11 +10,13 @@ from typing import List
 from urllib.parse import urlparse
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Security
+from fastapi.security.api_key import APIKeyHeader
 from pydantic import BaseModel
 from sqlalchemy import or_
 
 from scraper.config import get_logger, setup_logging
+from scraper.config.config import API_KEY
 from scraper.core import crawl
 from scraper.db import init_db
 from scraper.db.database import SessionLocal
@@ -106,8 +108,15 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+_api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
-@app.get("/products")
+
+def require_api_key(key: str | None = Security(_api_key_header)) -> None:
+    if key != API_KEY:
+        raise HTTPException(status_code=401, detail="unauthorized")
+
+
+@app.get("/products", dependencies=[Depends(require_api_key)])
 def sync_products(offset: int = 0, limit: int = 500):
     db = SessionLocal()
     try:
@@ -146,7 +155,7 @@ def sync_products(offset: int = 0, limit: int = 500):
         db.close()
 
 
-@app.post("/products/ack")
+@app.post("/products/ack", dependencies=[Depends(require_api_key)])
 def ack_products(req: AckRequest):
     db = SessionLocal()
     try:

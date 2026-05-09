@@ -65,7 +65,6 @@ uploads/
 .mastra/
 .cocoindex_code
 yarn.lock
-pnpm-lock.yaml
 
 # caption artifacts
 products_cache.json

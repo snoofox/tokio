@@ -30,5 +30,10 @@
     "tsup": "^8.5.1",
     "tsx": "^4.7.1",
     "typescript": "^5.8.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }

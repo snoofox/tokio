@@ -32,6 +32,15 @@
     "typescript": "^5.8.3"
   },
   "pnpm": {
+    "supportedArchitectures": {
+      "os": [
+        "linux"
+      ],
+      "cpu": [
+        "x64",
+        "arm64"
+      ]
+    },
     "onlyBuiltDependencies": [
       "esbuild"
     ]

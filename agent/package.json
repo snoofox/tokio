@@ -6,11 +6,6 @@
     "build": "tsup src/index.ts --format esm",
     "start": "node dist/index.js"
   },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ]
-  },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^2.0.42",
     "@ai-sdk/provider": "^3.0.9",

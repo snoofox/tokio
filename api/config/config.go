@@ -19,7 +19,6 @@ type Config struct {
 	S3Secure               bool
 	S3Bucket               string
 	S3PublicURL            string
-	AgentURL               string
 	QdrantURL              string
 	QdrantAPIKey           string
 	QdrantPort             int
@@ -27,7 +26,6 @@ type Config struct {
 	FirebaseServiceAccount string
 	CFAccountID            string
 	CFToken                string
-	EmbedURL               string
 	ResendAPIKey           string
 	BackendURL             string
 	ImageProxies           []string
@@ -50,7 +48,6 @@ func Load() (*Config, error) {
 		S3Secure:               getEnvBool("S3_SECURE", true),
 		S3Bucket:               os.Getenv("S3_BUCKET"),
 		S3PublicURL:            os.Getenv("S3_PUBLIC_URL"),
-		AgentURL:               os.Getenv("AGENT_URL"),
 		QdrantURL:              os.Getenv("QDRANT_URL"),
 		QdrantAPIKey:           os.Getenv("QDRANT_API_KEY"),
 		QdrantPort:             getEnvInt("QDRANT_PORT", 6333),
@@ -58,7 +55,6 @@ func Load() (*Config, error) {
 		FirebaseServiceAccount: os.Getenv("FIREBASE_SERVICE_ACCOUNT"),
 		CFAccountID:            os.Getenv("CF_ACC_ID"),
 		CFToken:                os.Getenv("CF_TOKEN"),
-		EmbedURL:               os.Getenv("EMBED_SERVICE_URL"),
 		ResendAPIKey:           os.Getenv("RESEND_API_KEY"),
 		BackendURL:             os.Getenv("BACKEND_URL"),
 		ScraperURL:             os.Getenv("SCRAPER_URL"),
@@ -83,19 +79,17 @@ func Get() *Config {
 func (c *Config) Validate() error {
 	required := map[string]string{
 		c.DatabaseURL:            "DATABASE_URL",
-		c.JWTSecret:               "JWT_SECRET",
+		c.JWTSecret:              "JWT_SECRET",
 		c.S3Endpoint:             "S3_ENDPOINT",
 		c.S3AccessKey:            "S3_ACCESS_KEY",
 		c.S3SecretKey:            "S3_SECRET_KEY",
 		c.S3Bucket:               "S3_BUCKET",
 		c.S3PublicURL:            "S3_PUBLIC_URL",
-		c.AgentURL:               "AGENT_URL",
 		c.QdrantURL:              "QDRANT_URL",
 		c.QdrantAPIKey:           "QDRANT_API_KEY",
 		c.FirebaseServiceAccount: "FIREBASE_SERVICE_ACCOUNT",
 		c.CFAccountID:            "CF_ACC_ID",
 		c.CFToken:                "CF_TOKEN",
-		c.EmbedURL:               "EMBED_SERVICE_URL",
 		c.ResendAPIKey:           "RESEND_API_KEY",
 		c.BackendURL:             "BACKEND_URL",
 		c.ScraperURL:             "SCRAPER_URL",
@@ -122,12 +116,6 @@ func (c *Config) IsDev() bool {
 
 func IsDevEnv() bool {
 	return os.Getenv("APP_ENV") == "dev"
-}
-
-func SetAgentURL(url string) {
-	if cfg != nil {
-		cfg.AgentURL = url
-	}
 }
 
 func getEnv(key, defaultValue string) string {

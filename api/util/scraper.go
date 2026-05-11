@@ -41,6 +41,15 @@ func StartScraperConsumer(ctx context.Context, db *gorm.DB, nc *nats.Conn) {
 		return
 	}
 
+	_, err = js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
+		Name:     "scraper",
+		Subjects: []string{"scraper.*"},
+	})
+	if err != nil {
+		slog.Error("scraper_consumer_stream_err", "err", err)
+		return
+	}
+
 	cons, err := js.CreateOrUpdateConsumer(ctx, "scraper", jetstream.ConsumerConfig{
 		Durable:       "api",
 		FilterSubject: "scraper.products",

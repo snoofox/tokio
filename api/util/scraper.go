@@ -99,11 +99,11 @@ func StartScraperConsumer(ctx context.Context, db *gorm.DB, nc *nats.Conn) {
 }
 
 func upsert(db *gorm.DB, item scrapedProduct) error {
-	var existing models.Product
-	err := db.Unscoped().Select("id, price, compare_at_price, available, deleted_at").
-		Where("id = ?", item.ID).First(&existing).Error
+	var existing []models.Product
+	db.Unscoped().Select("id, price, compare_at_price, available, deleted_at").
+		Where("id = ?", item.ID).Limit(1).Find(&existing)
 
-	if err == nil && existing.DeletedAt.Valid {
+	if len(existing) > 0 && existing[0].DeletedAt.Valid {
 		return nil
 	}
 
@@ -143,7 +143,7 @@ func upsert(db *gorm.DB, item scrapedProduct) error {
 		DoUpdates: clause.AssignmentColumns([]string{
 			"url", "title", "brand", "price", "compare_at_price", "currency",
 			"color", "fabric", "fit", "gender", "category", "desc", "tags",
-			"images", "available", "fetch_at", "updated_at", "embedded_at",
+			"images", "available", "fetch_at", "updated_at",
 		}),
 		Where: clause.Where{Exprs: []clause.Expression{
 			clause.Expr{SQL: "products.deleted_at IS NULL"},
@@ -153,9 +153,13 @@ func upsert(db *gorm.DB, item scrapedProduct) error {
 		return res.Error
 	}
 
-	isNew := err != nil
-	priceChanged := !isNew && math.Abs(existing.Price-item.Price) > 1e-5*math.Max(math.Abs(existing.Price), math.Abs(item.Price))
-	availChanged := !isNew && existing.Available != item.Available
+	isNew := len(existing) == 0
+	var priceChanged, availChanged bool
+	if !isNew {
+		ex := existing[0]
+		priceChanged = math.Abs(ex.Price-item.Price) > 1e-5*math.Max(math.Abs(ex.Price), math.Abs(item.Price))
+		availChanged = ex.Available != item.Available
+	}
 
 	if isNew || priceChanged || availChanged {
 		db.Create(&models.PriceHistory{

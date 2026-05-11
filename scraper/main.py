@@ -71,8 +71,15 @@ async def main() -> None:
     queue: asyncio.Queue[str] = asyncio.Queue()
 
     loop = asyncio.get_running_loop()
+
+    def handle_stop(*_):
+        loop.call_soon_threadsafe(stop_event.set)
+
     for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, stop_event.set)
+        try:
+            signal.signal(sig, handle_stop)
+        except ValueError:
+            pass
 
     crawler_task = asyncio.create_task(crawler_loop(queue, stop_event, js))
     scheduler_task = asyncio.create_task(scheduler_run(queue, stop_event))

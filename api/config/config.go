@@ -31,6 +31,7 @@ type Config struct {
 	ImageProxies           []string
 	ScraperURL             string
 	ScraperAPIKey          string
+	NatsURL                string
 }
 
 var cfg *Config
@@ -60,6 +61,7 @@ func Load() (*Config, error) {
 		ScraperURL:             os.Getenv("SCRAPER_URL"),
 		ScraperAPIKey:          os.Getenv("SCRAPER_API_KEY"),
 		ImageProxies:           getEnvSlice("IMAGE_PROXIES", nil),
+		NatsURL:                os.Getenv("NATS_URL"),
 	}
 
 	if err := cfg.Validate(); err != nil {

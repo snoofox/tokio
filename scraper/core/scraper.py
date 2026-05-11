@@ -22,7 +22,7 @@ from scraper.core.extraction import (
 from scraper.db.database import SessionLocal
 from scraper.db.models import Store
 from scraper.db.schemas import StoreConfig
-from scraper.db.sync import mark_done
+from scraper.db.store import mark_done, get_categories, save_categories
 
 logger = get_logger(__name__)
 
@@ -114,8 +114,8 @@ def process_products(
     products_json: dict,
     cfg: StoreConfig | None,
     domain: str,
-    existing: dict | None = None,
-) -> list[dict]:
+    cached_cats: dict[str, str | None] | None = None,
+) -> tuple[list[dict], dict[str, str | None]]:
     products = products_json.get("products", [])
     currency = cfg.currency if cfg else None
     swap = cfg.swap_vendor_title if cfg else False
@@ -124,6 +124,7 @@ def process_products(
 
     valid_items = []
     new_product_indices = []
+    cats: dict[int, str | None] = {}
 
     for product in products:
         if swap:
@@ -172,17 +173,19 @@ def process_products(
             )
 
         if product_variants_out:
-            is_new = existing is None or not any(
-                v["id"] in existing for v in product_variants_out
-            )
-            if is_new:
+            cat_found = False
+            if cached_cats is not None:
+                for v in product_variants_out:
+                    if v["id"] in cached_cats:
+                        cats[len(valid_items)] = cached_cats[v["id"]]
+                        cat_found = True
+                        break
+            if not cat_found:
                 new_product_indices.append(len(valid_items))
             valid_items.append((product, product_variants_out))
 
     if not valid_items:
-        return []
-
-    cats: dict[int, str | None] = {}
+        return [], {}
 
     # map hits
     if use_map and cfg:
@@ -228,8 +231,14 @@ def process_products(
         for v_out in variants_out:
             out.append({**base, **v_out})
 
+    new_cats = {}
+    for i in new_product_indices:
+        if i in cats:
+            for v in valid_items[i][1]:
+                new_cats[v["id"]] = cats[i]
+
     logger.debug("processed_products", count=len(out), skipped=skipped)
-    return out
+    return out, new_cats
 
 
 async def fetch_products(client: httpx.AsyncClient, url: str) -> AsyncIterator[dict]:
@@ -255,7 +264,7 @@ async def fetch_products(client: httpx.AsyncClient, url: str) -> AsyncIterator[d
         page += 1
 
 
-async def crawl(urls: list[str], existing: dict | None = None):
+async def crawl(urls: list[str]):
     async with httpx.AsyncClient(
         timeout=10,
         follow_redirects=True,
@@ -292,9 +301,25 @@ async def crawl(urls: list[str], existing: dict | None = None):
 
                 try:
                     async for products_json in fetch_products(client, url):
-                        products = process_products(
-                            products_json, cfg, domain, existing
-                        )
+                        ids = []
+                        for p in products_json.get("products", []):
+                            for v in p.get("variants", []):
+                                color = _variant_color(v, p.get("options", []), cfg)
+                                color_slug = color.lower().replace(" ", "-") if color else "default"
+                                product_id = f"shopify:{domain}:{p['id']}:{color_slug}"
+                                ids.append(product_id)
+
+                        db = SessionLocal()
+                        try:
+                            cached_cats = get_categories(db, ids)
+                            products, new_cats = process_products(
+                                products_json, cfg, domain, cached_cats
+                            )
+                            if new_cats:
+                                save_categories(db, new_cats)
+                        finally:
+                            db.close()
+
                         yield products
 
                     db = SessionLocal()

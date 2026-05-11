@@ -1,0 +1,162 @@
+package util
+
+import (
+	"api/models"
+	"context"
+	"encoding/json"
+	"log/slog"
+	"math"
+	"time"
+
+	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
+	"gorm.io/datatypes"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+type scrapedProduct struct {
+	ID             string   `json:"id"`
+	URL            string   `json:"url"`
+	Title          string   `json:"title"`
+	Brand          string   `json:"brand"`
+	Price          float64  `json:"price"`
+	CompareAtPrice *float64 `json:"compare_at_price"`
+	Currency       string   `json:"currency"`
+	Color          string   `json:"color"`
+	Fabric         string   `json:"fabric"`
+	Fit            string   `json:"fit"`
+	Gender         string   `json:"gender"`
+	Category       string   `json:"category"`
+	Desc           string   `json:"desc"`
+	Tags           []string `json:"tags"`
+	Images         []string `json:"images"`
+	Available      bool     `json:"available"`
+}
+
+func StartScraperConsumer(ctx context.Context, db *gorm.DB, nc *nats.Conn) {
+	js, err := jetstream.New(nc)
+	if err != nil {
+		slog.Error("scraper_consumer_js_err", "err", err)
+		return
+	}
+
+	cons, err := js.CreateOrUpdateConsumer(ctx, "scraper", jetstream.ConsumerConfig{
+		Durable:       "api",
+		FilterSubject: "scraper.products",
+		AckPolicy:     jetstream.AckExplicitPolicy,
+	})
+	if err != nil {
+		slog.Error("scraper_consumer_create_err", "err", err)
+		return
+	}
+
+	iter, err := cons.Messages()
+	if err != nil {
+		slog.Error("scraper_consumer_iter_err", "err", err)
+		return
+	}
+
+	go func() {
+		<-ctx.Done()
+		iter.Stop()
+	}()
+
+	for {
+		msg, err := iter.Next()
+		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			slog.Error("scraper_consumer_next_err", "err", err)
+			return
+		}
+
+		var item scrapedProduct
+		if err := json.Unmarshal(msg.Data(), &item); err != nil {
+			slog.Error("scraper_consumer_decode_err", "err", err)
+			msg.Nak()
+			continue
+		}
+
+		if err := upsert(db, item); err != nil {
+			slog.Error("scraper_consumer_upsert_err", "id", item.ID, "err", err)
+			msg.Nak()
+			continue
+		}
+
+		msg.Ack()
+	}
+}
+
+func upsert(db *gorm.DB, item scrapedProduct) error {
+	var existing models.Product
+	err := db.Unscoped().Select("id, price, compare_at_price, available, deleted_at").
+		Where("id = ?", item.ID).First(&existing).Error
+
+	if err == nil && existing.DeletedAt.Valid {
+		return nil
+	}
+
+	now := time.Now()
+
+	p := models.Product{
+		ID:             item.ID,
+		URL:            item.URL,
+		Title:          item.Title,
+		Brand:          item.Brand,
+		Price:          item.Price,
+		CompareAtPrice: item.CompareAtPrice,
+		Currency:       item.Currency,
+		Color:          item.Color,
+		Fabric:         item.Fabric,
+		Fit:            item.Fit,
+		Gender:         item.Gender,
+		Category:       item.Category,
+		Desc:           item.Desc,
+		Available:      item.Available,
+		FetchAt:        now,
+		UpdatedAt:      now,
+	}
+	if item.Tags != nil {
+		if b, err := json.Marshal(item.Tags); err == nil {
+			p.Tags = datatypes.JSON(b)
+		}
+	}
+	if item.Images != nil {
+		if b, err := json.Marshal(item.Images); err == nil {
+			p.Images = datatypes.JSON(b)
+		}
+	}
+
+	res := db.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "id"}},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"url", "title", "brand", "price", "compare_at_price", "currency",
+			"color", "fabric", "fit", "gender", "category", "desc", "tags",
+			"images", "available", "fetch_at", "updated_at", "embedded_at",
+		}),
+		Where: clause.Where{Exprs: []clause.Expression{
+			clause.Expr{SQL: "products.deleted_at IS NULL"},
+		}},
+	}).Create(&p)
+	if res.Error != nil {
+		return res.Error
+	}
+
+	isNew := err != nil
+	priceChanged := !isNew && math.Abs(existing.Price-item.Price) > 1e-5*math.Max(math.Abs(existing.Price), math.Abs(item.Price))
+	availChanged := !isNew && existing.Available != item.Available
+
+	if isNew || priceChanged || availChanged {
+		db.Create(&models.PriceHistory{
+			ProductID:      item.ID,
+			Price:          item.Price,
+			CompareAtPrice: item.CompareAtPrice,
+			Available:      item.Available,
+			SeenAt:         now,
+		})
+	}
+
+	return nil
+}

@@ -19,6 +19,7 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
+	"github.com/nats-io/nats.go"
 	"github.com/qdrant/go-client/qdrant"
 	"google.golang.org/api/option"
 )
@@ -98,8 +99,15 @@ func main() {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
+	nc, err := nats.Connect(cfg.NatsURL)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: Failed to connect to NATS: %v\n", err)
+		return
+	}
+	defer nc.Close()
+
 	go util.AlertWorker(ctx, db, fcm)
-	go util.PullScraper(ctx, db)
+	go util.StartScraperConsumer(ctx, db, nc)
 
 	r.Static("/uploads", "./uploads")
 

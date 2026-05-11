@@ -1,5 +1,3 @@
-fastapi
-uvicorn
 pydantic
 python-dotenv
 sqlalchemy
@@ -11,3 +9,4 @@ onnxruntime
 tokenizers
 huggingface_hub
 numpy
+nats-py

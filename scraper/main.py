@@ -4,71 +4,48 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import asyncio
-from contextlib import asynccontextmanager
-from datetime import datetime, timezone
-from typing import List
-from urllib.parse import urlparse
+import json
+import signal
 
-import uvicorn
-from fastapi import Depends, FastAPI, HTTPException, Security
-from fastapi.security.api_key import APIKeyHeader
-from pydantic import BaseModel
-from sqlalchemy import or_
+import nats
 
 from scraper.config import get_logger, setup_logging
-from scraper.config.config import API_KEY
+from scraper.config.config import NATS_URL
 from scraper.core import crawl
 from scraper.db import init_db
 from scraper.db.database import SessionLocal
-from scraper.db.models import Product
-from scraper.db.sync import get_existing_products, reset_stuck_stores, save
+from scraper.db.store import reset_stuck_stores
 from scraper.scheduler import run as scheduler_run
 
 setup_logging()
 logger = get_logger(__name__)
 
 
-class AckRequest(BaseModel):
-    product_ids: List[str]
-
-
-async def crawler_loop(queue: asyncio.Queue[str], stop_event: asyncio.Event) -> None:
+async def crawler_loop(queue: asyncio.Queue[str], stop_event: asyncio.Event, js) -> None:
     try:
-        while True:
+        while not stop_event.is_set():
             logger.info("waiting_for_url")
-            get = asyncio.ensure_future(queue.get())
-            stop = asyncio.ensure_future(stop_event.wait())
+            get_task = asyncio.ensure_future(queue.get())
+            stop_task = asyncio.ensure_future(stop_event.wait())
             done, pending = await asyncio.wait(
-                {get, stop}, return_when=asyncio.FIRST_COMPLETED
+                {get_task, stop_task}, return_when=asyncio.FIRST_COMPLETED
             )
             for t in pending:
                 t.cancel()
-            if stop in done:
-                get.cancel()
+            if stop_task in done:
+                get_task.cancel()
                 break
-            url = get.result()
 
+            url = get_task.result()
             logger.info("processing", url=url)
 
             try:
-                domain = urlparse(url).netloc
-
-                db = SessionLocal()
-                try:
-                    existing = get_existing_products(db, domain)
-                    logger.info("fetched_existing", domain=domain, count=len(existing))
-                finally:
-                    db.close()
-
-                async for batch in crawl([url], existing):
+                async for batch in crawl([url]):
                     if stop_event.is_set():
                         break
-                    db = SessionLocal()
-                    try:
-                        save(db, batch, existing)
-                        logger.info("saved_batch", count=len(batch))
-                    finally:
-                        db.close()
+                    for p in batch:
+                        await js.publish("scraper.products", json.dumps(p).encode())
+                    logger.info("published_batch", count=len(batch))
             except Exception as e:
                 logger.error("crawl_failed", url=url, error=str(e))
             finally:
@@ -77,8 +54,7 @@ async def crawler_loop(queue: asyncio.Queue[str], stop_event: asyncio.Event) -> 
         pass
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
+async def main() -> None:
     init_db()
 
     db = SessionLocal()
@@ -87,87 +63,32 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
 
+    nc = await nats.connect(NATS_URL)
+    js = nc.jetstream()
+    await js.add_stream(name="scraper", subjects=["scraper.*"])
+
     stop_event = asyncio.Event()
     queue: asyncio.Queue[str] = asyncio.Queue()
 
-    crawler_task = asyncio.create_task(crawler_loop(queue, stop_event))
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, stop_event.set)
+
+    crawler_task = asyncio.create_task(crawler_loop(queue, stop_event, js))
     scheduler_task = asyncio.create_task(scheduler_run(queue, stop_event))
 
-    yield
-
-    logger.info("shutting_down")
-    stop_event.set()
+    logger.info("scraper_started")
     await asyncio.gather(crawler_task, scheduler_task, return_exceptions=True)
 
+    logger.info("shutting_down")
     db = SessionLocal()
     try:
         reset_stuck_stores(db)
     finally:
         db.close()
 
-
-app = FastAPI(lifespan=lifespan)
-
-_api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
-
-
-def require_api_key(key: str | None = Security(_api_key_header)) -> None:
-    if key != API_KEY:
-        raise HTTPException(status_code=401, detail="unauthorized")
-
-
-@app.get("/products", dependencies=[Depends(require_api_key)])
-def sync_products(offset: int = 0, limit: int = 500):
-    db = SessionLocal()
-    try:
-        pending = (
-            db.query(Product)
-            .filter(
-                or_(Product.synced_at.is_(None), Product.synced_at < Product.updated_at)
-            )
-            .order_by(Product.updated_at.asc())
-            .offset(offset)
-            .limit(limit)
-            .all()
-        )
-        return [
-            {
-                "id": p.id,
-                "url": p.url,
-                "title": p.title,
-                "brand": p.brand,
-                "price": p.price,
-                "compare_at_price": p.compare_at_price,
-                "currency": p.currency,
-                "color": p.color,
-                "fabric": p.fabric,
-                "fit": p.fit,
-                "gender": p.gender,
-                "category": p.category,
-                "desc": p.desc,
-                "tags": p.tags,
-                "images": p.images,
-                "available": p.available,
-            }
-            for p in pending
-        ]
-    finally:
-        db.close()
-
-
-@app.post("/products/ack", dependencies=[Depends(require_api_key)])
-def ack_products(req: AckRequest):
-    db = SessionLocal()
-    try:
-        now = datetime.now(timezone.utc)
-        db.query(Product).filter(Product.id.in_(req.product_ids)).update(
-            {"synced_at": now}, synchronize_session=False
-        )
-        db.commit()
-        return {"status": "ok"}
-    finally:
-        db.close()
+    await nc.close()
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=5005)
+    asyncio.run(main())

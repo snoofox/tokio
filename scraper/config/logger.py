@@ -7,6 +7,7 @@ from .config import DEBUG
 
 
 def setup_logging():
+    # Configure standard logging to handle all output
     logging.basicConfig(
         format="%(message)s",
         stream=sys.stdout,
@@ -17,6 +18,7 @@ def setup_logging():
 
     structlog.configure(
         processors=[
+            structlog.stdlib.filter_by_level,
             structlog.contextvars.merge_contextvars,
             structlog.processors.add_log_level,
             structlog.processors.StackInfoRenderer(),
@@ -24,11 +26,9 @@ def setup_logging():
             structlog.processors.TimeStamper(fmt="iso"),
             structlog.dev.ConsoleRenderer(),
         ],
-        wrapper_class=structlog.make_filtering_bound_logger(
-            logging.DEBUG if DEBUG else logging.INFO
-        ),
+        wrapper_class=structlog.stdlib.BoundLogger,
         context_class=dict,
-        logger_factory=structlog.PrintLoggerFactory(),
+        logger_factory=structlog.stdlib.LoggerFactory(),
         cache_logger_on_first_use=True,
     )
 

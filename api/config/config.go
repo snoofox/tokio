@@ -30,6 +30,7 @@ type Config struct {
 	BackendURL             string
 	ImageProxies           []string
 	NatsURL                string
+	NatsKey                string
 }
 
 var cfg *Config
@@ -58,6 +59,7 @@ func Load() (*Config, error) {
 		BackendURL:             os.Getenv("BACKEND_URL"),
 		ImageProxies:           getEnvSlice("IMAGE_PROXIES", nil),
 		NatsURL:                os.Getenv("NATS_URL"),
+		NatsKey:                os.Getenv("NATS_KEY"),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -91,6 +93,7 @@ func (c *Config) Validate() error {
 		c.ResendAPIKey:           "RESEND_API_KEY",
 		c.BackendURL:             "BACKEND_URL",
 		c.NatsURL:                "NATS_URL",
+		c.NatsKey:                "NATS_KEY",
 	}
 
 	var missing []string

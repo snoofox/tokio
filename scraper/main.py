@@ -10,7 +10,7 @@ import signal
 import nats
 
 from scraper.config import get_logger, setup_logging
-from scraper.config.config import NATS_URL
+from scraper.config.config import NATS_URL, NATS_KEY
 from scraper.core import crawl
 from scraper.db import init_db
 from scraper.db.database import SessionLocal
@@ -63,7 +63,7 @@ async def main() -> None:
     finally:
         db.close()
 
-    nc = await nats.connect(NATS_URL)
+    nc = await nats.connect(NATS_URL, token=NATS_KEY)
     js = nc.jetstream()
     await js.add_stream(name="scraper", subjects=["scraper.*"])
 

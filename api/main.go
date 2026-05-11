@@ -99,7 +99,7 @@ func main() {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	nc, err := nats.Connect(cfg.NatsURL)
+	nc, err := nats.Connect(cfg.NatsURL, nats.Token(cfg.NatsKey))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: Failed to connect to NATS: %v\n", err)
 		return

@@ -90,6 +90,7 @@ func (c *Config) Validate() error {
 		c.CFToken:                "CF_TOKEN",
 		c.ResendAPIKey:           "RESEND_API_KEY",
 		c.BackendURL:             "BACKEND_URL",
+		c.NatsURL:                "NATS_URL",
 	}
 
 	var missing []string

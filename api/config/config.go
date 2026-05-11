@@ -29,8 +29,6 @@ type Config struct {
 	ResendAPIKey           string
 	BackendURL             string
 	ImageProxies           []string
-	ScraperURL             string
-	ScraperAPIKey          string
 	NatsURL                string
 }
 
@@ -58,8 +56,6 @@ func Load() (*Config, error) {
 		CFToken:                os.Getenv("CF_TOKEN"),
 		ResendAPIKey:           os.Getenv("RESEND_API_KEY"),
 		BackendURL:             os.Getenv("BACKEND_URL"),
-		ScraperURL:             os.Getenv("SCRAPER_URL"),
-		ScraperAPIKey:          os.Getenv("SCRAPER_API_KEY"),
 		ImageProxies:           getEnvSlice("IMAGE_PROXIES", nil),
 		NatsURL:                os.Getenv("NATS_URL"),
 	}
@@ -94,8 +90,6 @@ func (c *Config) Validate() error {
 		c.CFToken:                "CF_TOKEN",
 		c.ResendAPIKey:           "RESEND_API_KEY",
 		c.BackendURL:             "BACKEND_URL",
-		c.ScraperURL:             "SCRAPER_URL",
-		c.ScraperAPIKey:          "SCRAPER_API_KEY",
 	}
 
 	var missing []string

@@ -12,6 +12,7 @@ import {
   Menu,
   Layers,
   Bell,
+  Building2,
   X,
 } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -21,6 +22,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 
 const navItems = [
   { to: "/admin/products", label: "Products", icon: Package },
+  { to: "/admin/stores", label: "Stores", icon: Building2 },
   { to: "/admin/users", label: "Users", icon: Users },
   { to: "/admin/regions", label: "Regions", icon: MapPin },
   { to: "/admin/reviews", label: "Reviews", icon: Star },

@@ -168,6 +168,12 @@ func main() {
 		adminAPI.PATCH("/products/:id", admin.UpdateProduct)
 		adminAPI.DELETE("/products/:id", admin.DeleteProduct)
 
+		adminAPI.GET("/stores", admin.GetStores)
+		adminAPI.POST("/stores", admin.CreateStore)
+		adminAPI.GET("/stores/:id", admin.GetStore)
+		adminAPI.PATCH("/stores/:id", admin.UpdateStore)
+		adminAPI.DELETE("/stores/:id", admin.DeleteStore)
+
 		adminAPI.GET("/users", admin.GetUsers)
 		adminAPI.GET("/users/:id", admin.GetUser)
 		adminAPI.PATCH("/users/:id", admin.UpdateUser)

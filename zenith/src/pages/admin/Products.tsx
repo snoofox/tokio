@@ -20,6 +20,10 @@ interface Product {
   Tags: string[];
   Images: string[];
   Available: boolean;
+  Store?: {
+    Name: string;
+    Domain: string;
+  };
   [key: string]: unknown;
 }
 
@@ -42,6 +46,12 @@ const categoryOptions = fashionCategories.map(c => ({ value: c, label: c }));
 
 const columns = [
   { key: "Title", label: "Title" },
+  { key: "Store", label: "Store", render: (p: Product) => (
+    <div className="text-xs">
+      <div className="font-medium">{p.Store?.Name || "Unnamed"}</div>
+      <div className="text-muted-foreground">{p.Store?.Domain || "—"}</div>
+    </div>
+  )},
   { key: "Brand", label: "Brand" },
   { key: "Price", label: "Price", render: (p: Product) => `${p.Currency || 'USD'} ${p.Price ?? 0}` },
   { key: "Category", label: "Category" },

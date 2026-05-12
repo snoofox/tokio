@@ -1,0 +1,141 @@
+package admin
+
+import (
+	"api/models"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/datatypes"
+	"gorm.io/gorm"
+)
+
+type storeIn struct {
+	Domain      string         `json:"domain" binding:"required"`
+	Name        string         `json:"name"`
+	Logo        string         `json:"logo"`
+	Description string         `json:"description"`
+	Reputation  float64        `json:"reputation"`
+	Flags       datatypes.JSON `json:"flags"`
+}
+
+type storeUpd struct {
+	Name        *string         `json:"name"`
+	Logo        *string         `json:"logo"`
+	Description *string         `json:"description"`
+	Reputation  *float64        `json:"reputation"`
+	Flags       *datatypes.JSON `json:"flags"`
+}
+
+func GetStores(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+
+	q := db.Model(&models.Store{})
+
+	if s := c.Query("search"); s != "" {
+		q = q.Where("domain ILIKE ? OR name ILIKE ?", "%"+s+"%", "%"+s+"%")
+	}
+
+	var stores []models.Store
+	res, err := paginate(c, q, &stores)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"stores": stores, "page": res.Page, "total": res.Total, "pages": res.Pages})
+}
+
+func GetStore(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+	id := c.Param("id")
+
+	var store models.Store
+	if err := db.First(&store, id).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "store not found"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"store": store})
+}
+
+func CreateStore(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+
+	var in storeIn
+	if err := c.ShouldBindJSON(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	store := models.Store{
+		Domain:      in.Domain,
+		Name:        in.Name,
+		Logo:        in.Logo,
+		Description: in.Description,
+		Reputation:  in.Reputation,
+		Flags:       in.Flags,
+	}
+
+	if err := db.Create(&store).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create store"})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"store": store})
+}
+
+func UpdateStore(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+	id := c.Param("id")
+
+	var store models.Store
+	if err := db.First(&store, id).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "store not found"})
+		return
+	}
+
+	var in storeUpd
+	if err := c.ShouldBindJSON(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	upd := map[string]any{}
+	if in.Name != nil {
+		upd["name"] = *in.Name
+	}
+	if in.Logo != nil {
+		upd["logo"] = *in.Logo
+	}
+	if in.Description != nil {
+		upd["description"] = *in.Description
+	}
+	if in.Reputation != nil {
+		upd["reputation"] = *in.Reputation
+	}
+	if in.Flags != nil {
+		upd["flags"] = *in.Flags
+	}
+
+	if len(upd) > 0 {
+		if err := db.Model(&store).Updates(upd).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update store"})
+			return
+		}
+	}
+
+	db.First(&store, id)
+	c.JSON(http.StatusOK, gin.H{"store": store})
+}
+
+func DeleteStore(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+	id := c.Param("id")
+
+	if err := db.Delete(&models.Store{}, id).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete store"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "store deleted"})
+}

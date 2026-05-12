@@ -8,6 +8,7 @@ import Login from "./pages/Login";
 import AdminLayout from "./components/AdminLayout";
 import AdminDashboard from "./pages/admin/Dashboard";
 import Products from "./pages/admin/Products";
+import Stores from "./pages/admin/Stores";
 import UsersPage from "./pages/admin/Users";
 import Regions from "./pages/admin/Regions";
 import Reviews from "./pages/admin/Reviews";
@@ -33,6 +34,7 @@ const App = () => (
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboard />} />
               <Route path="products" element={<Products />} />
+              <Route path="stores" element={<Stores />} />
               <Route path="users" element={<UsersPage />} />
               <Route path="regions" element={<Regions />} />
               <Route path="reviews" element={<Reviews />} />

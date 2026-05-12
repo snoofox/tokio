@@ -119,17 +119,18 @@ type Product struct {
 	Gender         string         `gorm:"index"`
 	Category       string         `gorm:"index"`
 	Desc           string         `gorm:"type:text"`
-	Caption        string         `gorm:"type:text"`
+	Caption        string         `gorm:"type:text" json:"-"`
 	Tags           datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
 	Images         datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
 	Available      bool           `gorm:"not null"`
-	EmbeddedAt     *time.Time
-	RetryAfter     *time.Time
-	RetryCount     int       `gorm:"default:0"`
-	FetchAt        time.Time `gorm:"not null"`
-	StoreID        uint      `gorm:"index" json:"StoreID"`
-	Store          *Store    `gorm:"foreignKey:StoreID" json:"Store,omitempty"`
+	EmbeddedAt     *time.Time     `json:"-"`
+	RetryAfter     *time.Time     `json:"-"`
+	RetryCount     int            `gorm:"default:0" json:"-"`
+	FetchAt        time.Time      `gorm:"not null" json:"-"`
+	StoreID        uint           `gorm:"index" json:"-"`
+	Store          *Store         `gorm:"foreignKey:StoreID" json:"Store,omitempty"`
 }
+
 
 type Store struct {
 	gorm.Model

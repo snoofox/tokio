@@ -49,13 +49,20 @@ func DenormalizeGender(g string) string {
 }
 
 func ProxyImageURL(raw string) string {
-	if raw == "" || strings.HasPrefix(raw, "http") {
+	if raw == "" {
 		return raw
 	}
 	proxies := config.Get().ImageProxies
 	if len(proxies) == 0 {
 		return raw
 	}
+
+	for _, p := range proxies {
+		if strings.HasPrefix(raw, p) {
+			return raw
+		}
+	}
+
 	proxy := proxies[rand.Intn(len(proxies))]
 	return proxy + raw
 }

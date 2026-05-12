@@ -7,6 +7,5 @@ numpy
 pillow
 psycopg2-binary
 qdrant-client
-torch
-torchvision
+onnxruntime
 open-clip-torch

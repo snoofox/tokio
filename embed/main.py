@@ -12,12 +12,13 @@ from io import BytesIO
 from typing import Any, cast
 
 import numpy as np
+import onnxruntime as ort
 import open_clip
 import psycopg2
 import requests
-import torch
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
+from huggingface_hub import hf_hub_download
 from PIL import Image
 from pydantic import BaseModel
 from qdrant_client import QdrantClient
@@ -40,9 +41,11 @@ QD_API_KEY: str = os.getenv("QDRANT_API_KEY")  # type: ignore
 QD_PORT: str = os.getenv("QDRANT_PORT")  # type: ignore
 QD_HTTPS: str = os.getenv("QDRANT_HTTPS")  # type: ignore
 PORT: str = os.getenv("PORT") or "5004"  # type: ignore
+ONNX_DIR: str = os.getenv("ONNX_DIR") or "."
 IMAGE_PROXIES: list[str] = [
     p.strip() for p in os.getenv("IMAGE_PROXIES", "").split(",") if p.strip()
 ]
+ORT_THREADS: int = int(os.getenv("ORT_THREADS") or "4")
 
 if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT, QD_HTTPS]):
     print(
@@ -53,7 +56,6 @@ if not all([DATABASE_URL, QD_URL, QD_API_KEY, QD_PORT, QD_HTTPS]):
 PRODUCT_COLL: str = "products"
 USER_COLL: str = "users"
 CLIP_MODEL: str = "hf-hub:Marqo/marqo-fashionCLIP"
-DEVICE: str = "cuda" if torch.cuda.is_available() else "cpu"
 
 
 # --- Logging ---
@@ -86,16 +88,35 @@ qd = QdrantClient(
     prefer_grpc=True,
 )
 
-model, _, preprocess = open_clip.create_model_and_transforms(CLIP_MODEL)
-model = model.to(DEVICE)
-model.eval()
+# Download onnx files
+vision_model_path = hf_hub_download(
+    repo_id="Marqo/marqo-fashionCLIP", filename="onnx/vision_model.onnx"
+)
+text_model_path = hf_hub_download(
+    repo_id="Marqo/marqo-fashionCLIP", filename="onnx/text_model.onnx"
+)
+
+# ORT sessions — thread-safe, no lock needed
+_sess_opts = ort.SessionOptions()
+_sess_opts.inter_op_num_threads = ORT_THREADS
+_sess_opts.intra_op_num_threads = ORT_THREADS
+_sess_opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+
+vision_sess = ort.InferenceSession(
+    vision_model_path, sess_options=_sess_opts, providers=["CPUExecutionProvider"]
+)
+text_sess = ort.InferenceSession(
+    text_model_path, sess_options=_sess_opts, providers=["CPUExecutionProvider"]
+)
+
+_vision_inputs = [i.name for i in vision_sess.get_inputs()]
+_text_inputs = [i.name for i in text_sess.get_inputs()]
+log.info(f"vision model inputs: {_vision_inputs}")
+log.info(f"text model inputs:   {_text_inputs}")
+
 tokenizer: Any = open_clip.get_tokenizer(CLIP_MODEL)
-preprocess_fn: Any = preprocess
+_, _, preprocess_fn = open_clip.create_model_and_transforms(CLIP_MODEL)
 
-if DEVICE == "cuda":
-    torch.set_num_threads(1)  # type: ignore
-
-cuda_lock = threading.Lock()
 shutdown_event = threading.Event()
 
 
@@ -128,7 +149,7 @@ def ensure_collections() -> None:
         except Exception as e:
             msg = str(e).lower()
             if not ("not found" in msg and "doesn't exist" in msg):
-                raise  # network/auth error — don't silently swallow
+                raise
             qd.create_collection(collection_name=name, **cfg)
             log.info(f"created collection: {name}")
             if name == PRODUCT_COLL:
@@ -169,37 +190,28 @@ def get_image(url: str) -> Image.Image:
     return img.convert("RGB")
 
 
+def _norm(v: np.ndarray) -> list[float]:
+    return (v / np.linalg.norm(v)).tolist()
+
+
 def vectorize_text(txt: str) -> list[float]:
-    with torch.no_grad():
-        tok = tokenizer([txt]).to(DEVICE)
-        vec = model.encode_text(tok).cpu().numpy()[0]  # type: ignore
-        vec = vec / np.linalg.norm(vec)
-        if DEVICE == "cuda":
-            torch.cuda.synchronize()
-    return vec.tolist()
+    tokens = tokenizer([txt]).numpy().astype(np.int64)
+    vec = text_sess.run(None, {_text_inputs[0]: tokens})[0][0]  # type: ignore
+    return _norm(vec)
 
 
 def vectorize_image(img: Image.Image) -> list[float]:
-    with torch.no_grad():
-        tensor = preprocess_fn(img).unsqueeze(0).to(DEVICE)
-        vec = model.encode_image(tensor).cpu().numpy()[0]  # type: ignore
-        vec = vec / np.linalg.norm(vec)
-        if DEVICE == "cuda":
-            torch.cuda.synchronize()
-    return vec.tolist()
+    tensor = preprocess_fn(img).unsqueeze(0).numpy().astype(np.float32)  # type: ignore
+    vec = vision_sess.run(None, {_vision_inputs[0]: tensor})[0][0]  # type: ignore
+    return _norm(vec)
 
 
 def vectorize_split(title: str, img: Image.Image) -> tuple[list[float], list[float]]:
-    with torch.no_grad():
-        txt_tok = tokenizer([title]).to(DEVICE)
-        txt_vec = model.encode_text(txt_tok).cpu().numpy()[0]  # type: ignore
-        img_tensor = preprocess_fn(img).unsqueeze(0).to(DEVICE)
-        img_vec = model.encode_image(img_tensor).cpu().numpy()[0]  # type: ignore
-        txt_vec = txt_vec / np.linalg.norm(txt_vec)
-        img_vec = img_vec / np.linalg.norm(img_vec)
-        if DEVICE == "cuda":
-            torch.cuda.synchronize()
-    return img_vec.tolist(), txt_vec.tolist()
+    tokens = tokenizer([title]).numpy().astype(np.int64)
+    tensor = preprocess_fn(img).unsqueeze(0).numpy().astype(np.float32)  # type: ignore
+    txt_vec = text_sess.run(None, {_text_inputs[0]: tokens})[0][0]  # type: ignore
+    img_vec = vision_sess.run(None, {_vision_inputs[0]: tensor})[0][0]  # type: ignore
+    return _norm(img_vec), _norm(txt_vec)
 
 
 def process_product(pid: str, conn: Any) -> None:
@@ -231,12 +243,9 @@ def process_product(pid: str, conn: Any) -> None:
 
             url: str = imgs[0]
             img = get_image(url)
-            with cuda_lock:
-                img_vec, txt_vec = vectorize_split(title, img)
+            img_vec, txt_vec = vectorize_split(title, img)
 
-            # Map custom ID to UUID for Qdrant
             qid = str(uuid.uuid5(uuid.NAMESPACE_DNS, pid))
-
             qd.upsert(
                 collection_name=PRODUCT_COLL,
                 points=[
@@ -274,8 +283,7 @@ def _mark_product_failed(pid: str, conn: Any) -> None:
             cur.execute("SELECT retry_count FROM products WHERE id = %s", [pid])
             row = cur.fetchone()
             if row:
-                rc = row[0] or 0
-                rc += 1
+                rc = (row[0] or 0) + 1
                 delay_sec = min((2**rc) * 15, 86400)
                 cur.execute(
                     f"UPDATE products SET retry_count = %s, retry_after = NOW() + INTERVAL '{delay_sec} seconds' WHERE id = %s",
@@ -325,7 +333,7 @@ def polling_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    log.info(f"starting on {DEVICE}")
+    log.info("starting")
     ensure_collections()
     t = threading.Thread(target=polling_loop)
     t.start()
@@ -347,32 +355,13 @@ def embed(req: EmbedReq) -> dict[str, list[float] | None]:
 
     try:
         if req.text:
-            if not cuda_lock.acquire(timeout=10):
-                raise HTTPException(503, "inference busy")
-            try:
-                vec = vectorize_text(req.text)
-            finally:
-                cuda_lock.release()
-            return {"text": vec, "image": None}
+            return {"text": vectorize_text(req.text), "image": None}
         elif req.base64_image:
-            img_data = base64.b64decode(req.base64_image)
-            img = Image.open(BytesIO(img_data)).convert("RGB")
-            if not cuda_lock.acquire(timeout=10):
-                raise HTTPException(503, "inference busy")
-            try:
-                vec = vectorize_image(img)
-            finally:
-                cuda_lock.release()
-            return {"text": None, "image": vec}
+            img = Image.open(BytesIO(base64.b64decode(req.base64_image))).convert("RGB")
+            return {"text": None, "image": vectorize_image(img)}
         else:
             img = get_image(req.image_url)  # type: ignore
-            if not cuda_lock.acquire(timeout=10):
-                raise HTTPException(503, "inference busy")
-            try:
-                vec = vectorize_image(img)
-            finally:
-                cuda_lock.release()
-            return {"text": None, "image": vec}
+            return {"text": None, "image": vectorize_image(img)}
     except HTTPException:
         raise
     except Exception as e:

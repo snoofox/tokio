@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"log/slog"
 	"math"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -99,6 +101,20 @@ func StartScraperConsumer(ctx context.Context, db *gorm.DB, nc *nats.Conn) {
 }
 
 func upsert(db *gorm.DB, item scrapedProduct) error {
+	var domain string
+	if u, err := url.Parse(item.URL); err == nil {
+		domain = strings.ToLower(u.Hostname())
+	}
+
+	if domain == "" {
+		return gorm.ErrRecordNotFound
+	}
+
+	var store models.Store
+	if err := db.Where(models.Store{Domain: domain}).FirstOrCreate(&store).Error; err != nil {
+		return err
+	}
+
 	var existing []models.Product
 	db.Unscoped().Select("id, price, compare_at_price, available, deleted_at").
 		Where("id = ?", item.ID).Limit(1).Find(&existing)
@@ -126,6 +142,7 @@ func upsert(db *gorm.DB, item scrapedProduct) error {
 		Available:      item.Available,
 		FetchAt:        now,
 		UpdatedAt:      now,
+		StoreID:        store.ID,
 	}
 	if item.Tags != nil {
 		if b, err := json.Marshal(item.Tags); err == nil {
@@ -143,7 +160,7 @@ func upsert(db *gorm.DB, item scrapedProduct) error {
 		DoUpdates: clause.AssignmentColumns([]string{
 			"url", "title", "brand", "price", "compare_at_price", "currency",
 			"color", "fabric", "fit", "gender", "category", "desc", "tags",
-			"images", "available", "fetch_at", "updated_at",
+			"images", "available", "fetch_at", "updated_at", "store_id",
 		}),
 		Where: clause.Where{Exprs: []clause.Expression{
 			clause.Expr{SQL: "products.deleted_at IS NULL"},

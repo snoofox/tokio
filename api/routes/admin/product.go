@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -64,7 +66,7 @@ func toJSONB(items []string) datatypes.JSON {
 func GetProducts(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 
-	q := db.Model(&models.Product{})
+	q := db.Model(&models.Product{}).Preload("Store")
 
 	if s := c.Query("search"); s != "" {
 		q = q.Where("title ILIKE ? OR brand ILIKE ? OR category ILIKE ?", "%"+s+"%", "%"+s+"%", "%"+s+"%")
@@ -107,6 +109,22 @@ func CreateProduct(c *gin.Context) {
 		return
 	}
 
+	var domain string
+	if u, err := url.Parse(in.URL); err == nil {
+		domain = strings.ToLower(u.Hostname())
+	}
+
+	if domain == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product url"})
+		return
+	}
+
+	var store models.Store
+	if err := db.Where(models.Store{Domain: domain}).FirstOrCreate(&store).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to find/create store"})
+		return
+	}
+
 	p := models.Product{
 		ID:             in.ID,
 		URL:            in.URL,
@@ -124,6 +142,8 @@ func CreateProduct(c *gin.Context) {
 		Caption:        in.Caption,
 		Available:      in.Available,
 		FetchAt:        time.Now(),
+		StoreID:        store.ID,
+		Store:          &store,
 	}
 
 	if in.Tags != nil {
@@ -163,6 +183,15 @@ func UpdateProduct(c *gin.Context) {
 	upd := map[string]any{}
 	if in.URL != "" {
 		upd["url"] = in.URL
+		if u, err := url.Parse(in.URL); err == nil {
+			domain := strings.ToLower(u.Hostname())
+			if domain != "" {
+				var store models.Store
+				if err := db.Where(models.Store{Domain: domain}).FirstOrCreate(&store).Error; err == nil {
+					upd["store_id"] = store.ID
+				}
+			}
+		}
 	}
 	if in.Title != "" {
 		upd["title"] = in.Title
@@ -214,7 +243,7 @@ func UpdateProduct(c *gin.Context) {
 		}
 	}
 
-	db.First(&p, "id = ?", id)
+	db.Preload("Store").First(&p, "id = ?", id)
 	p.Images = util.ProxyImagesJSON(p.Images)
 	c.JSON(http.StatusOK, gin.H{"product": p})
 }

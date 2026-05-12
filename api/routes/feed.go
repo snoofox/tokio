@@ -42,7 +42,7 @@ func ProductDetails(c *gin.Context) {
 	}
 
 	var p models.Product
-	if err := db.First(&p, "id = ?", pid).Error; err != nil {
+	if err := db.Preload("Store").First(&p, "id = ?", pid).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
 		return
 	}

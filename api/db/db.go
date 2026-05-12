@@ -23,6 +23,7 @@ func InitDB() (*gorm.DB, error) {
 	if err := db.AutoMigrate(
 		&models.User{},
 		&models.Region{},
+		&models.Store{},
 		&models.Product{},
 		&models.Event{},
 		&models.Bookmark{},

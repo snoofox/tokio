@@ -12,6 +12,8 @@ class StoreConfig(BaseModel):
     fabric_field: str | None = None
     category_field: str | None = None
     swap_vendor_title: bool = False
+    region: str | None = None
+    crawl_url: str | None = None
 
 
 class StoreCreate(BaseModel):

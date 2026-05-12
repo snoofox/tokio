@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from sqlalchemy import text
 
 from scraper.config import get_logger
+from scraper.core.scrapers import REGISTRY
 from scraper.db.database import SessionLocal
 
 logger = get_logger(__name__)
@@ -25,13 +26,17 @@ def _stores_due(db) -> list[dict]:
     return [dict(row._mapping) for row in result.fetchall()]
 
 
-def _store_url(scraper_type: str, domain: str) -> str | None:
-    if scraper_type == "shopify":
-        return f"https://{domain}/products.json"
-    return None
+def _store_url(scraper_type: str, domain: str, config: dict) -> str | None:
+    if config.get("crawl_url"):
+        return config["crawl_url"]
+    scraper = REGISTRY.get(scraper_type)
+    if scraper is None:
+        return None
+    fn = getattr(scraper, "store_url", None)
+    return fn(domain) if fn else None
 
 
-async def run(queue: asyncio.Queue[str], stop_event: asyncio.Event) -> None:
+async def run(queue: asyncio.Queue[tuple[str, int]], stop_event: asyncio.Event) -> None:
     """Periodically queue stores that are due for a re-crawl."""
     logger.info("scheduler_started", check_interval=CHECK_INTERVAL)
     while not stop_event.is_set():
@@ -41,7 +46,7 @@ async def run(queue: asyncio.Queue[str], stop_event: asyncio.Event) -> None:
             for store in due:
                 if stop_event.is_set():
                     break
-                url = _store_url(store["scraper_type"], store["domain"])
+                url = _store_url(store["scraper_type"], store["domain"], store["config"] or {})
                 if url is None:
                     logger.debug(
                         "skipping_store_no_url",
@@ -57,7 +62,7 @@ async def run(queue: asyncio.Queue[str], stop_event: asyncio.Event) -> None:
                 )
                 db.commit()
 
-                await queue.put(url)
+                await queue.put((url, store["id"]))
                 logger.info(
                     "queued_store",
                     domain=store["domain"],

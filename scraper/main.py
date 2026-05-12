@@ -21,7 +21,7 @@ setup_logging()
 logger = get_logger(__name__)
 
 
-async def crawler_loop(queue: asyncio.Queue[str], stop_event: asyncio.Event, js) -> None:
+async def crawler_loop(queue: asyncio.Queue[tuple[str, int]], stop_event: asyncio.Event, js) -> None:
     try:
         while not stop_event.is_set():
             logger.info("waiting_for_url")
@@ -36,11 +36,11 @@ async def crawler_loop(queue: asyncio.Queue[str], stop_event: asyncio.Event, js)
                 get_task.cancel()
                 break
 
-            url = get_task.result()
+            url, store_id = get_task.result()
             logger.info("processing", url=url)
 
             try:
-                async for batch in crawl([url]):
+                async for batch in crawl([(url, store_id)]):
                     if stop_event.is_set():
                         break
                     for p in batch:
@@ -68,7 +68,7 @@ async def main() -> None:
     await js.add_stream(name="scraper", subjects=["scraper.*"])
 
     stop_event = asyncio.Event()
-    queue: asyncio.Queue[str] = asyncio.Queue()
+    queue: asyncio.Queue[tuple[str, int]] = asyncio.Queue()
 
     loop = asyncio.get_running_loop()
 

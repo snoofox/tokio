@@ -646,7 +646,7 @@ export default function Spotlight() {
 
             <Box flexDirection="row" alignItems="flex-end" gap="s">
               <TouchableOpacity
-                onPress={async () => {
+                onPressOut={async () => {
                   const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
                   if (status !== "granted") return;
                   const result = await ImagePicker.launchImageLibraryAsync({
@@ -670,25 +670,27 @@ export default function Spotlight() {
                 paddingHorizontal="s"
                 alignItems="flex-end"
               >
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      height: Math.min(spotlight.inputHeight, 120),
-                      color: theme.colors.foreground,
-                    },
-                  ]}
-                  value={spotlight.input}
-                  onChangeText={spotlight.setInput}
-                  onContentSizeChange={(e) =>
-                    spotlight.setInputHeight(e.nativeEvent.contentSize.height)
-                  }
-                  placeholder="Message Tokio..."
-                  placeholderTextColor={theme.colors.mutedForeground}
-                  multiline
-                />
+                <Box flex={1}>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        height: Math.min(spotlight.inputHeight, 120),
+                        color: theme.colors.foreground,
+                      },
+                    ]}
+                    value={spotlight.input}
+                    onChangeText={spotlight.setInput}
+                    onContentSizeChange={(e) =>
+                      spotlight.setInputHeight(e.nativeEvent.contentSize.height)
+                    }
+                    placeholder="Message Tokio..."
+                    placeholderTextColor={theme.colors.mutedForeground}
+                    multiline
+                  />
+                </Box>
                 <TouchableOpacity
-                  onPress={handleSend}
+                  onPressOut={handleSend}
                   disabled={
                     !spotlight.input.trim() && !spotlight.pendingImage && !spotlight.isTyping
                   }
@@ -733,7 +735,7 @@ export default function Spotlight() {
 
 const styles = StyleSheet.create({
   input: {
-    flex: 1,
+    width: "100%",
     fontSize: 16,
     fontFamily: "Poppins_400Regular",
     paddingVertical: 12,
@@ -754,5 +756,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 6,
     marginLeft: 4,
+    flexShrink: 0,
+    zIndex: 10,
+    elevation: 2,
   },
 });

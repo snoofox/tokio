@@ -8,6 +8,8 @@ import Animated, {
   withTiming,
   Easing,
 } from "react-native-reanimated";
+import { useTheme } from "@shopify/restyle";
+import { Theme } from "@/theme";
 import { Box } from "./primitives";
 
 interface ShimmerProps extends ViewProps {
@@ -17,6 +19,7 @@ interface ShimmerProps extends ViewProps {
 }
 
 export const Shimmer = ({ width = "100%", height = 20, borderRadius = 4, style }: ShimmerProps) => {
+  const theme = useTheme<Theme>();
   const shimmerValue = useSharedValue(-1);
 
   useEffect(() => {
@@ -45,7 +48,11 @@ export const Shimmer = ({ width = "100%", height = 20, borderRadius = 4, style }
     >
       <Animated.View style={[StyleSheet.absoluteFill, animatedStyle]}>
         <LinearGradient
-          colors={["transparent", "rgba(255, 255, 255, 0.2)", "transparent"]}
+          colors={[
+            "transparent",
+            theme.colors.background === "#0A0A0A" ? "rgba(255, 255, 255, 0.05)" : "rgba(255, 255, 255, 0.3)",
+            "transparent",
+          ]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={StyleSheet.absoluteFill}

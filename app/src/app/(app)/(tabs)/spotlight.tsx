@@ -98,7 +98,7 @@ export default function Spotlight() {
   const [input, setInput] = useState("");
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [useDeepSearch, setUseDeepSearch] = useState(false);
-  const [inputHeight, setInputHeight] = useState(48);
+  const [inputHeight, setInputHeight] = useState<number | undefined>(48);
   const [deepSearch, setDeepSearch] = useState<DeepSearchState | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [sheetLoading, setSheetLoading] = useState(false);
@@ -543,7 +543,15 @@ export default function Spotlight() {
             setTimeout(() => flashListRef.current?.scrollToEnd({ animated: true }), 100)
           }
           ListFooterComponent={spotlight.isTyping ? <TypingDots theme={theme} /> : null}
-          ListEmptyComponent={<EmptyState setInput={spotlight.setInput} prompts={suggestPrompts} />}
+          ListEmptyComponent={
+            <EmptyState
+              setInput={(t) => {
+                spotlight.setInputHeight(undefined);
+                spotlight.setInput(t);
+              }}
+              prompts={suggestPrompts}
+            />
+          }
         />
       </DesktopContainer>
 
@@ -670,25 +678,23 @@ export default function Spotlight() {
                 paddingHorizontal="s"
                 alignItems="flex-end"
               >
-                <Box flex={1}>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      {
-                        height: Math.min(spotlight.inputHeight, 120),
-                        color: theme.colors.foreground,
-                      },
-                    ]}
-                    value={spotlight.input}
-                    onChangeText={spotlight.setInput}
-                    onContentSizeChange={(e) =>
-                      spotlight.setInputHeight(e.nativeEvent.contentSize.height)
-                    }
-                    placeholder="Message Tokio..."
-                    placeholderTextColor={theme.colors.mutedForeground}
-                    multiline
-                  />
-                </Box>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      height: spotlight.inputHeight ? Math.min(spotlight.inputHeight, 120) : undefined,
+                      color: theme.colors.foreground,
+                    },
+                  ]}
+                  value={spotlight.input}
+                  onChangeText={spotlight.setInput}
+                  onContentSizeChange={(e) =>
+                    spotlight.setInputHeight(e.nativeEvent.contentSize.height)
+                  }
+                  placeholder="Message Tokio..."
+                  placeholderTextColor={theme.colors.mutedForeground}
+                  multiline
+                />
                 <TouchableOpacity
                   onPressOut={handleSend}
                   disabled={
@@ -735,11 +741,12 @@ export default function Spotlight() {
 
 const styles = StyleSheet.create({
   input: {
-    width: "100%",
+    flex: 1,
     fontSize: 16,
     fontFamily: "Poppins_400Regular",
     paddingVertical: 12,
     textAlignVertical: "top",
+    minWidth: 0,
   },
   iconButton: {
     width: 48,

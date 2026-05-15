@@ -14,6 +14,7 @@ import { useLocalSearchParams, router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { Image } from "expo-image";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
@@ -304,6 +305,65 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
           <Box paddingTop="s">
             <RenderHtml html={p.Desc} />
           </Box>
+        </Box>
+      )}
+
+      {p.Store && (
+        <Box
+          marginBottom="l"
+          padding="m"
+          backgroundColor="card"
+          borderRadius="m"
+          borderWidth={1}
+          borderColor="muted"
+        >
+          <Box flexDirection="row" alignItems="center" gap="m" marginBottom={p.Store.Flags?.length ? "s" : "none"}>
+            {p.Store.Logo ? (
+              <Image
+                source={{ uri: p.Store.Logo }}
+                style={{ width: 40, height: 40, borderRadius: 20 }}
+                contentFit="contain"
+              />
+            ) : (
+              <Box
+                width={40}
+                height={40}
+                borderRadius="full"
+                backgroundColor="secondary"
+                justifyContent="center"
+                alignItems="center"
+              >
+                <MaterialIcons name="store" size={20} color={theme.colors.foreground} />
+              </Box>
+            )}
+            <Box flex={1}>
+              <Text variant="bodyBold" fontSize={15}>
+                {p.Store.Name || p.Store.Domain}
+              </Text>
+              {p.Store.Name && (
+                <Text variant="caption" color="mutedForeground" fontSize={12}>
+                  {p.Store.Domain}
+                </Text>
+              )}
+            </Box>
+          </Box>
+          {p.Store.Flags && p.Store.Flags.length > 0 && (
+            <Box flexDirection="row" flexWrap="wrap" gap="s">
+              {p.Store.Flags.map((flag) => (
+                <Box
+                  key={flag}
+                  backgroundColor="secondary"
+                  paddingHorizontal="s"
+                  paddingVertical="xs"
+                  borderRadius="s"
+                >
+                  <Text variant="caption" color="foreground" fontSize={10} fontWeight="600">
+                    {flag.toUpperCase()}
+                  </Text>
+                </Box>
+              ))}
+            </Box>
+          )}
         </Box>
       )}
 

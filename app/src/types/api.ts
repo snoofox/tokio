@@ -1,3 +1,13 @@
+export interface Store {
+  ID: number;
+  Domain: string;
+  Name: string;
+  Logo: string;
+  Description: string;
+  Reputation: number;
+  Flags: string[];
+}
+
 export interface Product {
   ID: string;
   Title: string;
@@ -19,6 +29,7 @@ export interface Product {
   CreatedAt?: string;
   UpdatedAt?: string;
   DeletedAt?: string | null;
+  Store?: Store;
 }
 
 export interface SearchProduct {

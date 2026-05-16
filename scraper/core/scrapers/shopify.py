@@ -25,7 +25,9 @@ def store_url(domain: str) -> str:
     return f"https://{domain}/products.json"
 
 
-def _variant_color(variant: dict, product_options: list, cfg: StoreConfig | None) -> str | None:
+def _variant_color(
+    variant: dict, product_options: list, cfg: StoreConfig | None
+) -> str | None:
     if cfg and cfg.color_option:
         return variant.get(cfg.color_option)
     for opt in product_options:
@@ -195,15 +197,24 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str) -> AsyncIterator[dic
     while True:
         r: httpx.Response | None = None
         async for attempt in AsyncRetrying(
-            stop=stop_after_attempt(4),
+            stop=stop_after_attempt(2),
             wait=wait_exponential(min=1, max=10),
             retry=retry_if_exception(
                 lambda e: isinstance(e, (httpx.HTTPStatusError, httpx.RequestError))
             ),
         ):
             with attempt:
-                r = await client.get(f"{base}&page={page}")
-                r.raise_for_status()
+                try:
+                    print("page", page)
+                    r = await client.get(f"{base}&page={page}")
+                    r.raise_for_status()
+                except httpx.HTTPStatusError as e:
+                    if e.response.status_code in [400, 404] and page > 1:
+                        logger.info(
+                            "assuming_end_of_products", status=e.response.status_code
+                        )
+                        break
+                    raise e
         assert r is not None
         body = r.json()
         if not body.get("products"):

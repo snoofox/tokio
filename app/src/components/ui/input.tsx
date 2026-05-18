@@ -18,7 +18,7 @@ const restyleFunctions = composeRestyleFunctions<Theme, RestyleProps>([spacing, 
 
 interface InputProps extends RestyleProps, Omit<TextInputProps, "style"> {
   label?: string;
-  error?: string;
+  error?: string[];
 }
 
 export const Input = ({ label, error, onFocus, onBlur, ...rest }: InputProps) => {
@@ -69,11 +69,17 @@ export const Input = ({ label, error, onFocus, onBlur, ...rest }: InputProps) =>
         />
       </Box>
 
-      {error && (
-        <Text variant="caption" color="destructive" marginTop="xs" fontSize={12}>
-          {error}
+      {error?.map((msg, i) => (
+        <Text
+          key={i}
+          variant="caption"
+          color="destructive"
+          marginTop={i === 0 ? "xs" : "s"}
+          fontSize={12}
+        >
+          {msg}
         </Text>
-      )}
+      ))}
     </Box>
   );
 };

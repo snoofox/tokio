@@ -13,6 +13,7 @@ import { User, AuthResult, TokenPair } from "@/types/auth";
 import { router } from "expo-router";
 import http from "@/utils/http";
 import { queryClient } from "@/utils/query";
+import { authStorage } from "@/utils/storage";
 
 export type { User, AuthResult } from "@/types/auth";
 
@@ -51,7 +52,7 @@ export interface RegisterParams {
 interface AuthContextType {
   user: User | null | undefined;
   accessToken: string | null;
-  login: (p: LoginParams) => Promise<AuthResult>;
+  saveMe: (tokens: TokenPair, user: User) => void;
   register: (p: RegisterParams) => Promise<AuthResult>;
   handleLogout: () => void;
   refreshUser: () => Promise<boolean>;
@@ -247,27 +248,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return unsubscribe;
   }, [handleLogout, refreshUser]);
 
-  const login = async ({ email, password }: LoginParams): Promise<AuthResult> => {
-    try {
-      const response = await http.post<TokenPair>("/auth/login", { email, password });
-      await storeTokens(response.data);
-
-      const ok = await refreshUser();
-      if (!ok) {
-        await handleLogout();
-        return { ok: false, error: "Could not load user data. Please try again." };
-      }
-
-      return { ok: true };
-    } catch (error) {
-      const err = error as {
-        response?: { status?: number; data?: { error?: string } };
-        message?: string;
-      };
-      const message = err.response?.data?.error || err.message || "Login failed";
-      return { ok: false, error: message, status: err.response?.status };
-    }
-  };
+  const saveMe = useCallback(async (tokens: TokenPair, user: User) => {
+    await authStorage.setTokens(tokens);
+    await authStorage.setUser(user);
+    setUser(user);
+  }, []);
 
   const register = async ({
     name,
@@ -310,7 +295,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       value={{
         user,
         accessToken,
-        login,
+        saveMe,
         register,
         handleLogout,
         refreshUser,

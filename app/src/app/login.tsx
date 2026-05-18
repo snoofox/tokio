@@ -9,44 +9,59 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Theme } from "@/theme";
+import { User, TokenPair } from "@/types/auth";
 import { useTheme } from "@shopify/restyle";
+import { useMutation } from "@tanstack/react-query";
+import { AxiosError } from "axios";
+import http from "@/utils/http";
 
 const loginSchema = z.object({
   email: z.email("Invalid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
+type LoginResponse = { tokens: TokenPair; user: User };
+type LoginError =
+  | { type: "validation"; fields: Record<string, string[]> }
+  | { type: "server"; message: string };
+
 export default function Login() {
-  const { login } = useAuth();
   const theme = useTheme<Theme>();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [secureTextEntry, setSecureTextEntry] = useState(true);
+  const { saveMe } = useAuth();
 
-  const onLogin = async () => {
-    setError(null);
+  const { mutate, isPending, error } = useMutation<LoginResponse, LoginError>({
+    mutationFn: async () => {
+      const result = loginSchema.safeParse({ email, password });
+      if (!result.success) {
+        throw {
+          type: "validation",
+          fields: z.flattenError(result.error).fieldErrors,
+        } satisfies LoginError;
+      }
 
-    const result = loginSchema.safeParse({ email, password });
-
-    if (!result.success) {
-      setError(result.error.issues[0].message);
-      return;
-    }
-
-    setLoading(true);
-
-    const resp = await login({ email, password });
-    if (!resp.ok) {
-      setError(resp.error || "Something went wrong");
-      setLoading(false);
-      return;
-    }
-
-    setLoading(false);
-    router.replace("/(tabs)/home");
-  };
+      try {
+        const { data: tokens } = await http.post<TokenPair>("/auth/login", result.data, {
+          skipAuth: true,
+        });
+        const { data: user } = await http.get<User>("/auth/me", {
+          headers: { Authorization: `Bearer ${tokens.access}` },
+          skipAuth: true,
+        });
+        return { tokens, user };
+      } catch (err: unknown) {
+        const axiosErr = err as AxiosError<{ error: string }>;
+        const msg = axiosErr.response?.data?.error || "Something went wrong";
+        throw { type: "server", message: msg } satisfies LoginError;
+      }
+    },
+    onSuccess: ({ tokens, user }) => {
+      saveMe(tokens, user);
+      router.replace("/(tabs)/home");
+    },
+  });
 
   return (
     <SafeAreaView
@@ -82,10 +97,7 @@ export default function Login() {
                 <Input
                   label="Email"
                   value={email}
-                  onChangeText={(text) => {
-                    setError(null);
-                    setEmail(text);
-                  }}
+                  onChangeText={(text) => setEmail(text)}
                   placeholder="hello@example.com"
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -93,23 +105,22 @@ export default function Login() {
                   returnKeyType="next"
                   textContentType="emailAddress"
                   importantForAutofill="yes"
+                  error={error?.type === "validation" ? error.fields?.email : []}
                 />
 
                 <Box position="relative">
                   <Input
                     label="Password"
                     value={password}
-                    onChangeText={(text) => {
-                      setError(null);
-                      setPassword(text);
-                    }}
+                    onChangeText={(text) => setPassword(text)}
                     placeholder="Your password"
                     secureTextEntry={secureTextEntry}
                     marginBottom="l"
                     returnKeyType="done"
-                    onSubmitEditing={onLogin}
+                    onSubmitEditing={() => mutate()}
                     textContentType="password"
                     importantForAutofill="yes"
+                    error={error?.type === "validation" ? error.fields?.password : []}
                   />
                   <Pressable
                     onPress={() => {
@@ -127,18 +138,18 @@ export default function Login() {
                   </Pressable>
                 </Box>
 
-                {error && (
+                {error?.type === "server" && (
                   <Box marginBottom="m">
                     <Text variant="caption" color="destructive" textAlign="center">
-                      {error}
+                      {error?.message}
                     </Text>
                   </Box>
                 )}
 
                 <Button
                   label="Sign In"
-                  onPress={onLogin}
-                  isLoading={loading}
+                  onPress={mutate}
+                  isLoading={isPending}
                   block
                   variant="primary"
                   marginBottom="m"

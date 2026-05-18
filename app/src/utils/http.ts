@@ -1,37 +1,18 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 import createAuthRefreshInterceptor from "axios-auth-refresh";
-import * as storage from "./storage";
-import { jwtDecode } from "jwt-decode";
 import { BASE_URL } from "./cfg";
-import { TokenPair, JwtPayload } from "@/types/auth";
+import { TokenPair } from "@/types/auth";
 import { logoutEmitter } from "@/ctx/auth";
+import { authStorage } from "./storage";
 
 const http = axios.create({
   baseURL: BASE_URL,
   headers: { "Content-Type": "application/json" },
 });
 
-const getTokens = async (): Promise<TokenPair | null> => {
-  try {
-    const s = await storage.getItem("token");
-    return s ? JSON.parse(s) : null;
-  } catch {
-    return null;
-  }
-};
-
-const isDecodable = (token: string): boolean => {
-  try {
-    jwtDecode<JwtPayload>(token);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 export const getAuthHeaders = async (): Promise<Record<string, string>> => {
-  const tokens = await getTokens();
-  if (!tokens?.access || !isDecodable(tokens.access)) return {};
+  const tokens = await authStorage.getTokens();
+  if (!tokens?.access) return {};
   return { Authorization: `Bearer ${tokens.access}` };
 };
 
@@ -48,7 +29,7 @@ http.interceptors.request.use(
 );
 
 const refreshAuthLogic = async (failedReq: AxiosError) => {
-  const tokens = await getTokens();
+  const tokens = await authStorage.getTokens();
   if (!tokens?.refresh) {
     logoutEmitter?.emit();
     return Promise.reject(failedReq);
@@ -62,7 +43,7 @@ const refreshAuthLogic = async (failedReq: AxiosError) => {
       },
       { skipAuthRefresh: true },
     );
-    await storage.setItem("token", JSON.stringify(data));
+    await authStorage.setTokens(data);
     return Promise.resolve();
   } catch (err) {
     const status = (err as AxiosError).response?.status;

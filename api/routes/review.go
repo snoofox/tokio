@@ -208,7 +208,7 @@ func GetMyReview(c *gin.Context) {
 	var rev models.Review
 	if err := db.Where("user_id = ? AND product_id = ?", uid, pid).
 		Preload("User").Preload("Images").First(&rev).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"message": "no review found"})
+		c.JSON(http.StatusNoContent, gin.H{"message": "no review found"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"review": rev})

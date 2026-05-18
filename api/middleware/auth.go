@@ -11,6 +11,7 @@ import (
 func AuthMiddleware(c *gin.Context) {
 	tok := c.GetHeader("Authorization")
 	if tok == "" {
+		c.Header("WWW-Authenticate", `Bearer error="invalid_token"`)
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing token"})
 		return
 	}
@@ -18,11 +19,13 @@ func AuthMiddleware(c *gin.Context) {
 		tok = tok[7:]
 	}
 	if tok == "" {
+		c.Header("WWW-Authenticate", `Bearer error="invalid_token"`)
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid token format"})
 		return
 	}
 	claims, err := util.ParseJwt(tok)
 	if err != nil {
+		c.Header("WWW-Authenticate", `Bearer error="invalid_token"`)
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}

@@ -11,7 +11,7 @@ import { AppState } from "react-native";
 import * as storage from "@/utils/storage";
 import { User, AuthResult, TokenPair } from "@/types/auth";
 import { router } from "expo-router";
-import http, { setLogoutEmitter } from "@/utils/http";
+import http from "@/utils/http";
 import { queryClient } from "@/utils/query";
 
 export type { User, AuthResult } from "@/types/auth";
@@ -32,8 +32,6 @@ export class LogoutEventEmitter {
 }
 
 export const logoutEmitter = new LogoutEventEmitter();
-
-setLogoutEmitter(logoutEmitter);
 
 export interface LoginParams {
   email: string;

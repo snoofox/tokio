@@ -352,19 +352,16 @@ app.post(
     const messages = body.messages || [];
     const uid = c.get("uid");
 
-    let threadId: string;
-    if (body.threadId) {
-      const thread = await memory.getThreadById({ threadId: body.threadId });
-      if (!thread || thread.resourceId !== String(uid)) {
-        return c.json({ error: "forbidden" }, 403);
-      }
-      threadId = body.threadId;
-    } else {
-      threadId = memory.generateId();
+    const threadId = body.threadId;
+    if (!threadId) return c.json({ error: "threadId required" }, 400);
+
+    const thread = await memory.getThreadById({ threadId });
+    if (thread && thread.resourceId !== String(uid)) {
+      return c.json({ error: "forbidden" }, 403);
     }
+
     const remaining = c.get("remaining") as number;
 
-    // Only the latest message — Mastra loads history from storage to avoid timestamp ordering bugs
     const lastMsg = messages[messages.length - 1];
     if (!lastMsg) return c.json({ error: "no messages" }, 400);
 

@@ -8,7 +8,6 @@ import (
 	"strings"
 )
 
-// id is any because it can come from different context providers as string or uint
 func ConvertUserID(id any) (uint, error) {
 	switch v := id.(type) {
 	case uint:

@@ -116,6 +116,7 @@ func main() {
 		auth.POST("/login", routes.Login)
 		auth.POST("/register", routes.Register)
 		auth.POST("/refresh", routes.Refresh)
+		auth.POST("/logout", routes.Logout)
 		auth.POST("/upload", routes.Upload)
 		auth.GET("/me", middleware.AuthMiddleware, routes.Me)
 		auth.PUT("/me", middleware.AuthMiddleware, routes.UpdateMe)

@@ -48,7 +48,8 @@ http.interceptors.request.use(
     const isAuthPath =
       cfg.url?.includes("/auth/login") ||
       cfg.url?.includes("/auth/register") ||
-      cfg.url?.includes("/auth/refresh");
+      cfg.url?.includes("/auth/refresh") ||
+      cfg.url?.includes("/auth/logout");
 
     if (!isAuthPath) {
       const headers = await getAuthHeaders();

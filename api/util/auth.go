@@ -2,14 +2,18 @@ package util
 
 import (
 	"api/config"
+	"api/models"
+	"crypto/sha256"
+	"encoding/hex"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
+	"github.com/golang-jwt/jwt/v4"
+	"gorm.io/gorm"
 )
 
 var (
 	issuer      = "tokio"
-	access_exp  = 60 * time.Minute
+	access_exp  = 30 * time.Second
 	refresh_exp = 90 * 24 * time.Hour
 )
 
@@ -63,15 +67,13 @@ func ParseJwt(tok string) (*Claims, error) {
 	return claims, nil
 }
 
-func GetAccessToken(uid string) (string, error) {
-	now := time.Now()
-	acc := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
-		UserID: uid,
-		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(now.Add(access_exp)),
-			IssuedAt:  jwt.NewNumericDate(now),
-			Issuer:    issuer,
-		},
-	})
-	return acc.SignedString(getSecret())
+func CreateSession(db *gorm.DB, userID uint, refresh, ua string) error {
+	h := sha256.Sum256([]byte(refresh))
+	session := models.Session{
+		UserID:       userID,
+		RefreshToken: hex.EncodeToString(h[:]),
+		UserAgent:    ua,
+		ExpiresAt:    time.Now().Add(90 * 24 * time.Hour),
+	}
+	return db.Create(&session).Error
 }

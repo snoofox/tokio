@@ -78,12 +78,23 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const verifyingAt = useRef<number | null>(null);
 
   const handleLogout = useCallback(async () => {
-    setUser(null);
-    setAccessToken(null);
-    queryClient.clear();
-    await storage.deleteItem("token");
-    await storage.deleteItem("user");
-    router.replace("/login");
+    try {
+      const tokens = await storage.getItem("token");
+      const s = tokens ? JSON.parse(tokens) : null;
+      if (s.refresh) await http.post("/auth/logout", { refresh: s.refresh });
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setUser(null);
+      setAccessToken(null);
+
+      queryClient.clear();
+
+      await storage.deleteItem("token");
+      await storage.deleteItem("user");
+
+      router.replace("/login");
+    }
   }, []);
 
   const refreshUser = useCallback(async (): Promise<boolean> => {
@@ -140,7 +151,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const deleteAccount = async (): Promise<AuthResult> => {
     try {
       await http.delete("/auth/me");
-      await handleLogout();
+
+      setUser(null);
+      setAccessToken(null);
+
+      queryClient.clear();
+
+      await storage.deleteItem("token");
+      await storage.deleteItem("user");
+
+      router.replace("/login");
       return { ok: true };
     } catch (error) {
       const err = error as {

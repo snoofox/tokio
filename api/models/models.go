@@ -15,22 +15,30 @@ type UserStats struct {
 
 type User struct {
 	gorm.Model
-	Name         string            `gorm:"not null" json:"Name"`
-	Email        string            `gorm:"uniqueIndex;not null" json:"Email"`
-	Password     string            `gorm:"not null" json:"-"`
-	Role         string            `gorm:"default:'user'" json:"Role"`
-	Region       string            `gorm:"default:'USD'" json:"Region"`
-	Avatar       string            `gorm:"default:''" json:"Avatar"`
-	Pics         datatypes.JSON    `gorm:"type:jsonb" json:"Pics"`
-	Age          uint8             `json:"Age"`
-	Gender       string            `json:"Gender"`
-	PushToken    string            `gorm:"index" json:"PushToken"`
-	Notify       bool              `gorm:"default:true" json:"Notify"`
-	Verified     bool              `gorm:"default:false" json:"Verified"`
-	Caption      string            `gorm:"type:text" json:"Caption"`
+	Name            string            `gorm:"not null" json:"Name"`
+	Email           string            `gorm:"uniqueIndex;not null" json:"Email"`
+	Password        string            `gorm:"not null" json:"-"`
+	Role            string            `gorm:"default:'user'" json:"Role"`
+	Region          string            `gorm:"default:'USD'" json:"Region"`
+	Avatar          string            `gorm:"default:''" json:"Avatar"`
+	Pics            datatypes.JSON    `gorm:"type:jsonb" json:"Pics"`
+	Age             uint8             `json:"Age"`
+	Gender          string            `json:"Gender"`
+	PushToken       string            `gorm:"index" json:"PushToken"`
+	Notify          bool              `gorm:"default:true" json:"Notify"`
+	Verified        bool              `gorm:"default:false" json:"Verified"`
+	Caption         string            `gorm:"type:text" json:"Caption"`
 	Subscription    *UserSubscription `gorm:"foreignKey:UserID" json:"Subscription,omitempty"`
 	Stats           *UserStats        `json:"Stats,omitempty" gorm:"-"`
 	PrefsEmbeddedAt *time.Time        `json:"PrefsEmbeddedAt,omitempty"`
+}
+
+type Session struct {
+	gorm.Model
+	UserID       uint   `gorm:"not null;index"`
+	RefreshToken string `gorm:"not null"`
+	UserAgent    string
+	ExpiresAt    time.Time
 }
 
 type VerificationToken struct {
@@ -130,7 +138,6 @@ type Product struct {
 	StoreID        uint           `gorm:"index" json:"-"`
 	Store          *Store         `gorm:"foreignKey:StoreID" json:"Store,omitempty"`
 }
-
 
 type Store struct {
 	gorm.Model

@@ -205,7 +205,6 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str) -> AsyncIterator[dic
         ):
             with attempt:
                 try:
-                    print("page", page)
                     r = await client.get(f"{base}&page={page}")
                     r.raise_for_status()
                 except httpx.HTTPStatusError as e:

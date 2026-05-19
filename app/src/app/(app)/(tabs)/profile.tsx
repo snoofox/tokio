@@ -1,5 +1,12 @@
 import React, { useState } from "react";
-import { ScrollView, Switch, TouchableOpacity, Image, Linking } from "react-native";
+import {
+  ScrollView,
+  Switch,
+  TouchableOpacity,
+  Image,
+  Linking,
+  ActivityIndicator,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons, FontAwesome, FontAwesome5 } from "@expo/vector-icons";
@@ -10,14 +17,22 @@ import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { showAlert } from "@/components/ui/alert";
-import { useAuth } from "@/ctx/auth";
+import { logoutEmitter } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
-import { BASE_URL, SITE_URL } from "@/utils/cfg";
+import { SITE_URL } from "@/utils/cfg";
 import ProfileSkeleton from "@/components/skeletons/profile-skeleton";
 import { DesktopContainer } from "@/components/ui/container";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { AxiosError } from "axios";
+import { QueryError } from "@/types/api";
+import { authStorage } from "@/utils/storage";
+import { queryClient } from "@/utils/query";
+import { toast } from "@/lib/toast";
+import { User } from "@/ctx/auth";
+import http from "@/utils/http";
 
 import { router } from "expo-router";
+import { NetworkError, ServerError } from "@/components/errors";
 
 type SocialIcon = keyof typeof FontAwesome.glyphMap;
 
@@ -30,6 +45,7 @@ type MenuItemProps = {
   onSwitchChange?: (value: boolean) => void;
   onPress?: () => void;
   hideArrow?: boolean;
+  isLoading?: boolean;
 };
 
 const MenuItem = ({
@@ -41,6 +57,7 @@ const MenuItem = ({
   onSwitchChange,
   onPress,
   hideArrow,
+  isLoading = false,
 }: MenuItemProps) => {
   const theme = useTheme<Theme>();
   const textColor = isDestructive ? "destructive" : "foreground";
@@ -71,15 +88,19 @@ const MenuItem = ({
           </Text>
         </Box>
         {hasSwitch ? (
-          <Switch
-            trackColor={{
-              false: theme.colors.muted,
-              true: theme.colors.primary,
-            }}
-            thumbColor={theme.colors.white}
-            value={switchValue || false}
-            onValueChange={onSwitchChange}
-          />
+          isLoading ? (
+            <ActivityIndicator size="small" color={theme.colors.mutedForeground} />
+          ) : (
+            <Switch
+              trackColor={{
+                false: theme.colors.muted,
+                true: theme.colors.primary,
+              }}
+              thumbColor={theme.colors.white}
+              value={switchValue || false}
+              onValueChange={onSwitchChange}
+            />
+          )
         ) : !hideArrow ? (
           <MaterialIcons name="chevron-right" size={20} color={theme.colors.mutedForeground} />
         ) : null}
@@ -100,47 +121,51 @@ const StatItem = ({ label, value }: { label: string; value: string }) => (
 );
 
 export default function ProfileScreen() {
-  const { user, handleLogout, deleteAccount, updateProfile } = useAuth();
   const theme = useTheme<Theme>();
   const { theme: currentTheme, toggle: toggleTheme } = useCustomTheme();
 
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
 
-  const handleNotifyToggle = async (value: boolean) => {
-    if (!value) {
-      showAlert(
-        "Disable Notifications?",
-        "Are you sure? You'll miss out on price drop alerts, personalized style recommendations, and exclusive drops.",
-        [
-          { text: "Keep", style: "cancel" },
-          {
-            text: "Turn Off",
-            onPress: async () => {
-              await updateProfile({ Notify: false });
-            },
-          },
-        ],
-      );
-    } else {
-      await updateProfile({ Notify: true });
-    }
-  };
+  const {
+    data: user,
+    isPending,
+    refetch,
+    error,
+  } = useQuery<User, QueryError>({
+    queryKey: ["/auth/me"],
+  });
 
-  const handleDeleteAccount = async () => {
-    if (deleteConfirmationText.toLowerCase() !== "delete my account") return;
-    const result = await deleteAccount();
-    if (result.ok) {
-      setDeleteModalVisible(false);
-    }
-  };
+  const { mutate: deleteAccount, isPending: deleteLoading } = useMutation({
+    mutationFn: () => http.delete("/auth/me"),
+    onSettled: () => setDeleteModalVisible(false),
+    onSuccess: () => {
+      queryClient.clear();
+      authStorage.clear();
+      router.replace("/login");
+    },
+    onError: (err: unknown) => {
+      const axiosErr = err as AxiosError<{ error: string }>;
+      const msg = axiosErr.response?.data?.error || "Delete account failed";
+      toast.error(msg);
+    },
+  });
 
-  const getProfilePic = () => {
-    if (!user?.Avatar) return null;
-    const avatar = user.Avatar;
-    if (avatar.startsWith("http") || avatar.startsWith("data:")) return avatar;
-    return `${BASE_URL}${avatar}`;
-  };
+  const { mutate: toggleNotify, isPending: notifyLoading } = useMutation({
+    mutationFn: async (notify: boolean) => {
+      const res = await http.put("/auth/me", { notify });
+      return res.data as User;
+    },
+    onSuccess: async (updatedUser) => {
+      refetch();
+      await authStorage.setUser(updatedUser);
+    },
+    onError: (err: unknown) => {
+      const axiosErr = err as AxiosError<{ error: string }>;
+      const msg = axiosErr.response?.data?.error || "Delete account failed";
+      toast.error(msg);
+    },
+  });
 
   const handleShare = async () => {
     const shareUrl = SITE_URL;
@@ -167,294 +192,290 @@ export default function ProfileScreen() {
     }
   };
 
-  if (!user) {
+  if (isPending) {
     return <ProfileSkeleton />;
   }
 
-  const profilePic = getProfilePic();
+  if (error?.type === "network") {
+    return <NetworkError onRetry={refetch} />;
+  }
+
+  if (error?.type === "server") {
+    return <ServerError />;
+  }
 
   return (
-    <Box flex={1} backgroundColor="background">
-      <SafeAreaView
-        style={{ flex: 1, backgroundColor: theme.colors.background }}
-        edges={["top", "left", "right"]}
-      >
-        <DesktopContainer maxWidth={600}>
-          <ScrollView
-            contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
-            showsVerticalScrollIndicator={false}
-          >
-            <Box alignItems="center" paddingTop="xl" paddingBottom="l" paddingHorizontal="m">
-              <Box
-                width={100}
-                height={100}
-                borderRadius="full"
-                backgroundColor="muted"
-                alignItems="center"
-                justifyContent="center"
-                overflow="hidden"
-                style={{
-                  shadowColor: "#000",
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.08,
-                  shadowRadius: 8,
-                  elevation: 3,
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["top", "left", "right"]}
+    >
+      <DesktopContainer maxWidth={600}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
+          showsVerticalScrollIndicator={false}
+        >
+          <Box alignItems="center" paddingTop="xl" paddingBottom="l" paddingHorizontal="m">
+            <Box
+              width={100}
+              height={100}
+              borderRadius="full"
+              backgroundColor="muted"
+              alignItems="center"
+              justifyContent="center"
+              overflow="hidden"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.08,
+                shadowRadius: 8,
+                elevation: 3,
+              }}
+            >
+              {user?.Avatar ? (
+                <Image
+                  source={{ uri: user.Avatar }}
+                  style={{ width: "100%", height: "100%" }}
+                  resizeMode="cover"
+                />
+              ) : (
+                <FontAwesome5 name="user-astronaut" size={40} color={theme.colors.primary} />
+              )}
+            </Box>
+
+            <Text variant="header" fontSize={28} marginTop="m">
+              {user?.Name || "Anonymous"}
+            </Text>
+            <Text variant="bodyMedium" color="mutedForeground" marginTop="xs" marginBottom="l">
+              {user?.Email}
+            </Text>
+
+            <Box flexDirection="row" alignItems="center">
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => router.push("/profile/personal-info")}
+              >
+                <Box
+                  backgroundColor="primary"
+                  paddingVertical="s"
+                  paddingHorizontal="xl"
+                  borderRadius="m"
+                >
+                  <Text variant="buttonLabel" color="primaryForeground">
+                    Edit Profile
+                  </Text>
+                </Box>
+              </TouchableOpacity>
+
+              <Box width={theme.spacing.m} />
+
+              <TouchableOpacity activeOpacity={0.8} onPress={handleShare}>
+                <Box
+                  width={42}
+                  height={42}
+                  alignItems="center"
+                  justifyContent="center"
+                  backgroundColor="card"
+                  borderRadius="m"
+                  borderWidth={1}
+                  borderColor="muted"
+                >
+                  <MaterialIcons name="share" size={20} color={theme.colors.primary} />
+                </Box>
+              </TouchableOpacity>
+            </Box>
+          </Box>
+
+          <Box paddingHorizontal="m" marginBottom="l">
+            <Box borderRadius="m" padding="m" backgroundColor="card">
+              <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                <StatItem label="Likes" value={user?.Stats?.likes?.toString() || "0"} />
+                <Separator orientation="vertical" thickness={1} height={24} />
+                <StatItem label="Comments" value={user?.Stats?.reviews?.toString() || "0"} />
+                <Separator orientation="vertical" thickness={1} height={24} />
+                <StatItem label="Saved" value={user?.Stats?.saved?.toString() || "0"} />
+              </Box>
+            </Box>
+          </Box>
+
+          <Box paddingHorizontal="m">
+            <Text variant="subheader" marginBottom="s" fontSize={18}>
+              Account
+            </Text>
+
+            <Box borderRadius="m" paddingHorizontal="m" paddingVertical="xs" backgroundColor="card">
+              {user?.Verified ? (
+                <>
+                  <Box
+                    flexDirection="row"
+                    alignItems="center"
+                    justifyContent="space-between"
+                    paddingVertical="m"
+                  >
+                    <Box flexDirection="row" alignItems="center">
+                      <Box width={32} alignItems="center" marginRight="m">
+                        <MaterialIcons name="verified" size={20} color={theme.colors.green} />
+                      </Box>
+                      <Text variant="bodyMedium" color="foreground">
+                        Verified
+                      </Text>
+                    </Box>
+                    <MaterialIcons name="check-circle" size={20} color={theme.colors.green} />
+                  </Box>
+                  <Separator />
+                </>
+              ) : (
+                <>
+                  <MenuItem
+                    icon="mark-email-read"
+                    label="Verify Email"
+                    onPress={() => router.push("/(app)/verify")}
+                  />
+                  <Separator />
+                </>
+              )}
+              <MenuItem
+                icon="notifications"
+                label="Notifications"
+                hasSwitch
+                switchValue={user?.Notify}
+                onSwitchChange={toggleNotify}
+                isLoading={notifyLoading}
+              />
+              <Separator />
+              <MenuItem
+                icon="delete-forever"
+                label="Delete My Account"
+                isDestructive
+                onPress={() => setDeleteModalVisible(true)}
+              />
+            </Box>
+          </Box>
+
+          <Box height={24} />
+
+          <Box paddingHorizontal="m">
+            <Text variant="subheader" marginBottom="s" fontSize={18}>
+              App Settings
+            </Text>
+
+            <Box borderRadius="m" paddingHorizontal="m" paddingVertical="xs" backgroundColor="card">
+              <MenuItem
+                icon="dark-mode"
+                label="Dark Mode"
+                hasSwitch
+                switchValue={currentTheme === "dark"}
+                onSwitchChange={(value) => toggleTheme(value ? "dark" : "light")}
+              />
+              <Separator />
+              <MenuItem
+                icon="security"
+                label="Privacy Policy"
+                onPress={() => Linking.openURL(`${SITE_URL}/privacy-policy`)}
+              />
+              <Separator />
+              <MenuItem
+                icon="description"
+                label="Terms of Service"
+                onPress={() => Linking.openURL(`${SITE_URL}/tos`)}
+              />
+            </Box>
+          </Box>
+
+          <Box height={32} />
+
+          <Box flexDirection="row" justifyContent="center" gap="l" marginBottom="xl">
+            {[
+              { id: "instagram" as SocialIcon, url: "https://instagram.com/trytokio" },
+              { id: "twitter" as SocialIcon, url: "https://twitter.com/trytokio" },
+              { id: "youtube" as SocialIcon, url: "https://youtube.com/@trytokio" },
+              { id: "pinterest" as SocialIcon, url: "https://pinterest.com/trytokio" },
+            ].map((social) => (
+              <TouchableOpacity
+                key={social.id}
+                activeOpacity={0.7}
+                onPress={() => {
+                  Linking.openURL(social.url);
                 }}
               >
-                {profilePic ? (
-                  <Image
-                    source={{ uri: profilePic }}
-                    style={{ width: "100%", height: "100%" }}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <FontAwesome5 name="user-astronaut" size={40} color={theme.colors.primary} />
-                )}
-              </Box>
-
-              <Text variant="header" fontSize={28} marginTop="m">
-                {user.Name || "Anonymous"}
-              </Text>
-              <Text variant="bodyMedium" color="mutedForeground" marginTop="xs" marginBottom="l">
-                {user.Email}
-              </Text>
-
-              <Box flexDirection="row" alignItems="center">
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => router.push("/profile/personal-info")}
+                <Box
+                  width={44}
+                  height={44}
+                  borderRadius="full"
+                  backgroundColor="muted"
+                  alignItems="center"
+                  justifyContent="center"
                 >
-                  <Box
-                    backgroundColor="primary"
-                    paddingVertical="s"
-                    paddingHorizontal="xl"
-                    borderRadius="m"
-                  >
-                    <Text variant="buttonLabel" color="primaryForeground">
-                      Edit Profile
-                    </Text>
-                  </Box>
-                </TouchableOpacity>
-
-                <Box width={theme.spacing.m} />
-
-                <TouchableOpacity activeOpacity={0.8} onPress={handleShare}>
-                  <Box
-                    width={42}
-                    height={42}
-                    alignItems="center"
-                    justifyContent="center"
-                    backgroundColor="card"
-                    borderRadius="m"
-                    borderWidth={1}
-                    borderColor="muted"
-                  >
-                    <MaterialIcons name="share" size={20} color={theme.colors.primary} />
-                  </Box>
-                </TouchableOpacity>
-              </Box>
-            </Box>
-
-            <Box paddingHorizontal="m" marginBottom="l">
-              <Box borderRadius="m" padding="m" backgroundColor="card">
-                <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-                  <StatItem label="Likes" value={user.Stats?.likes?.toString() || "0"} />
-                  <Separator orientation="vertical" thickness={1} height={24} />
-                  <StatItem label="Comments" value={user.Stats?.reviews?.toString() || "0"} />
-                  <Separator orientation="vertical" thickness={1} height={24} />
-                  <StatItem label="Saved" value={user.Stats?.saved?.toString() || "0"} />
+                  <FontAwesome name={social.id} size={18} color={theme.colors.mutedForeground} />
                 </Box>
-              </Box>
-            </Box>
+              </TouchableOpacity>
+            ))}
+          </Box>
 
-            <Box paddingHorizontal="m">
-              <Text variant="subheader" marginBottom="s" fontSize={18}>
-                Account
-              </Text>
-
-              <Box
-                borderRadius="m"
-                paddingHorizontal="m"
-                paddingVertical="xs"
-                backgroundColor="card"
-              >
-                {user.Verified ? (
-                  <>
-                    <Box
-                      flexDirection="row"
-                      alignItems="center"
-                      justifyContent="space-between"
-                      paddingVertical="m"
-                    >
-                      <Box flexDirection="row" alignItems="center">
-                        <Box width={32} alignItems="center" marginRight="m">
-                          <MaterialIcons name="verified" size={20} color={theme.colors.green} />
-                        </Box>
-                        <Text variant="bodyMedium" color="foreground">
-                          Verified
-                        </Text>
-                      </Box>
-                      <MaterialIcons name="check-circle" size={20} color={theme.colors.green} />
-                    </Box>
-                    <Separator />
-                  </>
-                ) : (
-                  <>
-                    <MenuItem
-                      icon="mark-email-read"
-                      label="Verify Email"
-                      onPress={() => router.push("/(app)/verify")}
-                    />
-                    <Separator />
-                  </>
-                )}
-                <MenuItem
-                  icon="notifications"
-                  label="Notifications"
-                  hasSwitch
-                  switchValue={user.Notify}
-                  onSwitchChange={handleNotifyToggle}
-                />
-                <Separator />
-                <MenuItem
-                  icon="delete-forever"
-                  label="Delete My Account"
-                  isDestructive
-                  onPress={() => setDeleteModalVisible(true)}
-                />
-              </Box>
-            </Box>
-
-            <Box height={24} />
-
-            <Box paddingHorizontal="m">
-              <Text variant="subheader" marginBottom="s" fontSize={18}>
-                App Settings
-              </Text>
-
-              <Box
-                borderRadius="m"
-                paddingHorizontal="m"
-                paddingVertical="xs"
-                backgroundColor="card"
-              >
-                <MenuItem
-                  icon="dark-mode"
-                  label="Dark Mode"
-                  hasSwitch
-                  switchValue={currentTheme === "dark"}
-                  onSwitchChange={(value) => toggleTheme(value ? "dark" : "light")}
-                />
-                <Separator />
-                <MenuItem
-                  icon="security"
-                  label="Privacy Policy"
-                  onPress={() => Linking.openURL(`${SITE_URL}/privacy-policy`)}
-                />
-                <Separator />
-                <MenuItem
-                  icon="description"
-                  label="Terms of Service"
-                  onPress={() => Linking.openURL(`${SITE_URL}/tos`)}
-                />
-              </Box>
-            </Box>
-
-            <Box height={32} />
-
-            <Box flexDirection="row" justifyContent="center" gap="l" marginBottom="xl">
-              {[
-                { id: "instagram" as SocialIcon, url: "https://instagram.com/trytokio" },
-                { id: "twitter" as SocialIcon, url: "https://twitter.com/trytokio" },
-                { id: "youtube" as SocialIcon, url: "https://youtube.com/@trytokio" },
-                { id: "pinterest" as SocialIcon, url: "https://pinterest.com/trytokio" },
-              ].map((social) => (
-                <TouchableOpacity
-                  key={social.id}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    Linking.openURL(social.url);
-                  }}
-                >
-                  <Box
-                    width={44}
-                    height={44}
-                    borderRadius="full"
-                    backgroundColor="muted"
-                    alignItems="center"
-                    justifyContent="center"
-                  >
-                    <FontAwesome name={social.id} size={18} color={theme.colors.mutedForeground} />
-                  </Box>
-                </TouchableOpacity>
-              ))}
-            </Box>
-
-            <TouchableOpacity activeOpacity={0.7} onPress={handleLogout}>
-              <Box flexDirection="row" alignItems="center" justifyContent="center" padding="m">
-                <MaterialIcons name="logout" size={20} color={theme.colors.mutedForeground} />
-                <Text variant="bodySemiBold" color="mutedForeground" marginLeft="s">
-                  Log Out
-                </Text>
-              </Box>
-            </TouchableOpacity>
-
-            <Box alignItems="center" marginBottom="l">
-              <Text variant="caption" opacity={0.5}>
-                v1.0.2
+          <TouchableOpacity activeOpacity={0.7} onPress={() => logoutEmitter.emit()}>
+            <Box flexDirection="row" alignItems="center" justifyContent="center" padding="m">
+              <MaterialIcons name="logout" size={20} color={theme.colors.mutedForeground} />
+              <Text variant="bodySemiBold" color="mutedForeground" marginLeft="s">
+                Log Out
               </Text>
             </Box>
-          </ScrollView>
+          </TouchableOpacity>
 
-          <Dialog
-            visible={deleteModalVisible}
-            onClose={() => {
-              setDeleteModalVisible(false);
-              setDeleteConfirmationText("");
-            }}
-            title="Delete Account"
-          >
-            <Box>
-              <Text variant="body" marginBottom="m">
-                This action is permanent and cannot be undone. You will also lose access to all
-                premium features if you have purchased any.
-              </Text>
-              <Text variant="body" marginBottom="m">
-                Please type{" "}
-                <Text variant="bodyExtraBold" color="destructive">
-                  delete my account
-                </Text>{" "}
-                to confirm.
-              </Text>
-              <Input
-                placeholder="Type here..."
-                value={deleteConfirmationText}
-                onChangeText={setDeleteConfirmationText}
-                autoCapitalize="none"
-                marginBottom="l"
+          <Box alignItems="center" marginBottom="l">
+            <Text variant="caption" opacity={0.5}>
+              v1.0.2
+            </Text>
+          </Box>
+        </ScrollView>
+
+        <Dialog
+          visible={deleteModalVisible}
+          onClose={() => {
+            setDeleteModalVisible(false);
+            setDeleteConfirmationText("");
+          }}
+          title="Delete Account"
+        >
+          <Box>
+            <Text variant="body" marginBottom="m">
+              This action is permanent and cannot be undone. You will also lose access to all
+              premium features if you have purchased any.
+            </Text>
+            <Text variant="body" marginBottom="m">
+              Please type{" "}
+              <Text variant="bodyExtraBold" color="destructive">
+                delete my account
+              </Text>{" "}
+              to confirm.
+            </Text>
+            <Input
+              placeholder="Type here..."
+              value={deleteConfirmationText}
+              onChangeText={setDeleteConfirmationText}
+              autoCapitalize="none"
+              marginBottom="l"
+            />
+            <Box flexDirection="row" gap="m">
+              <Button
+                label="Cancel"
+                variant="outline"
+                flex={1}
+                onPress={() => {
+                  setDeleteModalVisible(false);
+                  setDeleteConfirmationText("");
+                }}
               />
-              <Box flexDirection="row" gap="m">
-                <Button
-                  label="Cancel"
-                  variant="outline"
-                  flex={1}
-                  onPress={() => {
-                    setDeleteModalVisible(false);
-                    setDeleteConfirmationText("");
-                  }}
-                />
-                <Button
-                  label="Delete"
-                  variant="primary"
-                  flex={1}
-                  onPress={handleDeleteAccount}
-                  disabled={deleteConfirmationText.toLowerCase() !== "delete my account"}
-                />
-              </Box>
+              <Button
+                label="Delete"
+                variant="primary"
+                flex={1}
+                isLoading={deleteLoading}
+                onPress={deleteAccount}
+                disabled={deleteConfirmationText.toLowerCase() !== "delete my account"}
+              />
             </Box>
-          </Dialog>
-        </DesktopContainer>
-      </SafeAreaView>
-    </Box>
+          </Box>
+        </Dialog>
+      </DesktopContainer>
+    </SafeAreaView>
   );
 }

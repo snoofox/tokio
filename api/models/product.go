@@ -1,0 +1,71 @@
+package models
+
+import (
+	"time"
+
+	"gorm.io/datatypes"
+	"gorm.io/gorm"
+)
+
+type Store struct {
+	gorm.Model
+	Domain      string         `gorm:"uniqueIndex;not null" json:"Domain"`
+	Name        string         `json:"Name"`
+	Logo        string         `json:"Logo"`
+	Description string         `gorm:"type:text" json:"Description"`
+	Reputation  float64        `gorm:"default:0" json:"Reputation"`
+	Flags       datatypes.JSON `gorm:"type:jsonb" json:"Flags"`
+}
+
+type Product struct {
+	ID             string         `gorm:"primaryKey"`
+	CreatedAt      time.Time      `json:"createdAt"`
+	UpdatedAt      time.Time      `json:"updatedAt"`
+	DeletedAt      gorm.DeletedAt `gorm:"index" json:"-"`
+	URL            string         `gorm:"index;not null"`
+	Title          string         `gorm:"not null"`
+	Brand          string         `gorm:"index"`
+	Price          float64        `gorm:"type:real;not null"`
+	CompareAtPrice *float64       `gorm:"type:real"`
+	Currency       string         `gorm:"not null"`
+	Color          string         `gorm:"index"`
+	Fabric         string         `gorm:"index"`
+	Fit            string         `gorm:"index"`
+	Gender         string         `gorm:"index"`
+	Category       string         `gorm:"index"`
+	Desc           string         `gorm:"type:text"`
+	Caption        string         `gorm:"type:text" json:"-"`
+	Tags           datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
+	Images         datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
+	Available      bool           `gorm:"not null"`
+	EmbeddedAt     *time.Time     `json:"-"`
+	RetryAfter     *time.Time     `json:"-"`
+	RetryCount     int            `gorm:"default:0" json:"-"`
+	FetchAt        time.Time      `gorm:"not null" json:"-"`
+	StoreID        uint           `gorm:"index" json:"-"`
+	Store          *Store         `gorm:"foreignKey:StoreID" json:"Store,omitempty"`
+}
+
+type PriceHistory struct {
+	gorm.Model
+	ProductID      string    `gorm:"not null;index"`
+	Product        Product   `gorm:"foreignKey:ProductID"`
+	Price          float64   `gorm:"type:real;not null"`
+	CompareAtPrice *float64  `gorm:"type:real"`
+	Available      bool      `gorm:"not null"`
+	SeenAt         time.Time `gorm:"not null;default:now()"`
+}
+
+func (PriceHistory) TableName() string {
+	return "price_history"
+}
+
+type PriceAlert struct {
+	gorm.Model
+	UserID      uint    `gorm:"not null;index:idx_user_alert"`
+	User        User    `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	ProductID   string  `gorm:"not null;index:idx_user_alert"`
+	Product     Product `gorm:"foreignKey:ProductID"`
+	TargetPrice float64 `gorm:"type:real;not null"`
+	IsActive    bool    `gorm:"default:true"`
+}

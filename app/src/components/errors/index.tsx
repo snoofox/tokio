@@ -57,3 +57,10 @@ export const ErrorHandler: React.FC<ErrorHandlerProps> = ({ error, onRetry, onBa
 
   return <ServerError onRetry={onRetry} message={message} />;
 };
+
+export { ServerError } from "./server-error";
+export { NetworkError } from "./network-error";
+export { NotFoundError } from "./notfound-error";
+export { RateLimitError } from "./rate-limit-error";
+export { UnauthorizedError } from "./unauthorized-error";
+export { FeatureDisabledError } from "./feature-error";

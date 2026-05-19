@@ -189,19 +189,7 @@ func DeleteMe(c *gin.Context) {
 	}
 
 	err = db.Transaction(func(tx *gorm.DB) error {
-		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.Event{})
-		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.Bookmark{})
-		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.WardrobeItem{})
-		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.Review{})
-		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.ReviewImage{})
-		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.UserFeatureUsage{})
-		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.UserSubscription{})
-		tx.Unscoped().Where("user_id = ?", uidInt).Delete(&models.Session{})
-
-		if err := tx.Unscoped().Delete(&models.User{}, uidInt).Error; err != nil {
-			return err
-		}
-		return nil
+		return tx.Unscoped().Delete(&models.User{}, uidInt).Error
 	})
 
 	if err != nil {

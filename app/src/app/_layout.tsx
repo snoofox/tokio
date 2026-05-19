@@ -24,10 +24,12 @@ import { useNotifications } from "@/hooks/use-notifications";
 import { QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import NetInfo from "@react-native-community/netinfo";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
 import * as NavigationBar from "expo-navigation-bar";
 import * as SystemUI from "expo-system-ui";
 import { queryClient } from "@/utils/query";
+import { Toaster } from "@/lib/toast";
 
 import "@/styles/global.css";
 
@@ -62,13 +64,15 @@ export default function Layout() {
   return (
     <SafeAreaProvider>
       <KeyboardProvider>
-        <AuthProvider>
-          <ThemeProvider>
-            <QueryClientProvider client={queryClient}>
-              <AppShell fontsLoaded={fontsLoaded} />
-            </QueryClientProvider>
-          </ThemeProvider>
-        </AuthProvider>
+        <GestureHandlerRootView>
+          <AuthProvider>
+            <ThemeProvider>
+              <QueryClientProvider client={queryClient}>
+                <AppShell fontsLoaded={fontsLoaded} />
+              </QueryClientProvider>
+            </ThemeProvider>
+          </AuthProvider>
+        </GestureHandlerRootView>
       </KeyboardProvider>
     </SafeAreaProvider>
   );
@@ -113,6 +117,7 @@ function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
           <Stack.Screen name="register" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
+      <Toaster />
       <AlertRoot />
     </RestyleThemeProvider>
   );

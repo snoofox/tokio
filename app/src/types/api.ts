@@ -157,3 +157,5 @@ export interface PriceAlert {
   TargetPrice: number;
   IsActive: boolean;
 }
+
+export type QueryError = { type: "network" } | { type: "server"; message: string };

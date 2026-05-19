@@ -17,7 +17,7 @@ import { queryClient } from "@/utils/query";
 
 export type { User, AuthResult } from "@/types/auth";
 
-export class LogoutEventEmitter {
+class LogoutEventEmitter {
   private listeners: (() => void)[] = [];
 
   subscribe(listener: () => void) {
@@ -34,24 +34,8 @@ export class LogoutEventEmitter {
 
 export const logoutEmitter = new LogoutEventEmitter();
 
-export interface LoginParams {
-  email: string;
-  password: string;
-}
-
-export interface RegisterParams {
-  name: string;
-  email: string;
-  password: string;
-  age?: number;
-  gender?: string;
-  region?: string;
-  pics?: string[];
-}
-
 interface AuthContextType {
   user: User | null | undefined;
-  accessToken: string | null;
   saveMe: (tokens: TokenPair, user: User) => void;
   handleLogout: () => void;
   refreshUser: () => Promise<boolean>;
@@ -72,7 +56,6 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
   const verifyingAt = useRef<number | null>(null);
 
   const handleLogout = useCallback(async () => {
@@ -84,7 +67,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       console.error(e);
     } finally {
       setUser(null);
-      setAccessToken(null);
 
       queryClient.clear();
 
@@ -146,7 +128,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       await http.delete("/auth/me");
 
       setUser(null);
-      setAccessToken(null);
 
       queryClient.clear();
 
@@ -216,9 +197,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           return;
         }
 
-        const parsedToken: TokenPair = JSON.parse(storedToken);
-        setAccessToken(parsedToken.access);
-
         const storedUser = await storage.getItem("user");
         if (storedUser) {
           setUser(JSON.parse(storedUser));
@@ -230,7 +208,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
       } catch {
         setUser(null);
-        setAccessToken(null);
       }
     };
     getUser();
@@ -252,7 +229,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     <AuthContext.Provider
       value={{
         user,
-        accessToken,
         saveMe,
         handleLogout,
         refreshUser,

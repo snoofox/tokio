@@ -7,7 +7,7 @@ import { authStorage } from "./storage";
 
 const http = axios.create({
   baseURL: BASE_URL,
-  timeout: 30_000,
+  timeout: 15_000,
 });
 
 export const getAuthHeaders = async (): Promise<Record<string, string>> => {

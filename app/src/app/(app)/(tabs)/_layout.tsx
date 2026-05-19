@@ -1,10 +1,11 @@
+import { Pressable, StyleSheet } from "react-native";
 import { Tabs } from "expo-router";
 import { useRoute } from "@react-navigation/native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Platform, useWindowDimensions, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Sidebar } from "@/components/sidebar";
-import { Box } from "@/components/ui/primitives";
+import { Box, Text } from "@/components/ui/primitives";
+import { usePathname, useRouter, Href } from "expo-router";
 import { Theme } from "@/theme";
 import { ScreenHeader } from "@/components/screen-header";
 import { useTheme } from "@shopify/restyle";
@@ -92,6 +93,94 @@ function SpotlightHeader() {
     />
   );
 }
+
+type Route = {
+  name: string;
+  path: Href;
+  icon: keyof typeof MaterialIcons.glyphMap;
+  children?: Route[];
+};
+
+const routes: Route[] = [
+  { name: "Home", path: "/home", icon: "home" },
+  { name: "Search", path: "/search", icon: "search" },
+  {
+    name: "Spotlight",
+    path: "/spotlight",
+    icon: "auto-awesome",
+    children: [
+      { name: "Wardrobe", path: "/spotlight/wardrobe", icon: "checkroom" },
+      { name: "History", path: "/spotlight/history", icon: "history" },
+    ],
+  },
+  { name: "Alerts", path: "/alerts", icon: "notifications-active" },
+];
+
+const btmRoutes: Route[] = [{ name: "Profile", path: "/profile", icon: "person" }];
+
+export const Sidebar = () => {
+  const theme = useTheme<Theme>();
+  const router = useRouter();
+  const path = usePathname();
+
+  const renderItem = (r: Route, isChild = false) => {
+    const isExactActive = path === r.path;
+    const isParentOfActive = r.children?.some((c) => path === c.path);
+    const color = isExactActive ? "primary" : isParentOfActive ? "foreground" : "mutedForeground";
+
+    return (
+      <Box key={r.path.toString()}>
+        <Pressable
+          onPress={() => router.push(r.path)}
+          android_ripple={{ color: theme.colors.muted }}
+          style={({ pressed }) => [
+            s.item,
+            isChild && { paddingLeft: 40, paddingVertical: 8, marginBottom: 0 },
+            isExactActive && {
+              backgroundColor: theme.colors.accent,
+            },
+            pressed && s.pressed,
+          ]}
+        >
+          <Box width={24} alignItems="center">
+            <MaterialIcons name={r.icon} size={isChild ? 18 : 22} color={theme.colors[color]} />
+          </Box>
+          <Text
+            variant={isExactActive || isParentOfActive ? "bodyExtraBold" : "bodySemiBold"}
+            marginLeft="m"
+            color={color}
+            fontSize={isChild ? 14 : 16}
+          >
+            {r.name}
+          </Text>
+        </Pressable>
+        {r.children && r.children.map((child) => renderItem(child, true))}
+      </Box>
+    );
+  };
+
+  return (
+    <Box
+      width={260}
+      height="100%"
+      paddingBottom="l"
+      paddingHorizontal="s"
+      backgroundColor="card"
+      borderRightWidth={0}
+      borderRightColor="transparent"
+    >
+      <Box paddingHorizontal="m" paddingVertical="xl">
+        <Text variant="header">
+          Tokio<Text color="secondary">.</Text>
+        </Text>
+      </Box>
+      <Box flex={1}>{routes.map((r) => renderItem(r))}</Box>
+      <Box borderTopWidth={0} borderTopColor="transparent" paddingTop="m" marginTop="s">
+        {btmRoutes.map((r) => renderItem(r))}
+      </Box>
+    </Box>
+  );
+};
 
 export default function TabLayout() {
   const { width } = useWindowDimensions();
@@ -212,3 +301,19 @@ export default function TabLayout() {
     </Tabs>
   );
 }
+
+const s = StyleSheet.create({
+  item: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 4,
+    marginBottom: 4,
+    borderWidth: 1,
+    borderColor: "transparent",
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+});

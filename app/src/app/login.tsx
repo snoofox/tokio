@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Platform, ScrollView, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { NetworkError } from "@/components/errors/network-error";
 import { router } from "expo-router";
 import { z } from "zod";
 import { useAuth } from "@/ctx/auth";
@@ -12,7 +13,7 @@ import { Theme } from "@/theme";
 import { User, TokenPair } from "@/types/auth";
 import { useTheme } from "@shopify/restyle";
 import { useMutation } from "@tanstack/react-query";
-import { AxiosError } from "axios";
+import { AxiosError, isAxiosError } from "axios";
 import http from "@/utils/http";
 
 const loginSchema = z.object({
@@ -23,7 +24,8 @@ const loginSchema = z.object({
 type LoginResponse = { tokens: TokenPair; user: User };
 type LoginError =
   | { type: "validation"; fields: Record<string, string[]> }
-  | { type: "server"; message: string };
+  | { type: "server"; message: string }
+  | { type: "network" };
 
 export default function Login() {
   const theme = useTheme<Theme>();
@@ -52,6 +54,10 @@ export default function Login() {
         });
         return { tokens, user };
       } catch (err: unknown) {
+        if (isAxiosError(err) && !err.response) {
+          throw { type: "network" } satisfies LoginError;
+        }
+
         const axiosErr = err as AxiosError<{ error: string }>;
         const msg = axiosErr.response?.data?.error || "Something went wrong";
         throw { type: "server", message: msg } satisfies LoginError;
@@ -62,6 +68,10 @@ export default function Login() {
       router.replace("/(tabs)/home");
     },
   });
+
+  if (error?.type === "network") {
+    return <NetworkError onRetry={mutate} />;
+  }
 
   return (
     <SafeAreaView

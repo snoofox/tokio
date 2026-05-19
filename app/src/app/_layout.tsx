@@ -1,6 +1,6 @@
-import { ReactNode, useEffect } from "react";
+import { useEffect } from "react";
 import { AppState, AppStateStatus, Platform } from "react-native";
-import { Stack } from "expo-router";
+import { Stack, useNavigationContainerRef } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { AuthProvider, useAuth } from "@/ctx/auth";
@@ -20,28 +20,23 @@ import {
 import { ThemeProvider as RestyleThemeProvider } from "@shopify/restyle";
 import lightTheme, { darkTheme } from "@/theme";
 import { ThemeProvider, useTheme } from "@/ctx/theme";
-import { useNavigationContainerRef } from "expo-router";
 import { useNotifications } from "@/hooks/use-notifications";
 import { QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import NetInfo from "@react-native-community/netinfo";
-import { queryClient } from "@/utils/query";
 import { StatusBar } from "expo-status-bar";
 import * as NavigationBar from "expo-navigation-bar";
 import * as SystemUI from "expo-system-ui";
+import { queryClient } from "@/utils/query";
 
 import "@/styles/global.css";
 
-onlineManager.setEventListener((setOnline) => {
-  return NetInfo.addEventListener((state) => {
-    setOnline(!!state.isConnected);
-  });
-});
+onlineManager.setEventListener((setOnline) =>
+  NetInfo.addEventListener((state) => setOnline(!!state.isConnected)),
+);
 
 function onAppStateChange(status: AppStateStatus) {
-  if (Platform.OS !== "web") {
-    focusManager.setFocused(status === "active");
-  }
+  if (Platform.OS !== "web") focusManager.setFocused(status === "active");
 }
 
 export default function Layout() {
@@ -58,20 +53,20 @@ export default function Layout() {
   });
 
   useEffect(() => {
-    const subscription = AppState.addEventListener("change", onAppStateChange);
-    return () => subscription.remove();
+    const sub = AppState.addEventListener("change", onAppStateChange);
+    return () => sub.remove();
   }, []);
 
-  if (!fontsLoaded) {
-    return null;
-  }
+  if (!fontsLoaded) return null;
 
   return (
     <SafeAreaProvider>
       <KeyboardProvider>
         <AuthProvider>
           <ThemeProvider>
-            <ThemedApp fontsLoaded={fontsLoaded} />
+            <QueryClientProvider client={queryClient}>
+              <AppShell fontsLoaded={fontsLoaded} />
+            </QueryClientProvider>
           </ThemeProvider>
         </AuthProvider>
       </KeyboardProvider>
@@ -79,66 +74,46 @@ export default function Layout() {
   );
 }
 
-function ThemedApp({ fontsLoaded }: { fontsLoaded: boolean }) {
+function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { theme } = useTheme();
+  const { user } = useAuth();
+  const ref = useNavigationContainerRef();
+  useNotifications();
 
   useEffect(() => {
     if (Platform.OS === "web" && "serviceWorker" in navigator) {
       window.addEventListener("load", () => {
         navigator.serviceWorker
           .register("/firebase-sw.js")
-          .then((registration) => {
-            console.log("Service Worker registered with scope:", registration.scope);
-          })
-          .catch((error) => {
-            console.error("Service Worker registration failed:", error);
-          });
+          .then((r) => console.log("SW registered:", r.scope))
+          .catch((e) => console.error("SW registration failed:", e));
       });
     }
 
     if (Platform.OS === "android") {
       SystemUI.setBackgroundColorAsync(theme === "dark" ? "#0A0A0A" : "#FAFAFA");
-
       NavigationBar.setPositionAsync("absolute");
       NavigationBar.setBackgroundColorAsync("transparent");
       NavigationBar.setButtonStyleAsync(theme === "dark" ? "light" : "dark");
     }
   }, [theme]);
 
+  if (user === undefined) return null;
+
   return (
     <RestyleThemeProvider theme={theme === "dark" ? darkTheme : lightTheme}>
       <StatusBar style={theme === "dark" ? "light" : "dark"} translucent />
       <SplashScreenController fontsLoaded={fontsLoaded} />
-      <RootQueryProvider>
-        <RootNavigator />
-      </RootQueryProvider>
+      <Stack ref={ref}>
+        <Stack.Protected guard={user !== null}>
+          <Stack.Screen name="(app)" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={user === null}>
+          <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="register" options={{ headerShown: false }} />
+        </Stack.Protected>
+      </Stack>
       <AlertRoot />
     </RestyleThemeProvider>
-  );
-}
-
-function RootQueryProvider({ children }: { children: ReactNode }) {
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
-}
-
-function RootNavigator() {
-  const { user } = useAuth();
-  const ref = useNavigationContainerRef();
-  useNotifications();
-
-  if (user === undefined) {
-    return null;
-  }
-
-  return (
-    <Stack ref={ref}>
-      <Stack.Protected guard={user !== null}>
-        <Stack.Screen name="(app)" options={{ headerShown: false }} />
-      </Stack.Protected>
-      <Stack.Protected guard={user === null}>
-        <Stack.Screen name="login" options={{ headerShown: false }} />
-        <Stack.Screen name="register" options={{ headerShown: false }} />
-      </Stack.Protected>
-    </Stack>
   );
 }

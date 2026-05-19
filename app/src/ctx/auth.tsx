@@ -12,8 +12,8 @@ import * as storage from "@/utils/storage";
 import { User, AuthResult, TokenPair } from "@/types/auth";
 import { router } from "expo-router";
 import http from "@/utils/http";
-import { queryClient } from "@/utils/query";
 import { authStorage } from "@/utils/storage";
+import { queryClient } from "@/utils/query";
 
 export type { User, AuthResult } from "@/types/auth";
 
@@ -79,7 +79,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       const tokens = await storage.getItem("token");
       const s = tokens ? JSON.parse(tokens) : null;
-      if (s.refresh) await http.post("/auth/logout", { refresh: s.refresh });
+      if (s.refresh) await http.post("/auth/logout", { refresh: s.refresh }, { skipAuth: true });
     } catch (e) {
       console.error(e);
     } finally {

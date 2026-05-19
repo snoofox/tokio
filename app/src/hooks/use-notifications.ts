@@ -21,8 +21,8 @@ export function useNotifications() {
   const [notification, setNotification] = useState<Notifications.Notification | undefined>(
     undefined,
   );
-  const notificationListener = useRef<Notifications.Subscription>(null);
-  const responseListener = useRef<Notifications.Subscription>(null);
+  const notificationListener = useRef<Notifications.EventSubscription>(null);
+  const responseListener = useRef<Notifications.EventSubscription>(null);
 
   useEffect(() => {
     if (!user || Platform.OS === "web") return;

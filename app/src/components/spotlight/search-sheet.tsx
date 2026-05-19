@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Theme } from "@/theme";
 import { Product } from "@/types/chat";
 import { MaterialIcons } from "@expo/vector-icons";
-import { ProductCard } from "@/components/product-card";
+import { ProductCard } from "@/components/card";
 
 interface SearchSheetProps {
   visible: boolean;

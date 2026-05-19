@@ -32,8 +32,8 @@ import PriceHistorySkeleton from "@/components/skeletons/price-history-skeleton"
 import { Button } from "@/components/ui/button";
 import { Paywall } from "@/components/ui/paywall";
 import { Dialog } from "@/components/ui/dialog";
-import { DesktopContainer } from "@/components/desktop-container";
-import { ScreenHeader } from "@/components/screen-header";
+import { DesktopContainer } from "@/components/container";
+import { ScreenHeader } from "@/components/header";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ErrorBanner } from "@/components/ui/error-banner";
 

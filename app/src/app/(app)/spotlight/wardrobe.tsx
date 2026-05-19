@@ -27,9 +27,9 @@ import { WardrobeItem } from "@/types/api";
 import EmptySvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import WardrobeSkeleton from "@/components/skeletons/wardrobe-skeleton";
 import { ErrorHandler } from "@/components/errors";
-import { ScreenHeader } from "@/components/screen-header";
-import { DesktopContainer } from "@/components/desktop-container";
-import { ProductCard } from "@/components/product-card";
+import { ScreenHeader } from "@/components/header";
+import { DesktopContainer } from "@/components/container";
+import { ProductCard } from "@/components/card";
 
 const FASHION_CATEGORIES = [
   "Tops",

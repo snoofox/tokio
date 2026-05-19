@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { usePathname, useRouter, Href } from "expo-router";
 import { Theme } from "@/theme";
-import { ScreenHeader } from "@/components/screen-header";
+import { ScreenHeader } from "@/components/header";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
 

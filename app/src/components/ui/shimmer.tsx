@@ -50,7 +50,9 @@ export const Shimmer = ({ width = "100%", height = 20, borderRadius = 4, style }
         <LinearGradient
           colors={[
             "transparent",
-            theme.colors.background === "#0A0A0A" ? "rgba(255, 255, 255, 0.05)" : "rgba(255, 255, 255, 0.3)",
+            theme.colors.background === "#0A0A0A"
+              ? "rgba(255, 255, 255, 0.05)"
+              : "rgba(255, 255, 255, 0.3)",
             "transparent",
           ]}
           start={{ x: 0, y: 0 }}

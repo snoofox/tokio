@@ -16,7 +16,7 @@ import { useAuth } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
 import { BASE_URL, SITE_URL } from "@/utils/cfg";
 import ProfileSkeleton from "@/components/skeletons/profile-skeleton";
-import { DesktopContainer } from "@/components/desktop-container";
+import { DesktopContainer } from "@/components/container";
 
 import { router } from "expo-router";
 

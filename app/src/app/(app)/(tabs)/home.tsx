@@ -15,8 +15,8 @@ import { FeedResponse } from "@/types/api";
 import HomeSkeleton from "@/components/skeletons/home-skeleton";
 import axios from "axios";
 import { ErrorHandler } from "@/components/errors";
-import { DesktopContainer } from "@/components/desktop-container";
-import { ProductCard } from "@/components/product-card";
+import { DesktopContainer } from "@/components/container";
+import { ProductCard } from "@/components/card";
 
 function getCols(w: number): number {
   if (w >= 1600) return 6;

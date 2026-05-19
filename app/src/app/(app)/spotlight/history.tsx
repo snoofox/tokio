@@ -12,8 +12,8 @@ import { Theme } from "@/theme";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import HistorySkeleton from "@/components/skeletons/history-skeleton";
 import { ErrorHandler } from "@/components/errors";
-import { DesktopContainer } from "@/components/desktop-container";
-import { ScreenHeader } from "@/components/screen-header";
+import { DesktopContainer } from "@/components/container";
+import { ScreenHeader } from "@/components/header";
 
 interface Conversation {
   id: string;

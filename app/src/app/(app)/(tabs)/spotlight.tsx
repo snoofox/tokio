@@ -20,7 +20,7 @@ import { SearchSheet } from "@/components/spotlight/search-sheet";
 import { Paywall } from "@/components/ui/paywall";
 import ChatSkeleton from "@/components/skeletons/chat-skeleton";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
-import { DesktopContainer } from "@/components/container";
+import { DesktopContainer } from "@/components/ui/container";
 import http, { getAuthHeaders } from "@/utils/http";
 import { useQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";

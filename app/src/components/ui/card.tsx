@@ -1,46 +1,73 @@
-import React from "react";
-import { BoxProps } from "@shopify/restyle";
-import { Box } from "./primitives";
-import { Theme } from "@/theme";
+import React, { memo } from "react";
+import { TouchableOpacity } from "react-native";
+import { Image } from "expo-image";
+import { Box, Text } from "@/components/ui/primitives";
 
-interface CardProps extends BoxProps<Theme> {
-  children: React.ReactNode;
-  variant?: "elevated" | "flat" | "outlined";
+const getCurrencySymbol = (currency: string) => {
+  switch (currency) {
+    case "INR":
+      return "₹";
+    case "USD":
+      return "$";
+    case "EUR":
+      return "€";
+    case "GBP":
+      return "£";
+    case "JPY":
+      return "¥";
+    default:
+      return currency;
+  }
+};
+
+interface ProductCardProps {
+  id: string;
+  image?: string | null;
+  title: string;
+  price: string | number;
+  currency: string;
+  onPress: () => void;
+  overlay?: React.ReactNode;
 }
 
-export const Card = ({ children, variant = "flat", ...props }: CardProps) => {
-  const getVariantProps = () => {
-    switch (variant) {
-      case "elevated":
-        return {
-          backgroundColor: "card" as const,
-          style: {
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.08,
-            shadowRadius: 8,
-            elevation: 3,
-          },
-        };
-      case "outlined":
-        return {
-          backgroundColor: "transparent" as const,
-          borderWidth: 1,
-          borderColor: "muted" as const,
-        };
-      case "flat":
-      default:
-        return {
-          backgroundColor: "card" as const,
-        };
-    }
-  };
-
-  const variantProps = getVariantProps();
-
-  return (
-    <Box borderRadius="m" padding="m" {...variantProps} {...props}>
-      {children}
-    </Box>
-  );
-};
+export const ProductCard = memo(
+  ({ id, image, title, price, currency, onPress, overlay }: ProductCardProps) => (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.8}>
+      <Box borderRadius="m" padding="none" overflow="hidden" backgroundColor="card">
+        <Box width="100%" backgroundColor="muted" position="relative" style={{ aspectRatio: 0.75 }}>
+          {image && (
+            <Image
+              source={image}
+              style={{ width: "100%", height: "100%" }}
+              contentFit="cover"
+              transition={200}
+              recyclingKey={id}
+            />
+          )}
+          {price !== "" && price !== undefined && (
+            <Box
+              position="absolute"
+              bottom={8}
+              right={8}
+              backgroundColor="background"
+              paddingHorizontal="s"
+              paddingVertical="xs"
+              borderRadius="s"
+            >
+              <Text variant="captionExtraBold" fontSize={12}>
+                {getCurrencySymbol(currency)} {price}
+              </Text>
+            </Box>
+          )}
+          {overlay}
+        </Box>
+        <Box padding="m">
+          <Text variant="bodyBold" marginBottom="xs" numberOfLines={2}>
+            {title}
+          </Text>
+        </Box>
+      </Box>
+    </TouchableOpacity>
+  ),
+);
+ProductCard.displayName = "ProductCard";

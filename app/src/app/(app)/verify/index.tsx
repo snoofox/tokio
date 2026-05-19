@@ -8,7 +8,7 @@ import { Theme } from "@/theme";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/ctx/auth";
-import { DesktopContainer } from "@/components/container";
+import { DesktopContainer } from "@/components/ui/container";
 
 export default function VerifyScreen() {
   const { user, sendVerificationEmail } = useAuth();

@@ -3,7 +3,6 @@ import { ScrollView } from "react-native";
 import { useTheme } from "@shopify/restyle";
 
 import { Box } from "@/components/ui/primitives";
-import { Card } from "@/components/ui/card";
 import { Theme } from "@/theme";
 import { Shimmer } from "@/components/ui/shimmer";
 
@@ -19,7 +18,7 @@ export default function PersonalInfoSkeleton() {
           <Shimmer height={16} width={160} style={{ marginTop: 8 }} />
         </Box>
 
-        <Card padding="l" variant="flat" backgroundColor="card">
+        <Box borderRadius="m" padding="l" backgroundColor="card">
           <Shimmer height={20} width={150} style={{ marginBottom: 24 }} />
 
           {[1, 2, 3].map((i) => (
@@ -40,7 +39,7 @@ export default function PersonalInfoSkeleton() {
           <Shimmer height={52} width="100%" style={{ marginBottom: 24 }} />
 
           <Shimmer height={48} width="100%" />
-        </Card>
+        </Box>
       </ScrollView>
     </Box>
   );

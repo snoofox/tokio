@@ -4,7 +4,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 
 import { Box } from "@/components/ui/primitives";
-import { Card } from "@/components/ui/card";
 import { Shimmer } from "@/components/ui/shimmer";
 import { Theme } from "@/theme";
 
@@ -31,7 +30,7 @@ export default function ProfileSkeleton() {
 
           {/* Stats Skeleton */}
           <Box paddingHorizontal="m" marginBottom="l">
-            <Card variant="flat" padding="m" backgroundColor="card">
+            <Box borderRadius="m" padding="m" backgroundColor="card">
               <Box flexDirection="row" justifyContent="space-between" alignItems="center">
                 {[1, 2, 3].map((i) => (
                   <Box key={i} alignItems="center" flex={1}>
@@ -40,7 +39,7 @@ export default function ProfileSkeleton() {
                   </Box>
                 ))}
               </Box>
-            </Card>
+            </Box>
           </Box>
 
           {/* Menu Sections Skeleton */}
@@ -48,11 +47,11 @@ export default function ProfileSkeleton() {
             <Box key={section} paddingHorizontal="m" marginBottom="l">
               <Shimmer height={18} width={100} style={{ marginBottom: 12 }} />
 
-              <Card
+              <Box
+                borderRadius="m"
                 paddingHorizontal="m"
                 paddingVertical="xs"
                 backgroundColor="card"
-                variant="flat"
               >
                 {[1, 2, 3].map((item, idx) => (
                   <Box
@@ -69,7 +68,7 @@ export default function ProfileSkeleton() {
                     <Shimmer height={24} width={24} borderRadius={12} />
                   </Box>
                 ))}
-              </Card>
+              </Box>
             </Box>
           ))}
         </ScrollView>

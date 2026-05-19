@@ -4,10 +4,10 @@ import { useRoute } from "@react-navigation/native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Platform, useWindowDimensions, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScreenHeader } from "@/components/ui/header";
 import { Box, Text } from "@/components/ui/primitives";
 import { usePathname, useRouter, Href } from "expo-router";
 import { Theme } from "@/theme";
-import { ScreenHeader } from "@/components/header";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
 

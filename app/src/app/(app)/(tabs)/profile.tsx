@@ -6,7 +6,6 @@ import { MaterialIcons, FontAwesome, FontAwesome5 } from "@expo/vector-icons";
 import { Theme } from "@/theme";
 
 import { Box, Text } from "@/components/ui/primitives";
-import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -16,7 +15,7 @@ import { useAuth } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
 import { BASE_URL, SITE_URL } from "@/utils/cfg";
 import ProfileSkeleton from "@/components/skeletons/profile-skeleton";
-import { DesktopContainer } from "@/components/container";
+import { DesktopContainer } from "@/components/ui/container";
 
 import { router } from "expo-router";
 
@@ -257,7 +256,7 @@ export default function ProfileScreen() {
             </Box>
 
             <Box paddingHorizontal="m" marginBottom="l">
-              <Card variant="flat" padding="m" backgroundColor="card">
+              <Box borderRadius="m" padding="m" backgroundColor="card">
                 <Box flexDirection="row" justifyContent="space-between" alignItems="center">
                   <StatItem label="Likes" value={user.Stats?.likes?.toString() || "0"} />
                   <Separator orientation="vertical" thickness={1} height={24} />
@@ -265,7 +264,7 @@ export default function ProfileScreen() {
                   <Separator orientation="vertical" thickness={1} height={24} />
                   <StatItem label="Saved" value={user.Stats?.saved?.toString() || "0"} />
                 </Box>
-              </Card>
+              </Box>
             </Box>
 
             <Box paddingHorizontal="m">
@@ -273,11 +272,11 @@ export default function ProfileScreen() {
                 Account
               </Text>
 
-              <Card
+              <Box
+                borderRadius="m"
                 paddingHorizontal="m"
                 paddingVertical="xs"
                 backgroundColor="card"
-                variant="flat"
               >
                 {user.Verified ? (
                   <>
@@ -323,7 +322,7 @@ export default function ProfileScreen() {
                   isDestructive
                   onPress={() => setDeleteModalVisible(true)}
                 />
-              </Card>
+              </Box>
             </Box>
 
             <Box height={24} />
@@ -333,11 +332,11 @@ export default function ProfileScreen() {
                 App Settings
               </Text>
 
-              <Card
+              <Box
+                borderRadius="m"
                 paddingHorizontal="m"
                 paddingVertical="xs"
                 backgroundColor="card"
-                variant="flat"
               >
                 <MenuItem
                   icon="dark-mode"
@@ -358,7 +357,7 @@ export default function ProfileScreen() {
                   label="Terms of Service"
                   onPress={() => Linking.openURL(`${SITE_URL}/tos`)}
                 />
-              </Card>
+              </Box>
             </Box>
 
             <Box height={32} />

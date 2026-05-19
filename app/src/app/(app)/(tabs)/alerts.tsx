@@ -28,7 +28,7 @@ import { PriceAlert, Product, SearchProduct } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import TrackedSkeleton from "@/components/skeletons/tracked-skeleton";
 import EmptyAlertsSvg from "@/assets/svg/undraw_empty_4zx0.svg";
-import { DesktopContainer } from "@/components/container";
+import { DesktopContainer } from "@/components/ui/container";
 import { Paywall } from "@/components/ui/paywall";
 
 interface AlertWithProduct extends PriceAlert {

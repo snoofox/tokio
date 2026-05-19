@@ -5,7 +5,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Theme } from "@/theme";
-import { Box, Text } from "./ui/primitives";
+import { Box, Text } from "./primitives";
 
 interface ScreenHeaderProps {
   title?: string;

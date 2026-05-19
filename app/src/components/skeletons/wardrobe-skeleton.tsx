@@ -4,7 +4,6 @@ import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 
 import { Box } from "@/components/ui/primitives";
-import { Card } from "@/components/ui/card";
 import { Shimmer } from "@/components/ui/shimmer";
 import { Theme } from "@/theme";
 
@@ -16,7 +15,7 @@ function getCols(w: number): number {
 
 const SkeletonItem = () => (
   <Box padding="s">
-    <Card variant="flat" padding="none" overflow="hidden" backgroundColor="card">
+    <Box borderRadius="m" padding="none" overflow="hidden" backgroundColor="card">
       <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
         <Shimmer width="100%" height="100%" borderRadius={0} />
         <Box position="absolute" top={8} right={8}>
@@ -27,7 +26,7 @@ const SkeletonItem = () => (
         <Shimmer height={14} width="90%" style={{ marginBottom: 6 }} />
         <Shimmer height={14} width="60%" />
       </Box>
-    </Card>
+    </Box>
   </Box>
 );
 

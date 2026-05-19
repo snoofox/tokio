@@ -18,8 +18,8 @@ import PersonalInfoSkeleton from "@/components/skeletons/personal-skeleton";
 import { Region } from "@/types/api";
 import { BASE_URL } from "@/utils/cfg";
 import { getAuthHeaders } from "@/utils/http";
-import { DesktopContainer } from "@/components/container";
-import { ScreenHeader } from "@/components/header";
+import { DesktopContainer } from "@/components/ui/container";
+import { ScreenHeader } from "@/components/ui/header";
 
 interface PersonalInfoFormProps {
   user: User;

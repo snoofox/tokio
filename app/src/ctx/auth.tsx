@@ -53,7 +53,6 @@ interface AuthContextType {
   user: User | null | undefined;
   accessToken: string | null;
   saveMe: (tokens: TokenPair, user: User) => void;
-  register: (p: RegisterParams) => Promise<AuthResult>;
   handleLogout: () => void;
   refreshUser: () => Promise<boolean>;
   updateProfile: (data: {
@@ -106,11 +105,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     } catch {
       return false;
     }
-  }, []);
-
-  const storeTokens = useCallback(async (tokens: TokenPair) => {
-    await storage.setItem("token", JSON.stringify(tokens));
-    setAccessToken(tokens.access);
   }, []);
 
   const updateProfile = async (data: {
@@ -254,49 +248,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setUser(user);
   }, []);
 
-  const register = async ({
-    name,
-    email,
-    password,
-    age,
-    gender,
-    region,
-    pics,
-  }: RegisterParams): Promise<AuthResult> => {
-    try {
-      const payload: Record<string, unknown> = { name, email, password };
-      if (age !== undefined) payload.age = age;
-      if (gender) payload.gender = gender;
-      if (region) payload.region = region;
-      if (pics) payload.pics = pics;
-
-      const response = await http.post<TokenPair>("/auth/register", payload);
-      await storeTokens(response.data);
-
-      const ok = await refreshUser();
-      if (!ok) {
-        await handleLogout();
-        return { ok: false, error: "Could not load user data. Please try again." };
-      }
-
-      return { ok: true };
-    } catch (error) {
-      const err = error as {
-        response?: { status?: number; data?: { error?: string } };
-        message?: string;
-      };
-      const message = err.response?.data?.error || err.message || "Register failed";
-      return { ok: false, error: message, status: err.response?.status };
-    }
-  };
-
   return (
     <AuthContext.Provider
       value={{
         user,
         accessToken,
         saveMe,
-        register,
         handleLogout,
         refreshUser,
         updateProfile,

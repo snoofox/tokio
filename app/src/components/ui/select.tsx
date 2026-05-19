@@ -2,7 +2,15 @@ import React from "react";
 import { Box, Text } from "./primitives";
 import { DropdownMenu } from "./dropdown-menu";
 import { Ionicons } from "@expo/vector-icons";
-import { useTheme } from "@shopify/restyle";
+import {
+  useRestyle,
+  spacing,
+  layout,
+  SpacingProps,
+  LayoutProps,
+  composeRestyleFunctions,
+  useTheme,
+} from "@shopify/restyle";
 import { Theme } from "@/theme";
 
 interface SelectOption {
@@ -10,13 +18,16 @@ interface SelectOption {
   value: string;
 }
 
-interface SelectProps {
+type RestyleProps = SpacingProps<Theme> & LayoutProps<Theme>;
+const restyleFunctions = composeRestyleFunctions<Theme, RestyleProps>([spacing, layout]);
+
+interface SelectProps extends RestyleProps {
   label?: string;
   value: string;
   onValueChange: (value: string) => void;
   options: SelectOption[];
   placeholder?: string;
-  marginBottom?: keyof Theme["spacing"];
+  error?: string[];
 }
 
 export const Select = ({
@@ -25,10 +36,12 @@ export const Select = ({
   onValueChange,
   options,
   placeholder = "Select an option",
-  marginBottom,
+  error,
+  ...rest
 }: SelectProps) => {
   const theme = useTheme<Theme>();
   const selectedOption = options.find((opt) => opt.value === value);
+  const props = useRestyle(restyleFunctions, rest);
 
   const dropdownItems = options.map((opt) => ({
     label: opt.label,
@@ -36,33 +49,45 @@ export const Select = ({
   }));
 
   return (
-    <Box marginBottom={marginBottom}>
+    <Box {...props}>
       {label && (
         <Text variant="bodySemiBold" marginBottom="s" fontSize={13}>
           {label}
         </Text>
       )}
-      <DropdownMenu
-        trigger={
-          <Box
-            flexDirection="row"
-            alignItems="center"
-            justifyContent="space-between"
-            borderWidth={1}
-            borderColor="muted"
-            borderRadius="m"
-            backgroundColor="card"
-            paddingVertical="m"
-            paddingHorizontal="m"
-          >
-            <Text variant="bodyMedium" color={selectedOption ? "foreground" : "mutedForeground"}>
-              {selectedOption ? selectedOption.label : placeholder}
-            </Text>
-            <Ionicons name="chevron-down" size={18} color={theme.colors.mutedForeground} />
-          </Box>
-        }
-        items={dropdownItems}
-      />
+      <Box
+        borderWidth={1}
+        borderColor={error ? "destructive" : "muted"}
+        borderRadius="m"
+        backgroundColor="card"
+        paddingHorizontal="m"
+        height={48}
+        justifyContent="center"
+        marginBottom="xs"
+      >
+        <DropdownMenu
+          trigger={
+            <Box flexDirection="row" alignItems="center" justifyContent="space-between">
+              <Text variant="bodyMedium" color={selectedOption ? "foreground" : "mutedForeground"}>
+                {selectedOption ? selectedOption.label : placeholder}
+              </Text>
+              <Ionicons name="chevron-down" size={18} color={theme.colors.mutedForeground} />
+            </Box>
+          }
+          items={dropdownItems}
+        />
+      </Box>
+      {error?.map((msg, i) => (
+        <Text
+          key={i}
+          variant="caption"
+          color="destructive"
+          marginTop={i === 0 ? "xs" : "s"}
+          fontSize={12}
+        >
+          {msg}
+        </Text>
+      ))}
     </Box>
   );
 };

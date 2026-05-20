@@ -30,9 +30,9 @@ import RenderHtml from "@/components/ui/html";
 import { ErrorHandler } from "@/components/errors";
 import { ProductCarousel } from "@/components/carousel/product-carousel";
 import { DesktopContainer } from "@/components/ui/container";
-import { showAlert } from "@/components/ui/alert";
 import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
+import { toast } from "@/lib/toast";
 
 type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
@@ -530,7 +530,7 @@ const ReviewForm = memo(({ productId, onSubmit, onCancel }: ReviewFormProps) => 
     if (images.length >= MAX_IMAGES) return;
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      showAlert("Permission needed", "Allow photo access to upload review images.");
+      toast.error("Allow photo access to upload review images.");
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -554,7 +554,7 @@ const ReviewForm = memo(({ productId, onSubmit, onCancel }: ReviewFormProps) => 
       const res = await http.post("/auth/upload", form);
       setImages((prev) => [...prev, res.data.path]);
     } catch {
-      showAlert("Upload failed", "Could not upload image. Try again.");
+      toast.error("Could not upload image. Try again.");
     } finally {
       setUploading(false);
     }
@@ -566,7 +566,7 @@ const ReviewForm = memo(({ productId, onSubmit, onCancel }: ReviewFormProps) => 
 
   const handleSubmit = useCallback(async () => {
     if (rating === 0) {
-      showAlert("Rating required", "Select a star rating before submitting.");
+      toast("Select a star rating before submitting.");
       return;
     }
     setSubmitting(true);
@@ -578,7 +578,7 @@ const ReviewForm = memo(({ productId, onSubmit, onCancel }: ReviewFormProps) => 
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
         "Failed to submit review";
-      showAlert("Error", msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -829,7 +829,7 @@ const ReviewItem = memo(({ review: r, onDelete, isOwn, productId }: ReviewItemPr
       refetchReplies();
       if (productId) queryClient.invalidateQueries({ queryKey: [`/product/${productId}/reviews`] });
     } catch {
-      showAlert("Error", "Failed to post reply");
+      toast("Failed to post reply");
     }
   }, [replyText, r.ID, refetchReplies, productId, queryClient]);
 
@@ -841,7 +841,7 @@ const ReviewItem = memo(({ review: r, onDelete, isOwn, productId }: ReviewItemPr
         if (productId)
           queryClient.invalidateQueries({ queryKey: [`/product/${productId}/reviews`] });
       } catch {
-        showAlert("Error", "Failed to delete reply");
+        toast.error("Failed to delete reply");
       }
     },
     [refetchReplies, productId, queryClient],

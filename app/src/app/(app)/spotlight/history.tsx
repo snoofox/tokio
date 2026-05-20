@@ -1,6 +1,5 @@
 import React, { useCallback } from "react";
 import { FlatList, TouchableOpacity, RefreshControl } from "react-native";
-import { showAlert } from "@/components/ui/alert";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Box, Text } from "@/components/ui/primitives";
@@ -14,6 +13,7 @@ import HistorySkeleton from "@/components/skeletons/history-skeleton";
 import { ErrorHandler } from "@/components/errors";
 import { DesktopContainer } from "@/components/ui/container";
 import { ScreenHeader } from "@/components/ui/header";
+import { toast } from "@/lib/toast";
 
 interface Conversation {
   id: string;
@@ -48,7 +48,7 @@ export default function HistoryScreen() {
     },
     onError: (err, id, context) => {
       queryClient.setQueryData(["chat-threads"], context?.previousConversations);
-      showAlert("Error", "Failed to delete conversation.");
+      toast.error("Failed to delete conversation.");
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["chat-threads"] });

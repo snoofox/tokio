@@ -7,7 +7,6 @@ import {
   Platform,
   RefreshControl,
 } from "react-native";
-import { showAlert } from "@/components/ui/alert";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
@@ -30,6 +29,7 @@ import { ErrorHandler } from "@/components/errors";
 import { ScreenHeader } from "@/components/ui/header";
 import { DesktopContainer } from "@/components/ui/container";
 import { ProductCard } from "@/components/ui/card";
+import { toast } from "@/lib/toast";
 
 const FASHION_CATEGORIES = [
   "Tops",
@@ -80,7 +80,7 @@ export default function Wardrobe() {
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      showAlert("Permission needed", "Please allow access to your photo library.");
+      toast.error("Please allow access to your photo library.");
       return;
     }
 
@@ -145,7 +145,7 @@ export default function Wardrobe() {
     },
     onError: (error) => {
       console.error("Failed to add wardrobe item", error);
-      showAlert("Error", "Failed to add item to wardrobe.");
+      toast.error("Failed to add item to wardrobe.");
     },
     onSettled: () => {
       setIsUploading(false);
@@ -154,7 +154,7 @@ export default function Wardrobe() {
 
   const handleAddItem = async () => {
     if (!selectedImage || !newTitle.trim()) {
-      showAlert("Error", "Please provide at least an image and a title.");
+      toast.info("Please provide at least an image and a title.");
       return;
     }
 
@@ -172,22 +172,9 @@ export default function Wardrobe() {
       queryClient.invalidateQueries({ queryKey: ["/wardrobe"] });
     },
     onError: () => {
-      showAlert("Error", "Failed to delete item.");
+      toast.error("Failed to delete item.");
     },
   });
-
-  const handleDeleteItem = (id: number) => {
-    showAlert("Delete Item", "Are you sure you want to remove this item from your wardrobe?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          deleteItemMutation.mutate(id);
-        },
-      },
-    ]);
-  };
 
   const renderItem = ({ item }: { item: WardrobeItem }) => (
     <Box padding="s">
@@ -201,7 +188,7 @@ export default function Wardrobe() {
         overlay={
           <TouchableOpacity
             style={{ position: "absolute", top: 8, right: 8 }}
-            onPress={() => handleDeleteItem(item.ID)}
+            onPress={() => deleteItemMutation.mutate(item.ID)}
           >
             <Box
               backgroundColor="destructive"

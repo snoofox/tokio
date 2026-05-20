@@ -8,7 +8,6 @@ import {
   ScrollView,
   View,
 } from "react-native";
-import { showAlert } from "@/components/ui/alert";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Image } from "expo-image";
 import { useTheme } from "@shopify/restyle";
@@ -24,6 +23,7 @@ import { Theme } from "@/theme";
 import { getAuthHeaders } from "@/utils/http";
 import { BASE_URL } from "@/utils/cfg";
 import { Paywall } from "@/components/ui/paywall";
+import { toast } from "@/lib/toast";
 
 type GeneratingOverlayProps = {
   pulseAnim: Animated.Value;
@@ -264,7 +264,7 @@ export default function VisualTryOn() {
       }
       const { status } = await MediaLibrary.requestPermissionsAsync();
       if (status !== "granted") {
-        showAlert("Permission needed", "Allow storage access to save the image.");
+        toast.error("Allow storage access to save the image.");
         return;
       }
       const base64 = result.replace(/^data:image\/\w+;base64,/, "");
@@ -273,9 +273,9 @@ export default function VisualTryOn() {
       await file.write(base64, { encoding: "base64" });
       await MediaLibrary.saveToLibraryAsync(file.uri);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showAlert("Saved", "Image saved to your gallery!");
+      toast.success("Image saved to your gallery!");
     } catch {
-      showAlert("Error", "Failed to save image");
+      toast.error("Failed to save image");
     }
   };
 
@@ -284,7 +284,7 @@ export default function VisualTryOn() {
     try {
       if (Platform.OS === "web") {
         if (!navigator.share) {
-          showAlert("Unsupported", "Your browser does not support sharing.");
+          toast.error("Your browser does not support sharing.");
           return;
         }
         const blob = await fetch(result).then((r) => r.blob());
@@ -300,7 +300,7 @@ export default function VisualTryOn() {
       await file.write(base64, { encoding: "base64" });
       await Sharing.shareAsync(file.uri);
     } catch {
-      showAlert("Error", "Failed to share image");
+      toast.error("Failed to share image");
     }
   };
 
@@ -343,7 +343,7 @@ export default function VisualTryOn() {
   const pick = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      showAlert("Permission needed", "Allow photo access to select your image.");
+      toast.error("Allow photo access to select your image.");
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -357,9 +357,9 @@ export default function VisualTryOn() {
   };
 
   const generate = async () => {
-    if (!selected) return showAlert("Select a photo first");
+    if (!selected) return toast("Select a photo first");
     const productImage = params.productImage;
-    if (!productImage) return showAlert("No product image");
+    if (!productImage) return toast("No product image");
 
     setGenerating(true);
     try {
@@ -405,10 +405,7 @@ export default function VisualTryOn() {
       if (typeof resData.remaining === "number") setRemaining(resData.remaining);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
-      showAlert(
-        "Try-On Failed",
-        err instanceof Error ? err.message : "Network error. Please try again.",
-      );
+      toast.error(err instanceof Error ? err.message : "Network error. Please try again.");
     } finally {
       setGenerating(false);
     }

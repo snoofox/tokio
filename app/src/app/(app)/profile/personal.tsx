@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from "react";
 import { ScrollView, TouchableOpacity, Platform, StyleSheet, Image } from "react-native";
-import { showAlert } from "@/components/ui/alert";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useTheme } from "@shopify/restyle";
@@ -20,6 +19,7 @@ import { BASE_URL } from "@/utils/cfg";
 import { getAuthHeaders } from "@/utils/http";
 import { DesktopContainer } from "@/components/ui/container";
 import { ScreenHeader } from "@/components/ui/header";
+import { toast } from "@/lib/toast";
 
 interface PersonalInfoFormProps {
   user: User;
@@ -113,13 +113,13 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
 
   const handleUpdate = async () => {
     if (!name.trim()) {
-      showAlert("Error", "Name cannot be empty");
+      toast.info("Name cannot be empty");
       return;
     }
 
     const ageNum = parseInt(age, 10);
     if (isNaN(ageNum) || ageNum < 13) {
-      showAlert("Error", "You must be at least 13 years old");
+      toast.info("You must be at least 13 years old");
       return;
     }
 
@@ -135,14 +135,14 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
     setLoading(false);
 
     if (result.ok) {
-      showAlert("Success", "Profile updated successfully", [
-        {
-          text: "OK",
-          onPress: () => router.back(),
+      toast.success("Profile updated successfully", {
+        action: {
+          label: "OK",
+          onClick: () => router.back(),
         },
-      ]);
+      });
     } else {
-      showAlert("Error", result.error || "Failed to update profile");
+      toast.error(result.error || "Failed to update profile");
     }
   };
 
@@ -174,7 +174,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
       const { path } = await resp.json();
       return path;
     } catch (err) {
-      showAlert("Error", err instanceof Error ? err.message : "Failed to upload image");
+      toast.error(err instanceof Error ? err.message : "Failed to upload image");
       return null;
     }
   };
@@ -182,7 +182,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
   const pickAvatar = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      showAlert("Permission needed", "Please allow access to your photo library.");
+      toast.error("Please allow access to your photo library.");
       return;
     }
 
@@ -202,7 +202,7 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      showAlert("Permission needed", "Please allow access to your photo library.");
+      toast.error("Please allow access to your photo library.");
       return;
     }
 

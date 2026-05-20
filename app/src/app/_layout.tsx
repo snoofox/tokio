@@ -5,7 +5,6 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { AuthProvider, useAuth } from "@/ctx/auth";
 import SplashScreenController from "./splash";
-import { AlertRoot } from "@/components/ui/alert";
 import {
   Poppins_100Thin,
   Poppins_200ExtraLight,
@@ -118,7 +117,6 @@ function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
         </Stack.Protected>
       </Stack>
       <Toaster />
-      <AlertRoot />
     </RestyleThemeProvider>
   );
 }

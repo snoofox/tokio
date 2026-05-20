@@ -17,7 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { logoutEmitter } from "@/ctx/auth";
+import { logoutEmitter } from "@/utils/auth-emitter";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
 import { SITE_URL } from "@/utils/cfg";
 import { DesktopContainer } from "@/components/ui/container";

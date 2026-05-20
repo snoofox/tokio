@@ -27,17 +27,22 @@ import { toast } from "@/lib/toast";
 import http from "@/utils/http";
 
 const profileSchema = z.object({
-  Name: z.string().min(1, "Name cannot be empty"),
-  Age: z.number().int().min(13, "You must be at least 13"),
-  Gender: z.enum(["male", "female", "other"]),
+  Name: z
+    .string()
+    .min(2, "Name must be at least 2 characters")
+    .max(30, "Name must be at most 30 characters"),
+  Age: z
+    .number({ message: "Age is required" })
+    .min(13, "You must be at least 13 years old")
+    .max(120, "Please enter a valid age"),
+  Gender: z.enum(["male", "female", "other"], { message: "Gender is required" }),
   Region: z.string().min(1, "Region is required"),
 });
 
-type FieldErrors = Partial<Record<"Name" | "Age" | "Gender" | "Region", string>>;
 type UploadResponse = { path: string };
 type UploadError = { type: "server"; message: string } | { type: "network" };
 type UpdateError =
-  | { type: "validation"; fields: FieldErrors }
+  | { type: "validation"; fields: Record<string, string> }
   | { type: "server"; message: string }
   | { type: "network" };
 
@@ -74,55 +79,7 @@ function Skeleton() {
   );
 }
 
-function GenderOption({
-  isSelected,
-  onPress,
-  icon,
-}: {
-  value: string;
-  isSelected: boolean;
-  onPress: () => void;
-  icon: string;
-}) {
-  const theme = useTheme<Theme>();
-  return (
-    <TouchableOpacity onPress={onPress} style={{ flex: 1 }}>
-      <Box position="relative" marginBottom="s" marginRight="s">
-        <Box
-          position="absolute"
-          top={4}
-          left={4}
-          right={-4}
-          bottom={-4}
-          backgroundColor={isSelected ? "primary" : "shadow"}
-          borderRadius="m"
-          style={{ opacity: isSelected ? 0.3 : 1 }}
-        />
-        <Box
-          paddingVertical="l"
-          paddingHorizontal="m"
-          borderRadius="m"
-          borderWidth={isSelected ? 0 : 1}
-          borderColor={isSelected ? "transparent" : "muted"}
-          backgroundColor={isSelected ? "primary" : "card"}
-          alignItems="center"
-          justifyContent="center"
-        >
-          <MaterialIcons
-            name={icon as React.ComponentProps<typeof MaterialIcons>["name"]}
-            size={28}
-            color={isSelected ? theme.colors.primaryForeground : theme.colors.foreground}
-          />
-        </Box>
-      </Box>
-    </TouchableOpacity>
-  );
-}
-
-export default function Personal() {
-  const theme = useTheme<Theme>();
-  const { regions } = useRegions();
-
+export default function PersonalScreen() {
   const {
     data: user,
     isPending,
@@ -133,13 +90,25 @@ export default function Personal() {
     queryKey: ["/auth/me"],
   });
 
-  const [name, setName] = useState(user?.Name ?? "");
-  const [age, setAge] = useState(user?.Age?.toString() ?? "");
-  const [gender, setGender] = useState(user?.Gender ?? "");
-  const [region, setRegion] = useState(user?.Region ?? "");
-  const [avatar, setAvatar] = useState(user?.Avatar ?? "");
+  if (isPending) return <Skeleton />;
+  if (error?.type === "network") return <NetworkError onRetry={refetch} />;
+  if (error?.type === "server") return <ServerError onRetry={refetch} />;
+  if (!isSuccess || !user) return <UnexpectedError onRetry={refetch} />;
+
+  return <PersonalForm user={user} refetch={refetch} />;
+}
+
+function PersonalForm({ user, refetch }: { user: User; refetch: () => void }) {
+  const theme = useTheme<Theme>();
+  const { regions } = useRegions();
+
+  const [name, setName] = useState(user.Name ?? "");
+  const [age, setAge] = useState(user.Age?.toString() ?? "");
+  const [gender, setGender] = useState(user.Gender ?? "");
+  const [region, setRegion] = useState(user.Region ?? "");
+  const [avatar, setAvatar] = useState(user.Avatar ?? "");
   const [pics, setPics] = useState<string[]>(() => {
-    if (!user?.Pics) return [];
+    if (!user.Pics) return [];
     if (Array.isArray(user.Pics)) return user.Pics;
     if (typeof user.Pics === "string") return [user.Pics];
     return [];
@@ -151,21 +120,22 @@ export default function Personal() {
     error: updateError,
   } = useMutation<User, UpdateError, Partial<User>>({
     mutationFn: async (payload: Partial<User>) => {
-      try {
-        const parsed = profileSchema.safeParse({
-          Name: payload.Name,
-          Age: payload.Age,
-          Gender: payload.Gender,
-          Region: payload.Region,
-        });
-        if (!parsed.success) {
-          const fields: FieldErrors = {};
-          for (const issue of parsed.error.issues) {
-            const key = issue.path[0] as keyof FieldErrors;
-            fields[key] = issue.message;
-          }
-          throw { type: "validation", fields } satisfies UpdateError;
+      const parsed = profileSchema.safeParse({
+        Name: payload.Name,
+        Age: payload.Age,
+        Gender: payload.Gender,
+        Region: payload.Region,
+      });
+      if (!parsed.success) {
+        const fields: Record<string, string> = {};
+        for (const issue of parsed.error.issues) {
+          const key = issue.path[0];
+          if (typeof key === "string") fields[key] = issue.message;
         }
+        throw { type: "validation", fields } satisfies UpdateError;
+      }
+
+      try {
         const res = await http.put("/auth/me", payload);
         return res.data as User;
       } catch (err: unknown) {
@@ -254,23 +224,7 @@ export default function Personal() {
     }
   };
 
-  const handleSubmit = () => {
-    updateProfile({
-      Name: name,
-      Age: parseInt(age, 10),
-      Gender: gender,
-      Region: region,
-      Avatar: avatar,
-      Pics: pics,
-    });
-  };
-
   const busy = isUpdating || isUploading;
-
-  if (isPending) return <Skeleton />;
-  if (error?.type === "network") return <NetworkError onRetry={refetch} />;
-  if (error?.type === "server") return <ServerError onRetry={refetch} />;
-  if (!isSuccess) return <UnexpectedError onRetry={refetch} />;
 
   return (
     <SafeAreaView
@@ -488,11 +442,6 @@ export default function Personal() {
                         updateError?.type === "validation" && updateError.fields["Name"] ? "s" : "l"
                       }
                     />
-                    {updateError?.type === "validation" && updateError.fields["Name"] && (
-                      <Text variant="caption" color="destructive" marginBottom="l">
-                        {updateError.fields["Name"]}
-                      </Text>
-                    )}
 
                     <Input
                       label="AGE"
@@ -504,11 +453,6 @@ export default function Personal() {
                         updateError?.type === "validation" && updateError.fields["Age"] ? "s" : "l"
                       }
                     />
-                    {updateError?.type === "validation" && updateError.fields["Age"] && (
-                      <Text variant="caption" color="destructive" marginBottom="l">
-                        {updateError?.type === "validation" && updateError.fields["Age"]}
-                      </Text>
-                    )}
 
                     <Box marginBottom="m">
                       <Text
@@ -519,30 +463,38 @@ export default function Personal() {
                         GENDER
                       </Text>
                       <Box flexDirection="row" gap="m">
-                        <GenderOption
-                          value="male"
-                          icon="male"
-                          isSelected={gender === "male"}
-                          onPress={() => setGender("male")}
-                        />
-                        <GenderOption
-                          value="female"
-                          icon="female"
-                          isSelected={gender === "female"}
-                          onPress={() => setGender("female")}
-                        />
-                        <GenderOption
-                          value="other"
-                          icon="person-outline"
-                          isSelected={gender === "other"}
-                          onPress={() => setGender("other")}
-                        />
+                        {(["male", "female", "other"] as const).map((g) => {
+                          const selected = gender === g;
+                          return (
+                            <TouchableOpacity
+                              key={g}
+                              onPress={() => setGender(g)}
+                              style={{ flex: 1 }}
+                            >
+                              <Box
+                                paddingVertical="m"
+                                paddingHorizontal="s"
+                                borderRadius="m"
+                                alignItems="center"
+                                justifyContent="center"
+                                backgroundColor={selected ? "primary" : "card"}
+                                borderWidth={1}
+                                borderColor={selected ? "primary" : "muted"}
+                              >
+                                <MaterialIcons
+                                  name={g === "other" ? "person-outline" : g}
+                                  size={24}
+                                  color={
+                                    selected
+                                      ? theme.colors.primaryForeground
+                                      : theme.colors.foreground
+                                  }
+                                />
+                              </Box>
+                            </TouchableOpacity>
+                          );
+                        })}
                       </Box>
-                      {updateError?.type === "validation" && updateError.fields["Gender"] && (
-                        <Text variant="caption" color="destructive" marginTop="s">
-                          {updateError?.type === "validation" && updateError.fields["Gender"]}
-                        </Text>
-                      )}
                     </Box>
                   </Box>
                 </Box>
@@ -585,11 +537,6 @@ export default function Personal() {
                       placeholder="Select your region"
                       marginBottom="s"
                     />
-                    {updateError?.type === "validation" && updateError.fields["Region"] && (
-                      <Text variant="caption" color="destructive" marginBottom="s">
-                        {updateError?.type === "validation" && updateError.fields["Region"]}
-                      </Text>
-                    )}
                     <Text variant="caption" color="mutedForeground" fontStyle="italic">
                       Your feed will be personalized based on this region.
                     </Text>
@@ -665,10 +612,26 @@ export default function Personal() {
                   </Box>
                 </Box>
 
+                {updateError?.type === "validation" &&
+                  Object.keys(updateError.fields).map((key) => (
+                    <Text key={key} variant="caption" color="destructive" marginBottom="l">
+                      {updateError.fields[key]}
+                    </Text>
+                  ))}
+
                 <Box marginTop="m" gap="m">
                   <Button
                     label="UPDATE PROFILE"
-                    onPress={handleSubmit}
+                    onPress={() =>
+                      updateProfile({
+                        Name: name,
+                        Age: parseInt(age, 10),
+                        Gender: gender,
+                        Region: region,
+                        Avatar: avatar,
+                        Pics: pics,
+                      })
+                    }
                     isLoading={busy}
                     disabled={busy}
                     block

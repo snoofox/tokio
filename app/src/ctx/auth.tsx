@@ -17,22 +17,7 @@ import { queryClient } from "@/utils/query";
 
 export type { User, AuthResult } from "@/types/auth";
 
-class LogoutEventEmitter {
-  private listeners: (() => void)[] = [];
-
-  subscribe(listener: () => void) {
-    this.listeners.push(listener);
-    return () => {
-      this.listeners = this.listeners.filter((l) => l !== listener);
-    };
-  }
-
-  emit() {
-    this.listeners.forEach((listener) => listener());
-  }
-}
-
-export const logoutEmitter = new LogoutEventEmitter();
+import { logoutEmitter } from "@/utils/auth-emitter";
 
 interface AuthContextType {
   user: User | null | undefined;

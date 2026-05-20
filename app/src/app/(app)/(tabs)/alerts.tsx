@@ -24,7 +24,7 @@ import { AxiosError } from "axios";
 import { Box, Text } from "@/components/ui/primitives";
 import { PriceAlert, Product, SearchProduct } from "@/types/api";
 import { Button } from "@/components/ui/button";
-import TrackedSkeleton from "@/components/skeletons/tracked-skeleton";
+import { Shimmer } from "@/components/ui/shimmer";
 import EmptyAlertsSvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import { DesktopContainer } from "@/components/ui/container";
 import { Paywall } from "@/components/ui/paywall";
@@ -320,7 +320,7 @@ export default function AlertsScreen() {
           </Box>
 
           {isLoading ? (
-            <TrackedSkeleton />
+            <Skeleton />
           ) : (
             <FlashList
               data={alerts}
@@ -676,6 +676,57 @@ export default function AlertsScreen() {
         description="You've reached your limit for active price alerts. Upgrade to Tokio Pro to track unlimited products and never miss a deal."
       />
     </SafeAreaView>
+  );
+}
+
+function Skeleton() {
+  return (
+    <Box flex={1}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Box
+          key={i}
+          backgroundColor="card"
+          marginBottom="m"
+          borderRadius="m"
+          padding="m"
+          borderWidth={1}
+          borderColor="muted"
+        >
+          <Box flexDirection="row" alignItems="center">
+            {/* Thumbnail */}
+            <Box width={64} height={64} borderRadius="m" backgroundColor="muted" overflow="hidden">
+              <Shimmer width="100%" height="100%" borderRadius={0} />
+            </Box>
+
+            {/* Info */}
+            <Box flex={1} marginLeft="m">
+              <Box marginBottom="xs">
+                <Shimmer width="90%" height={14} style={{ marginBottom: 4 }} />
+                <Shimmer width="60%" height={14} />
+              </Box>
+              <Box flexDirection="row" alignItems="center" gap="s" marginTop="xs">
+                <Shimmer width={60} height={14} />
+                <Box width={3} height={3} borderRadius="full" backgroundColor="mutedForeground" />
+                <Shimmer width={80} height={14} />
+              </Box>
+            </Box>
+
+            {/* Status */}
+            <Box marginLeft="s">
+              <Shimmer width={32} height={32} borderRadius={16} />
+            </Box>
+          </Box>
+
+          <Box marginTop="m">
+            <Box flexDirection="row" justifyContent="space-between" marginBottom="xs">
+              <Shimmer width={80} height={10} />
+              <Shimmer width={40} height={10} />
+            </Box>
+            <Shimmer width="100%" height={3} borderRadius={2} />
+          </Box>
+        </Box>
+      ))}
+    </Box>
   );
 }
 

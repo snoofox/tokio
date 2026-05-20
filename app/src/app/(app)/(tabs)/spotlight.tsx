@@ -18,7 +18,7 @@ import { MessageBubble } from "@/components/spotlight/message-bubble";
 import { TypingDots } from "@/components/spotlight/typing-dots";
 import { SearchSheet } from "@/components/spotlight/search-sheet";
 import { Paywall } from "@/components/ui/paywall";
-import ChatSkeleton from "@/components/skeletons/chat-skeleton";
+import { Shimmer } from "@/components/ui/shimmer";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 import { DesktopContainer } from "@/components/ui/container";
 import { useQuery } from "@tanstack/react-query";
@@ -517,7 +517,7 @@ export default function Spotlight() {
     if (id !== null) router.push(`/product/${id}`);
   };
 
-  if (spotlight.loading && !spotlight.messages.length) return <ChatSkeleton />;
+  if (spotlight.loading && !spotlight.messages.length) return <Skeleton />;
 
   const renderedActiveBlock = spotlight.deepSearch
     ? spotlight.messages
@@ -770,3 +770,46 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
 });
+
+function Skeleton() {
+  return (
+    <Box flex={1} backgroundColor="background" testID="chat-skeleton">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 20, paddingTop: 60 }}
+      >
+        {[1, 2, 3].map((i) => (
+          <Box key={i} marginBottom="l" paddingHorizontal="m">
+            {/* User message skeleton */}
+            <Box alignSelf="flex-end" maxWidth="80%" marginBottom="m">
+              <Box
+                backgroundColor="primary"
+                padding="m"
+                borderRadius="l"
+                opacity={0.3}
+                style={{ borderBottomRightRadius: 4 }}
+              >
+                <Shimmer height={16} width={120} borderRadius={4} />
+              </Box>
+            </Box>
+
+            {/* Assistant message skeleton */}
+            <Box alignSelf="flex-start" maxWidth="85%">
+              <Box
+                backgroundColor="card"
+                padding="m"
+                borderRadius="l"
+                borderWidth={0}
+                borderColor="transparent"
+                style={{ borderBottomLeftRadius: 4 }}
+              >
+                <Shimmer height={16} width={200} borderRadius={4} style={{ marginBottom: 8 }} />
+                <Shimmer height={16} width={150} borderRadius={4} />
+              </Box>
+            </Box>
+          </Box>
+        ))}
+      </ScrollView>
+    </Box>
+  );
+}

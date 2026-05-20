@@ -18,7 +18,7 @@ import http, { getAuthHeaders } from "@/libs/http";
 import { BASE_URL } from "@/utils/cfg";
 import { WardrobeItem } from "@/types/api";
 import EmptySvg from "@/assets/svg/undraw_empty_4zx0.svg";
-import WardrobeSkeleton from "@/components/skeletons/wardrobe-skeleton";
+import { Shimmer } from "@/components/ui/shimmer";
 import { ErrorHandler } from "@/components/errors";
 import { ScreenHeader } from "@/components/ui/header";
 import { DesktopContainer } from "@/components/ui/container";
@@ -229,7 +229,7 @@ export default function Wardrobe() {
         />
         <Box flex={1} backgroundColor="background">
           {isLoading ? (
-            <WardrobeSkeleton />
+            <Skeleton />
           ) : error ? (
             <ErrorHandler error={error} onRetry={() => refetch()} />
           ) : (
@@ -398,3 +398,55 @@ export default function Wardrobe() {
     </SafeAreaView>
   );
 }
+
+const SkeletonItem = () => (
+  <Box padding="s">
+    <Box borderRadius="m" padding="none" overflow="hidden" backgroundColor="card">
+      <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
+        <Shimmer width="100%" height="100%" borderRadius={0} />
+        <Box position="absolute" top={8} right={8}>
+          <Shimmer width={32} height={32} borderRadius={6} />
+        </Box>
+      </Box>
+      <Box padding="m">
+        <Shimmer height={14} width="90%" style={{ marginBottom: 6 }} />
+        <Shimmer height={14} width="60%" />
+      </Box>
+    </Box>
+  </Box>
+);
+
+const Skeleton = () => {
+  const theme = useTheme<Theme>();
+  const { cols } = useLayout();
+
+  const data = Array.from({ length: 8 }, (_, i) => ({ id: i }));
+
+  return (
+    <Box flex={1} backgroundColor="background" testID="wardrobe-skeleton">
+      <Box
+        flexDirection="row"
+        justifyContent="space-between"
+        alignItems="center"
+        paddingHorizontal="m"
+        paddingVertical="m"
+        backgroundColor="background"
+      >
+        <Shimmer height={28} width={120} borderRadius={4} />
+        <Shimmer height={40} width={40} borderRadius={20} />
+      </Box>
+      <FlashList
+        data={data}
+        numColumns={cols}
+        key={cols}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          padding: theme.spacing.s,
+          paddingBottom: 100,
+        }}
+        keyExtractor={(item) => item.id.toString()}
+        renderItem={() => <SkeletonItem />}
+      />
+    </Box>
+  );
+};

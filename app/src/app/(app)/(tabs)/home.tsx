@@ -11,7 +11,7 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Theme } from "@/theme";
 import { FeedResponse } from "@/types/api";
-import HomeSkeleton from "@/components/skeletons/home-skeleton";
+import { Shimmer } from "@/components/ui/shimmer";
 import axios from "axios";
 import { ErrorHandler } from "@/components/errors";
 import { DesktopContainer } from "@/components/ui/container";
@@ -63,7 +63,7 @@ export default function Home() {
   }, [refetch]);
 
   if (isLoading && !data) {
-    return <HomeSkeleton />;
+    return <Skeleton />;
   }
 
   if (error && !data) {
@@ -145,5 +145,47 @@ export default function Home() {
         </Box>
       </DesktopContainer>
     </SafeAreaView>
+  );
+}
+
+const SkeletonItem = () => (
+  <Box padding="s">
+    <Box borderRadius="m" padding="none" overflow="hidden" backgroundColor="card">
+      <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
+        <Shimmer width="100%" height="100%" borderRadius={0} />
+        <Box position="absolute" bottom={8} right={8}>
+          <Shimmer width={50} height={20} borderRadius={4} />
+        </Box>
+      </Box>
+      <Box padding="m">
+        <Shimmer height={14} width="90%" style={{ marginBottom: 6 }} />
+        <Shimmer height={14} width="70%" style={{ marginBottom: 6 }} />
+        <Shimmer height={14} width="50%" />
+      </Box>
+    </Box>
+  </Box>
+);
+
+function Skeleton() {
+  const theme = useTheme<Theme>();
+  const { cols } = useLayout();
+
+  const data = Array.from({ length: 12 }, (_, i) => ({ id: i }));
+
+  return (
+    <Box flex={1} backgroundColor="background" testID="home-skeleton">
+      <FlashList
+        data={data}
+        numColumns={cols}
+        key={cols}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: theme.spacing.s,
+          paddingBottom: theme.spacing.xl,
+        }}
+        keyExtractor={(item) => item.id.toString()}
+        renderItem={() => <SkeletonItem />}
+      />
+    </Box>
   );
 }

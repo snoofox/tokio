@@ -1,5 +1,5 @@
 import React, { useCallback } from "react";
-import { FlatList, TouchableOpacity, RefreshControl } from "react-native";
+import { FlatList, TouchableOpacity, RefreshControl, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Box, Text } from "@/components/ui/primitives";
@@ -9,7 +9,7 @@ import { router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import HistorySkeleton from "@/components/skeletons/history-skeleton";
+import { Shimmer } from "@/components/ui/shimmer";
 import { ErrorHandler } from "@/components/errors";
 import { DesktopContainer } from "@/components/ui/container";
 import { ScreenHeader } from "@/components/ui/header";
@@ -127,7 +127,7 @@ export default function HistoryScreen() {
   );
 
   if (isLoading) {
-    return <HistorySkeleton />;
+    return <Skeleton />;
   }
 
   if (error) {
@@ -179,5 +179,42 @@ export default function HistoryScreen() {
         </Box>
       </DesktopContainer>
     </SafeAreaView>
+  );
+}
+
+function Skeleton() {
+  const theme = useTheme<Theme>();
+
+  return (
+    <Box flex={1} backgroundColor="background" testID="history-skeleton">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
+      >
+        {[1, 2, 3, 4, 5, 6].map((i) => (
+          <Box
+            key={i}
+            backgroundColor="card"
+            marginHorizontal="m"
+            marginVertical="xs"
+            padding="m"
+            borderRadius="m"
+            flexDirection="row"
+            alignItems="center"
+            borderWidth={0}
+            borderColor="transparent"
+          >
+            <Shimmer width={40} height={40} borderRadius={20} style={{ marginRight: 16 }} />
+
+            <Box flex={1}>
+              <Shimmer height={16} width="60%" style={{ marginBottom: 8 }} />
+              <Shimmer height={12} width="40%" />
+            </Box>
+
+            <Shimmer width={22} height={22} borderRadius={4} />
+          </Box>
+        ))}
+      </ScrollView>
+    </Box>
   );
 }

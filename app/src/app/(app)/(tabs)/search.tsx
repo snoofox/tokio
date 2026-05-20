@@ -22,7 +22,7 @@ import { useAuth } from "@/ctx/auth";
 import { Paywall } from "@/components/ui/paywall";
 import { ProductCard } from "@/components/ui/card";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
-import SearchSkeleton from "@/components/skeletons/search-skeleton";
+import { Shimmer } from "@/components/ui/shimmer";
 import WindowShoppingSvg from "@/assets/svg/undraw_window-shopping_9l2k.svg";
 import http from "@/libs/http";
 
@@ -332,7 +332,7 @@ export default function Search() {
             numColumns={cols}
             key={cols}
             ListEmptyComponent={
-              isLoading ? <SearchSkeleton /> : !activeQuery ? initialEmptyState : emptyState
+              isLoading ? <Skeleton /> : !activeQuery ? initialEmptyState : emptyState
             }
             contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }}
             refreshControl={
@@ -448,5 +448,47 @@ export default function Search() {
         </Modal>
       </Box>
     </SafeAreaView>
+  );
+}
+
+const SkeletonItem = () => (
+  <Box flex={1} padding="s">
+    <Box borderRadius="m" padding="none" overflow="hidden" backgroundColor="card">
+      <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
+        <Shimmer width="100%" height="100%" borderRadius={0} />
+        <Box position="absolute" bottom={8} right={8}>
+          <Shimmer width={50} height={20} borderRadius={4} />
+        </Box>
+      </Box>
+      <Box padding="m">
+        <Shimmer height={14} width="90%" style={{ marginBottom: 6 }} />
+        <Shimmer height={14} width="70%" style={{ marginBottom: 6 }} />
+        <Shimmer height={14} width="50%" />
+      </Box>
+    </Box>
+  </Box>
+);
+
+function Skeleton() {
+  const { cols } = useLayout();
+
+  const data = Array.from({ length: 8 }, (_, i) => ({ id: i }));
+
+  return (
+    <Box flex={1} backgroundColor="background" testID="search-skeleton">
+      <FlashList
+        data={data}
+        numColumns={cols}
+        key={cols}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: 8,
+          paddingTop: 8,
+          paddingBottom: 100,
+        }}
+        keyExtractor={(item) => item.id.toString()}
+        renderItem={() => <SkeletonItem />}
+      />
+    </Box>
   );
 }

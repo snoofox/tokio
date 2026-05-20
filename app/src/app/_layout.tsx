@@ -30,7 +30,7 @@ import * as SystemUI from "expo-system-ui";
 import { queryClient } from "@/libs/query";
 import { Toaster } from "@/libs/toast";
 
-import "@/styles/global.css";
+import "@/index.css";
 
 onlineManager.setEventListener((setOnline) =>
   NetInfo.addEventListener((state) => setOnline(!!state.isConnected)),

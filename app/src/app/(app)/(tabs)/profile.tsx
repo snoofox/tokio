@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
-import { MaterialIcons, FontAwesome, FontAwesome5 } from "@expo/vector-icons";
+import { MaterialIcons, FontAwesome } from "@expo/vector-icons";
 import { Theme } from "@/theme";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -23,6 +23,7 @@ import { SITE_URL } from "@/utils/cfg";
 import ProfileSkeleton from "@/components/skeletons/profile-skeleton";
 import { DesktopContainer } from "@/components/ui/container";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Avatar } from "@/components/ui/avatar";
 import { AxiosError } from "axios";
 import { QueryError } from "@/types/api";
 import { authStorage } from "@/utils/storage";
@@ -215,35 +216,35 @@ export default function ProfileScreen() {
           showsVerticalScrollIndicator={false}
         >
           <Box alignItems="center" paddingTop="xl" paddingBottom="l" paddingHorizontal="m">
-            <Box
-              width={100}
-              height={100}
-              borderRadius="full"
-              backgroundColor="muted"
-              alignItems="center"
-              justifyContent="center"
-              overflow="hidden"
-              style={{
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.08,
-                shadowRadius: 8,
-                elevation: 3,
-              }}
-            >
-              {user?.Avatar ? (
+            {user?.Avatar ? (
+              <Box
+                width={100}
+                height={100}
+                borderRadius="full"
+                backgroundColor="muted"
+                alignItems="center"
+                justifyContent="center"
+                overflow="hidden"
+                style={{
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: 0.08,
+                  shadowRadius: 8,
+                  elevation: 3,
+                }}
+              >
                 <Image
                   source={{ uri: user.Avatar }}
                   style={{ width: "100%", height: "100%" }}
                   resizeMode="cover"
                 />
-              ) : (
-                <FontAwesome5 name="user-astronaut" size={40} color={theme.colors.primary} />
-              )}
-            </Box>
+              </Box>
+            ) : (
+              <Avatar name={user?.Name || "Anon"} size={100} />
+            )}
 
             <Text variant="header" fontSize={28} marginTop="m">
-              {user?.Name || "Anonymous"}
+              {user?.Name || "Anon"}
             </Text>
             <Text variant="bodyMedium" color="mutedForeground" marginTop="xs" marginBottom="l">
               {user?.Email}
@@ -252,7 +253,7 @@ export default function ProfileScreen() {
             <Box flexDirection="row" alignItems="center">
               <TouchableOpacity
                 activeOpacity={0.8}
-                onPress={() => router.push("/profile/personal-info")}
+                onPress={() => router.push("/profile/personal")}
               >
                 <Box
                   backgroundColor="primary"
@@ -290,7 +291,7 @@ export default function ProfileScreen() {
               <Box flexDirection="row" justifyContent="space-between" alignItems="center">
                 <StatItem label="Likes" value={user?.Stats?.likes?.toString() || "0"} />
                 <Separator orientation="vertical" thickness={1} height={24} />
-                <StatItem label="Comments" value={user?.Stats?.reviews?.toString() || "0"} />
+                <StatItem label="Comments" value={user?.Stats?.comments?.toString() || "0"} />
                 <Separator orientation="vertical" thickness={1} height={24} />
                 <StatItem label="Saved" value={user?.Stats?.saved?.toString() || "0"} />
               </Box>

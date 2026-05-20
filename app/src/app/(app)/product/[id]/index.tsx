@@ -7,7 +7,6 @@ import {
   Linking,
   RefreshControl,
   TextInput,
-  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -16,21 +15,21 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams, router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
-import { MaterialIcons, FontAwesome5 } from "@expo/vector-icons";
-import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { MaterialIcons } from "@expo/vector-icons";
+import { useInfiniteQuery, useQueryClient, useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import http from "@/utils/http";
-import { APP_URL, BASE_URL } from "@/utils/cfg";
-import { ProductDetailsResponse, ReviewsResponse, Review, ReviewReply, Product } from "@/types/api";
+import { APP_URL } from "@/utils/cfg";
+import { ProductDetailsResponse, CommentsResponse, Comment, Product } from "@/types/api";
 import ProductSkeleton from "@/components/skeletons/product-skeleton";
 import RenderHtml from "@/components/ui/html";
 import { ErrorHandler } from "@/components/errors";
 import { ProductCarousel } from "@/components/carousel/product-carousel";
 import { DesktopContainer } from "@/components/ui/container";
-import * as ImagePicker from "expo-image-picker";
+import { Avatar } from "@/components/ui/avatar";
 import * as Haptics from "expo-haptics";
 import { toast } from "@/lib/toast";
 
@@ -405,667 +404,139 @@ const ProductInfo = memo(({ p }: { p?: Product }) => {
 });
 ProductInfo.displayName = "ProductInfo";
 
-interface StarRatingProps {
-  rating: number;
-  size?: number;
-  onRate?: (rating: number) => void;
-  readonly?: boolean;
-}
-
-const StarRating = memo(({ rating, size = 24, onRate, readonly = false }: StarRatingProps) => {
-  const theme = useTheme<Theme>();
-  const [hovered, setHovered] = useState(0);
-  const active = hovered || rating;
-
-  return (
-    <Box flexDirection="row" gap="xs">
-      {[1, 2, 3, 4, 5].map((star) => (
-        <TouchableOpacity
-          key={star}
-          disabled={readonly || !onRate}
-          onPress={() => onRate?.(star)}
-          onPressIn={() => !readonly && setHovered(star)}
-          onPressOut={() => setHovered(0)}
-          activeOpacity={0.6}
-          hitSlop={4}
-        >
-          <MaterialIcons
-            name={star <= active ? "star" : "star-border"}
-            size={size}
-            color={star <= active ? theme.colors.secondary : theme.colors.border}
-          />
-        </TouchableOpacity>
-      ))}
-    </Box>
-  );
-});
-
-StarRating.displayName = "StarRating";
-
-interface RatingSummaryProps {
-  average: number;
-  total: number;
-  counts: Record<number, number>;
-}
-
-const RatingSummary = memo(({ average, total, counts }: RatingSummaryProps) => {
-  if (total === 0) return null;
-
-  const maxCount = Math.max(...Object.values(counts), 1);
-
-  return (
-    <Box paddingHorizontal="l" marginBottom="l">
-      <Box flexDirection="row" alignItems="center" gap="l">
-        <Box alignItems="center">
-          <Text variant="header" fontSize={42} color="foreground">
-            {average.toFixed(1)}
-          </Text>
-          <StarRating rating={Math.round(average)} size={16} readonly />
-          <Text variant="caption" color="mutedForeground" fontSize={12} marginTop="xs">
-            {total} {total === 1 ? "review" : "reviews"}
-          </Text>
-        </Box>
-
-        <Box flex={1} gap="xs">
-          {[5, 4, 3, 2, 1].map((star) => {
-            const count = counts[star] || 0;
-            const pct = total > 0 ? (count / maxCount) * 100 : 0;
-            return (
-              <Box key={star} flexDirection="row" alignItems="center" gap="s">
-                <Text variant="caption" fontSize={12} color="mutedForeground" style={{ width: 12 }}>
-                  {star}
-                </Text>
-                <Box
-                  flex={1}
-                  height={6}
-                  backgroundColor="muted"
-                  borderRadius="full"
-                  overflow="hidden"
-                >
-                  <Box
-                    style={{ width: `${pct}%` }}
-                    height="100%"
-                    backgroundColor="primary"
-                    borderRadius="full"
-                  />
-                </Box>
-                <Text
-                  variant="caption"
-                  fontSize={11}
-                  color="mutedForeground"
-                  style={{ width: 20 }}
-                  textAlign="right"
-                >
-                  {count}
-                </Text>
-              </Box>
-            );
-          })}
-        </Box>
-      </Box>
-    </Box>
-  );
-});
-RatingSummary.displayName = "RatingSummary";
-
-interface ReviewFormProps {
-  productId: string;
-  onSubmit: () => void;
-  onCancel?: () => void;
-}
-
-const MAX_IMAGES = 4;
-const LABELS = ["", "Poor", "Fair", "Good", "Very Good", "Excellent"];
-
-const ReviewForm = memo(({ productId, onSubmit, onCancel }: ReviewFormProps) => {
-  const theme = useTheme<Theme>();
-  const c = theme.colors;
-  const [rating, setRating] = useState(0);
-  const [text, setText] = useState("");
-  const [images, setImages] = useState<string[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-
-  const pickImage = useCallback(async () => {
-    if (images.length >= MAX_IMAGES) return;
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") {
-      toast.error("Allow photo access to upload review images.");
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 0.8,
-    });
-    if (result.canceled || !result.assets?.[0]) return;
-
-    const asset = result.assets[0];
-    setUploading(true);
-    try {
-      const form = new FormData();
-      const ext = asset.uri.split(".").pop()?.toLowerCase() || "jpg";
-      const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
-      if (Platform.OS === "web") {
-        const blob = await fetch(asset.uri).then((r) => r.blob());
-        form.append("image", blob, `review.${ext}`);
-      } else {
-        form.append("image", { uri: asset.uri, name: `review.${ext}`, type: mime } as never);
-      }
-      const res = await http.post("/auth/upload", form);
-      setImages((prev) => [...prev, res.data.path]);
-    } catch {
-      toast.error("Could not upload image. Try again.");
-    } finally {
-      setUploading(false);
-    }
-  }, [images.length]);
-
-  const removeImage = useCallback((idx: number) => {
-    setImages((prev) => prev.filter((_, i) => i !== idx));
-  }, []);
-
-  const handleSubmit = useCallback(async () => {
-    if (rating === 0) {
-      toast("Select a star rating before submitting.");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await http.post("/review", { product_id: productId, rating, text, images });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      onSubmit();
-    } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        "Failed to submit review";
-      toast.error(msg);
-    } finally {
-      setSubmitting(false);
-    }
-  }, [rating, text, images, productId, onSubmit]);
-
-  const canSubmit = rating > 0 && !submitting;
-
-  return (
-    <Box paddingHorizontal="l" paddingBottom="l">
-      <Box>
-        {/* Header */}
-        <Box
-          paddingVertical="m"
-          flexDirection="row"
-          alignItems="center"
-          justifyContent="space-between"
-        >
-          <Box flexDirection="row" alignItems="center" gap="s">
-            <MaterialIcons name="rate-review" size={16} color={c.primary} />
-            <Text
-              variant="bodyBold"
-              fontSize={13}
-              letterSpacing={0.5}
-              textTransform="uppercase"
-              color="primary"
-            >
-              Your Review
-            </Text>
-          </Box>
-          {onCancel && (
-            <TouchableOpacity onPress={onCancel} hitSlop={8}>
-              <MaterialIcons name="close" size={18} color={c.mutedForeground} />
-            </TouchableOpacity>
-          )}
-        </Box>
-
-        <Box gap="l">
-          {/* Star rating row */}
-          <Box alignItems="center" gap="s">
-            <StarRating rating={rating} onRate={setRating} size={38} />
-            <Text
-              variant="captionBold"
-              fontSize={12}
-              letterSpacing={0.5}
-              color={rating > 0 ? "primary" : "mutedForeground"}
-            >
-              {rating === 0 ? "TAP TO RATE" : LABELS[rating].toUpperCase()}
-            </Text>
-          </Box>
-
-          {/* Text input */}
-          <Box
-            backgroundColor="card"
-            borderRadius="m"
-            borderWidth={1}
-            borderColor="border"
-            overflow="hidden"
-          >
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              multiline
-              placeholder="Share your experience with this product…"
-              placeholderTextColor={c.mutedForeground}
-              style={{
-                color: c.foreground,
-                fontSize: 14,
-                paddingHorizontal: 14,
-                paddingTop: 12,
-                paddingBottom: 12,
-                minHeight: 96,
-                maxHeight: 180,
-                fontFamily: "Poppins_400Regular",
-                textAlignVertical: "top",
-              }}
-            />
-          </Box>
-
-          {/* Photos */}
-          <Box gap="s">
-            <Box flexDirection="row" alignItems="center" justifyContent="space-between">
-              <Text
-                variant="captionBold"
-                fontSize={11}
-                letterSpacing={1}
-                textTransform="uppercase"
-                color="mutedForeground"
-              >
-                Photos
-              </Text>
-              <Text variant="caption" fontSize={11} color="mutedForeground">
-                {images.length}/{MAX_IMAGES}
-              </Text>
-            </Box>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <Box flexDirection="row" gap="s">
-                {images.map((url, idx) => (
-                  <Box key={idx} position="relative">
-                    <Image source={{ uri: url }} style={styles.thumb} resizeMode="cover" />
-                    <TouchableOpacity
-                      onPress={() => removeImage(idx)}
-                      style={[styles.removeBtn, { backgroundColor: c.destructive }]}
-                    >
-                      <MaterialIcons name="close" size={10} color="white" />
-                    </TouchableOpacity>
-                  </Box>
-                ))}
-                {images.length < MAX_IMAGES && (
-                  <TouchableOpacity onPress={pickImage} disabled={uploading} activeOpacity={0.7}>
-                    <View
-                      style={[styles.addThumb, { borderColor: c.border, backgroundColor: c.muted }]}
-                    >
-                      <MaterialIcons
-                        name={uploading ? "hourglass-empty" : "add-photo-alternate"}
-                        size={20}
-                        color={uploading ? c.primary : c.mutedForeground}
-                      />
-                    </View>
-                  </TouchableOpacity>
-                )}
-              </Box>
-            </ScrollView>
-          </Box>
-
-          {/* Submit */}
-          <TouchableOpacity onPress={handleSubmit} disabled={!canSubmit} activeOpacity={0.8}>
-            <Box
-              padding="m"
-              borderRadius="m"
-              backgroundColor={canSubmit ? "primary" : "muted"}
-              alignItems="center"
-              style={{ opacity: canSubmit ? 1 : 0.5 }}
-            >
-              <Text
-                variant="buttonLabel"
-                fontSize={13}
-                letterSpacing={1}
-                color={canSubmit ? "primaryForeground" : "mutedForeground"}
-              >
-                {submitting ? "SUBMITTING…" : "SUBMIT REVIEW"}
-              </Text>
-            </Box>
-          </TouchableOpacity>
-        </Box>
-      </Box>
-    </Box>
-  );
-});
-
-ReviewForm.displayName = "ReviewForm";
-
-interface ReviewItemProps {
-  review: Review;
-  onDelete?: (id: number) => void;
-  isOwn?: boolean;
-  productId?: string;
-}
-
-function avatarUri(av: string | undefined | null): string | null {
-  if (!av) return null;
-  return av.startsWith("http") || av.startsWith("data:") ? av : `${BASE_URL}${av}`;
-}
-
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
-// ─── Reply ────────────────────────────────────────────────────────────────────
-
-const ReplyItem = memo(
-  ({ reply: r, onDelete }: { reply: ReviewReply; onDelete?: (id: number) => void }) => {
+const CommentItem = memo(
+  ({
+    comment: c,
+    isOwn,
+    onDelete,
+  }: {
+    comment: Comment;
+    isOwn: boolean;
+    onDelete: (id: number) => void;
+  }) => {
     const theme = useTheme<Theme>();
-    const c = theme.colors;
-    const avatar = useMemo(() => avatarUri(r.User.Avatar), [r.User.Avatar]);
+    const col = theme.colors;
 
     return (
-      <Box flexDirection="row" gap="s" paddingVertical="s">
-        <Box style={[styles.replyAvatar, { backgroundColor: c.accent }]} overflow="hidden">
-          {avatar ? (
+      <Box paddingHorizontal="l" paddingVertical="m" flexDirection="row" gap="m">
+        <Box style={[styles.avatar, { backgroundColor: col.muted }]} overflow="hidden">
+          {c.User.Avatar ? (
             <Image
-              source={{ uri: avatar }}
+              source={{ uri: c.User.Avatar }}
               style={{ width: "100%", height: "100%" }}
               contentFit="cover"
             />
           ) : (
-            <FontAwesome5 name="user-astronaut" size={9} color={c.primary} />
+            <Avatar name={c.User.Name} size={36} />
           )}
         </Box>
+
         <Box flex={1}>
           <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-            <Text variant="captionBold" fontSize={12} color="foreground">
-              {r.User.Name}
-            </Text>
             <Box flexDirection="row" alignItems="center" gap="s">
-              <Text variant="caption" fontSize={10} color="mutedForeground">
-                {fmtDate(r.CreatedAt)}
+              <Text variant="bodyBold" fontSize={13}>
+                {c.User.Name}
               </Text>
-              {onDelete && (
-                <TouchableOpacity onPress={() => onDelete(r.ID)} hitSlop={8}>
-                  <MaterialIcons name="close" size={13} color={c.mutedForeground} />
+              {isOwn && (
+                <View style={[styles.ownBadge, { backgroundColor: col.accent }]}>
+                  <Text variant="captionExtraBold" fontSize={9} color="primary" letterSpacing={0.5}>
+                    YOU
+                  </Text>
+                </View>
+              )}
+            </Box>
+            <Box flexDirection="row" alignItems="center" gap="s">
+              <Text variant="caption" fontSize={11} color="mutedForeground">
+                {new Date(c.CreatedAt).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                })}
+              </Text>
+              {isOwn && (
+                <TouchableOpacity onPress={() => onDelete(c.ID)} hitSlop={10}>
+                  <MaterialIcons name="delete-outline" size={16} color={col.mutedForeground} />
                 </TouchableOpacity>
               )}
             </Box>
           </Box>
-          <Text variant="body" fontSize={13} color="foreground" marginTop="xs">
-            {r.Text}
+          <Text variant="body" fontSize={14} color="foreground" lineHeight={22} marginTop="xs">
+            {c.Text}
           </Text>
         </Box>
       </Box>
     );
   },
 );
-ReplyItem.displayName = "ReplyItem";
+CommentItem.displayName = "CommentItem";
 
-// ─── Review ───────────────────────────────────────────────────────────────────
-
-const ReviewItem = memo(({ review: r, onDelete, isOwn, productId }: ReviewItemProps) => {
+const CommentForm = memo(({ productId, onSubmit }: { productId: string; onSubmit: () => void }) => {
   const theme = useTheme<Theme>();
   const c = theme.colors;
-  const queryClient = useQueryClient();
-  const { width: windowWidth } = useWindowDimensions();
-  const [showReplies, setShowReplies] = useState(false);
-  const [replyText, setReplyText] = useState("");
-  const [replying, setReplying] = useState(false);
+  const [text, setText] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const userAvatar = useMemo(() => avatarUri(r.User.Avatar), [r.User.Avatar]);
-
-  const statusLabel = useMemo(() => {
-    if (r.Status === "pending") return { text: "Pending", color: "#F59E0B" };
-    if (r.Status === "rejected") return { text: "Rejected", color: c.destructive };
-    return null;
-  }, [r.Status, c.destructive]);
-
-  const imgSize = Math.min(88, (windowWidth - 96) / 3);
-
-  const { data: repliesData, refetch: refetchReplies } = useQuery({
-    queryKey: [`/review/${r.ID}/replies`],
-    queryFn: async () => (await http.get(`/review/${r.ID}/replies`)).data,
-    enabled: showReplies,
-  });
-
-  const handleReply = useCallback(async () => {
-    if (!replyText.trim()) return;
+  const handleSubmit = useCallback(async () => {
+    if (!text.trim()) return;
+    setSubmitting(true);
     try {
-      await http.post("/review/reply", { review_id: r.ID, text: replyText });
-      setReplyText("");
-      setReplying(false);
-      refetchReplies();
-      if (productId) queryClient.invalidateQueries({ queryKey: [`/product/${productId}/reviews`] });
+      await http.post("/comment", { product_id: productId, text: text.trim() });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setText("");
+      onSubmit();
     } catch {
-      toast("Failed to post reply");
+      toast.error("Failed to post comment");
+    } finally {
+      setSubmitting(false);
     }
-  }, [replyText, r.ID, refetchReplies, productId, queryClient]);
-
-  const handleDeleteReply = useCallback(
-    async (id: number) => {
-      try {
-        await http.delete(`/review/reply/${id}`);
-        refetchReplies();
-        if (productId)
-          queryClient.invalidateQueries({ queryKey: [`/product/${productId}/reviews`] });
-      } catch {
-        toast.error("Failed to delete reply");
-      }
-    },
-    [refetchReplies, productId, queryClient],
-  );
-
-  const replies: ReviewReply[] = repliesData?.replies ?? [];
+  }, [text, productId, onSubmit]);
 
   return (
-    <Box paddingHorizontal="l" paddingVertical="m">
-      <Box flexDirection="row" gap="m">
-        {/* Avatar */}
-        <Box style={[styles.avatar, { backgroundColor: c.muted }]} overflow="hidden">
-          {userAvatar ? (
-            <Image
-              source={{ uri: userAvatar }}
-              style={{ width: "100%", height: "100%" }}
-              resizeMode="cover"
-            />
-          ) : (
-            <MaterialIcons name="person" size={18} color={c.mutedForeground} />
-          )}
-        </Box>
-
-        <Box flex={1} gap="xs">
-          {/* Name + date + delete */}
-          <Box flexDirection="row" justifyContent="space-between" alignItems="flex-start">
-            <Box>
-              <Box flexDirection="row" alignItems="center" gap="s">
-                <Text variant="bodyBold" fontSize={14}>
-                  {r.User.Name}
-                </Text>
-                {isOwn && (
-                  <View style={[styles.ownBadge, { backgroundColor: c.accent }]}>
-                    <Text
-                      variant="captionExtraBold"
-                      fontSize={9}
-                      color="primary"
-                      letterSpacing={0.5}
-                    >
-                      YOU
-                    </Text>
-                  </View>
-                )}
-              </Box>
-              <Box flexDirection="row" alignItems="center" gap="s" marginTop="xs">
-                <StarRating rating={r.Rating} size={12} readonly />
-                <Text variant="caption" fontSize={11} color="mutedForeground">
-                  {fmtDate(r.CreatedAt)}
-                </Text>
-              </Box>
-            </Box>
-
-            {isOwn && onDelete && (
-              <TouchableOpacity onPress={() => onDelete(r.ID)} hitSlop={10}>
-                <MaterialIcons name="delete-outline" size={17} color={c.mutedForeground} />
-              </TouchableOpacity>
-            )}
-          </Box>
-
-          {/* Status badge */}
-          {statusLabel && (
-            <View style={[styles.statusBadge, { backgroundColor: statusLabel.color + "18" }]}>
-              <Text
-                variant="captionBold"
-                fontSize={10}
-                style={{ color: statusLabel.color }}
-                letterSpacing={0.5}
-              >
-                {statusLabel.text.toUpperCase()}
-              </Text>
-            </View>
-          )}
-
-          {/* Review text */}
-          {r.Text ? (
-            <Text variant="body" fontSize={14} color="foreground" lineHeight={22}>
-              {r.Text}
-            </Text>
-          ) : null}
-
-          {/* Images */}
-          {r.Images && r.Images.length > 0 && (
-            <Box flexDirection="row" flexWrap="wrap" gap="s" marginTop="xs">
-              {r.Images.map((img) => (
-                <TouchableOpacity key={img.ID} activeOpacity={0.85}>
-                  <Image
-                    source={{ uri: img.URL }}
-                    style={{ width: imgSize, height: imgSize, borderRadius: 8 }}
-                    resizeMode="cover"
-                  />
-                </TouchableOpacity>
-              ))}
-            </Box>
-          )}
-
-          {/* Reply toggle */}
-          <TouchableOpacity
-            onPress={() => setShowReplies((v) => !v)}
-            hitSlop={{ top: 4, bottom: 4, left: 0, right: 0 }}
-            style={{ alignSelf: "flex-start", marginTop: 2 }}
-          >
-            <Box flexDirection="row" alignItems="center" gap="xs">
-              <MaterialIcons
-                name={showReplies ? "chat-bubble" : "chat-bubble-outline"}
-                size={13}
-                color={showReplies ? c.primary : c.mutedForeground}
-              />
-              <Text
-                variant="captionSemiBold"
-                fontSize={12}
-                color={showReplies ? "primary" : "mutedForeground"}
-              >
-                {r.ReplyCount > 0
-                  ? `${r.ReplyCount} ${r.ReplyCount === 1 ? "reply" : "replies"}`
-                  : "Reply"}
-              </Text>
-            </Box>
-          </TouchableOpacity>
-
-          {/* Replies section */}
-          {showReplies && (
-            <Box
-              marginTop="s"
-              borderRadius="m"
-              borderWidth={1}
-              borderColor="border"
-              backgroundColor="background"
-              overflow="hidden"
-            >
-              {/* Replies list */}
-              {replies.length > 0 && (
-                <Box paddingHorizontal="m" paddingTop="s">
-                  {replies.map((reply, idx) => (
-                    <Box key={reply.ID}>
-                      <ReplyItem reply={reply} onDelete={handleDeleteReply} />
-                      {idx < replies.length - 1 && (
-                        <View style={[styles.replyDivider, { backgroundColor: c.border }]} />
-                      )}
-                    </Box>
-                  ))}
-                </Box>
-              )}
-
-              {/* Reply input */}
-              <Box padding="m" borderTopWidth={replies.length > 0 ? 1 : 0} borderColor="border">
-                {replying ? (
-                  <Box flexDirection="row" alignItems="flex-end" gap="s">
-                    <Box
-                      flex={1}
-                      borderRadius="m"
-                      borderWidth={1}
-                      borderColor="border"
-                      backgroundColor="card"
-                    >
-                      <TextInput
-                        value={replyText}
-                        onChangeText={setReplyText}
-                        multiline
-                        placeholder="Write a reply…"
-                        placeholderTextColor={c.mutedForeground}
-                        autoFocus
-                        style={{
-                          color: c.foreground,
-                          fontSize: 13,
-                          paddingHorizontal: 12,
-                          paddingVertical: 8,
-                          minHeight: 36,
-                          maxHeight: 80,
-                          fontFamily: "Poppins_400Regular",
-                        }}
-                      />
-                    </Box>
-                    <TouchableOpacity onPress={handleReply} disabled={!replyText.trim()}>
-                      <View
-                        style={[
-                          styles.sendBtn,
-                          { backgroundColor: replyText.trim() ? c.primary : c.muted },
-                        ]}
-                      >
-                        <MaterialIcons
-                          name="send"
-                          size={14}
-                          color={replyText.trim() ? "white" : c.mutedForeground}
-                        />
-                      </View>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => {
-                        setReplying(false);
-                        setReplyText("");
-                      }}
-                      hitSlop={8}
-                    >
-                      <MaterialIcons name="close" size={18} color={c.mutedForeground} />
-                    </TouchableOpacity>
-                  </Box>
-                ) : (
-                  <TouchableOpacity onPress={() => setReplying(true)} activeOpacity={0.7}>
-                    <Box
-                      flexDirection="row"
-                      alignItems="center"
-                      gap="s"
-                      backgroundColor="muted"
-                      borderRadius="m"
-                      paddingHorizontal="m"
-                      paddingVertical="s"
-                    >
-                      <MaterialIcons name="edit" size={13} color={c.mutedForeground} />
-                      <Text variant="caption" fontSize={12} color="mutedForeground">
-                        Write a reply…
-                      </Text>
-                    </Box>
-                  </TouchableOpacity>
-                )}
-              </Box>
-            </Box>
-          )}
-        </Box>
+    <Box
+      flexDirection="row"
+      alignItems="flex-end"
+      gap="s"
+      paddingHorizontal="l"
+      paddingVertical="m"
+      borderTopWidth={1}
+      borderColor="border"
+    >
+      <Box flex={1} borderRadius="m" borderWidth={1} borderColor="border" backgroundColor="card">
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          multiline
+          placeholder="Write a comment…"
+          placeholderTextColor={c.mutedForeground}
+          style={{
+            color: c.foreground,
+            fontSize: 14,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            minHeight: 40,
+            maxHeight: 120,
+            fontFamily: "Poppins_400Regular",
+            textAlignVertical: "top",
+          }}
+        />
       </Box>
+      <TouchableOpacity onPress={handleSubmit} disabled={!text.trim() || submitting}>
+        <View
+          style={[
+            styles.sendBtn,
+            { backgroundColor: text.trim() && !submitting ? c.primary : c.muted },
+          ]}
+        >
+          <MaterialIcons
+            name="send"
+            size={18}
+            color={text.trim() && !submitting ? "white" : c.mutedForeground}
+          />
+        </View>
+      </TouchableOpacity>
     </Box>
   );
 });
-
-ReviewItem.displayName = "ReviewItem";
+CommentForm.displayName = "CommentForm";
 
 export default function ProductDetails() {
   const theme = useTheme<Theme>();
@@ -1074,7 +545,6 @@ export default function ProductDetails() {
   const { width: windowWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
-  const [showReviewForm, setShowReviewForm] = useState(false);
 
   const {
     data,
@@ -1096,15 +566,15 @@ export default function ProductDetails() {
   );
 
   const {
-    data: reviewPages,
+    data: commentPages,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-    refetch: refetchReviews,
-  } = useInfiniteQuery<ReviewsResponse>({
-    queryKey: [`/product/${id}/reviews`],
+    refetch: refetchComments,
+  } = useInfiniteQuery<CommentsResponse>({
+    queryKey: [`/product/${id}/comments`],
     queryFn: async ({ pageParam = 1 }) => {
-      const res = await http.get(`/product/${id}/reviews?page=${pageParam}`);
+      const res = await http.get(`/product/${id}/comments?page=${pageParam}`);
       return res.data;
     },
     initialPageParam: 1,
@@ -1114,21 +584,16 @@ export default function ProductDetails() {
     enabled: !!id,
   });
 
-  const { data: myReview } = useQuery<{ review: Review | null }>({
-    queryKey: [`/product/${id}/my-review`],
-    queryFn: async () => {
-      const res = await http.get(`/product/${id}/my-review`);
-      return res.data;
-    },
+  const { data: meData } = useQuery<{ ID: number }>({
+    queryKey: ["/auth/me"],
     enabled: !!id,
-    retry: false,
   });
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([refetchProduct(), refetchReviews()]);
+    await Promise.all([refetchProduct(), refetchComments()]);
     setRefreshing(false);
-  }, [refetchProduct, refetchReviews]);
+  }, [refetchProduct, refetchComments]);
 
   const handleAction = useCallback(
     async (type: "liked" | "disliked" | "saved") => {
@@ -1136,7 +601,6 @@ export default function ProductDetails() {
 
       const previousData = queryClient.getQueryData<ProductDetailsResponse>([`/product/${id}`]);
 
-      // Optimistically update the query data
       queryClient.setQueryData<ProductDetailsResponse>([`/product/${id}`], (old) => {
         if (!old) return old;
         return {
@@ -1174,20 +638,17 @@ export default function ProductDetails() {
     [data, id, queryClient],
   );
 
-  const handleReviewSubmit = useCallback(() => {
-    setShowReviewForm(false);
-    queryClient.invalidateQueries({ queryKey: [`/product/${id}/reviews`] });
-    queryClient.invalidateQueries({ queryKey: [`/product/${id}/my-review`] });
+  const handleCommentSubmit = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: [`/product/${id}/comments`] });
   }, [id, queryClient]);
 
-  const handleDeleteReview = useCallback(
-    async (reviewId: number) => {
+  const handleDeleteComment = useCallback(
+    async (commentId: number) => {
       try {
-        await http.delete(`/review/${reviewId}`);
-        queryClient.setQueryData([`/product/${id}/my-review`], { review: null });
-        queryClient.invalidateQueries({ queryKey: [`/product/${id}/reviews`] });
-      } catch (err) {
-        console.error("Delete review failed:", err);
+        await http.delete(`/comment/${commentId}`);
+        queryClient.invalidateQueries({ queryKey: [`/product/${id}/comments`] });
+      } catch {
+        toast.error("Failed to delete comment");
       }
     },
     [id, queryClient],
@@ -1269,10 +730,6 @@ export default function ProductDetails() {
   if (isLoading && !data) return <ProductSkeleton />;
 
   const isDesktop = windowWidth > 768;
-  const reviews = reviewPages?.pages?.flatMap((p) => p?.reviews ?? []) ?? [];
-  const summary = reviewPages?.pages?.[0]?.summary;
-  const reviewTotal = reviewPages?.pages?.[0]?.total || 0;
-  const hasReviewed = !!myReview?.review;
 
   return (
     <SafeAreaView
@@ -1317,7 +774,7 @@ export default function ProductDetails() {
               </TouchableOpacity>
             </Box>
             <FlashList
-              data={reviews}
+              data={commentPages?.pages?.flatMap((p) => p?.comments ?? []) ?? []}
               keyExtractor={(item) => item.ID.toString()}
               keyboardDismissMode="on-drag"
               refreshControl={
@@ -1335,10 +792,10 @@ export default function ProductDetails() {
               renderItem={({ item }) => (
                 <Box width="100%" alignItems="center">
                   <Box width="100%">
-                    <ReviewItem
-                      review={item}
-                      isOwn={item.ID === myReview?.review?.ID}
-                      onDelete={handleDeleteReview}
+                    <CommentItem
+                      comment={item}
+                      isOwn={item.UserID === meData?.ID}
+                      onDelete={handleDeleteComment}
                     />
                   </Box>
                 </Box>
@@ -1361,70 +818,32 @@ export default function ProductDetails() {
                     />
                     <ProductInfo p={data?.product} />
 
-                    {summary && summary.total > 0 && (
-                      <RatingSummary
-                        average={summary.average}
-                        total={summary.total}
-                        counts={summary.counts}
-                      />
-                    )}
-
                     <Box
                       flexDirection="row"
                       justifyContent="space-between"
                       alignItems="center"
                       paddingHorizontal="l"
-                      marginBottom="m"
+                      marginBottom="s"
                     >
                       <Text variant="subheader" fontSize={20}>
-                        Reviews ({reviewTotal})
+                        Comments ({commentPages?.pages?.[0]?.total ?? 0})
                       </Text>
-                      {!hasReviewed && !showReviewForm && (
-                        <TouchableOpacity
-                          onPress={() => {
-                            setShowReviewForm(true);
-                          }}
-                        >
-                          <Box
-                            flexDirection="row"
-                            alignItems="center"
-                            gap="xs"
-                            backgroundColor="primary"
-                            px="m"
-                            py="s"
-                            borderRadius="m"
-                          >
-                            <MaterialIcons name="rate-review" size={16} color="white" />
-                            <Text variant="buttonLabel" color="white" fontSize={13}>
-                              Write Review
-                            </Text>
-                          </Box>
-                        </TouchableOpacity>
-                      )}
                     </Box>
-                    {showReviewForm && !hasReviewed && (
-                      <ReviewForm
-                        productId={id}
-                        onSubmit={handleReviewSubmit}
-                        onCancel={() => setShowReviewForm(false)}
-                      />
-                    )}
+                    <CommentForm productId={id} onSubmit={handleCommentSubmit} />
                   </Box>
                 </Box>
               }
               ListEmptyComponent={
-                !showReviewForm && !hasReviewed ? (
-                  <Box alignItems="center" paddingVertical="xl">
-                    <MaterialIcons
-                      name="rate-review"
-                      size={48}
-                      color={theme.colors.mutedForeground}
-                    />
-                    <Text variant="body" color="mutedForeground" marginTop="m" textAlign="center">
-                      No reviews yet. Be the first to review!
-                    </Text>
-                  </Box>
-                ) : null
+                <Box alignItems="center" paddingVertical="xl">
+                  <MaterialIcons
+                    name="chat-bubble-outline"
+                    size={48}
+                    color={theme.colors.mutedForeground}
+                  />
+                  <Text variant="body" color="mutedForeground" marginTop="m" textAlign="center">
+                    No comments yet. Be the first!
+                  </Text>
+                </Box>
               }
             />
           </DesktopContainer>
@@ -1435,38 +854,10 @@ export default function ProductDetails() {
 }
 
 const styles = StyleSheet.create({
-  divider: { height: 1 },
-  thumb: { width: 72, height: 72, borderRadius: 10 },
-  removeBtn: {
-    position: "absolute",
-    top: -5,
-    right: -5,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  addThumb: {
-    width: 72,
-    height: 72,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderStyle: "dashed",
-    justifyContent: "center",
-    alignItems: "center",
-  },
   avatar: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  replyAvatar: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -1475,17 +866,10 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 4,
   },
-  statusBadge: {
-    alignSelf: "flex-start",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
-  },
-  replyDivider: { height: 1 },
   sendBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 10,
     justifyContent: "center",
     alignItems: "center",
   },

@@ -3,7 +3,7 @@ import { ScrollView, TouchableOpacity, Platform, StyleSheet, Image } from "react
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useTheme } from "@shopify/restyle";
-import { MaterialIcons, FontAwesome5 } from "@expo/vector-icons";
+import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { Theme } from "@/theme";
 import { Box, Text } from "@/components/ui/primitives";
@@ -19,6 +19,7 @@ import { BASE_URL } from "@/utils/cfg";
 import { getAuthHeaders } from "@/utils/http";
 import { DesktopContainer } from "@/components/ui/container";
 import { ScreenHeader } from "@/components/ui/header";
+import { Avatar } from "@/components/ui/avatar";
 import { toast } from "@/lib/toast";
 
 interface PersonalInfoFormProps {
@@ -244,32 +245,32 @@ function PersonalInfoForm({ user, regions, updateProfile, theme }: PersonalInfoF
         {/* Header Section */}
         <Box marginBottom="xl" alignItems="center">
           <Box position="relative">
-            <Box
-              width={120}
-              height={120}
-              borderRadius="full"
-              backgroundColor="accent"
-              alignItems="center"
-              justifyContent="center"
-              overflow="hidden"
-              style={{
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 1 },
-                shadowOpacity: 0.05,
-                shadowRadius: 4,
-                elevation: 1,
-              }}
-            >
-              {profilePic ? (
+            {profilePic ? (
+              <Box
+                width={120}
+                height={120}
+                borderRadius="full"
+                backgroundColor="accent"
+                alignItems="center"
+                justifyContent="center"
+                overflow="hidden"
+                style={{
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.05,
+                  shadowRadius: 4,
+                  elevation: 1,
+                }}
+              >
                 <Image
                   source={{ uri: profilePic }}
                   style={{ width: "100%", height: "100%" }}
                   resizeMode="cover"
                 />
-              ) : (
-                <FontAwesome5 name="user-astronaut" size={50} color={theme.colors.primary} />
-              )}
-            </Box>
+              </Box>
+            ) : (
+              <Avatar name={user?.Name || "Anon"} size={100} />
+            )}
             <TouchableOpacity style={styles.editBadge} activeOpacity={0.8} onPress={pickAvatar}>
               <Box
                 backgroundColor="secondary"

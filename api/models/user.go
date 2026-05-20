@@ -28,9 +28,21 @@ type User struct {
 }
 
 type UserStats struct {
-	Likes   int64 `json:"likes"`
-	Reviews int64 `json:"reviews"`
-	Saved   int64 `json:"saved"`
+	Likes    int64 `json:"likes"`
+	Comments int64 `json:"comments"`
+	Saved    int64 `json:"saved"`
+}
+
+type UserSubscription struct {
+	gorm.Model
+	UserID            uint             `gorm:"not null;uniqueIndex"`
+	User              User             `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	PlanID            uint             `gorm:"not null"`
+	Plan              SubscriptionPlan `gorm:"foreignKey:PlanID"`
+	Status            string           `gorm:"not null;index"` // e.g., "active", "cancelled", "expired", "past_due"
+	ExternalID        string           `gorm:"index"`          // ID from Apple/Google
+	CurrentPeriodEnd  time.Time        `gorm:"not null"`
+	CancelAtPeriodEnd bool             `gorm:"not null;default:false"`
 }
 
 type Session struct {

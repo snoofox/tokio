@@ -20,18 +20,6 @@ type SubscriptionPlan struct {
 	Active      bool    `gorm:"not null;default:true"`
 }
 
-type UserSubscription struct {
-	gorm.Model
-	UserID            uint             `gorm:"not null;uniqueIndex"`
-	User              User             `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	PlanID            uint             `gorm:"not null"`
-	Plan              SubscriptionPlan `gorm:"foreignKey:PlanID"`
-	Status            string           `gorm:"not null;index"` // e.g., "active", "cancelled", "expired", "past_due"
-	ExternalID        string           `gorm:"index"`          // ID from Apple/Google
-	CurrentPeriodEnd  time.Time        `gorm:"not null"`
-	CancelAtPeriodEnd bool             `gorm:"not null;default:false"`
-}
-
 type Feature struct {
 	gorm.Model
 	Key           string `gorm:"not null;uniqueIndex"`

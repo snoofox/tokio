@@ -11,7 +11,7 @@ import Products from "./pages/admin/Products";
 import Stores from "./pages/admin/Stores";
 import UsersPage from "./pages/admin/Users";
 import Regions from "./pages/admin/Regions";
-import Reviews from "./pages/admin/Reviews";
+import Comments from "./pages/admin/Comments";
 import Features from "./pages/admin/Features";
 import PlanLimits from "./pages/admin/PlanLimits";
 import Plans from "./pages/admin/Plans";
@@ -37,7 +37,7 @@ const App = () => (
               <Route path="stores" element={<Stores />} />
               <Route path="users" element={<UsersPage />} />
               <Route path="regions" element={<Regions />} />
-              <Route path="reviews" element={<Reviews />} />
+              <Route path="comments" element={<Comments />} />
               <Route path="features" element={<Features />} />
               <Route path="plan-limits" element={<PlanLimits />} />
               <Route path="plans" element={<Plans />} />

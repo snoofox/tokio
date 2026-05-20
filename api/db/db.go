@@ -36,9 +36,7 @@ func InitDB() (*gorm.DB, error) {
 		&models.PaymentHistory{},
 		&models.PriceHistory{},
 		&models.PriceAlert{},
-		&models.Review{},
-		&models.ReviewImage{},
-		&models.ReviewReply{},
+		&models.Comment{},
 		&models.VerificationToken{},
 		&models.Session{},
 	); err != nil {

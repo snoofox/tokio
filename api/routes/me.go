@@ -19,7 +19,7 @@ import (
 func getUserStats(db *gorm.DB, uid uint) *models.UserStats {
 	var stats models.UserStats
 	db.Model(&models.Event{}).Where("user_id = ? AND action = ?", uid, "like").Count(&stats.Likes)
-	db.Model(&models.Review{}).Where("user_id = ?", uid).Count(&stats.Reviews)
+	db.Model(&models.Comment{}).Where("user_id = ?", uid).Count(&stats.Comments)
 	db.Model(&models.Bookmark{}).Where("user_id = ?", uid).Count(&stats.Saved)
 	return &stats
 }

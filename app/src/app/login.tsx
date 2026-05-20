@@ -14,7 +14,7 @@ import { User, TokenPair } from "@/types/auth";
 import { useTheme } from "@shopify/restyle";
 import { useMutation } from "@tanstack/react-query";
 import { AxiosError, isAxiosError } from "axios";
-import http from "@/utils/http";
+import http from "@/lib/http";
 
 const loginSchema = z.object({
   email: z.email("Invalid email address"),

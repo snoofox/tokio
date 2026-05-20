@@ -17,7 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import http from "@/utils/http";
+import http from "@/lib/http";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import SearchSkeleton from "@/components/skeletons/search-skeleton";
 import WindowShoppingSvg from "@/assets/svg/undraw_window-shopping_9l2k.svg";

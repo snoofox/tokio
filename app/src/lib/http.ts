@@ -1,8 +1,8 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 import createAuthRefreshInterceptor from "axios-auth-refresh";
-import { BASE_URL } from "./cfg";
+import { BASE_URL } from "@/utils/cfg";
 import { TokenPair } from "@/types/auth";
-import { logoutEmitter } from "@/utils/auth-emitter";
+import { logoutEmitter } from "@/utils/logout";
 import { authStorage } from "./storage";
 
 const http = axios.create({

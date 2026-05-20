@@ -25,7 +25,7 @@ import { AxiosError } from "axios";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import http from "@/utils/http";
+import http from "@/lib/http";
 import { PriceHistory, PriceAlert } from "@/types/api";
 
 import PriceHistorySkeleton from "@/components/skeletons/price-history-skeleton";

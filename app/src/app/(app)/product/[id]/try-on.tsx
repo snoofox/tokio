@@ -20,7 +20,7 @@ import * as MediaLibrary from "expo-media-library";
 import { useSafeAreaInsets, SafeAreaView } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import { getAuthHeaders } from "@/utils/http";
+import { getAuthHeaders } from "@/lib/http";
 import { BASE_URL } from "@/utils/cfg";
 import { Paywall } from "@/components/ui/paywall";
 import { toast } from "@/lib/toast";

@@ -6,7 +6,7 @@ import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useIsFocused } from "@react-navigation/native";
-import http from "@/utils/http";
+import http from "@/lib/http";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";

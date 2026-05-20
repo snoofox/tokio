@@ -23,7 +23,7 @@ import { AxiosError } from "axios";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import http from "@/utils/http";
+import http from "@/lib/http";
 import { PriceAlert, Product, SearchProduct } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import TrackedSkeleton from "@/components/skeletons/tracked-skeleton";

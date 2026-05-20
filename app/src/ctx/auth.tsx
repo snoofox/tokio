@@ -8,16 +8,16 @@ import React, {
   useRef,
 } from "react";
 import { AppState } from "react-native";
-import * as storage from "@/utils/storage";
+import * as storage from "@/lib/storage";
 import { User, AuthResult, TokenPair } from "@/types/auth";
 import { router } from "expo-router";
-import http from "@/utils/http";
-import { authStorage } from "@/utils/storage";
-import { queryClient } from "@/utils/query";
+import http from "@/lib/http";
+import { authStorage } from "@/lib/storage";
+import { queryClient } from "@/lib/query";
 
 export type { User, AuthResult } from "@/types/auth";
 
-import { logoutEmitter } from "@/utils/auth-emitter";
+import { logoutEmitter } from "@/utils/logout";
 
 interface AuthContextType {
   user: User | null | undefined;

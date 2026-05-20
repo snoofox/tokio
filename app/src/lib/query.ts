@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { AxiosError, isAxiosError } from "axios";
 import { QueryError } from "@/types/api";
-import http from "@/utils/http";
+import http from "@/lib/http";
 
 export const queryClient = new QueryClient({
   defaultOptions: {

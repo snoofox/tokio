@@ -21,7 +21,7 @@ import { AxiosError, isAxiosError } from "axios";
 import { SITE_URL } from "@/utils/cfg";
 import { useAuth } from "@/ctx/auth";
 import { toast } from "@/lib/toast";
-import http from "@/utils/http";
+import http from "@/lib/http";
 
 const accountSchema = z.object({
   name: z

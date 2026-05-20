@@ -21,7 +21,7 @@ import { Image } from "expo-image";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import http from "@/utils/http";
+import http from "@/lib/http";
 import { APP_URL } from "@/utils/cfg";
 import { ProductDetailsResponse, CommentsResponse, Comment, Product } from "@/types/api";
 import ProductSkeleton from "@/components/skeletons/product-skeleton";

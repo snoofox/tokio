@@ -27,8 +27,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
 import * as NavigationBar from "expo-navigation-bar";
 import * as SystemUI from "expo-system-ui";
-import { queryClient } from "@/lib/query";
-import { Toaster } from "@/lib/toast";
+import { queryClient } from "@/libs/query";
+import { Toaster } from "@/libs/toast";
 
 import "@/styles/global.css";
 

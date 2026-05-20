@@ -22,14 +22,14 @@ import * as Haptics from "expo-haptics";
 import { AxiosError } from "axios";
 
 import { Box, Text } from "@/components/ui/primitives";
-import { Theme } from "@/theme";
-import http from "@/lib/http";
 import { PriceAlert, Product, SearchProduct } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import TrackedSkeleton from "@/components/skeletons/tracked-skeleton";
 import EmptyAlertsSvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import { DesktopContainer } from "@/components/ui/container";
 import { Paywall } from "@/components/ui/paywall";
+import { Theme } from "@/theme";
+import http from "@/libs/http";
 
 interface AlertWithProduct extends PriceAlert {
   Product: Product;

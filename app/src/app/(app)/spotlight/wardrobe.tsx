@@ -20,7 +20,7 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Theme } from "@/theme";
-import http, { getAuthHeaders } from "@/lib/http";
+import http, { getAuthHeaders } from "@/libs/http";
 import { BASE_URL } from "@/utils/cfg";
 import { WardrobeItem } from "@/types/api";
 import EmptySvg from "@/assets/svg/undraw_empty_4zx0.svg";
@@ -29,7 +29,7 @@ import { ErrorHandler } from "@/components/errors";
 import { ScreenHeader } from "@/components/ui/header";
 import { DesktopContainer } from "@/components/ui/container";
 import { ProductCard } from "@/components/ui/card";
-import { toast } from "@/lib/toast";
+import { toast } from "@/libs/toast";
 
 const FASHION_CATEGORIES = [
   "Tops",

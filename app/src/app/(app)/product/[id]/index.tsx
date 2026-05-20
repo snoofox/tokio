@@ -21,7 +21,7 @@ import { Image } from "expo-image";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import http from "@/lib/http";
+import http from "@/libs/http";
 import { APP_URL } from "@/utils/cfg";
 import { ProductDetailsResponse, CommentsResponse, Comment, Product } from "@/types/api";
 import ProductSkeleton from "@/components/skeletons/product-skeleton";
@@ -31,7 +31,7 @@ import { ProductCarousel } from "@/components/carousel/product-carousel";
 import { DesktopContainer } from "@/components/ui/container";
 import { Avatar } from "@/components/ui/avatar";
 import * as Haptics from "expo-haptics";
-import { toast } from "@/lib/toast";
+import { toast } from "@/libs/toast";
 
 type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 

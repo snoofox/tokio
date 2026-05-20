@@ -3,7 +3,7 @@ import { FlatList, TouchableOpacity, RefreshControl } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Box, Text } from "@/components/ui/primitives";
-import http from "@/lib/http";
+import http from "@/libs/http";
 import { AGENT_URL } from "@/utils/cfg";
 import { router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
@@ -13,7 +13,7 @@ import HistorySkeleton from "@/components/skeletons/history-skeleton";
 import { ErrorHandler } from "@/components/errors";
 import { DesktopContainer } from "@/components/ui/container";
 import { ScreenHeader } from "@/components/ui/header";
-import { toast } from "@/lib/toast";
+import { toast } from "@/libs/toast";
 
 interface Conversation {
   id: string;

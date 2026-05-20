@@ -3,18 +3,18 @@ import { Platform, ScrollView, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { NetworkError } from "@/components/errors/network-error";
-import { router } from "expo-router";
-import { z } from "zod";
-import { useAuth } from "@/ctx/auth";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Theme } from "@/theme";
 import { User, TokenPair } from "@/types/auth";
 import { useTheme } from "@shopify/restyle";
 import { useMutation } from "@tanstack/react-query";
 import { AxiosError, isAxiosError } from "axios";
-import http from "@/lib/http";
+import { router } from "expo-router";
+import { useAuth } from "@/ctx/auth";
+import { Theme } from "@/theme";
+import http from "@/libs/http";
+import { z } from "zod";
 
 const loginSchema = z.object({
   email: z.email("Invalid email address"),

@@ -17,14 +17,14 @@ import { useQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import http from "@/lib/http";
-import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
-import SearchSkeleton from "@/components/skeletons/search-skeleton";
-import WindowShoppingSvg from "@/assets/svg/undraw_window-shopping_9l2k.svg";
 import { DesktopContainer } from "@/components/ui/container";
 import { useAuth } from "@/ctx/auth";
 import { Paywall } from "@/components/ui/paywall";
 import { ProductCard } from "@/components/ui/card";
+import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
+import SearchSkeleton from "@/components/skeletons/search-skeleton";
+import WindowShoppingSvg from "@/assets/svg/undraw_window-shopping_9l2k.svg";
+import http from "@/libs/http";
 
 const SORT_OPTIONS = [
   { label: "Recommended", value: "relevance" },

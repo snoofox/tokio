@@ -26,11 +26,11 @@ import { Shimmer } from "@/components/ui/shimmer";
 import { Avatar } from "@/components/ui/avatar";
 import { AxiosError } from "axios";
 import { QueryError } from "@/types/api";
-import { authStorage } from "@/lib/storage";
-import { queryClient } from "@/lib/query";
-import { toast } from "@/lib/toast";
+import { authStorage } from "@/libs/storage";
+import { queryClient } from "@/libs/query";
+import { toast } from "@/libs/toast";
 import { User } from "@/ctx/auth";
-import http from "@/lib/http";
+import http from "@/libs/http";
 
 import { router } from "expo-router";
 import { NetworkError, ServerError, UnexpectedError } from "@/components/errors";

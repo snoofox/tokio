@@ -6,7 +6,6 @@ import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useIsFocused } from "@react-navigation/native";
-import http from "@/lib/http";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -17,6 +16,7 @@ import axios from "axios";
 import { ErrorHandler } from "@/components/errors";
 import { DesktopContainer } from "@/components/ui/container";
 import { ProductCard } from "@/components/ui/card";
+import http from "@/libs/http";
 
 function getCols(w: number): number {
   if (w >= 1600) return 6;

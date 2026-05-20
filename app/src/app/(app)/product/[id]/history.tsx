@@ -25,7 +25,6 @@ import { AxiosError } from "axios";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import http from "@/lib/http";
 import { PriceHistory, PriceAlert } from "@/types/api";
 
 import PriceHistorySkeleton from "@/components/skeletons/price-history-skeleton";
@@ -36,6 +35,7 @@ import { DesktopContainer } from "@/components/ui/container";
 import { ScreenHeader } from "@/components/ui/header";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import http from "@/libs/http";
 
 const CHART_HEIGHT = 200;
 const CHART_PAD_X = 16;

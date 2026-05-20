@@ -20,9 +20,9 @@ import { Dialog } from "@/components/ui/dialog";
 import { logoutEmitter } from "@/ctx/auth";
 import { useTheme as useCustomTheme } from "@/ctx/theme";
 import { SITE_URL } from "@/utils/cfg";
-import ProfileSkeleton from "@/components/skeletons/profile-skeleton";
 import { DesktopContainer } from "@/components/ui/container";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Shimmer } from "@/components/ui/shimmer";
 import { Avatar } from "@/components/ui/avatar";
 import { AxiosError } from "axios";
 import { QueryError } from "@/types/api";
@@ -33,7 +33,77 @@ import { User } from "@/ctx/auth";
 import http from "@/utils/http";
 
 import { router } from "expo-router";
-import { NetworkError, ServerError } from "@/components/errors";
+import { NetworkError, ServerError, UnexpectedError } from "@/components/errors";
+
+function Skeleton() {
+  const theme = useTheme<Theme>();
+
+  return (
+    <Box flex={1} backgroundColor="background" testID="profile-skeleton">
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }}>
+        <ScrollView showsVerticalScrollIndicator={false}>
+          {/* Header Skeleton */}
+          <Box alignItems="center" paddingTop="xl" paddingBottom="l" paddingHorizontal="m">
+            <Shimmer width={100} height={100} borderRadius={12} style={{ marginBottom: 16 }} />
+
+            <Shimmer height={28} width={180} />
+            <Shimmer height={16} width={140} style={{ marginTop: 8, marginBottom: 24 }} />
+
+            <Box flexDirection="row" alignItems="center">
+              <Shimmer height={42} width={120} />
+              <Box width={16} />
+              <Shimmer height={42} width={42} />
+            </Box>
+          </Box>
+
+          {/* Stats Skeleton */}
+          <Box paddingHorizontal="m" marginBottom="l">
+            <Box borderRadius="m" padding="m" backgroundColor="card">
+              <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                {[1, 2, 3].map((i) => (
+                  <Box key={i} alignItems="center" flex={1}>
+                    <Shimmer height={24} width={40} style={{ marginBottom: 4 }} />
+                    <Shimmer height={12} width={50} />
+                  </Box>
+                ))}
+              </Box>
+            </Box>
+          </Box>
+
+          {/* Menu Sections Skeleton */}
+          {[1, 2].map((section) => (
+            <Box key={section} paddingHorizontal="m" marginBottom="l">
+              <Shimmer height={18} width={100} style={{ marginBottom: 12 }} />
+
+              <Box
+                borderRadius="m"
+                paddingHorizontal="m"
+                paddingVertical="xs"
+                backgroundColor="card"
+              >
+                {[1, 2, 3].map((item, idx) => (
+                  <Box
+                    key={idx}
+                    paddingVertical="m"
+                    flexDirection="row"
+                    alignItems="center"
+                    justifyContent="space-between"
+                  >
+                    <Box flexDirection="row" alignItems="center">
+                      <Shimmer height={32} width={32} style={{ marginRight: 16 }} />
+                      <Shimmer height={16} width={120} />
+                    </Box>
+                    <Shimmer height={24} width={24} borderRadius={12} />
+                  </Box>
+                ))}
+              </Box>
+            </Box>
+          ))}
+        </ScrollView>
+      </SafeAreaView>
+    </Box>
+  );
+}
 
 type SocialIcon = keyof typeof FontAwesome.glyphMap;
 
@@ -131,6 +201,7 @@ export default function ProfileScreen() {
   const {
     data: user,
     isPending,
+    isSuccess,
     refetch,
     error,
   } = useQuery<User, QueryError>({
@@ -193,17 +264,10 @@ export default function ProfileScreen() {
     }
   };
 
-  if (isPending) {
-    return <ProfileSkeleton />;
-  }
-
-  if (error?.type === "network") {
-    return <NetworkError onRetry={refetch} />;
-  }
-
-  if (error?.type === "server") {
-    return <ServerError />;
-  }
+  if (isPending) return <Skeleton />;
+  if (error?.type === "network") return <NetworkError onRetry={refetch} />;
+  if (error?.type === "server") return <ServerError onRetry={refetch} />;
+  if (!isSuccess) return <UnexpectedError onRetry={refetch} />;
 
   return (
     <SafeAreaView
@@ -216,7 +280,7 @@ export default function ProfileScreen() {
           showsVerticalScrollIndicator={false}
         >
           <Box alignItems="center" paddingTop="xl" paddingBottom="l" paddingHorizontal="m">
-            {user?.Avatar ? (
+            {user.Avatar ? (
               <Box
                 width={100}
                 height={100}

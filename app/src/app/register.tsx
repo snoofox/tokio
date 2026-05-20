@@ -19,8 +19,9 @@ import { useMutation } from "@tanstack/react-query";
 import { TokenPair, User } from "@/types/auth";
 import { AxiosError, isAxiosError } from "axios";
 import { SITE_URL } from "@/utils/cfg";
-import http from "@/utils/http";
 import { useAuth } from "@/ctx/auth";
+import { toast } from "@/lib/toast";
+import http from "@/utils/http";
 
 const accountSchema = z.object({
   name: z
@@ -90,11 +91,11 @@ export default function Register() {
     }));
   };
 
-  const {
-    mutate: uploadImage,
-    isPending: uploadingImage,
-    error: uploadError,
-  } = useMutation<UploadResponse, UploadError, string>({
+  const { mutate: uploadImage, isPending: uploadingImage } = useMutation<
+    UploadResponse,
+    UploadError,
+    string
+  >({
     mutationFn: async (uri: string) => {
       try {
         const fd = new FormData();
@@ -122,6 +123,9 @@ export default function Register() {
     },
     onSuccess: ({ path }) => {
       update("pics", [...form.pics, path]);
+    },
+    onError: (err) => {
+      toast.error(err.type === "network" ? "Network error" : err.message);
     },
   });
 
@@ -491,16 +495,6 @@ export default function Register() {
                     )}
                   </Box>
                 </>
-              )}
-
-              {uploadError && (
-                <Box marginBottom="m">
-                  <Text variant="caption" color="destructive" textAlign="center">
-                    {uploadError.type === "network"
-                      ? "Upload failed, check your connection"
-                      : uploadError.message}
-                  </Text>
-                </Box>
               )}
 
               {registerError?.type === "server" && (

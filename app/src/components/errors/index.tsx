@@ -6,6 +6,7 @@ import { ServerError } from "./server-error";
 import { NetworkError } from "./network-error";
 import { FeatureDisabledError } from "./feature-error";
 import { UnauthorizedError } from "./unauthorized-error";
+import { UnexpectedError, UnexpectedErrorClass } from "./unexpected-error";
 import { router } from "expo-router";
 
 interface ErrorHandlerProps {
@@ -29,6 +30,19 @@ export const ErrorHandler: React.FC<ErrorHandlerProps> = ({ error, onRetry, onBa
     : error instanceof Error
       ? error.message
       : "An unexpected error occurred.";
+
+  if (
+    error instanceof UnexpectedErrorClass ||
+    (error instanceof Error && error.name === "UnexpectedError")
+  ) {
+    return (
+      <UnexpectedError
+        message={message}
+        onRetry={onRetry}
+        onBack={onBack || (() => router.back())}
+      />
+    );
+  }
 
   if (status === 429) {
     return <RateLimitError onRetry={onRetry} message={message} />;
@@ -64,3 +78,5 @@ export { NotFoundError } from "./notfound-error";
 export { RateLimitError } from "./rate-limit-error";
 export { UnauthorizedError } from "./unauthorized-error";
 export { FeatureDisabledError } from "./feature-error";
+export { UnexpectedError, UnexpectedErrorClass } from "./unexpected-error";
+

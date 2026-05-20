@@ -1,13 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
-import {
-  TouchableOpacity,
-  StyleSheet,
-  Platform,
-  useWindowDimensions,
-  Animated,
-  ScrollView,
-  View,
-} from "react-native";
+import { TouchableOpacity, StyleSheet, Platform, Animated, ScrollView, View } from "react-native";
+import { useLayout } from "@/hooks/use-layout";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Image } from "expo-image";
 import { useTheme } from "@shopify/restyle";
@@ -20,10 +13,10 @@ import * as MediaLibrary from "expo-media-library";
 import { useSafeAreaInsets, SafeAreaView } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import { getAuthHeaders } from "@/lib/http";
+import { getAuthHeaders } from "@/libs/http";
 import { BASE_URL } from "@/utils/cfg";
 import { Paywall } from "@/components/ui/paywall";
-import { toast } from "@/lib/toast";
+import { toast } from "@/libs/toast";
 
 type GeneratingOverlayProps = {
   pulseAnim: Animated.Value;
@@ -200,13 +193,12 @@ export default function VisualTryOn() {
   const theme = useTheme<Theme>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { height, isDesktop } = useLayout();
   const params = useLocalSearchParams<{
     productImage?: string;
     fit?: string;
     fabric?: string;
   }>();
-  const isDesktop = width >= 768;
 
   const [selected, setSelected] = useState<string | null>(null);
   const [isGenerating, setGenerating] = useState(false);

@@ -1,17 +1,11 @@
 import React from "react";
-import { useWindowDimensions } from "react-native";
+import { useLayout } from "@/hooks/use-layout";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 
 import { Box } from "@/components/ui/primitives";
 import { Shimmer } from "@/components/ui/shimmer";
 import { Theme } from "@/theme";
-
-function getCols(w: number): number {
-  if (w >= 1024) return 4;
-  if (w >= 768) return 3;
-  return 2;
-}
 
 const SkeletonItem = () => (
   <Box padding="s">
@@ -32,8 +26,7 @@ const SkeletonItem = () => (
 
 export default function WardrobeSkeleton() {
   const theme = useTheme<Theme>();
-  const { width } = useWindowDimensions();
-  const cols = getCols(width);
+  const { cols } = useLayout();
 
   const data = Array.from({ length: 8 }, (_, i) => ({ id: i }));
 

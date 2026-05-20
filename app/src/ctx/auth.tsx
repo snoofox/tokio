@@ -8,12 +8,12 @@ import React, {
   useRef,
 } from "react";
 import { AppState } from "react-native";
-import * as storage from "@/lib/storage";
+import * as storage from "@/libs/storage";
 import { User, AuthResult, TokenPair } from "@/types/auth";
 import { router } from "expo-router";
-import http from "@/lib/http";
-import { authStorage } from "@/lib/storage";
-import { queryClient } from "@/lib/query";
+import http from "@/libs/http";
+import { authStorage } from "@/libs/storage";
+import { queryClient } from "@/libs/query";
 
 export type { User, AuthResult } from "@/types/auth";
 

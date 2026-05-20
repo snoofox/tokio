@@ -1,7 +1,6 @@
 import React, { useState, useCallback, memo, useMemo } from "react";
 import {
   TouchableOpacity,
-  useWindowDimensions,
   Share,
   Platform,
   Linking,
@@ -10,6 +9,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { useLayout } from "@/hooks/use-layout";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { FlashList } from "@shopify/flash-list";
@@ -542,7 +542,7 @@ export default function ProductDetails() {
   const theme = useTheme<Theme>();
   const queryClient = useQueryClient();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, isDesktop } = useLayout();
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -728,8 +728,6 @@ export default function ProductDetails() {
   }
 
   if (isLoading && !data) return <ProductSkeleton />;
-
-  const isDesktop = windowWidth > 768;
 
   return (
     <SafeAreaView

@@ -1,14 +1,15 @@
 import { useTheme } from "@shopify/restyle";
-import { useWindowDimensions, Platform } from "react-native";
+import { Platform } from "react-native";
 import RenderHTML from "react-native-render-html";
 import { Theme } from "@/theme";
 import xss from "xss";
+import { useLayout } from "@/hooks/use-layout";
 
 const SYSTEM_FONTS = ["Poppins_400Regular", "Poppins_700Bold"];
 
 const RenderHtml = ({ html }: { html: string }) => {
   const theme = useTheme<Theme>();
-  const { width } = useWindowDimensions();
+  const { width } = useLayout();
   const clean = xss(html || "");
 
   if (Platform.OS !== "web") {

@@ -1,5 +1,6 @@
 import React from "react";
-import { useWindowDimensions, View, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
+import { useLayout } from "@/hooks/use-layout";
 
 type DesktopContainerProps = {
   children: React.ReactNode;
@@ -7,8 +8,7 @@ type DesktopContainerProps = {
 };
 
 export const DesktopContainer = ({ children, maxWidth = 935 }: DesktopContainerProps) => {
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= 768;
+  const { isDesktop } = useLayout();
 
   if (!isDesktop) {
     return <>{children}</>;

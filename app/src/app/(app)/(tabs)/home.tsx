@@ -1,5 +1,5 @@
 import React, { useCallback } from "react";
-import { useWindowDimensions, ActivityIndicator, RefreshControl } from "react-native";
+import { ActivityIndicator, RefreshControl } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
@@ -18,18 +18,11 @@ import { DesktopContainer } from "@/components/ui/container";
 import { ProductCard } from "@/components/ui/card";
 import http from "@/libs/http";
 
-function getCols(w: number): number {
-  if (w >= 1600) return 6;
-  if (w >= 1280) return 5;
-  if (w >= 1024) return 4;
-  if (w >= 768) return 3;
-  return 2;
-}
+import { useLayout } from "@/hooks/use-layout";
 
 export default function Home() {
   const theme = useTheme<Theme>();
-  const { width } = useWindowDimensions();
-  const cols = getCols(width);
+  const { cols } = useLayout();
   const isFocused = useIsFocused();
 
   const {

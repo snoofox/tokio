@@ -6,10 +6,10 @@ import {
   TextInput,
   ScrollView,
   ActivityIndicator,
-  useWindowDimensions,
   StyleSheet,
   View,
 } from "react-native";
+import { useLayout } from "@/hooks/use-layout";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
@@ -36,12 +36,10 @@ interface AlertWithProduct extends PriceAlert {
 }
 
 export default function AlertsScreen() {
-  const { width, height: SCREEN_HEIGHT } = useWindowDimensions();
+  const { width, height: SCREEN_HEIGHT, isDesktop } = useLayout();
   const theme = useTheme<Theme>();
   const c = theme.colors;
   const queryClient = useQueryClient();
-
-  const isDesktop = width >= 768;
   const drawerWidth = isDesktop ? 450 : width;
 
   const [isTrackModalVisible, setIsTrackModalVisible] = useState(false);

@@ -1,13 +1,13 @@
 import React, { useMemo, useState, useCallback } from "react";
 import {
   ScrollView,
-  useWindowDimensions,
   RefreshControl,
   TextInput,
   TouchableOpacity,
   View,
   StyleSheet,
 } from "react-native";
+import { useLayout } from "@/hooks/use-layout";
 import { useLocalSearchParams } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -55,7 +55,7 @@ export default function PriceHistoryScreen() {
   }>();
   const theme = useTheme<Theme>();
   const c = theme.colors;
-  const { width } = useWindowDimensions();
+  const { width } = useLayout();
   const [refreshing, setRefreshing] = useState(false);
   const queryClient = useQueryClient();
   const [isModalVisible, setIsModalVisible] = useState(false);

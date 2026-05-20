@@ -19,12 +19,12 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { QueryError } from "@/types/api";
 import { Shimmer } from "@/components/ui/shimmer";
 import { AxiosError, isAxiosError } from "axios";
-import { authStorage } from "@/lib/storage";
+import { authStorage } from "@/libs/storage";
 import { NetworkError, ServerError, UnexpectedError } from "@/components/errors";
 import { ScreenHeader } from "@/components/ui/header";
 import { Avatar } from "@/components/ui/avatar";
-import { toast } from "@/lib/toast";
-import http from "@/lib/http";
+import { toast } from "@/libs/toast";
+import http from "@/libs/http";
 
 const profileSchema = z.object({
   Name: z

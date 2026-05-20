@@ -1,7 +1,8 @@
 import React from "react";
-import { TouchableOpacity, Image, useWindowDimensions } from "react-native";
+import { TouchableOpacity, Image } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Box, Text } from "@/components/ui/primitives";
+import { useLayout } from "@/hooks/use-layout";
 import { Theme } from "@/theme";
 import { Product } from "@/types/chat";
 
@@ -37,8 +38,8 @@ export function Artifact({
   subtitle = "Tap to view products",
   icon = "auto-awesome",
 }: ArtifactProps) {
-  const { width } = useWindowDimensions();
-  const max = width >= 768 ? 5 : 4;
+  const { isDesktop } = useLayout();
+  const max = isDesktop ? 5 : 4;
   const shown = products.slice(0, max);
   const overflow = products.length - shown.length;
   const stackWidth =

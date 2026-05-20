@@ -2,7 +2,7 @@ import { Pressable, StyleSheet } from "react-native";
 import { Tabs } from "expo-router";
 import { useRoute } from "@react-navigation/native";
 import { MaterialIcons } from "@expo/vector-icons";
-import { Platform, useWindowDimensions, TouchableOpacity } from "react-native";
+import { Platform, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenHeader } from "@/components/ui/header";
 import { Box, Text } from "@/components/ui/primitives";
@@ -10,6 +10,7 @@ import { usePathname, useRouter, Href } from "expo-router";
 import { Theme } from "@/theme";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
+import { useLayout } from "@/hooks/use-layout";
 
 function SpotlightHeader() {
   const route = useRoute();
@@ -183,10 +184,9 @@ export const Sidebar = () => {
 };
 
 export default function TabLayout() {
-  const { width } = useWindowDimensions();
+  const { isDesktop } = useLayout();
   const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
-  const isDesktop = width >= 768;
 
   return (
     <Tabs

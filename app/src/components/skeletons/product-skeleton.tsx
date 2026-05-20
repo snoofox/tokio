@@ -1,13 +1,12 @@
 import React from "react";
-import { ScrollView, Dimensions } from "react-native";
+import { ScrollView } from "react-native";
+import { useLayout } from "@/hooks/use-layout";
 
 import { Box } from "@/components/ui/primitives";
 import { Shimmer } from "@/components/ui/shimmer";
 
-const { width: w } = Dimensions.get("window");
-
 export default function ProductSkeleton() {
-  const isDesktop = w > 768;
+  const { isDesktop, width: w } = useLayout();
   const carouselWidth = isDesktop ? 500 : w;
   const carouselHeight = isDesktop ? 650 : w * 1.35;
 

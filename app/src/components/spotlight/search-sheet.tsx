@@ -6,8 +6,8 @@ import {
   Modal,
   ScrollView,
   ActivityIndicator,
-  useWindowDimensions,
 } from "react-native";
+import { useLayout } from "@/hooks/use-layout";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -43,8 +43,7 @@ export function SearchSheet({
   onClose,
   theme,
 }: SearchSheetProps) {
-  const { width, height: SCREEN_HEIGHT } = useWindowDimensions();
-  const isDesktop = width >= 768;
+  const { isDesktop, width, height: SCREEN_HEIGHT } = useLayout();
   const containerWidth = isDesktop ? 450 : width;
   const horizontalPadding = 16;
 

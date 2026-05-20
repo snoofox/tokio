@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
-import http from "@/lib/http";
+import http from "@/libs/http";
 import { useAuth } from "@/ctx/auth";
 
 Notifications.setNotificationHandler({

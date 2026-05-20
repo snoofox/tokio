@@ -79,4 +79,3 @@ export { RateLimitError } from "./rate-limit-error";
 export { UnauthorizedError } from "./unauthorized-error";
 export { FeatureDisabledError } from "./feature-error";
 export { UnexpectedError, UnexpectedErrorClass } from "./unexpected-error";
-

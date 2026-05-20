@@ -3,11 +3,11 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
-  useWindowDimensions,
   Pressable,
   Modal,
   RefreshControl,
 } from "react-native";
+import { useLayout } from "@/hooks/use-layout";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
@@ -74,12 +74,6 @@ interface Product {
   Image: string;
 }
 
-function getCols(w: number): number {
-  if (w >= 1024) return 4;
-  if (w >= 768) return 3;
-  return 2;
-}
-
 const FilterChip = ({
   label,
   selected,
@@ -112,8 +106,7 @@ const FilterChip = ({
 export default function Search() {
   const { user } = useAuth();
   const theme = useTheme<Theme>();
-  const { width } = useWindowDimensions();
-  const cols = getCols(width);
+  const { cols } = useLayout();
 
   const inputRef = useRef<TextInput>(null);
 

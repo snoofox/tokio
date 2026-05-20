@@ -1,12 +1,6 @@
 import React, { useState, useCallback } from "react";
-import {
-  useWindowDimensions,
-  TouchableOpacity,
-  Modal,
-  ScrollView,
-  Platform,
-  RefreshControl,
-} from "react-native";
+import { TouchableOpacity, Modal, ScrollView, Platform, RefreshControl } from "react-native";
+import { useLayout } from "@/hooks/use-layout";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
@@ -46,15 +40,9 @@ const FASHION_CATEGORIES = [
   "Accessories",
 ];
 
-function getCols(w: number): number {
-  if (w >= 1024) return 4;
-  if (w >= 768) return 3;
-  return 2;
-}
 export default function Wardrobe() {
   const theme = useTheme<Theme>();
-  const { width } = useWindowDimensions();
-  const cols = getCols(width);
+  const { cols } = useLayout();
   const queryClient = useQueryClient();
 
   const {

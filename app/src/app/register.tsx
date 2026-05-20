@@ -20,8 +20,8 @@ import { TokenPair, User } from "@/types/auth";
 import { AxiosError, isAxiosError } from "axios";
 import { SITE_URL } from "@/utils/cfg";
 import { useAuth } from "@/ctx/auth";
-import { toast } from "@/lib/toast";
-import http from "@/lib/http";
+import { toast } from "@/libs/toast";
+import http from "@/libs/http";
 
 const accountSchema = z.object({
   name: z

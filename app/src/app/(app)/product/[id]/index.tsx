@@ -126,9 +126,8 @@ export default function ProductDetails() {
     },
   });
 
-  if (!query.data) return null;
-  const product = query.data.product;
-  const action = query.data.user_action;
+  const product = query.data!.product!;
+  const action = query.data!.user_action!;
 
   return (
     <Await state={query} fallback={<Skeleton />}>

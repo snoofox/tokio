@@ -20,10 +20,10 @@ import { QueryError } from "@/types/api";
 import { Shimmer } from "@/components/ui/shimmer";
 import { AxiosError, isAxiosError } from "axios";
 import { authStorage } from "@/libs/storage";
-import { NetworkError, ServerError, UnexpectedError } from "@/components/errors";
 import { ScreenHeader } from "@/components/ui/header";
 import { Avatar } from "@/components/ui/avatar";
 import { toast } from "@/libs/toast";
+import Await from "@/components/ui/await";
 import http from "@/libs/http";
 
 const profileSchema = z.object({
@@ -46,56 +46,16 @@ type UpdateError =
   | { type: "server"; message: string }
   | { type: "network" };
 
-function Skeleton() {
-  const theme = useTheme<Theme>();
-  return (
-    <Box flex={1} backgroundColor="background" testID="personal-info-skeleton">
-      <ScrollView contentContainerStyle={{ padding: theme.spacing.m }}>
-        <Box alignItems="center" marginBottom="l">
-          <Shimmer width={100} height={100} borderRadius={50} />
-          <Shimmer height={24} width={120} style={{ marginTop: 16 }} />
-          <Shimmer height={16} width={160} style={{ marginTop: 8 }} />
-        </Box>
-        <Box borderRadius="m" padding="l" backgroundColor="card">
-          <Shimmer height={20} width={150} style={{ marginBottom: 24 }} />
-          {[1, 2, 3].map((i) => (
-            <Box key={i} marginBottom="m">
-              <Shimmer height={16} width={80} style={{ marginBottom: 8 }} />
-              <Shimmer height={52} width="100%" />
-            </Box>
-          ))}
-          <Shimmer height={16} width={60} style={{ marginBottom: 8 }} />
-          <Box flexDirection="row" gap="s" marginBottom="m">
-            {[1, 2, 3].map((i) => (
-              <Shimmer key={i} style={{ flex: 1 }} height={52} />
-            ))}
-          </Box>
-          <Shimmer height={16} width={70} style={{ marginBottom: 8 }} />
-          <Shimmer height={52} width="100%" style={{ marginBottom: 24 }} />
-          <Shimmer height={48} width="100%" />
-        </Box>
-      </ScrollView>
-    </Box>
-  );
-}
-
 export default function PersonalScreen() {
-  const {
-    data: user,
-    isPending,
-    isSuccess,
-    refetch,
-    error,
-  } = useQuery<User, QueryError>({
+  const query = useQuery<User, QueryError>({
     queryKey: ["/auth/me"],
   });
 
-  if (isPending) return <Skeleton />;
-  if (error?.type === "network") return <NetworkError onRetry={refetch} />;
-  if (error?.type === "server") return <ServerError onRetry={refetch} />;
-  if (!isSuccess || !user) return <UnexpectedError onRetry={refetch} />;
-
-  return <PersonalForm user={user} refetch={refetch} />;
+  return (
+    <Await state={query} fallback={<Skeleton />}>
+      <PersonalForm user={query.data!} refetch={query.refetch} />
+    </Await>
+  );
 }
 
 function PersonalForm({ user, refetch }: { user: User; refetch: () => void }) {
@@ -651,6 +611,39 @@ function PersonalForm({ user, refetch }: { user: User; refetch: () => void }) {
         </DesktopContainer>
       </Box>
     </SafeAreaView>
+  );
+}
+
+function Skeleton() {
+  const theme = useTheme<Theme>();
+  return (
+    <Box flex={1} backgroundColor="background" testID="personal-info-skeleton">
+      <ScrollView contentContainerStyle={{ padding: theme.spacing.m }}>
+        <Box alignItems="center" marginBottom="l">
+          <Shimmer width={100} height={100} borderRadius={50} />
+          <Shimmer height={24} width={120} style={{ marginTop: 16 }} />
+          <Shimmer height={16} width={160} style={{ marginTop: 8 }} />
+        </Box>
+        <Box borderRadius="m" padding="l" backgroundColor="card">
+          <Shimmer height={20} width={150} style={{ marginBottom: 24 }} />
+          {[1, 2, 3].map((i) => (
+            <Box key={i} marginBottom="m">
+              <Shimmer height={16} width={80} style={{ marginBottom: 8 }} />
+              <Shimmer height={52} width="100%" />
+            </Box>
+          ))}
+          <Shimmer height={16} width={60} style={{ marginBottom: 8 }} />
+          <Box flexDirection="row" gap="s" marginBottom="m">
+            {[1, 2, 3].map((i) => (
+              <Shimmer key={i} style={{ flex: 1 }} height={52} />
+            ))}
+          </Box>
+          <Shimmer height={16} width={70} style={{ marginBottom: 8 }} />
+          <Shimmer height={52} width="100%" style={{ marginBottom: 24 }} />
+          <Shimmer height={48} width="100%" />
+        </Box>
+      </ScrollView>
+    </Box>
   );
 }
 

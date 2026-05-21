@@ -11,7 +11,8 @@ import ServerDownSvg from "@/assets/svg/undraw_server-down_lxs9.svg";
 import NotFoundSvg from "@/assets/svg/undraw_not-found_6bgl.svg";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import theme from "@/theme";
+import { useTheme } from "@shopify/restyle";
+import { Theme } from "@/theme";
 
 type AnyError = { type: string; message?: string };
 
@@ -22,49 +23,55 @@ interface ErrorScreenProps {
   action?: { label: string; onPress: () => void };
 }
 
-const ErrorScreen: React.FC<ErrorScreenProps> = ({ svg, title, message, action }) => (
-  <SafeAreaView
-    style={{ flex: 1, backgroundColor: theme.colors.background }}
-    edges={["top", "bottom", "left", "right"]}
-  >
-    <Box flex={1} backgroundColor="background">
-      <Pressable
-        onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))}
-        style={{ padding: 16, alignSelf: "flex-start" }}
-      >
-        <Ionicons name="arrow-back" size={24} color={theme.colors.mutedForeground} />
-      </Pressable>
-      <Box flex={1} justifyContent="center" alignItems="center" padding="xl">
-        {svg}
-        <Text variant="header" textAlign="center" marginTop="xl">
-          {title}
-        </Text>
-        <Text
-          variant="body"
-          color="mutedForeground"
-          marginTop="s"
-          textAlign="center"
-          paddingHorizontal="xl"
+function ErrorScreen({ svg, title, message, action }: ErrorScreenProps) {
+  const theme = useTheme<Theme>();
+  return (
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["top", "bottom", "left", "right"]}
+    >
+      <Box flex={1} backgroundColor="background">
+        <Pressable
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))}
+          style={{ padding: 16, alignSelf: "flex-start" }}
         >
-          {message}
-        </Text>
-        {action && (
-          <Box marginTop="xl" width="100%" maxWidth={300}>
-            <Button onPress={action.onPress} label={action.label} block />
-          </Box>
-        )}
+          <Ionicons name="arrow-back" size={24} color={theme.colors.foreground} />
+        </Pressable>
+        <Box flex={1} justifyContent="center" alignItems="center" padding="xl">
+          {svg}
+          <Text variant="header" textAlign="center" marginTop="xl">
+            {title}
+          </Text>
+          <Text
+            variant="body"
+            color="mutedForeground"
+            marginTop="s"
+            textAlign="center"
+            paddingHorizontal="xl"
+          >
+            {message}
+          </Text>
+          {action && (
+            <Box marginTop="xl" width="100%" maxWidth={300}>
+              <Button onPress={action.onPress} label={action.label} block />
+            </Box>
+          )}
+        </Box>
       </Box>
-    </Box>
-  </SafeAreaView>
-);
+    </SafeAreaView>
+  );
+}
 
-const Loader = () => (
-  <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }}>
-    <Box flex={1} justifyContent="center" alignItems="center">
-      <ActivityIndicator />
-    </Box>
-  </SafeAreaView>
-);
+function Loader() {
+  const theme = useTheme<Theme>();
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <Box flex={1} justifyContent="center" alignItems="center">
+        <ActivityIndicator />
+      </Box>
+    </SafeAreaView>
+  );
+}
 
 export default function Await({
   state,

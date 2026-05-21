@@ -12,7 +12,7 @@ import { useAuth } from "@/ctx/auth";
 import { StatusBar } from "expo-status-bar";
 
 export default function Index() {
-  const { user } = useAuth();
+  const { status } = useAuth();
 
   const fadeAnim = useSharedValue(0);
   const scaleAnim = useSharedValue(0.9);
@@ -28,15 +28,15 @@ export default function Index() {
     });
 
     const timer = setTimeout(() => {
-      if (user === null) {
+      if (status === "unauthenticated") {
         router.replace("/login");
-      } else if (user !== undefined) {
+      } else if (status === "authenticated") {
         router.replace("/(tabs)/home");
       }
     }, 2500);
 
     return () => clearTimeout(timer);
-  }, [user, fadeAnim, scaleAnim]);
+  }, [status, fadeAnim, scaleAnim]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: fadeAnim.value,

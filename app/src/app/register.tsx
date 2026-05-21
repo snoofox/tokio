@@ -12,13 +12,14 @@ import { Select } from "@/components/ui/select";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
+import { useAuth } from "@/ctx/auth";
 import { UploadResponse, UploadError } from "@/types/api";
 import { useRegions } from "@/hooks/use-regions";
 import { Dialog } from "@/components/ui/dialog";
 import { useMutation } from "@tanstack/react-query";
 import { TokenPair, User } from "@/types/auth";
 import { AxiosError, isAxiosError } from "axios";
-import { authStorage } from "@/libs/storage";
+import { queryClient } from "@/libs/query";
 import { SITE_URL } from "@/utils/cfg";
 import { toast } from "@/libs/toast";
 import http from "@/libs/http";
@@ -60,6 +61,7 @@ interface FormData {
 
 export default function Register() {
   const theme = useTheme<Theme>();
+  const { authenticate } = useAuth();
   const { regions, isLoading: regionsLoading } = useRegions();
   const [step, setStep] = useState<Step>("account");
   const [secureTextEntry, setSecureTextEntry] = useState(true);
@@ -216,7 +218,8 @@ export default function Register() {
       }
     },
     onSuccess: ({ tokens, user }) => {
-      authStorage.saveMe(tokens, user);
+      authenticate(tokens);
+      queryClient.setQueryData(["/auth/me"], user);
       router.replace("/(tabs)/home");
     },
     onError: (err) => {

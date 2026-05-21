@@ -1,5 +1,5 @@
 import React, { ReactNode } from "react";
-import { ActivityIndicator } from "react-native";
+import { ActivityIndicator, Pressable } from "react-native";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,6 +9,8 @@ import AccessDeniedSvg from "@/assets/svg/undraw_access-denied_krem.svg";
 import FilesMissingSvg from "@/assets/svg/undraw_files-missing_ntwe.svg";
 import ServerDownSvg from "@/assets/svg/undraw_server-down_lxs9.svg";
 import NotFoundSvg from "@/assets/svg/undraw_not-found_6bgl.svg";
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import theme from "@/theme";
 
 type AnyError = { type: string; message?: string };
@@ -25,31 +27,33 @@ const ErrorScreen: React.FC<ErrorScreenProps> = ({ svg, title, message, action }
     style={{ flex: 1, backgroundColor: theme.colors.background }}
     edges={["top", "bottom", "left", "right"]}
   >
-    <Box
-      flex={1}
-      backgroundColor="background"
-      justifyContent="center"
-      alignItems="center"
-      padding="xl"
-    >
-      {svg}
-      <Text variant="header" textAlign="center" marginTop="xl">
-        {title}
-      </Text>
-      <Text
-        variant="body"
-        color="mutedForeground"
-        marginTop="s"
-        textAlign="center"
-        paddingHorizontal="xl"
+    <Box flex={1} backgroundColor="background">
+      <Pressable
+        onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))}
+        style={{ padding: 16, alignSelf: "flex-start" }}
       >
-        {message}
-      </Text>
-      {action && (
-        <Box marginTop="xl" width="100%" maxWidth={300}>
-          <Button onPress={action.onPress} label={action.label} block />
-        </Box>
-      )}
+        <Ionicons name="arrow-back" size={24} color={theme.colors.mutedForeground} />
+      </Pressable>
+      <Box flex={1} justifyContent="center" alignItems="center" padding="xl">
+        {svg}
+        <Text variant="header" textAlign="center" marginTop="xl">
+          {title}
+        </Text>
+        <Text
+          variant="body"
+          color="mutedForeground"
+          marginTop="s"
+          textAlign="center"
+          paddingHorizontal="xl"
+        >
+          {message}
+        </Text>
+        {action && (
+          <Box marginTop="xl" width="100%" maxWidth={300}>
+            <Button onPress={action.onPress} label={action.label} block />
+          </Box>
+        )}
+      </Box>
     </Box>
   </SafeAreaView>
 );

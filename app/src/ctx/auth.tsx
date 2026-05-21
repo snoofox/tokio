@@ -1,8 +1,8 @@
-import React, { useEffect, createContext, ReactNode, useContext, useRef } from "react";
+import React, { useEffect, useState, createContext, ReactNode, useContext, useRef } from "react";
 import { AppState } from "react-native";
-import { User } from "@/types/auth";
-import { experimental_createQueryPersister } from "@tanstack/query-persist-client-core";
+import { User, TokenPair } from "@/types/auth";
 import { useQuery } from "@tanstack/react-query";
+import { experimental_createQueryPersister } from "@tanstack/query-persist-client-core";
 import { authStorage } from "@/libs/storage";
 import { queryClient } from "@/libs/query";
 import { router } from "expo-router";
@@ -12,26 +12,31 @@ export type { User, AuthResult } from "@/types/auth";
 
 import { logoutEmitter } from "@/utils/logout";
 
+type AuthState = "loading" | "authenticated" | "unauthenticated";
+
 interface AuthContextType {
   user: User | undefined;
-  isPending: boolean;
+  status: AuthState;
+  authenticate: (tokens: TokenPair) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const { persisterFn } = experimental_createQueryPersister({
-  storage: authStorage,
-});
+const { persisterFn } = experimental_createQueryPersister({ storage: authStorage });
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [status, setStatus] = useState<AuthState>("loading");
   const verifyingAt = useRef<number | null>(null);
 
-  const {
-    data: user,
-    isPending,
-    refetch,
-  } = useQuery<User>({
+  useEffect(() => {
+    authStorage.getAuthenticated().then((val) => {
+      setStatus(val ? "authenticated" : "unauthenticated");
+    });
+  }, []);
+
+  const { data: user, refetch } = useQuery<User>({
     queryKey: ["/auth/me"],
+    enabled: status === "authenticated",
     persister: persisterFn,
   });
 
@@ -50,6 +55,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
 
       await authStorage.clear();
+      setStatus("unauthenticated");
       queryClient.clear();
       router.replace("/login");
     });
@@ -70,7 +76,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return () => sub.remove();
   }, [user, refetch]);
 
-  return <AuthContext.Provider value={{ user, isPending }}>{children}</AuthContext.Provider>;
+  const authenticate = (tokens: TokenPair) => {
+    authStorage.setTokens(tokens);
+    authStorage.setAuthenticated(true);
+    setStatus("authenticated");
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, status, authenticate }}>{children}</AuthContext.Provider>
+  );
 };
 
 export const useAuth = (): AuthContextType => {

@@ -8,8 +8,9 @@ import { Input } from "@/components/ui/input";
 import { User, TokenPair } from "@/types/auth";
 import { useTheme } from "@shopify/restyle";
 import { useMutation } from "@tanstack/react-query";
+import { useAuth } from "@/ctx/auth";
 import { AxiosError, isAxiosError } from "axios";
-import { authStorage } from "@/libs/storage";
+import { queryClient } from "@/libs/query";
 import { router } from "expo-router";
 import { toast } from "@/libs/toast";
 import { Theme } from "@/theme";
@@ -29,6 +30,7 @@ type LoginError =
 
 export default function Login() {
   const theme = useTheme<Theme>();
+  const { authenticate } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [secureTextEntry, setSecureTextEntry] = useState(true);
@@ -63,7 +65,8 @@ export default function Login() {
       }
     },
     onSuccess: ({ tokens, user }) => {
-      authStorage.saveMe(tokens, user);
+      authenticate(tokens);
+      queryClient.setQueryData(["/auth/me"], user);
       router.replace("/(tabs)/home");
     },
     onError: (err) => {

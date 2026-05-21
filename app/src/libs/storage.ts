@@ -1,6 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { TokenPair, User } from "@/types/auth";
+import { TokenPair } from "@/types/auth";
 import { Platform } from "react-native";
 
 export const authStorage = {
@@ -41,26 +41,21 @@ export const authStorage = {
     await this.setItem("token", JSON.stringify(tokens));
   },
 
-  async getUser(): Promise<User | null> {
+  async getAuthenticated(): Promise<boolean> {
     try {
-      const raw = await this.getItem("user");
-      return raw ? JSON.parse(raw) : null;
+      const raw = await this.getItem("authenticated");
+      return raw === "true";
     } catch {
-      return null;
+      return false;
     }
   },
 
-  async setUser(user: User): Promise<void> {
-    await this.setItem("user", JSON.stringify(user));
-  },
-
-  async saveMe(tokens: TokenPair, user: User): Promise<void> {
-    await authStorage.setTokens(tokens);
-    await authStorage.setUser(user);
+  async setAuthenticated(val: boolean): Promise<void> {
+    await this.setItem("authenticated", val ? "true" : "false");
   },
 
   async clear(): Promise<void> {
     await this.removeItem("token");
-    await this.removeItem("user");
+    await this.removeItem("authenticated");
   },
 };

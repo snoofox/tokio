@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import {
   RefreshControl,
   TouchableOpacity,
@@ -18,24 +18,25 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Image } from "expo-image";
-import * as Haptics from "expo-haptics";
 import { AxiosError } from "axios";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { PriceAlert, Product, SearchProduct } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import { Shimmer } from "@/components/ui/shimmer";
-import EmptyAlertsSvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import { DesktopContainer } from "@/components/ui/container";
-import { Paywall } from "@/components/ui/paywall";
 import { Theme } from "@/theme";
+import EmptyAlertsSvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import http from "@/libs/http";
+import { usePaywall } from "@/ctx/paywall";
+import { MSG } from "@/utils/msg";
 
-interface AlertWithProduct extends PriceAlert {
+interface AlertResponse extends PriceAlert {
   Product: Product;
 }
 
 export default function AlertsScreen() {
+  const { show } = usePaywall();
   const { width, height: SCREEN_HEIGHT, isDesktop } = useLayout();
   const theme = useTheme<Theme>();
   const c = theme.colors;
@@ -44,7 +45,6 @@ export default function AlertsScreen() {
 
   const [isTrackModalVisible, setIsTrackModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [showPaywall, setShowPaywall] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [targetPrice, setTargetPrice] = useState("");
 
@@ -83,9 +83,8 @@ export default function AlertsScreen() {
     isLoading,
     isRefetching,
     refetch,
-  } = useQuery<{ alerts: AlertWithProduct[]; remaining: number }>({
+  } = useQuery<{ alerts: AlertResponse[]; remaining: number }>({
     queryKey: ["/alerts"],
-    queryFn: async () => (await http.get("/alerts")).data,
   });
 
   const alerts = alertsData?.alerts || [];
@@ -113,25 +112,22 @@ export default function AlertsScreen() {
     },
     onSuccess: (data) => {
       if (typeof data.remaining === "number") {
-        queryClient.setQueryData<{ alerts: AlertWithProduct[]; remaining: number }>(
+        queryClient.setQueryData<{ alerts: AlertResponse[]; remaining: number }>(
           ["/alerts"],
           (old) => (old ? { ...old, remaining: data.remaining } : old),
         );
       }
       queryClient.invalidateQueries({ queryKey: ["/alerts"] });
       closeDrawer();
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
     onError: (err: AxiosError) => {
-      if (err.response?.status === 429) setShowPaywall(true);
+      if (err.response?.status === 429) {
+        show(MSG.PAYWALL.ALERTS);
+      }
     },
   });
 
-  const onRefresh = useCallback(() => {
-    refetch();
-  }, [refetch]);
-
-  const renderItem = ({ item }: { item: AlertWithProduct }) => {
+  const renderItem = ({ item }: { item: AlertResponse }) => {
     const p = item.Product;
     if (!p) return null;
     const isTriggered = p.Price <= item.TargetPrice;
@@ -329,7 +325,7 @@ export default function AlertsScreen() {
               refreshControl={
                 <RefreshControl
                   refreshing={isRefetching}
-                  onRefresh={onRefresh}
+                  onRefresh={refetch}
                   tintColor={c.primary}
                   colors={[c.primary]}
                 />
@@ -668,13 +664,6 @@ export default function AlertsScreen() {
           </Animated.View>
         </View>
       </Modal>
-
-      <Paywall
-        isVisible={showPaywall}
-        onClose={() => setShowPaywall(false)}
-        title="Alert Limit Reached"
-        description="You've reached your limit for active price alerts. Upgrade to Tokio Pro to track unlimited products and never miss a deal."
-      />
     </SafeAreaView>
   );
 }

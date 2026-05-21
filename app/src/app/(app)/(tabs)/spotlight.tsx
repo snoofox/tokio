@@ -1,5 +1,5 @@
 import React, { useRef, useMemo, memo, useState, useEffect, useCallback } from "react";
-import { TextInput, StyleSheet, TouchableOpacity, Keyboard } from "react-native";
+import { TextInput, StyleSheet, TouchableOpacity, Keyboard, ScrollView } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { FlashList, FlashListRef } from "@shopify/flash-list";
@@ -17,7 +17,8 @@ import { Message, SharedProduct, DeepSearchState, ContentBlock, Product } from "
 import { MessageBubble } from "@/components/spotlight/message-bubble";
 import { TypingDots } from "@/components/spotlight/typing-dots";
 import { SearchSheet } from "@/components/spotlight/search-sheet";
-import { Paywall } from "@/components/ui/paywall";
+import { usePaywall } from "@/ctx/paywall";
+import { MSG } from "@/utils/msg";
 import { Shimmer } from "@/components/ui/shimmer";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 import { DesktopContainer } from "@/components/ui/container";
@@ -92,7 +93,7 @@ export default function Spotlight() {
   const [liveMessages, setLiveMessages] = useState<Message[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showPaywall, setShowPaywall] = useState(false);
+  const { show } = usePaywall();
   const [remainingChat, setRemainingChat] = useState<number | null>(null);
   const [remainingDeepSearch, setRemainingDeepSearch] = useState<number | null>(null);
   const [input, setInput] = useState("");
@@ -196,8 +197,11 @@ export default function Spotlight() {
       ]);
       setDeepSearch({ msgId: dsId, runId: res.data.runId });
     } catch (err) {
-      if (err instanceof AxiosError && err.response?.status === 429) setShowPaywall(true);
-      else setError(axiosErrMsg(err));
+      if (err instanceof AxiosError && err.response?.status === 429) {
+        show(MSG.PAYWALL.DEEP_SEARCH);
+      } else {
+        setError(axiosErrMsg(err));
+      }
       setSheetVisible(false);
     } finally {
       setSheetLoading(false);
@@ -308,7 +312,7 @@ export default function Spotlight() {
         if (hasText) return;
         setLiveMessages((prev) => prev.filter((m) => m.id !== assistantId));
         const status = (e as ErrorEvent).xhrStatus;
-        if (status === 429) setShowPaywall(true);
+        if (status === 429) show(MSG.PAYWALL.CHAT);
         else if (status === 401) setError("Session expired. Please log in again.");
         else setError("Connection failed. Please check your internet and try again.");
       });
@@ -388,8 +392,9 @@ export default function Spotlight() {
           setSheetVisible(false);
         }
       } catch (err) {
-        if (err instanceof AxiosError && err.response?.status === 429) setShowPaywall(true);
-        else setError(axiosErrMsg(err));
+        if (err instanceof AxiosError && err.response?.status === 429) {
+          show(MSG.PAYWALL.DEEP_SEARCH);
+        } else setError(axiosErrMsg(err));
       } finally {
         setSheetLoading(false);
       }
@@ -451,7 +456,6 @@ export default function Spotlight() {
     messages,
     isTyping,
     error,
-    showPaywall,
     remainingChat: remainingChat_,
     remainingDeepSearch,
     input,
@@ -469,7 +473,6 @@ export default function Spotlight() {
     setInputHeight,
     setSheetVisible,
     setError,
-    setShowPaywall,
     send,
     abort,
     selectProduct,
@@ -560,7 +563,6 @@ export default function Spotlight() {
         visible={!!spotlight.error}
         onDismiss={() => spotlight.setError(null)}
       />
-      <Paywall isVisible={spotlight.showPaywall} onClose={() => spotlight.setShowPaywall(false)} />
 
       <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom + 50 }}>
         <DesktopContainer maxWidth={700}>

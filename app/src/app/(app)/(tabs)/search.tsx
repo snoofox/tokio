@@ -19,7 +19,8 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { DesktopContainer } from "@/components/ui/container";
 import { useAuth } from "@/ctx/auth";
-import { Paywall } from "@/components/ui/paywall";
+import { usePaywall } from "@/ctx/paywall";
+import { MSG } from "@/utils/msg";
 import { ProductCard } from "@/components/ui/card";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import { Shimmer } from "@/components/ui/shimmer";
@@ -124,7 +125,8 @@ export default function Search() {
   const [selectedSort, setSelectedSort] = useState<SortOption>(SORT_OPTIONS[0]);
   const [filterVisible, setFilterVisible] = useState(false);
 
-  const [showPaywall, setShowPaywall] = useState(false);
+  const { show } = usePaywall();
+  const [hasHitPaywall, setHasHitPaywall] = useState(false);
   const [focused, setFocused] = useState(false);
 
   const {
@@ -162,7 +164,8 @@ export default function Search() {
         };
       } catch (err) {
         if (err instanceof AxiosError && err.response?.status === 429) {
-          setShowPaywall(true);
+          setHasHitPaywall(true);
+          show(MSG.PAYWALL.IMAGE_SEARCH);
           return { products: [] };
         }
         throw err;
@@ -172,7 +175,7 @@ export default function Search() {
     retry: false,
   });
 
-  const products = showPaywall ? [] : (searchData?.products ?? []);
+  const products = hasHitPaywall ? [] : (searchData?.products ?? []);
 
   const commitSearch = useCallback(() => {
     setActiveQuery(inputText.trim());
@@ -346,13 +349,6 @@ export default function Search() {
             }
           />
         </DesktopContainer>
-
-        <Paywall
-          isVisible={showPaywall}
-          onClose={() => setShowPaywall(false)}
-          title="Search Limit Reached"
-          description="You've used all your daily image searches. Upgrade to Tokio Pro for unlimited visual searches, or wait until tomorrow."
-        />
 
         <Modal
           animationType="slide"

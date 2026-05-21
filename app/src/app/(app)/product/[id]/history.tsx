@@ -29,7 +29,8 @@ import { PriceHistory, PriceAlert } from "@/types/api";
 
 import { Shimmer } from "@/components/ui/shimmer";
 import { Button } from "@/components/ui/button";
-import { Paywall } from "@/components/ui/paywall";
+import { usePaywall } from "@/ctx/paywall";
+import { MSG } from "@/utils/msg";
 import { Dialog } from "@/components/ui/dialog";
 import { DesktopContainer } from "@/components/ui/container";
 import { ScreenHeader } from "@/components/ui/header";
@@ -60,7 +61,7 @@ export default function PriceHistoryScreen() {
   const queryClient = useQueryClient();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [targetPrice, setTargetPrice] = useState("");
-  const [showPaywall, setShowPaywall] = useState(false);
+  const { show: showPaywall } = usePaywall();
   const [error, setError] = useState<string | null>(null);
 
   const {
@@ -88,7 +89,7 @@ export default function PriceHistoryScreen() {
     },
     onError: (err: AxiosError<{ message?: string }>) => {
       if (err.response?.status === 429) {
-        setShowPaywall(true);
+        showPaywall(MSG.PAYWALL.PRICE_HISTORY);
       } else {
         setError(err.response?.data?.message || "Failed to set alert");
       }
@@ -529,12 +530,6 @@ export default function PriceHistoryScreen() {
           </Box>
         </Dialog>
 
-        <Paywall
-          isVisible={showPaywall}
-          onClose={() => setShowPaywall(false)}
-          title="Price Alert Limit Reached"
-          description="Free users can set limited price alerts. Upgrade to Tokio Pro for unlimited alerts."
-        />
         <ErrorBanner message={error || ""} visible={!!error} onDismiss={() => setError(null)} />
       </Box>
     </SafeAreaView>

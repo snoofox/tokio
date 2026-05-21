@@ -27,8 +27,10 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
 import * as NavigationBar from "expo-navigation-bar";
 import * as SystemUI from "expo-system-ui";
+import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { queryClient } from "@/libs/query";
 import { Toaster } from "@/libs/toast";
+import { PaywallProvider } from "@/ctx/paywall";
 
 import "@/index.css";
 
@@ -106,18 +108,22 @@ function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
 
   return (
     <RestyleThemeProvider theme={theme === "dark" ? darkTheme : lightTheme}>
-      <StatusBar style={theme === "dark" ? "light" : "dark"} translucent />
-      <SplashScreenController fontsLoaded={fontsLoaded} />
-      <Stack ref={ref}>
-        <Stack.Protected guard={status === "authenticated"}>
-          <Stack.Screen name="(app)" options={{ headerShown: false }} />
-        </Stack.Protected>
-        <Stack.Protected guard={status === "unauthenticated"}>
-          <Stack.Screen name="login" options={{ headerShown: false }} />
-          <Stack.Screen name="register" options={{ headerShown: false }} />
-        </Stack.Protected>
-      </Stack>
-      <Toaster />
+      <BottomSheetModalProvider>
+        <PaywallProvider>
+          <StatusBar style={theme === "dark" ? "light" : "dark"} translucent />
+          <SplashScreenController fontsLoaded={fontsLoaded} />
+          <Stack ref={ref}>
+            <Stack.Protected guard={status === "authenticated"}>
+              <Stack.Screen name="(app)" options={{ headerShown: false }} />
+            </Stack.Protected>
+            <Stack.Protected guard={status === "unauthenticated"}>
+              <Stack.Screen name="login" options={{ headerShown: false }} />
+              <Stack.Screen name="register" options={{ headerShown: false }} />
+            </Stack.Protected>
+          </Stack>
+          <Toaster />
+        </PaywallProvider>
+      </BottomSheetModalProvider>
     </RestyleThemeProvider>
   );
 }

@@ -15,7 +15,8 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { getAuthHeaders } from "@/libs/http";
 import { BASE_URL } from "@/utils/cfg";
-import { Paywall } from "@/components/ui/paywall";
+import { usePaywall } from "@/ctx/paywall";
+import { MSG } from "@/utils/msg";
 import { toast } from "@/libs/toast";
 
 type GeneratingOverlayProps = {
@@ -203,7 +204,7 @@ export default function VisualTryOn() {
   const [selected, setSelected] = useState<string | null>(null);
   const [isGenerating, setGenerating] = useState(false);
   const [result, setResult] = useState<string | null>(null);
-  const [showPaywall, setShowPaywall] = useState(false);
+  const { show: showPaywall } = usePaywall();
   const [remaining, setRemaining] = useState<number | null>(null);
 
   const [pulseAnim] = useState(() => new Animated.Value(1));
@@ -385,7 +386,7 @@ export default function VisualTryOn() {
 
       if (!resp.ok) {
         if (resp.status === 429) {
-          setShowPaywall(true);
+          showPaywall(MSG.PAYWALL.TRY_ON);
           return;
         }
         const body = await resp.json().catch(() => ({}));
@@ -405,15 +406,6 @@ export default function VisualTryOn() {
 
   const displayUri = result ?? (params.productImage as string | undefined);
   const c = theme.colors;
-
-  const paywall = (
-    <Paywall
-      isVisible={showPaywall}
-      onClose={() => setShowPaywall(false)}
-      title="Try-On Limit Reached"
-      description="You've used all your daily try-ons. Upgrade to Tokio Pro for unlimited virtual try-ons, or wait until tomorrow."
-    />
-  );
 
   if (!isDesktop) {
     return (
@@ -536,8 +528,6 @@ export default function VisualTryOn() {
             primary={c.primary}
           />
         </Box>
-
-        {paywall}
       </SafeAreaView>
     );
   }
@@ -779,8 +769,6 @@ export default function VisualTryOn() {
           </Box>
         </Box>
       </Animated.View>
-
-      {paywall}
     </SafeAreaView>
   );
 }

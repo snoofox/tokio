@@ -1,230 +1,65 @@
-import React, {
-  useEffect,
-  createContext,
-  ReactNode,
-  useContext,
-  useState,
-  useCallback,
-  useRef,
-} from "react";
+import React, { useEffect, createContext, ReactNode, useContext, useRef } from "react";
 import { AppState } from "react-native";
-import * as storage from "@/libs/storage";
-import { User, AuthResult, TokenPair } from "@/types/auth";
-import { router } from "expo-router";
-import http from "@/libs/http";
+import { User } from "@/types/auth";
+import { experimental_createQueryPersister } from "@tanstack/query-persist-client-core";
+import { useQuery } from "@tanstack/react-query";
 import { authStorage } from "@/libs/storage";
 import { queryClient } from "@/libs/query";
+import { router } from "expo-router";
+import http from "@/libs/http";
 
 export type { User, AuthResult } from "@/types/auth";
 
 import { logoutEmitter } from "@/utils/logout";
 
 interface AuthContextType {
-  user: User | null | undefined;
-  saveMe: (tokens: TokenPair, user: User) => void;
-  handleLogout: () => void;
-  refreshUser: () => Promise<boolean>;
-  updateProfile: (data: {
-    Name?: string;
-    Age?: number;
-    Gender?: string;
-    Region?: string;
-    Avatar?: string;
-    Pics?: string[] | string;
-    Notify?: boolean;
-  }) => Promise<AuthResult>;
-  deleteAccount: () => Promise<AuthResult>;
-  sendVerificationEmail: () => Promise<AuthResult>;
+  user: User | undefined;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const { persisterFn } = experimental_createQueryPersister({
+  storage: authStorage,
+});
+
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null | undefined>(undefined);
   const verifyingAt = useRef<number | null>(null);
 
-  const handleLogout = useCallback(async () => {
-    try {
-      const tokens = await storage.getItem("token");
-      const s = tokens ? JSON.parse(tokens) : null;
-      if (s.refresh) await http.post("/auth/logout", { refresh: s.refresh }, { skipAuth: true });
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setUser(null);
-
-      queryClient.clear();
-
-      await storage.deleteItem("token");
-      await storage.deleteItem("user");
-
-      router.replace("/login");
-    }
-  }, []);
-
-  const refreshUser = useCallback(async (): Promise<boolean> => {
-    try {
-      const response = await http.get("/auth/me");
-      const userData = response.data as User;
-      await storage.setItem("user", JSON.stringify(userData));
-      setUser(userData);
-      return true;
-    } catch {
-      return false;
-    }
-  }, []);
-
-  const updateProfile = async (data: {
-    Name?: string;
-    Age?: number;
-    Gender?: string;
-    Region?: string;
-    Avatar?: string;
-    Pics?: string[] | string;
-    Notify?: boolean;
-  }): Promise<AuthResult> => {
-    try {
-      const payload = {
-        name: data.Name,
-        age: data.Age,
-        gender: data.Gender,
-        region: data.Region,
-        avatar: data.Avatar,
-        pics: data.Pics,
-        notify: data.Notify,
-      };
-      const response = await http.put("/auth/me", payload);
-      const userData = response.data as User;
-      await storage.setItem("user", JSON.stringify(userData));
-      setUser(userData);
-      return { ok: true };
-    } catch (error) {
-      const err = error as {
-        response?: { status?: number; data?: { error?: string } };
-        message?: string;
-      };
-      const message = err.response?.data?.error || err.message || "Update failed";
-      return { ok: false, error: message, status: err.response?.status };
-    }
-  };
-
-  const deleteAccount = async (): Promise<AuthResult> => {
-    try {
-      await http.delete("/auth/me");
-
-      setUser(null);
-
-      queryClient.clear();
-
-      await storage.deleteItem("token");
-      await storage.deleteItem("user");
-
-      router.replace("/login");
-      return { ok: true };
-    } catch (error) {
-      const err = error as {
-        response?: { status?: number; data?: { error?: string } };
-        message?: string;
-      };
-      const message = err.response?.data?.error || err.message || "Delete account failed";
-      return { ok: false, error: message, status: err.response?.status };
-    }
-  };
-
-  const sendVerificationEmail = async (): Promise<AuthResult> => {
-    try {
-      await http.post("/auth/verify-email");
-      verifyingAt.current = Date.now();
-      return { ok: true };
-    } catch (error) {
-      const err = error as {
-        response?: { status?: number; data?: { error?: string; retry_after?: number } };
-        message?: string;
-      };
-      const message =
-        err.response?.data?.error || err.message || "Failed to send verification email";
-      return {
-        ok: false,
-        error: message,
-        status: err.response?.status,
-        retryAfter: err.response?.data?.retry_after,
-      };
-    }
-  };
-
-  const userRef = useRef(user);
+  const { data: user, refetch } = useQuery<User>({
+    queryKey: ["/auth/me"],
+    persister: persisterFn,
+  });
 
   useEffect(() => {
-    userRef.current = user;
-  }, [user]);
+    const unsub = logoutEmitter.subscribe(async () => {
+      const tokens = await authStorage.getTokens();
+
+      if (tokens?.refresh) {
+        await http.post("/auth/logout", { refresh: tokens.refresh }, { skipAuth: true });
+      }
+
+      await authStorage.clear();
+      queryClient.clear();
+      router.replace("/login");
+    });
+    return unsub;
+  }, []);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
-      const u = userRef.current;
-      if (!u || u.Verified) {
+      if (!user || user.Verified) {
         verifyingAt.current = null;
         return;
       }
       const t = verifyingAt.current;
       if (!t || Date.now() - t > 24 * 60 * 60 * 1000) return;
-      refreshUser();
+      refetch();
     });
     return () => sub.remove();
-  }, [refreshUser]);
+  }, [user, refetch]);
 
-  useEffect(() => {
-    const getUser = async () => {
-      try {
-        const storedToken = await storage.getItem("token");
-        if (!storedToken) {
-          setUser(null);
-          return;
-        }
-
-        const storedUser = await storage.getItem("user");
-        if (storedUser) {
-          setUser(JSON.parse(storedUser));
-        }
-
-        const ok = await refreshUser();
-        if (!ok) {
-          await handleLogout();
-        }
-      } catch {
-        setUser(null);
-      }
-    };
-    getUser();
-
-    const unsubscribe = logoutEmitter.subscribe(() => {
-      handleLogout();
-    });
-
-    return unsubscribe;
-  }, [handleLogout, refreshUser]);
-
-  const saveMe = useCallback(async (tokens: TokenPair, user: User) => {
-    await authStorage.setTokens(tokens);
-    await authStorage.setUser(user);
-    setUser(user);
-  }, []);
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        saveMe,
-        handleLogout,
-        refreshUser,
-        updateProfile,
-        deleteAccount,
-        sendVerificationEmail,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ user }}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = (): AuthContextType => {

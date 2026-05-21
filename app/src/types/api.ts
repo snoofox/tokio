@@ -72,19 +72,6 @@ export interface Comment {
   };
 }
 
-export interface CommentsResponse {
-  comments: Comment[];
-  page: number;
-  next: boolean;
-  total: number;
-}
-
-export interface ProductDetailsResponse {
-  product: Product;
-  user_action: string | null;
-  is_bookmarked: boolean;
-}
-
 export interface WardrobeItem {
   ID: number;
   UserID: number;
@@ -118,4 +105,9 @@ export interface PriceAlert {
   IsActive: boolean;
 }
 
-export type QueryError = { type: "network" } | { type: "server"; message: string };
+export type QueryError =
+  | { type: "unauthorized" }
+  | { type: "forbidden" }
+  | { type: "not_found" }
+  | { type: "network" }
+  | { type: "server"; message: string };

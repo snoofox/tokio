@@ -1,39 +1,33 @@
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef } from "react";
 import { TouchableOpacity } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { useMutation } from "@tanstack/react-query";
 import { Theme } from "@/theme";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/ctx/auth";
 import { DesktopContainer } from "@/components/ui/container";
+import { isAxiosError } from "axios";
+import http from "@/libs/http";
 
 export default function VerifyScreen() {
-  const { user, sendVerificationEmail } = useAuth();
+  const { user } = useAuth();
   const theme = useTheme<Theme>();
 
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
-  const [sendError, setSendError] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const clearTimer = useCallback(() => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
 
   const startCooldown = (seconds: number) => {
     setCooldown(seconds);
-    clearTimer();
+    if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
       setCooldown((prev) => {
         if (prev <= 1) {
-          clearTimer();
+          clearInterval(timerRef.current!);
+          timerRef.current = null;
           return 0;
         }
         return prev - 1;
@@ -41,21 +35,24 @@ export default function VerifyScreen() {
     }, 1000);
   };
 
-  const handleSend = async () => {
-    setSendError(null);
-    setSending(true);
-    const result = await sendVerificationEmail();
-    setSending(false);
+  const {
+    mutate: send,
+    isPending,
+    isSuccess,
+    error,
+  } = useMutation({
+    mutationFn: () => http.post("/auth/verify-email"),
+    onSuccess: () => startCooldown(60),
+    onError: (err: { response?: { status?: number; data?: { retry_after?: number } } }) => {
+      if (err.response?.status === 429 && err.response.data?.retry_after) {
+        startCooldown(err.response.data.retry_after);
+      }
+    },
+  });
 
-    if (result.ok) {
-      setSent(true);
-      startCooldown(60);
-    } else if (result.status === 429 && result.retryAfter) {
-      startCooldown(result.retryAfter);
-    } else {
-      setSendError(result.error || "Failed to send verification email");
-    }
-  };
+  const sendError = isAxiosError(error)
+    ? (error.response?.data?.error ?? error.message ?? "Failed to send verification email")
+    : null;
 
   if (user?.Verified) {
     return (
@@ -75,10 +72,10 @@ export default function VerifyScreen() {
                 <MaterialIcons name="verified" size={40} color={theme.colors.green} />
               </Box>
               <Text variant="header" fontSize={24} marginBottom="s" textAlign="center">
-                {sent ? "Email Verified" : "Already Verified"}
+                {isSuccess ? "Email Verified" : "Already Verified"}
               </Text>
               <Text variant="body" color="mutedForeground" textAlign="center" marginBottom="xl">
-                {sent
+                {isSuccess
                   ? "Your email has been verified. You now have full access to all features."
                   : "Your email has already been verified. You have full access to all features."}
               </Text>
@@ -133,7 +130,7 @@ export default function VerifyScreen() {
                 . Click the link to verify your account and unlock all features.
               </Text>
 
-              {sent && (
+              {isSuccess && (
                 <Box
                   backgroundColor="accent"
                   borderRadius="m"
@@ -185,16 +182,16 @@ export default function VerifyScreen() {
                 label={
                   cooldown > 0
                     ? `Resend in ${cooldown}s`
-                    : sent
+                    : isSuccess
                       ? "Resend Email"
-                      : sending
+                      : isPending
                         ? "Sending..."
                         : "Send Verification Email"
                 }
                 variant="primary"
                 block
-                disabled={cooldown > 0 || sending}
-                onPress={handleSend}
+                disabled={cooldown > 0 || isPending}
+                onPress={() => send()}
               />
 
               {cooldown > 0 && (

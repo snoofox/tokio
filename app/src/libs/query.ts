@@ -18,8 +18,12 @@ export const queryClient = new QueryClient({
             throw { type: "network" } satisfies QueryError;
           }
 
-          const axiosErr = err as AxiosError<{ error: string }>;
-          const msg = axiosErr.response?.data?.error || "Something went wrong";
+          const axErr = err as AxiosError<{ error: string }>;
+          if (axErr.response?.status === 401) throw { type: "unauthorized" } satisfies QueryError;
+          if (axErr.response?.status === 403) throw { type: "forbidden" } satisfies QueryError;
+          if (axErr.response?.status === 404) throw { type: "not_found" } satisfies QueryError;
+
+          const msg = axErr.response?.data?.error || "Something went wrong";
           throw { type: "server", message: msg } satisfies QueryError;
         }
       },

@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Platform, ScrollView, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import { NetworkError } from "@/components/errors/network-error";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,8 +9,9 @@ import { User, TokenPair } from "@/types/auth";
 import { useTheme } from "@shopify/restyle";
 import { useMutation } from "@tanstack/react-query";
 import { AxiosError, isAxiosError } from "axios";
+import { authStorage } from "@/libs/storage";
 import { router } from "expo-router";
-import { useAuth } from "@/ctx/auth";
+import { toast } from "@/libs/toast";
 import { Theme } from "@/theme";
 import http from "@/libs/http";
 import { z } from "zod";
@@ -32,7 +32,6 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [secureTextEntry, setSecureTextEntry] = useState(true);
-  const { saveMe } = useAuth();
 
   const { mutate, isPending, error } = useMutation<LoginResponse, LoginError>({
     mutationFn: async () => {
@@ -64,14 +63,15 @@ export default function Login() {
       }
     },
     onSuccess: ({ tokens, user }) => {
-      saveMe(tokens, user);
+      authStorage.saveMe(tokens, user);
       router.replace("/(tabs)/home");
     },
+    onError: (err) => {
+      if (err.type === "network") {
+        toast.error("No internet connection. Please try again.");
+      }
+    },
   });
-
-  if (error?.type === "network") {
-    return <NetworkError onRetry={mutate} />;
-  }
 
   return (
     <SafeAreaView

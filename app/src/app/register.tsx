@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Platform, ScrollView, Pressable, Image, ActivityIndicator, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import { NetworkError } from "@/components/errors/network-error";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { z } from "zod";
@@ -18,8 +17,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { useMutation } from "@tanstack/react-query";
 import { TokenPair, User } from "@/types/auth";
 import { AxiosError, isAxiosError } from "axios";
+import { authStorage } from "@/libs/storage";
 import { SITE_URL } from "@/utils/cfg";
-import { useAuth } from "@/ctx/auth";
 import { toast } from "@/libs/toast";
 import http from "@/libs/http";
 
@@ -63,7 +62,6 @@ interface FormData {
 
 export default function Register() {
   const theme = useTheme<Theme>();
-  const { saveMe } = useAuth();
   const { regions, isLoading: regionsLoading } = useRegions();
   const [step, setStep] = useState<Step>("account");
   const [secureTextEntry, setSecureTextEntry] = useState(true);
@@ -220,8 +218,13 @@ export default function Register() {
       }
     },
     onSuccess: ({ tokens, user }) => {
-      saveMe(tokens, user);
+      authStorage.saveMe(tokens, user);
       router.replace("/(tabs)/home");
+    },
+    onError: (err) => {
+      if (err.type === "network") {
+        toast.error("No internet connection. Please try again.");
+      }
     },
   });
 
@@ -242,10 +245,6 @@ export default function Register() {
         <ActivityIndicator color={theme.colors.primary} />
       </Box>
     );
-  }
-
-  if (registerError?.type === "network") {
-    return <NetworkError onRetry={mutate} />;
   }
 
   return (

@@ -94,3 +94,6 @@ export type QueryError =
   | { type: "not_found" }
   | { type: "network" }
   | { type: "server"; message: string };
+
+export type UploadResponse = { path: string };
+export type UploadError = { type: "server"; message: string } | { type: "network" };

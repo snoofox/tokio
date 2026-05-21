@@ -16,7 +16,7 @@ import { router } from "expo-router";
 import { useRegions } from "@/hooks/use-regions";
 import { DesktopContainer } from "@/components/ui/container";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { QueryError } from "@/types/api";
+import { QueryError, UploadResponse, UploadError } from "@/types/api";
 import { Shimmer } from "@/components/ui/shimmer";
 import { AxiosError, isAxiosError } from "axios";
 import { authStorage } from "@/libs/storage";
@@ -39,8 +39,6 @@ const profileSchema = z.object({
   Region: z.string().min(1, "Region is required"),
 });
 
-type UploadResponse = { path: string };
-type UploadError = { type: "server"; message: string } | { type: "network" };
 type UpdateError =
   | { type: "validation"; fields: Record<string, string> }
   | { type: "server"; message: string }

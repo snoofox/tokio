@@ -1,21 +1,22 @@
-import React, { useCallback } from "react";
+import React from "react";
 import { FlatList, TouchableOpacity, RefreshControl, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Box, Text } from "@/components/ui/primitives";
-import http from "@/libs/http";
 import { AGENT_URL } from "@/utils/cfg";
 import { router } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Shimmer } from "@/components/ui/shimmer";
-import { ErrorHandler } from "@/components/errors";
 import { DesktopContainer } from "@/components/ui/container";
 import { ScreenHeader } from "@/components/ui/header";
+import { QueryError } from "@/types/api";
 import { toast } from "@/libs/toast";
+import Await from "@/components/ui/await";
+import http from "@/libs/http";
 
-interface Conversation {
+interface Thread {
   id: string;
   title: string;
   createdAt: string;
@@ -23,47 +24,32 @@ interface Conversation {
 
 export default function HistoryScreen() {
   const theme = useTheme<Theme>();
-  const queryClient = useQueryClient();
+  const qc = useQueryClient();
 
-  const {
-    data: conversations,
-    isLoading,
-    isRefetching,
-    error,
-    refetch,
-  } = useQuery<Conversation[]>({
-    queryKey: ["chat-threads"],
-    queryFn: async () => (await http.get(`${AGENT_URL}/api/chat/threads`)).data,
+  const { data: conversations, ...query } = useQuery<Thread[], QueryError>({
+    queryKey: [`${AGENT_URL}/api/chat/threads`],
   });
 
-  const deleteMutation = useMutation({
+  const { mutate } = useMutation({
     mutationFn: (id: string) => http.delete(`${AGENT_URL}/api/chat/threads/${id}`),
     onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey: ["chat-threads"] });
-      const previousConversations = queryClient.getQueryData<Conversation[]>(["chat-threads"]);
-      queryClient.setQueryData<Conversation[]>(["chat-threads"], (old) =>
+      await qc.cancelQueries({ queryKey: [`${AGENT_URL}/api/chat/threads`] });
+      const prev = qc.getQueryData<Thread[]>([`${AGENT_URL}/api/chat/threads`]);
+      qc.setQueryData<Thread[]>([`${AGENT_URL}/api/chat/threads`], (old) =>
         old?.filter((c) => c.id !== id),
       );
-      return { previousConversations };
+      return { prev };
     },
-    onError: (err, id, context) => {
-      queryClient.setQueryData(["chat-threads"], context?.previousConversations);
+    onError: (_err, _id, ctx) => {
+      qc.setQueryData([`${AGENT_URL}/api/chat/threads`], ctx?.prev);
       toast.error("Failed to delete conversation.");
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["chat-threads"] });
+      qc.invalidateQueries({ queryKey: [`${AGENT_URL}/api/chat/threads`] });
     },
   });
 
-  const onRefresh = useCallback(() => {
-    refetch();
-  }, [refetch]);
-
-  const handleDelete = (id: string) => {
-    deleteMutation.mutate(id);
-  };
-
-  const renderItem = ({ item }: { item: Conversation }) => (
+  const renderItem = ({ item }: { item: Thread }) => (
     <TouchableOpacity
       activeOpacity={0.7}
       onPress={() => router.push(`/spotlight?threadId=${item.id}`)}
@@ -110,7 +96,7 @@ export default function HistoryScreen() {
 
         <Box flexDirection="row" alignItems="center" gap="s">
           <TouchableOpacity
-            onPress={() => handleDelete(item.id)}
+            onPress={() => mutate(item.id)}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <MaterialIcons
@@ -126,59 +112,57 @@ export default function HistoryScreen() {
     </TouchableOpacity>
   );
 
-  if (isLoading) {
-    return <Skeleton />;
-  }
-
-  if (error) {
-    return <ErrorHandler error={error} onRetry={() => refetch()} />;
-  }
-
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
-      edges={["left", "right", "bottom"]}
-    >
-      <DesktopContainer>
-        <ScreenHeader title="History" showBackButton />
-        <Box flex={1} backgroundColor="background">
-          <FlatList
-            data={conversations}
-            keyExtractor={(item) => item.id}
-            renderItem={renderItem}
-            contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
-            refreshControl={
-              <RefreshControl
-                refreshing={isRefetching}
-                onRefresh={onRefresh}
-                tintColor={theme.colors.primary}
-                colors={[theme.colors.primary]}
-              />
-            }
-            ListEmptyComponent={
-              !isLoading ? (
-                <Box paddingVertical="xxl" alignItems="center" px="xl">
-                  <Box
-                    width={56}
-                    height={56}
-                    borderRadius="full"
-                    backgroundColor="accent"
-                    alignItems="center"
-                    justifyContent="center"
-                    marginBottom="m"
-                  >
-                    <MaterialIcons name="history" size={28} color={theme.colors.mutedForeground} />
+    <Await state={query} fallback={<Skeleton />}>
+      <SafeAreaView
+        style={{ flex: 1, backgroundColor: theme.colors.background }}
+        edges={["left", "right", "bottom"]}
+      >
+        <DesktopContainer>
+          <ScreenHeader title="History" showBackButton />
+          <Box flex={1} backgroundColor="background">
+            <FlatList
+              data={conversations}
+              keyExtractor={(item) => item.id}
+              renderItem={renderItem}
+              contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
+              refreshControl={
+                <RefreshControl
+                  refreshing={query.isRefetching}
+                  onRefresh={query.refetch}
+                  tintColor={theme.colors.primary}
+                  colors={[theme.colors.primary]}
+                />
+              }
+              ListEmptyComponent={
+                !query.isPending ? (
+                  <Box paddingVertical="xxl" alignItems="center" px="xl">
+                    <Box
+                      width={56}
+                      height={56}
+                      borderRadius="full"
+                      backgroundColor="accent"
+                      alignItems="center"
+                      justifyContent="center"
+                      marginBottom="m"
+                    >
+                      <MaterialIcons
+                        name="history"
+                        size={28}
+                        color={theme.colors.mutedForeground}
+                      />
+                    </Box>
+                    <Text variant="bodyBold" color="mutedForeground">
+                      No sessions yet
+                    </Text>
                   </Box>
-                  <Text variant="bodyBold" color="mutedForeground">
-                    No sessions yet
-                  </Text>
-                </Box>
-              ) : null
-            }
-          />
-        </Box>
-      </DesktopContainer>
-    </SafeAreaView>
+                ) : null
+              }
+            />
+          </Box>
+        </DesktopContainer>
+      </SafeAreaView>
+    </Await>
   );
 }
 

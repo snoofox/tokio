@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
+import { UploadResponse, UploadError } from "@/types/api";
 import { useRegions } from "@/hooks/use-regions";
 import { Dialog } from "@/components/ui/dialog";
 import { useMutation } from "@tanstack/react-query";
@@ -43,9 +44,6 @@ const profileSchema = z.object({
 type Step = "account" | "profile" | "photos";
 type FormField = "name" | "email" | "password" | "age" | "gender" | "region";
 type FieldErrors = Partial<Record<FormField, string>>;
-
-type UploadResponse = { path: string };
-type UploadError = { type: "server"; message: string } | { type: "network" };
 
 type RegisterResponse = { tokens: TokenPair; user: User };
 type RegisterError = { type: "server"; message: string } | { type: "network" };

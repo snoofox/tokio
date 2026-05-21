@@ -14,6 +14,7 @@ import { logoutEmitter } from "@/utils/logout";
 
 interface AuthContextType {
   user: User | undefined;
+  isPending: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -25,10 +26,20 @@ const { persisterFn } = experimental_createQueryPersister({
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const verifyingAt = useRef<number | null>(null);
 
-  const { data: user, refetch } = useQuery<User>({
+  const {
+    data: user,
+    isPending,
+    refetch,
+  } = useQuery<User>({
     queryKey: ["/auth/me"],
     persister: persisterFn,
   });
+
+  useEffect(() => {
+    if (user && !user.Verified && verifyingAt.current === null) {
+      verifyingAt.current = Date.now();
+    }
+  }, [user]);
 
   useEffect(() => {
     const unsub = logoutEmitter.subscribe(async () => {
@@ -59,7 +70,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return () => sub.remove();
   }, [user, refetch]);
 
-  return <AuthContext.Provider value={{ user }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, isPending }}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = (): AuthContextType => {

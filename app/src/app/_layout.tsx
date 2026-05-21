@@ -79,7 +79,8 @@ export default function Layout() {
 
 function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { theme } = useTheme();
-  const { user } = useAuth();
+  const { user, isPending } = useAuth();
+
   const ref = useNavigationContainerRef();
   useNotifications();
 
@@ -101,17 +102,17 @@ function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
     }
   }, [theme]);
 
-  if (user === undefined) return null;
+  if (isPending) return null;
 
   return (
     <RestyleThemeProvider theme={theme === "dark" ? darkTheme : lightTheme}>
       <StatusBar style={theme === "dark" ? "light" : "dark"} translucent />
       <SplashScreenController fontsLoaded={fontsLoaded} />
       <Stack ref={ref}>
-        <Stack.Protected guard={user !== null}>
+        <Stack.Protected guard={user !== undefined}>
           <Stack.Screen name="(app)" options={{ headerShown: false }} />
         </Stack.Protected>
-        <Stack.Protected guard={user === null}>
+        <Stack.Protected guard={user === undefined}>
           <Stack.Screen name="login" options={{ headerShown: false }} />
           <Stack.Screen name="register" options={{ headerShown: false }} />
         </Stack.Protected>

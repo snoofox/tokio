@@ -67,7 +67,7 @@ export default function Await({
   fallback = <Loader />,
   children,
 }: {
-  state: UseQueryResult<unknown, AnyError>;
+  state: Pick<UseQueryResult<unknown, AnyError>, "isPending" | "isSuccess" | "error" | "refetch">;
   fallback?: ReactNode;
   children: ReactNode;
 }) {

@@ -69,6 +69,7 @@ export default function ProductDetails() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isRefetching: isCommentsRefetching,
     refetch: refetchComments,
   } = useInfiniteQuery<CommentsResponse>({
     queryKey: [`/product/${id}/comments`],
@@ -178,7 +179,7 @@ export default function ProductDetails() {
                 keyboardDismissMode="on-drag"
                 refreshControl={
                   <RefreshControl
-                    refreshing={query.isLoading}
+                    refreshing={query.isRefetching || isCommentsRefetching}
                     onRefresh={async () => await Promise.all([query.refetch(), refetchComments()])}
                     tintColor={theme.colors.primary}
                   />

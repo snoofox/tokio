@@ -8,10 +8,12 @@ export const queryClient = new QueryClient({
     queries: {
       retry: 2,
       refetchOnWindowFocus: false,
-      queryFn: async ({ queryKey }) => {
+      queryFn: async ({ queryKey, pageParam }) => {
         try {
           const url = queryKey[0] as string;
-          const response = await http.get(url);
+          const response = await http.get(url, {
+            params: pageParam ? { page: pageParam } : undefined,
+          });
           return response.data;
         } catch (err) {
           if (isAxiosError(err) && !err.response) {

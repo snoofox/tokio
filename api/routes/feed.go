@@ -75,7 +75,7 @@ func ProductPriceHistory(c *gin.Context) {
 
 	var history []models.PriceHistory
 	if err := db.Where("product_id = ?", pid).Order("seen_at asc").Find(&history).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to fetch price history"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch price history"})
 		return
 	}
 
@@ -85,18 +85,18 @@ func ProductPriceHistory(c *gin.Context) {
 func Feed(c *gin.Context) {
 	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
 	if err != nil || page < 1 {
-		c.JSON(http.StatusBadRequest, gin.H{"message": "page must be >=1"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "page must be >=1"})
 		return
 	}
 
 	v, ok := c.Get("vector")
 	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "vector db not found"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "vector db not found"})
 		return
 	}
 	q, ok := v.(*qdrant.Client)
 	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "invalid vector client"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "invalid vector client"})
 		return
 	}
 
@@ -104,19 +104,19 @@ func Feed(c *gin.Context) {
 
 	uidStr, ok := c.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthorized"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
 
 	uid, err := strconv.ParseUint(uidStr.(string), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "invalid uid"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid uid"})
 		return
 	}
 
 	var user models.User
 	if err := db.First(&user, uid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"message": "user not found"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 		return
 	}
 

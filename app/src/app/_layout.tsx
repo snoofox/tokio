@@ -64,13 +64,13 @@ export default function Layout() {
     <SafeAreaProvider>
       <KeyboardProvider>
         <GestureHandlerRootView>
-          <AuthProvider>
-            <ThemeProvider>
-              <QueryClientProvider client={queryClient}>
+          <QueryClientProvider client={queryClient}>
+            <AuthProvider>
+              <ThemeProvider>
                 <AppShell fontsLoaded={fontsLoaded} />
-              </QueryClientProvider>
-            </ThemeProvider>
-          </AuthProvider>
+              </ThemeProvider>
+            </AuthProvider>
+          </QueryClientProvider>
         </GestureHandlerRootView>
       </KeyboardProvider>
     </SafeAreaProvider>

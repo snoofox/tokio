@@ -31,19 +31,19 @@ func ProductDetails(c *gin.Context) {
 
 	uidStr, ok := c.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthorized"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
 
 	uid, err := strconv.ParseUint(uidStr.(string), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "invalid uid"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid uid"})
 		return
 	}
 
 	var p models.Product
 	if err := db.Preload("Store").First(&p, "id = ?", pid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
 

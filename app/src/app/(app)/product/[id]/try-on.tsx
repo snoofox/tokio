@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TouchableOpacity, StyleSheet, Platform, Animated, ScrollView, View } from "react-native";
 import { useLayout } from "@/hooks/use-layout";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -12,12 +13,12 @@ import * as Sharing from "expo-sharing";
 import * as MediaLibrary from "expo-media-library";
 import { useSafeAreaInsets, SafeAreaView } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
+import { isAxiosError, AxiosError } from "axios";
 import { Theme } from "@/theme";
-import { getAuthHeaders } from "@/libs/http";
-import { BASE_URL } from "@/utils/cfg";
 import { usePaywall } from "@/ctx/paywall";
 import { MSG } from "@/utils/const";
 import { toast } from "@/libs/toast";
+import http from "@/libs/http";
 
 type GeneratingOverlayProps = {
   pulseAnim: Animated.Value;
@@ -202,14 +203,70 @@ export default function VisualTryOn() {
   }>();
 
   const [selected, setSelected] = useState<string | null>(null);
-  const [isGenerating, setGenerating] = useState(false);
   const [result, setResult] = useState<string | null>(null);
-  const { show: showPaywall } = usePaywall();
-  const [remaining, setRemaining] = useState<number | null>(null);
+  const { show } = usePaywall();
+  const qc = useQueryClient();
+
+  const { data: remaining } = useQuery<number | null>({
+    queryKey: ["tryon-remaining"],
+    enabled: false,
+    initialData: null,
+  });
 
   const [pulseAnim] = useState(() => new Animated.Value(1));
   const [fadeAnim] = useState(() => new Animated.Value(0));
   const loopRef = useRef<Animated.CompositeAnimation | null>(null);
+
+  const generateMutation = useMutation({
+    mutationFn: async () => {
+      const productImage = params.productImage;
+      if (!selected) throw new Error("Select a photo first");
+      if (!productImage) throw new Error("No product image");
+
+      const fd = new FormData();
+      if (Platform.OS === "web") {
+        let blob = await fetch(selected).then((r) => r.blob());
+        if (blob.size > 500_000) blob = await resizeImage(blob, 512);
+        fd.append("user_image", blob, "user.jpg");
+      } else {
+        const name = selected.split("/").pop() || "user.jpg";
+        fd.append("user_image", {
+          uri: selected,
+          name: /\.(jpg|jpeg|png|webp)$/i.test(name) ? name : `${name}.jpg`,
+          type: "image/jpeg",
+        } as unknown as Blob);
+      }
+      fd.append("product_image_url", productImage);
+      if (params.fit) fd.append("fit", params.fit);
+      if (params.fabric) fd.append("fabric", params.fabric);
+      fd.append("width", "1024");
+      fd.append("height", "1024");
+
+      const resp = await http.post("/api/tryon", { body: fd });
+      return (await resp.data) as { image: string; remaining?: number };
+    },
+    onSuccess: (data) => {
+      setResult(`data:image/png;base64,${data.image}`);
+      if (typeof data.remaining === "number") {
+        qc.setQueryData(["tryon-remaining"], data.remaining);
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    },
+    onError: (err) => {
+      if (isAxiosError(err)) {
+        if (err.response?.status === 429) {
+          show(MSG.PAYWALL.TRY_ON);
+          return;
+        }
+
+        const axiosErr = err as AxiosError<{ error: string }>;
+        const msg = axiosErr.response?.data?.error || "Something went wrong";
+        toast.error(msg);
+      } else {
+        toast.error(err.message);
+      }
+    },
+  });
 
   const resizeImage = (blob: Blob, maxDim: number): Promise<Blob> =>
     new Promise((resolve) => {
@@ -306,7 +363,7 @@ export default function VisualTryOn() {
   }, [fadeAnim]);
 
   useEffect(() => {
-    if (isGenerating) {
+    if (generateMutation.isPending) {
       loopRef.current = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
@@ -331,7 +388,7 @@ export default function VisualTryOn() {
       }).start();
     }
     return () => loopRef.current?.stop();
-  }, [isGenerating, pulseAnim]);
+  }, [generateMutation.isPending, pulseAnim]);
 
   const pick = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -349,60 +406,8 @@ export default function VisualTryOn() {
     }
   };
 
-  const generate = async () => {
-    if (!selected) return toast("Select a photo first");
-    const productImage = params.productImage;
-    if (!productImage) return toast("No product image");
-
-    setGenerating(true);
-    try {
-      const fd = new FormData();
-      if (Platform.OS === "web") {
-        let blob = await fetch(selected).then((r) => r.blob());
-        if (blob.size > 500_000) {
-          blob = await resizeImage(blob, 512);
-        }
-        fd.append("user_image", blob, "user.jpg");
-      } else {
-        const name = selected.split("/").pop() || "user.jpg";
-        fd.append("user_image", {
-          uri: selected,
-          name: /\.(jpg|jpeg|png|webp)$/i.test(name) ? name : `${name}.jpg`,
-          type: "image/jpeg",
-        } as unknown as Blob);
-      }
-      fd.append("product_image_url", productImage);
-      if (params.fit) fd.append("fit", params.fit);
-      if (params.fabric) fd.append("fabric", params.fabric);
-      fd.append("width", "1024");
-      fd.append("height", "1024");
-
-      const authHeaders = await getAuthHeaders();
-      const resp = await fetch(`${BASE_URL}/api/tryon`, {
-        method: "POST",
-        headers: authHeaders,
-        body: fd,
-      });
-
-      if (!resp.ok) {
-        if (resp.status === 429) {
-          showPaywall(MSG.PAYWALL.TRY_ON);
-          return;
-        }
-        const body = await resp.json().catch(() => ({}));
-        throw new Error(body.error ?? "Something went wrong");
-      }
-
-      const resData = await resp.json();
-      setResult(`data:image/png;base64,${resData.image}`);
-      if (typeof resData.remaining === "number") setRemaining(resData.remaining);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Network error. Please try again.");
-    } finally {
-      setGenerating(false);
-    }
-  };
+  const generate = () => generateMutation.mutate();
+  const isGenerating = generateMutation.isPending;
 
   const displayUri = result ?? (params.productImage as string | undefined);
   const c = theme.colors;

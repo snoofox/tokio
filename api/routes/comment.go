@@ -1,8 +1,9 @@
 package routes
 
 import (
+	"api/libs"
 	"api/models"
-	"api/util"
+	"api/utils"
 	"context"
 	"log/slog"
 	"net/http"
@@ -13,34 +14,22 @@ import (
 	"gorm.io/gorm"
 )
 
-func uid(c *gin.Context) (uint, bool) {
-	s, ok := c.Get("uid")
-	if !ok {
-		return 0, false
-	}
-	n, err := strconv.ParseUint(s.(string), 10, 32)
-	if err != nil {
-		return 0, false
-	}
-	return uint(n), true
-}
-
-func AddComment(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func AddComment(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
 	var in struct {
 		ProductID string `json:"product_id" binding:"required"`
 		Text      string `json:"text" binding:"required"`
 	}
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
 
-	uid, ok := uid(c)
+	uid, ok := utils.GetUID(ctx)
 
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
 		return
 	}
 
@@ -51,31 +40,31 @@ func AddComment(c *gin.Context) {
 	}
 	if err := db.Create(&comment).Error; err != nil {
 		slog.Error("comment_create_err", "err", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create comment"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create comment"})
 		return
 	}
 	if err := db.Preload("User").First(&comment, comment.ID).Error; err != nil {
 		slog.Error("comment_load_err", "err", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load comment"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load comment"})
 		return
 	}
 
-	if v, ok := c.Get("vector"); ok {
+	if v, ok := ctx.Get("vector"); ok {
 		if q, ok := v.(*qdrant.Client); ok {
-			go util.UpdateUserPref(context.Background(), q, db, uint64(uid), "comment")
+			go libs.UpdateUserPref(context.Background(), q, db, uint64(uid), "comment")
 		}
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "comment added", "comment": comment})
+	ctx.JSON(http.StatusOK, gin.H{"message": "comment added", "comment": comment})
 }
 
-func GetComments(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func GetComments(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	pid := c.Param("id")
-	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pid := ctx.Param("id")
+	page, err := strconv.Atoi(ctx.DefaultQuery("page", "1"))
 	if err != nil || page < 1 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "page must be a positive integer"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "page must be a positive integer"})
 		return
 	}
 	limit := 20
@@ -90,11 +79,11 @@ func GetComments(c *gin.Context) {
 		Order("created_at desc").Limit(limit).Offset(offset).
 		Find(&comments).Error; err != nil {
 		slog.Error("fetch comments", "err", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch comments"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch comments"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
+	ctx.JSON(http.StatusOK, gin.H{
 		"comments": comments,
 		"page":     page,
 		"next":     int64(page*limit) < total,
@@ -102,23 +91,23 @@ func GetComments(c *gin.Context) {
 	})
 }
 
-func DeleteComment(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func DeleteComment(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	uid, ok := uid(c)
+	uid, ok := utils.GetUID(ctx)
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
 		return
 	}
-	cid := c.Param("id")
+	cid := ctx.Param("id")
 	var comment models.Comment
 	if err := db.Where("id = ? AND user_id = ?", cid, uid).First(&comment).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "comment not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "comment not found"})
 		return
 	}
 	if err := db.Delete(&comment).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete comment"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete comment"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "comment deleted"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "comment deleted"})
 }

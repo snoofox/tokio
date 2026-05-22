@@ -38,33 +38,33 @@ func rateLimit(ctx context.Context, key string, cooldown time.Duration) (remaini
 
 const verifyCooldown = 60 * time.Second
 
-func SendVerificationEmail(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	uid, ok := c.Get("uid")
+func SendVerificationEmail(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	uid, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
 
 	var user models.User
 	if err := db.First(&user, uid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 		return
 	}
 
 	if user.Verified {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "email already verified"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "email already verified"})
 		return
 	}
 
 	remaining, err := rateLimit(context.Background(), fmt.Sprintf("verify:rate:%d", user.ID), verifyCooldown)
 	if err != nil {
 		slog.Error("Rate limit check failed", "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
 		return
 	}
 	if remaining > 0 {
-		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limited", "retry_after": remaining})
+		ctx.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limited", "retry_after": remaining})
 		return
 	}
 
@@ -73,7 +73,7 @@ func SendVerificationEmail(c *gin.Context) {
 	tokenBytes := make([]byte, 32)
 	if _, err := rand.Read(tokenBytes); err != nil {
 		slog.Error("Token generation failed", "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate token"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate token"})
 		return
 	}
 	token := hex.EncodeToString(tokenBytes)
@@ -85,7 +85,7 @@ func SendVerificationEmail(c *gin.Context) {
 	}
 	if err := db.Create(&vt).Error; err != nil {
 		slog.Error("Failed to save verification token", "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create verification"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create verification"})
 		return
 	}
 
@@ -94,43 +94,43 @@ func SendVerificationEmail(c *gin.Context) {
 
 	if err := sendResendEmail(user.Email, user.Name, verifyURL, cfg.ResendAPIKey); err != nil {
 		slog.Error("Failed to send verification email", "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to send email"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to send email"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "verification email sent"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "verification email sent"})
 }
 
-func VerifyEmail(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	token := c.Query("token")
+func VerifyEmail(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	token := ctx.Query("token")
 
 	if token == "" {
-		c.Data(http.StatusBadRequest, "text/html; charset=utf-8", []byte(verifyErrorPage("Missing Token", "The verification link is missing a token.")))
+		ctx.Data(http.StatusBadRequest, "text/html; charset=utf-8", []byte(verifyErrorPage("Missing Token", "The verification link is missing a token.")))
 		return
 	}
 
 	var vt models.VerificationToken
 	if err := db.Where("token = ?", token).First(&vt).Error; err != nil {
-		c.Data(http.StatusBadRequest, "text/html; charset=utf-8", []byte(verifyErrorPage("Invalid Link", "This verification link is no longer valid. It may have already been used.")))
+		ctx.Data(http.StatusBadRequest, "text/html; charset=utf-8", []byte(verifyErrorPage("Invalid Link", "This verification link is no longer valid. It may have already been used.")))
 		return
 	}
 
 	if time.Now().After(vt.ExpiresAt) {
 		db.Delete(&vt)
-		c.Data(http.StatusBadRequest, "text/html; charset=utf-8", []byte(verifyErrorPage("Link Expired", "This verification link has expired. Request a new one from the app.")))
+		ctx.Data(http.StatusBadRequest, "text/html; charset=utf-8", []byte(verifyErrorPage("Link Expired", "This verification link has expired. Request a new one from the app.")))
 		return
 	}
 
 	if err := db.Model(&models.User{}).Where("id = ?", vt.UserID).Update("verified", true).Error; err != nil {
 		slog.Error("Failed to verify user", "error", err)
-		c.Data(http.StatusInternalServerError, "text/html; charset=utf-8", []byte(verifyErrorPage("Server Error", "Something went wrong on our end. Please try again.")))
+		ctx.Data(http.StatusInternalServerError, "text/html; charset=utf-8", []byte(verifyErrorPage("Server Error", "Something went wrong on our end. Please try again.")))
 		return
 	}
 
 	db.Delete(&vt)
 
-	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(`<!DOCTYPE html>
+	ctx.Data(http.StatusOK, "text/html; charset=utf-8", []byte(`<!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />

@@ -2,7 +2,7 @@ package routes
 
 import (
 	"api/models"
-	"api/util"
+	"api/utils"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -24,26 +24,26 @@ type FeedProduct struct {
 	Image    string `json:"Image"`
 }
 
-func ProductDetails(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func ProductDetails(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	pid := c.Param("id")
+	pid := ctx.Param("id")
 
-	uidStr, ok := c.Get("uid")
+	uidStr, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
 
 	uid, err := strconv.ParseUint(uidStr.(string), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid uid"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid uid"})
 		return
 	}
 
 	var p models.Product
 	if err := db.Preload("Store").First(&p, "id = ?", pid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
 
@@ -59,70 +59,70 @@ func ProductDetails(c *gin.Context) {
 		saved = true
 	}
 
-	p.Images = util.ProxyImagesJSON(p.Images)
+	p.Images = utils.ProxyImagesJSON(p.Images)
 
-	c.JSON(http.StatusOK, gin.H{
+	ctx.JSON(http.StatusOK, gin.H{
 		"product":       p,
 		"user_action":   act,
 		"is_bookmarked": saved,
 	})
 }
 
-func ProductPriceHistory(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func ProductPriceHistory(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	pid := c.Param("id")
+	pid := ctx.Param("id")
 
 	var history []models.PriceHistory
 	if err := db.Where("product_id = ?", pid).Order("seen_at asc").Find(&history).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch price history"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch price history"})
 		return
 	}
 
-	c.JSON(http.StatusOK, history)
+	ctx.JSON(http.StatusOK, history)
 }
 
-func Feed(c *gin.Context) {
-	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
+func Feed(ctx *gin.Context) {
+	page, err := strconv.Atoi(ctx.DefaultQuery("page", "1"))
 	if err != nil || page < 1 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "page must be >=1"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "page must be >=1"})
 		return
 	}
 
-	v, ok := c.Get("vector")
+	v, ok := ctx.Get("vector")
 	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "vector db not found"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "vector db not found"})
 		return
 	}
 	q, ok := v.(*qdrant.Client)
 	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "invalid vector client"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "invalid vector client"})
 		return
 	}
 
-	db := c.MustGet("db").(*gorm.DB)
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	uidStr, ok := c.Get("uid")
+	uidStr, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
 
 	uid, err := strconv.ParseUint(uidStr.(string), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid uid"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid uid"})
 		return
 	}
 
 	var user models.User
 	if err := db.First(&user, uid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 		return
 	}
 
 	lim := uint64(10)
 	off := uint64((page - 1) * 10)
-	ctx := c.Request.Context()
+	reqCtx := ctx.Request.Context()
 
 	filter := &qdrant.Filter{
 		Must: []*qdrant.Condition{
@@ -135,7 +135,7 @@ func Feed(c *gin.Context) {
 
 	var pts []*qdrant.ScoredPoint
 
-	userPt, err := q.Get(ctx, &qdrant.GetPoints{
+	userPt, err := q.Get(reqCtx, &qdrant.GetPoints{
 		CollectionName: "users",
 		Ids:            []*qdrant.PointId{qdrant.NewIDNum(uid)},
 		WithVectors:    qdrant.NewWithVectors(true),
@@ -154,7 +154,7 @@ func Feed(c *gin.Context) {
 			if dense == nil || len(dense.Data) == 0 {
 				slog.Warn("dense_vec_miss", "uid", uid)
 			} else {
-				pts, err = q.Query(ctx, &qdrant.QueryPoints{
+				pts, err = q.Query(reqCtx, &qdrant.QueryPoints{
 					CollectionName: "products",
 					Query: qdrant.NewQueryNearest(
 						qdrant.NewVectorInputDense(dense.Data),
@@ -174,7 +174,7 @@ func Feed(c *gin.Context) {
 	}
 
 	if len(pts) == 0 {
-		pts, err = q.Query(ctx, &qdrant.QueryPoints{
+		pts, err = q.Query(reqCtx, &qdrant.QueryPoints{
 			CollectionName: "products",
 			Query:          qdrant.NewQuerySample(qdrant.Sample_Random),
 			Filter:         filter,
@@ -185,7 +185,7 @@ func Feed(c *gin.Context) {
 
 		if err != nil {
 			slog.Error("random_feed_err", "err", err)
-			c.JSON(http.StatusOK, gin.H{
+			ctx.JSON(http.StatusOK, gin.H{
 				"page":     page,
 				"products": []FeedProduct{},
 				"next":     false,
@@ -216,7 +216,7 @@ func Feed(c *gin.Context) {
 
 		if err := db.Raw(query, pq.Array(ids)).Scan(&products).Error; err != nil {
 			slog.Error("product fetch failed", "err", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "db query failed"})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "db query failed"})
 			return
 		}
 	} else {
@@ -224,10 +224,10 @@ func Feed(c *gin.Context) {
 	}
 
 	for i := range products {
-		products[i].Image = util.ProxyImageURL(products[i].Image)
+		products[i].Image = utils.ProxyImageURL(products[i].Image)
 	}
 
-	c.JSON(http.StatusOK, gin.H{
+	ctx.JSON(http.StatusOK, gin.H{
 		"page":     page,
 		"products": products,
 		"next":     len(pts) == int(lim),

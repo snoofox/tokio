@@ -2,7 +2,8 @@ package routes
 
 import (
 	"api/config"
-	"api/util"
+	"api/libs"
+	"api/utils"
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
@@ -19,29 +20,29 @@ import (
 
 const defaultTryOnPrompt = "Show how the clothing item in the second image would look when worn by the person in the first image. Generate a realistic virtual try-on result with proper fit, drape, and lighting."
 
-func TryOn(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func TryOn(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 	cfg := config.Get()
 
-	userID, ok := c.Get("uid")
+	userID, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
 		return
 	}
-	uid, err := util.ConvertUserID(userID)
+	uid, err := utils.ConvertUserID(userID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "invalid user ID"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "invalid user ID"})
 		return
 	}
 
-	lim := util.NewFeatureLimiter(db)
+	lim := libs.NewFeatureLimiter(db)
 	usage, err := lim.CheckAndIncrement(uid, "try_on")
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check usage limit"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check usage limit"})
 		return
 	}
 	if !usage.Allowed {
-		c.JSON(http.StatusTooManyRequests, gin.H{
+		ctx.JSON(http.StatusTooManyRequests, gin.H{
 			"error":     "daily try-on limit exceeded",
 			"remaining": 0,
 			"limit":     usage.Limit,
@@ -49,30 +50,30 @@ func TryOn(c *gin.Context) {
 		return
 	}
 
-	userFile, err := c.FormFile("user_image")
+	userFile, err := ctx.FormFile("user_image")
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "user_image required"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "user_image required"})
 		return
 	}
 
-	productImageURL := c.PostForm("product_image_url")
+	productImageURL := ctx.PostForm("product_image_url")
 	if productImageURL == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "product_image_url required"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "product_image_url required"})
 		return
 	}
 
 	if userFile.Size > 10*1024*1024 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "image too large (max 10MB)"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "image too large (max 10MB)"})
 		return
 	}
 
-	prompt := c.PostForm("prompt")
+	prompt := ctx.PostForm("prompt")
 	if prompt == "" {
 		prompt = defaultTryOnPrompt
 	}
 
-	fit := c.PostForm("fit")
-	fabric := c.PostForm("fabric")
+	fit := ctx.PostForm("fit")
+	fabric := ctx.PostForm("fabric")
 	if fit != "" || fabric != "" {
 		details := []string{}
 		if fit != "" {
@@ -84,28 +85,28 @@ func TryOn(c *gin.Context) {
 		prompt = fmt.Sprintf("%s Product details: %s.", prompt, strings.Join(details, ", "))
 	}
 
-	width := c.DefaultPostForm("width", "512")
-	height := c.DefaultPostForm("height", "512")
+	width := ctx.DefaultPostForm("width", "512")
+	height := ctx.DefaultPostForm("height", "512")
 
 	userReader, err := userFile.Open()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "cannot read user image"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "cannot read user image"})
 		return
 	}
 	defer userReader.Close()
 
-	pURL := util.ProxyImageURL(productImageURL)
+	pURL := utils.ProxyImageURL(productImageURL)
 	pResp, err := http.Get(pURL)
 	if err != nil {
 		lim.Rollback(uid, "try_on")
-		c.JSON(http.StatusBadGateway, gin.H{"error": "cannot fetch product image"})
+		ctx.JSON(http.StatusBadGateway, gin.H{"error": "cannot fetch product image"})
 		return
 	}
 	defer pResp.Body.Close()
 
 	if pResp.StatusCode != http.StatusOK {
 		lim.Rollback(uid, "try_on")
-		c.JSON(http.StatusBadGateway, gin.H{"error": "cannot fetch product image"})
+		ctx.JSON(http.StatusBadGateway, gin.H{"error": "cannot fetch product image"})
 		return
 	}
 
@@ -123,14 +124,14 @@ func TryOn(c *gin.Context) {
 
 	part, err := w.CreateFormFile("input_image_0", "user"+extFromMime(userFile.Header.Get("Content-Type")))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "form error"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "form error"})
 		return
 	}
 	io.Copy(part, userReader)
 
 	part, err = w.CreateFormFile("input_image_1", "product"+extFromMime(pResp.Header.Get("Content-Type")))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "form error"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "form error"})
 		return
 	}
 	io.Copy(part, pResp.Body)
@@ -141,7 +142,7 @@ func TryOn(c *gin.Context) {
 	req, err := http.NewRequest("POST", cfURL, &b)
 	if err != nil {
 		lim.Rollback(uid, "try_on")
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "request error"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "request error"})
 		return
 	}
 	req.Header.Set("Authorization", "Bearer "+cfg.CFToken)
@@ -151,7 +152,7 @@ func TryOn(c *gin.Context) {
 	if err != nil {
 		slog.Error("cf_req_err", "err", err)
 		lim.Rollback(uid, "try_on")
-		c.JSON(http.StatusBadGateway, gin.H{"error": "AI service unavailable"})
+		ctx.JSON(http.StatusBadGateway, gin.H{"error": "AI service unavailable"})
 		return
 	}
 	defer resp.Body.Close()
@@ -159,14 +160,14 @@ func TryOn(c *gin.Context) {
 	rBody, err := io.ReadAll(resp.Body)
 	if err != nil {
 		lim.Rollback(uid, "try_on")
-		c.JSON(http.StatusBadGateway, gin.H{"error": "read response failed"})
+		ctx.JSON(http.StatusBadGateway, gin.H{"error": "read response failed"})
 		return
 	}
 
 	if resp.StatusCode != http.StatusOK {
 		slog.Error("cf_err", "status", resp.StatusCode, "body", string(rBody))
 		lim.Rollback(uid, "try_on")
-		c.JSON(http.StatusBadGateway, gin.H{"error": "AI generation failed"})
+		ctx.JSON(http.StatusBadGateway, gin.H{"error": "AI generation failed"})
 		return
 	}
 
@@ -182,7 +183,7 @@ func TryOn(c *gin.Context) {
 
 	if err := json.Unmarshal(rBody, &cfResp); err != nil {
 		lim.Rollback(uid, "try_on")
-		c.JSON(http.StatusBadGateway, gin.H{"error": "invalid AI response"})
+		ctx.JSON(http.StatusBadGateway, gin.H{"error": "invalid AI response"})
 		return
 	}
 
@@ -192,17 +193,17 @@ func TryOn(c *gin.Context) {
 		if len(cfResp.Errors) > 0 {
 			msg = cfResp.Errors[0].Message
 		}
-		c.JSON(http.StatusBadGateway, gin.H{"error": msg})
+		ctx.JSON(http.StatusBadGateway, gin.H{"error": msg})
 		return
 	}
 
 	if _, err := base64.StdEncoding.DecodeString(cfResp.Result.Image); err != nil {
 		lim.Rollback(uid, "try_on")
-		c.JSON(http.StatusBadGateway, gin.H{"error": "invalid image data"})
+		ctx.JSON(http.StatusBadGateway, gin.H{"error": "invalid image data"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
+	ctx.JSON(http.StatusOK, gin.H{
 		"image":     cfResp.Result.Image,
 		"remaining": usage.Remaining - 1,
 	})

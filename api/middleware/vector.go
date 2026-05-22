@@ -6,8 +6,8 @@ import (
 )
 
 func VectorMiddleware(client *qdrant.Client) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		c.Set("vector", client)
-		c.Next()
+	return func(ctx *gin.Context) {
+		ctx.Set("vector", client)
+		ctx.Next()
 	}
 }

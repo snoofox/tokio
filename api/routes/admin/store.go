@@ -26,44 +26,44 @@ type storeUpd struct {
 	Flags       *datatypes.JSON `json:"flags"`
 }
 
-func GetStores(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func GetStores(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
 	q := db.Model(&models.Store{})
 
-	if s := c.Query("search"); s != "" {
+	if s := ctx.Query("search"); s != "" {
 		q = q.Where("domain ILIKE ? OR name ILIKE ?", "%"+s+"%", "%"+s+"%")
 	}
 
 	var stores []models.Store
-	res, err := paginate(c, q, &stores)
+	res, err := paginate(ctx, q, &stores)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"stores": stores, "page": res.Page, "total": res.Total, "pages": res.Pages})
+	ctx.JSON(http.StatusOK, gin.H{"stores": stores, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
-func GetStore(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	id := c.Param("id")
+func GetStore(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	id := ctx.Param("id")
 
 	var store models.Store
 	if err := db.First(&store, id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "store not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "store not found"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"store": store})
+	ctx.JSON(http.StatusOK, gin.H{"store": store})
 }
 
-func CreateStore(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func CreateStore(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
 	var in storeIn
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -77,26 +77,26 @@ func CreateStore(c *gin.Context) {
 	}
 
 	if err := db.Create(&store).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create store"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create store"})
 		return
 	}
 
-	c.JSON(http.StatusCreated, gin.H{"store": store})
+	ctx.JSON(http.StatusCreated, gin.H{"store": store})
 }
 
-func UpdateStore(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	id := c.Param("id")
+func UpdateStore(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	id := ctx.Param("id")
 
 	var store models.Store
 	if err := db.First(&store, id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "store not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "store not found"})
 		return
 	}
 
 	var in storeUpd
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -119,23 +119,23 @@ func UpdateStore(c *gin.Context) {
 
 	if len(upd) > 0 {
 		if err := db.Model(&store).Updates(upd).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update store"})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update store"})
 			return
 		}
 	}
 
 	db.First(&store, id)
-	c.JSON(http.StatusOK, gin.H{"store": store})
+	ctx.JSON(http.StatusOK, gin.H{"store": store})
 }
 
-func DeleteStore(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	id := c.Param("id")
+func DeleteStore(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	id := ctx.Param("id")
 
 	if err := db.Delete(&models.Store{}, id).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete store"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete store"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "store deleted"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "store deleted"})
 }

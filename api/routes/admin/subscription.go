@@ -33,34 +33,34 @@ type planUpd struct {
 	Active      *bool    `json:"active"`
 }
 
-func GetSubscriptionPlans(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func GetSubscriptionPlans(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
 	q := db.Model(&models.SubscriptionPlan{})
 
-	if s := c.Query("search"); s != "" {
+	if s := ctx.Query("search"); s != "" {
 		q = q.Where("name ILIKE ?", "%"+s+"%")
 	}
-	if a := c.Query("active"); a != "" {
+	if a := ctx.Query("active"); a != "" {
 		q = q.Where("active = ?", a == "true")
 	}
 
 	var plans []models.SubscriptionPlan
-	res, err := paginate(c, q, &plans)
+	res, err := paginate(ctx, q, &plans)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"plans": plans, "page": res.Page, "total": res.Total, "pages": res.Pages})
+	ctx.JSON(http.StatusOK, gin.H{"plans": plans, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
-func CreateSubscriptionPlan(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func CreateSubscriptionPlan(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
 	var in planIn
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -97,39 +97,39 @@ func CreateSubscriptionPlan(c *gin.Context) {
 	if in.IsDefault != nil && *in.IsDefault {
 		if err := tx.Model(&models.SubscriptionPlan{}).Where("is_default = ?", true).Update("is_default", false).Error; err != nil {
 			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to unset existing default plan"})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to unset existing default plan"})
 			return
 		}
 	}
 
 	if err := tx.Create(&p).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create subscription plan: " + err.Error()})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create subscription plan: " + err.Error()})
 		return
 	}
 
 	tx.Commit()
-	c.JSON(http.StatusCreated, gin.H{"plan": p})
+	ctx.JSON(http.StatusCreated, gin.H{"plan": p})
 }
 
-func UpdateSubscriptionPlan(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func UpdateSubscriptionPlan(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	pid, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	pid, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid subscription plan id"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid subscription plan id"})
 		return
 	}
 
 	var p models.SubscriptionPlan
 	if err := db.First(&p, pid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "subscription plan not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "subscription plan not found"})
 		return
 	}
 
 	var in planUpd
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -166,7 +166,7 @@ func UpdateSubscriptionPlan(c *gin.Context) {
 		if *in.IsDefault {
 			if err := tx.Model(&models.SubscriptionPlan{}).Where("is_default = ? AND id != ?", true, pid).Update("is_default", false).Error; err != nil {
 				tx.Rollback()
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to unset existing default plan"})
+				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to unset existing default plan"})
 				return
 			}
 		}
@@ -175,7 +175,7 @@ func UpdateSubscriptionPlan(c *gin.Context) {
 	if len(upd) > 0 {
 		if err := tx.Model(&p).Updates(upd).Error; err != nil {
 			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update subscription plan: " + err.Error()})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update subscription plan: " + err.Error()})
 			return
 		}
 	}
@@ -183,42 +183,42 @@ func UpdateSubscriptionPlan(c *gin.Context) {
 	tx.Commit()
 
 	db.First(&p, pid)
-	c.JSON(http.StatusOK, gin.H{"plan": p})
+	ctx.JSON(http.StatusOK, gin.H{"plan": p})
 }
 
-func DeleteSubscriptionPlan(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func DeleteSubscriptionPlan(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	pid, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	pid, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid subscription plan id"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid subscription plan id"})
 		return
 	}
 
 	var p models.SubscriptionPlan
 	if err := db.First(&p, pid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "subscription plan not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "subscription plan not found"})
 		return
 	}
 
 	tx := db.Begin()
 	if tx.Error != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to start transaction"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to start transaction"})
 		return
 	}
 
 	if err := tx.Where("plan_id = ?", pid).Delete(&models.PlanFeatureLimit{}).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete associated plan limits"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete associated plan limits"})
 		return
 	}
 
 	if err := tx.Delete(&p).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete subscription plan"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete subscription plan"})
 		return
 	}
 
 	tx.Commit()
-	c.JSON(http.StatusOK, gin.H{"message": "subscription plan and associated limits deleted"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "subscription plan and associated limits deleted"})
 }

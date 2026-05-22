@@ -18,68 +18,68 @@ type userUpd struct {
 	Caption string `json:"caption"`
 }
 
-func GetUsers(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func GetUsers(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
 	q := db.Model(&models.User{})
 
-	if s := c.Query("search"); s != "" {
+	if s := ctx.Query("search"); s != "" {
 		q = q.Where("name ILIKE ? OR email ILIKE ?", "%"+s+"%", "%"+s+"%")
 	}
-	if role := c.Query("role"); role != "" {
+	if role := ctx.Query("role"); role != "" {
 		q = q.Where("role = ?", role)
 	}
 
 	var users []models.User
-	res, err := paginate(c, q, &users)
+	res, err := paginate(ctx, q, &users)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"users": users, "page": res.Page, "total": res.Total, "pages": res.Pages})
+	ctx.JSON(http.StatusOK, gin.H{"users": users, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
-func GetUser(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func GetUser(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	uid, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	uid, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
 
 	var user models.User
 	if err := db.First(&user, uid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"user": user})
+	ctx.JSON(http.StatusOK, gin.H{"user": user})
 }
 
-func UpdateUser(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func UpdateUser(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	uid, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	uid, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
 
 	var user models.User
 	if err := db.First(&user, uid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 		return
 	}
 
 	var in userUpd
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	// map[string]any is used here because values are mixed types (string, uint8) 
+	// map[string]any is used here because values are mixed types (string, uint8)
 	// as required by GORM's Updates method.
 	upd := map[string]any{}
 	if in.Name != "" {
@@ -103,34 +103,34 @@ func UpdateUser(c *gin.Context) {
 
 	if len(upd) > 0 {
 		if err := db.Model(&user).Updates(upd).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update user"})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update user"})
 			return
 		}
 	}
 
 	db.First(&user, uid)
-	c.JSON(http.StatusOK, gin.H{"user": user})
+	ctx.JSON(http.StatusOK, gin.H{"user": user})
 }
 
-func DeleteUser(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func DeleteUser(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	uid, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	uid, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
 
 	var user models.User
 	if err := db.First(&user, uid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 		return
 	}
 
 	if err := db.Delete(&user).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete user"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete user"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "user deleted"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "user deleted"})
 }

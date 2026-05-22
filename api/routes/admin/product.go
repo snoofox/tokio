@@ -2,7 +2,7 @@ package admin
 
 import (
 	"api/models"
-	"api/util"
+	"api/utils"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -63,49 +63,49 @@ func toJSONB(items []string) datatypes.JSON {
 	return data
 }
 
-func GetProducts(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func GetProducts(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
 	q := db.Model(&models.Product{}).Preload("Store")
 
-	if s := c.Query("search"); s != "" {
+	if s := ctx.Query("search"); s != "" {
 		q = q.Where("title ILIKE ? OR brand ILIKE ? OR category ILIKE ?", "%"+s+"%", "%"+s+"%", "%"+s+"%")
 	}
-	if g := c.Query("gender"); g != "" {
+	if g := ctx.Query("gender"); g != "" {
 		q = q.Where("gender = ?", g)
 	}
-	if cat := c.Query("category"); cat != "" {
+	if cat := ctx.Query("category"); cat != "" {
 		q = q.Where("category = ?", cat)
 	}
-	if a := c.Query("available"); a != "" {
+	if a := ctx.Query("available"); a != "" {
 		q = q.Where("available = ?", a == "true")
 	}
-	if hc := c.Query("has_caption"); hc == "true" {
+	if hc := ctx.Query("has_caption"); hc == "true" {
 		q = q.Where("caption IS NOT NULL AND caption != ''")
 	} else if hc == "false" {
 		q = q.Where("caption IS NULL OR caption = ''")
 	}
 
 	var ps []models.Product
-	res, err := paginate(c, q, &ps)
+	res, err := paginate(ctx, q, &ps)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
 		return
 	}
 
 	for i := range ps {
-		ps[i].Images = util.ProxyImagesJSON(ps[i].Images)
+		ps[i].Images = utils.ProxyImagesJSON(ps[i].Images)
 	}
 
-	c.JSON(http.StatusOK, gin.H{"products": ps, "page": res.Page, "total": res.Total, "pages": res.Pages})
+	ctx.JSON(http.StatusOK, gin.H{"products": ps, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
-func CreateProduct(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func CreateProduct(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
 	var in productIn
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -115,13 +115,13 @@ func CreateProduct(c *gin.Context) {
 	}
 
 	if domain == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product url"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid product url"})
 		return
 	}
 
 	var store models.Store
 	if err := db.Where(models.Store{Domain: domain}).FirstOrCreate(&store).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to find/create store"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to find/create store"})
 		return
 	}
 
@@ -154,28 +154,28 @@ func CreateProduct(c *gin.Context) {
 	}
 
 	if err := db.Create(&p).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create product"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create product"})
 		return
 	}
 
-	p.Images = util.ProxyImagesJSON(p.Images)
+	p.Images = utils.ProxyImagesJSON(p.Images)
 
-	c.JSON(http.StatusCreated, gin.H{"product": p})
+	ctx.JSON(http.StatusCreated, gin.H{"product": p})
 }
 
-func UpdateProduct(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	id := c.Param("id")
+func UpdateProduct(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	id := ctx.Param("id")
 
 	var p models.Product
 	if err := db.First(&p, "id = ?", id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
 
 	var in productUpd
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -238,24 +238,24 @@ func UpdateProduct(c *gin.Context) {
 
 	if len(upd) > 0 {
 		if err := db.Model(&p).Updates(upd).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update product"})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update product"})
 			return
 		}
 	}
 
 	db.Preload("Store").First(&p, "id = ?", id)
-	p.Images = util.ProxyImagesJSON(p.Images)
-	c.JSON(http.StatusOK, gin.H{"product": p})
+	p.Images = utils.ProxyImagesJSON(p.Images)
+	ctx.JSON(http.StatusOK, gin.H{"product": p})
 }
 
-func DeleteProduct(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	id := c.Param("id")
+func DeleteProduct(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	id := ctx.Param("id")
 
-	if v, ok := c.Get("vector"); ok {
+	if v, ok := ctx.Get("vector"); ok {
 		q := v.(*qdrant.Client)
 		qid := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(id)).String()
-		_, err := q.Delete(c.Request.Context(), &qdrant.DeletePoints{
+		_, err := q.Delete(ctx.Request.Context(), &qdrant.DeletePoints{
 			CollectionName: "products",
 			Points:         qdrant.NewPointsSelector(qdrant.NewIDUUID(qid)),
 			Wait:           qdrant.PtrOf(true),
@@ -266,9 +266,9 @@ func DeleteProduct(c *gin.Context) {
 	}
 
 	if err := db.Delete(&models.Product{}, "id = ?", id).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete product"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete product"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "product deleted"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "product deleted"})
 }

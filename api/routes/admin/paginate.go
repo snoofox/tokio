@@ -13,8 +13,8 @@ type pageRes struct {
 	Pages int64 `json:"pages"`
 }
 
-func paginate(c *gin.Context, q *gorm.DB, dst any) (pageRes, error) {
-	pg, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+func paginate(ctx *gin.Context, q *gorm.DB, dst any) (pageRes, error) {
+	pg, _ := strconv.Atoi(ctx.DefaultQuery("page", "1"))
 	const l = 20
 	off := (pg - 1) * l
 

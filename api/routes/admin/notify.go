@@ -19,18 +19,18 @@ type notifIn struct {
 	Data   map[string]any `json:"data"`
 }
 
-func SendNotification(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	fcmRaw, ok := c.Get("fcm")
+func SendNotification(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	fcmRaw, ok := ctx.Get("fcm")
 	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "FCM client not initialized"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "FCM client not initialized"})
 		return
 	}
 	fcm := fcmRaw.(*messaging.Client)
 
 	var in notifIn
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
 	}
 
@@ -38,11 +38,11 @@ func SendNotification(c *gin.Context) {
 	if in.UserID != 0 {
 		var user models.User
 		if err := db.First(&user, in.UserID).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+			ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 			return
 		}
 		if !user.Notify {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "user has disabled notifications"})
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "user has disabled notifications"})
 			return
 		}
 		if user.PushToken != "" {
@@ -53,7 +53,7 @@ func SendNotification(c *gin.Context) {
 	}
 
 	if len(tokens) == 0 {
-		c.JSON(http.StatusOK, gin.H{"message": "no registered tokens found", "count": 0})
+		ctx.JSON(http.StatusOK, gin.H{"message": "no registered tokens found", "count": 0})
 		return
 	}
 
@@ -86,7 +86,7 @@ func SendNotification(c *gin.Context) {
 		success += resp.SuccessCount
 	}
 
-	c.JSON(http.StatusOK, gin.H{
+	ctx.JSON(http.StatusOK, gin.H{
 		"message": "notifications sent",
 		"total":   len(tokens),
 		"success": success,

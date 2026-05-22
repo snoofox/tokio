@@ -21,31 +21,31 @@ type regionUpd struct {
 	CountryCode string `json:"countryCode"`
 }
 
-func GetRegions(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func GetRegions(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
 	q := db.Model(&models.Region{})
 
-	if s := c.Query("search"); s != "" {
+	if s := ctx.Query("search"); s != "" {
 		q = q.Where("name ILIKE ? OR code ILIKE ?", "%"+s+"%", "%"+s+"%")
 	}
 
 	var rs []models.Region
-	res, err := paginate(c, q, &rs)
+	res, err := paginate(ctx, q, &rs)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"regions": rs, "page": res.Page, "total": res.Total, "pages": res.Pages})
+	ctx.JSON(http.StatusOK, gin.H{"regions": rs, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
-func CreateRegion(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func CreateRegion(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
 	var in regionIn
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -56,31 +56,31 @@ func CreateRegion(c *gin.Context) {
 	}
 
 	if err := db.Create(&r).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create region"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create region"})
 		return
 	}
 
-	c.JSON(http.StatusCreated, gin.H{"region": r})
+	ctx.JSON(http.StatusCreated, gin.H{"region": r})
 }
 
-func UpdateRegion(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func UpdateRegion(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	rid, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	rid, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid region id"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid region id"})
 		return
 	}
 
 	var r models.Region
 	if err := db.First(&r, rid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "region not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "region not found"})
 		return
 	}
 
 	var in regionUpd
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -98,34 +98,34 @@ func UpdateRegion(c *gin.Context) {
 
 	if len(upd) > 0 {
 		if err := db.Model(&r).Updates(upd).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update region"})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update region"})
 			return
 		}
 	}
 
 	db.First(&r, rid)
-	c.JSON(http.StatusOK, gin.H{"region": r})
+	ctx.JSON(http.StatusOK, gin.H{"region": r})
 }
 
-func DeleteRegion(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func DeleteRegion(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	rid, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	rid, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid region id"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid region id"})
 		return
 	}
 
 	var r models.Region
 	if err := db.First(&r, rid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "region not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "region not found"})
 		return
 	}
 
 	if err := db.Delete(&r).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete region"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete region"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "region deleted"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "region deleted"})
 }

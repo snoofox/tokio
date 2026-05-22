@@ -1,8 +1,8 @@
 package routes
 
 import (
+	"api/libs"
 	"api/models"
-	"api/util"
 	"net/http"
 	"strconv"
 
@@ -10,44 +10,44 @@ import (
 	"gorm.io/gorm"
 )
 
-func CreatePriceAlert(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func CreatePriceAlert(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 	var req struct {
 		ProductID   string  `json:"product_id"`
 		TargetPrice float64 `json:"target_price"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
 
-	pid := c.Param("id")
+	pid := ctx.Param("id")
 	if pid != "" {
 		req.ProductID = pid
 	}
 
 	if req.ProductID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "product_id is required"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "product_id is required"})
 		return
 	}
 
-	uidStr, ok := c.Get("uid")
+	uidStr, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
 		return
 	}
 
 	u64, _ := strconv.ParseUint(uidStr.(string), 10, 32)
 	uid := uint(u64)
 
-	lim := util.NewFeatureLimiter(db)
+	lim := libs.NewFeatureLimiter(db)
 	usage, err := lim.CheckAndIncrement(uid, "price_alerts")
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check usage limit"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check usage limit"})
 		return
 	}
 	if !usage.Allowed {
-		c.JSON(http.StatusTooManyRequests, gin.H{
+		ctx.JSON(http.StatusTooManyRequests, gin.H{
 			"error":     "Daily price alert limit reached",
 			"remaining": 0,
 			"limit":     usage.Limit,
@@ -59,7 +59,7 @@ func CreatePriceAlert(c *gin.Context) {
 
 	var p models.Product
 	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
 
@@ -74,7 +74,7 @@ func CreatePriceAlert(c *gin.Context) {
 		a.TargetPrice = req.TargetPrice
 		a.IsActive = true
 		if err := db.Save(&a).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update"})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update"})
 			return
 		}
 	case gorm.ErrRecordNotFound:
@@ -85,25 +85,25 @@ func CreatePriceAlert(c *gin.Context) {
 			IsActive:    true,
 		}
 		if err := db.Create(&a).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create"})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create"})
 			return
 		}
 	default:
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
+	ctx.JSON(http.StatusOK, gin.H{
 		"alert":     a,
 		"remaining": rem,
 	})
 }
 
-func GetPriceAlerts(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	uidStr, ok := c.Get("uid")
+func GetPriceAlerts(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	uidStr, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
 		return
 	}
 
@@ -112,25 +112,25 @@ func GetPriceAlerts(c *gin.Context) {
 
 	var as []models.PriceAlert
 	if err := db.Preload("Product").Where("user_id = ?", uid).Find(&as).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch"})
 		return
 	}
 
-	lim := util.NewFeatureLimiter(db)
+	lim := libs.NewFeatureLimiter(db)
 	remaining, _, _ := lim.GetRemainingUsage(uid, "price_alerts")
 
-	c.JSON(http.StatusOK, gin.H{
+	ctx.JSON(http.StatusOK, gin.H{
 		"alerts":    as,
 		"remaining": remaining,
 	})
 }
 
-func DeletePriceAlert(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	id := c.Param("id")
-	uidStr, ok := c.Get("uid")
+func DeletePriceAlert(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	id := ctx.Param("id")
+	uidStr, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
 		return
 	}
 
@@ -138,22 +138,22 @@ func DeletePriceAlert(c *gin.Context) {
 	uid := uint(u64)
 
 	if err := db.Where("id = ? AND user_id = ?", id, uid).Delete(&models.PriceAlert{}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete"})
 		return
 	}
 
-	lim := util.NewFeatureLimiter(db)
+	lim := libs.NewFeatureLimiter(db)
 	lim.Rollback(uid, "price_alerts")
 
-	c.JSON(http.StatusOK, gin.H{"message": "deleted"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "deleted"})
 }
 
-func GetProductAlert(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	pid := c.Param("id")
-	uidStr, ok := c.Get("uid")
+func GetProductAlert(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	pid := ctx.Param("id")
+	uidStr, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
 		return
 	}
 
@@ -163,12 +163,12 @@ func GetProductAlert(c *gin.Context) {
 	var a models.PriceAlert
 	if err := db.Where("user_id = ? AND product_id = ?", uid, pid).First(&a).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
-			c.JSON(http.StatusOK, gin.H{"alert": nil})
+			ctx.JSON(http.StatusOK, gin.H{"alert": nil})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"alert": a})
+	ctx.JSON(http.StatusOK, gin.H{"alert": a})
 }

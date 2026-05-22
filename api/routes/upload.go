@@ -1,7 +1,7 @@
 package routes
 
 import (
-	"api/util"
+	"api/libs"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -13,32 +13,32 @@ import (
 	"github.com/google/uuid"
 )
 
-func Upload(c *gin.Context) {
-	f, err := c.FormFile("image")
+func Upload(ctx *gin.Context) {
+	f, err := ctx.FormFile("image")
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("no img: %v", err)})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("no img: %v", err)})
 		return
 	}
 
 	if f == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "nil file"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "nil file"})
 		return
 	}
 
 	ext := strings.ToLower(filepath.Ext(f.Filename))
 	if ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "bad fmt"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "bad fmt"})
 		return
 	}
 
 	if f.Size > 10*1024*1024 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "too large (>10MB)"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "too large (>10MB)"})
 		return
 	}
 
 	src, err := f.Open()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "open fail"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "open fail"})
 		return
 	}
 	defer src.Close()
@@ -53,12 +53,12 @@ func Upload(c *gin.Context) {
 		typ = "image/webp"
 	}
 
-	url, err := util.Put(c.Request.Context(), name, src, f.Size, typ)
+	url, err := libs.Put(ctx.Request.Context(), name, src, f.Size, typ)
 	if err != nil {
 		slog.Error("S3 up fail", "err", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "up fail"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "up fail"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"path": url})
+	ctx.JSON(http.StatusOK, gin.H{"path": url})
 }

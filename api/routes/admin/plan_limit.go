@@ -21,31 +21,31 @@ type planLimitUpd struct {
 	Limit     *int `json:"limit"`
 }
 
-func GetPlanFeatureLimits(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func GetPlanFeatureLimits(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
 	q := db.Model(&models.PlanFeatureLimit{})
 
-	if planID := c.Query("planId"); planID != "" {
+	if planID := ctx.Query("planId"); planID != "" {
 		q = q.Where("plan_id = ?", planID)
 	}
 
 	var ls []models.PlanFeatureLimit
-	res, err := paginate(c, q, &ls)
+	res, err := paginate(ctx, q, &ls)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"limits": ls, "page": res.Page, "total": res.Total, "pages": res.Pages})
+	ctx.JSON(http.StatusOK, gin.H{"limits": ls, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
-func CreatePlanFeatureLimit(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func CreatePlanFeatureLimit(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
 	var in planLimitIn
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -56,31 +56,31 @@ func CreatePlanFeatureLimit(c *gin.Context) {
 	}
 
 	if err := db.Create(&pfl).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create plan feature limit"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create plan feature limit"})
 		return
 	}
 
-	c.JSON(http.StatusCreated, gin.H{"planFeatureLimit": pfl})
+	ctx.JSON(http.StatusCreated, gin.H{"planFeatureLimit": pfl})
 }
 
-func UpdatePlanFeatureLimit(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func UpdatePlanFeatureLimit(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	lid, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	lid, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid plan feature limit id"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid plan feature limit id"})
 		return
 	}
 
 	var pfl models.PlanFeatureLimit
 	if err := db.First(&pfl, lid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "plan feature limit not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "plan feature limit not found"})
 		return
 	}
 
 	var in planLimitUpd
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -98,34 +98,34 @@ func UpdatePlanFeatureLimit(c *gin.Context) {
 
 	if len(upd) > 0 {
 		if err := db.Model(&pfl).Updates(upd).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update plan feature limit"})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update plan feature limit"})
 			return
 		}
 	}
 
 	db.First(&pfl, lid)
-	c.JSON(http.StatusOK, gin.H{"planFeatureLimit": pfl})
+	ctx.JSON(http.StatusOK, gin.H{"planFeatureLimit": pfl})
 }
 
-func DeletePlanFeatureLimit(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func DeletePlanFeatureLimit(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	lid, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	lid, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid plan feature limit id"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid plan feature limit id"})
 		return
 	}
 
 	var pfl models.PlanFeatureLimit
 	if err := db.First(&pfl, lid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "plan feature limit not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "plan feature limit not found"})
 		return
 	}
 
 	if err := db.Delete(&pfl).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete plan feature limit"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete plan feature limit"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "plan feature limit deleted"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "plan feature limit deleted"})
 }

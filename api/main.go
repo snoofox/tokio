@@ -3,10 +3,10 @@ package main
 import (
 	"api/config"
 	"api/db"
+	"api/libs"
 	"api/middleware"
 	"api/routes"
 	"api/routes/admin"
-	"api/util"
 	"context"
 	"fmt"
 	"net/http"
@@ -90,10 +90,10 @@ func main() {
 	}))
 
 	r.Use(middleware.RateLimitMiddleware())
-	r.Use(func(c *gin.Context) {
-		c.Set("db", db)
-		c.Set("fcm", fcm)
-		c.Next()
+	r.Use(func(ctx *gin.Context) {
+		ctx.Set("db", db)
+		ctx.Set("fcm", fcm)
+		ctx.Next()
 	})
 
 	ctx, stop := context.WithCancel(context.Background())
@@ -106,8 +106,8 @@ func main() {
 	}
 	defer nc.Close()
 
-	go util.AlertWorker(ctx, db, fcm)
-	go util.StartScraperConsumer(ctx, db, nc)
+	go libs.AlertWorker(ctx, db, fcm)
+	go libs.StartScraperConsumer(ctx, db, nc)
 
 	r.Static("/uploads", "./uploads")
 

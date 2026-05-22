@@ -1,4 +1,4 @@
-package util
+package libs
 
 import (
 	"api/models"

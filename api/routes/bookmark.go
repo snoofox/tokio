@@ -2,7 +2,7 @@ package routes
 
 import (
 	"api/models"
-	"api/util"
+	"api/utils"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -11,33 +11,33 @@ import (
 	"gorm.io/gorm"
 )
 
-func ToggleBookmark(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func ToggleBookmark(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 	var req struct {
 		ProductID string `json:"product_id" binding:"required"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
 
-	uidStr, ok := c.Get("uid")
+	uidStr, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
 		return
 	}
 
 	u64, err := strconv.ParseUint(uidStr.(string), 10, 32)
 	if err != nil {
 		slog.Error("uid_parse_err", "err", err)
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
 	uid := uint(u64)
 
 	var p models.Product
 	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
 
@@ -52,29 +52,29 @@ func ToggleBookmark(c *gin.Context) {
 		}
 		if err := db.Create(&b).Error; err != nil {
 			slog.Error("bookmark_create_err", "err", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to bookmark"})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to bookmark"})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "bookmarked", "is_bookmarked": true})
+		ctx.JSON(http.StatusOK, gin.H{"message": "bookmarked", "is_bookmarked": true})
 	case nil:
 		if err := db.Delete(&b).Error; err != nil {
 			slog.Error("bookmark_remove_err", "err", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to remove bookmark"})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to remove bookmark"})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "bookmark removed", "is_bookmarked": false})
+		ctx.JSON(http.StatusOK, gin.H{"message": "bookmark removed", "is_bookmarked": false})
 	default:
 		slog.Error("db_err", "err", res.Error)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
 		return
 	}
 }
 
-func GetBookmarks(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	uidStr, ok := c.Get("uid")
+func GetBookmarks(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	uidStr, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
 		return
 	}
 
@@ -83,15 +83,15 @@ func GetBookmarks(c *gin.Context) {
 
 	var bs []models.Bookmark
 	if err := db.Preload("Product").Where("user_id = ?", uid).Find(&bs).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch"})
 		return
 	}
 
 	ps := make([]models.Product, len(bs))
 	for i, b := range bs {
-		b.Product.Images = util.ProxyImagesJSON(b.Product.Images)
+		b.Product.Images = utils.ProxyImagesJSON(b.Product.Images)
 		ps[i] = b.Product
 	}
 
-	c.JSON(http.StatusOK, ps)
+	ctx.JSON(http.StatusOK, ps)
 }

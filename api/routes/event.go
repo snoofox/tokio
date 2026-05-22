@@ -1,8 +1,8 @@
 package routes
 
 import (
+	"api/libs"
 	"api/models"
-	"api/util"
 	"context"
 	"log/slog"
 	"net/http"
@@ -13,34 +13,34 @@ import (
 	"gorm.io/gorm"
 )
 
-func Event(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func Event(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 	var req struct {
 		ProductID string `json:"product_id" binding:"required"`
 		Action    string `json:"action" binding:"required"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
 
-	uidStr, ok := c.Get("uid")
+	uidStr, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
 		return
 	}
 
 	u64, err := strconv.ParseUint(uidStr.(string), 10, 32)
 	if err != nil {
 		slog.Error("uid_parse_err", "err", err)
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
 	uid := uint(u64)
 
 	var p models.Product
 	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
 
@@ -57,26 +57,26 @@ func Event(c *gin.Context) {
 
 		if err := db.Create(&e).Error; err != nil {
 			slog.Error("evt_create_err", "err", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create"})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create"})
 			return
 		}
 	case nil:
 		if err := db.Model(&e).Update("action", req.Action).Error; err != nil {
 			slog.Error("evt_upd_err", "err", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update"})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update"})
 			return
 		}
 	default:
 		slog.Error("db_err", "err", res.Error)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
 		return
 	}
 
-	if v, ok := c.Get("vector"); ok {
+	if v, ok := ctx.Get("vector"); ok {
 		if q, ok := v.(*qdrant.Client); ok {
-			go util.UpdateUserPref(context.Background(), q, db, uint64(uid), req.Action)
+			go libs.UpdateUserPref(context.Background(), q, db, uint64(uid), req.Action)
 		}
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "recorded"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "recorded"})
 }

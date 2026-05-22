@@ -2,7 +2,7 @@ package routes
 
 import (
 	"api/models"
-	"api/util"
+	"api/utils"
 
 	"encoding/json"
 	"log/slog"
@@ -24,23 +24,23 @@ func getUserStats(db *gorm.DB, uid uint) *models.UserStats {
 	return &stats
 }
 
-func Me(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	uid, ok := c.Get("uid")
+func Me(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	uid, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
 	var user models.User
 	if err := db.First(&user, uid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 		return
 	}
 
 	user.Stats = getUserStats(db, user.ID)
-	displayGender := util.DenormalizeGender(user.Gender)
+	displayGender := utils.DenormalizeGender(user.Gender)
 
-	c.JSON(http.StatusOK, gin.H{
+	ctx.JSON(http.StatusOK, gin.H{
 		"ID":        user.ID,
 		"Name":      user.Name,
 		"Email":     user.Email,
@@ -58,16 +58,16 @@ func Me(c *gin.Context) {
 	})
 }
 
-func UpdateMe(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	uid, ok := c.Get("uid")
+func UpdateMe(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	uid, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
 	var user models.User
 	if err := db.First(&user, uid).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 		return
 	}
 	var in struct {
@@ -79,8 +79,8 @@ func UpdateMe(c *gin.Context) {
 		Avatar string   `json:"avatar"`
 		Pics   []string `json:"pics"`
 	}
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
 	}
 	if in.Name != "" {
@@ -90,9 +90,9 @@ func UpdateMe(c *gin.Context) {
 		user.Age = in.Age
 	}
 	if in.Gender != "" {
-		gender := util.NormalizeGender(in.Gender)
+		gender := utils.NormalizeGender(in.Gender)
 		if gender == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid gender value"})
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid gender value"})
 			return
 		}
 		user.Gender = gender
@@ -114,19 +114,19 @@ func UpdateMe(c *gin.Context) {
 	}
 
 	if err := db.Save(&user).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update profile"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update profile"})
 		return
 	}
 
 	user.Stats = getUserStats(db, user.ID)
 
-	c.JSON(http.StatusOK, gin.H{
+	ctx.JSON(http.StatusOK, gin.H{
 		"ID":        user.ID,
 		"Name":      user.Name,
 		"Email":     user.Email,
 		"Role":      user.Role,
 		"Age":       user.Age,
-		"Gender":    util.DenormalizeGender(user.Gender),
+		"Gender":    utils.DenormalizeGender(user.Gender),
 		"Region":    user.Region,
 		"Notify":    user.Notify,
 		"Verified":  user.Verified,
@@ -138,46 +138,46 @@ func UpdateMe(c *gin.Context) {
 	})
 }
 
-func UpdatePushToken(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	uid, ok := c.Get("uid")
+func UpdatePushToken(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	uid, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
 	var in struct {
 		PushToken string `json:"pushToken" binding:"required"`
 	}
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
 	}
 	if err := db.Model(&models.User{}).Where("id = ?", uid).Update("push_token", in.PushToken).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update push token"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update push token"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "push token updated"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "push token updated"})
 }
 
-func DeleteMe(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	uid, ok := c.Get("uid")
+func DeleteMe(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	uid, ok := ctx.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
 
 	uidStr := uid.(string)
 	uidInt, err := strconv.ParseUint(uidStr, 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
 
-	if v, ok := c.Get("vector"); ok {
+	if v, ok := ctx.Get("vector"); ok {
 		if q, ok := v.(*qdrant.Client); ok {
-			ctx := c.Request.Context()
-			_, err := q.Delete(ctx, &qdrant.DeletePoints{
+			reqCtx := ctx.Request.Context()
+			_, err := q.Delete(reqCtx, &qdrant.DeletePoints{
 				CollectionName: "users",
 				Points:         qdrant.NewPointsSelector(qdrant.NewIDNum(uidInt)),
 				Wait:           qdrant.PtrOf(true),
@@ -194,9 +194,9 @@ func DeleteMe(c *gin.Context) {
 
 	if err != nil {
 		slog.Error("Account deletion failed", "error", err, "uid", uid)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete account"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete account"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "account deleted successfully"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "account deleted successfully"})
 }

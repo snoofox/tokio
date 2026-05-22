@@ -2,60 +2,48 @@ package routes
 
 import (
 	"api/models"
+	"api/utils"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
-func GetSubscriptionPlans(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func GetSubscriptionPlans(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
 	var plans []models.SubscriptionPlan
 	if err := db.Where("active = ?", true).Find(&plans).Error; err != nil {
 		slog.Error("Failed to fetch subscription plans", "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch plans"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch plans"})
 		return
 	}
 
-	c.JSON(http.StatusOK, plans)
+	ctx.JSON(http.StatusOK, plans)
 }
 
-func GetUserSubscription(c *gin.Context) {
-	d, ok := c.Get("db")
+func GetUserSubscription(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	uid, ok := utils.GetUID(ctx)
 	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "db not found"})
-		return
-	}
-	db := d.(*gorm.DB)
-
-	uidStr, ok := c.Get("uid")
-	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
-		return
-	}
-
-	uid, err := strconv.ParseUint(uidStr.(string), 10, 32)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
 		return
 	}
 
 	var sub models.UserSubscription
-	err = db.Preload("Plan").Where("user_id = ?", uid).First(&sub).Error
+	err := db.Preload("Plan").Where("user_id = ?", uid).First(&sub).Error
 	if err == gorm.ErrRecordNotFound {
-		c.JSON(http.StatusOK, gin.H{"subscribed": false})
+		ctx.JSON(http.StatusOK, gin.H{"subscribed": false})
 		return
 	} else if err != nil {
 		slog.Error("Failed to fetch user subscription", "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "error fetching subscription"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error fetching subscription"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
+	ctx.JSON(http.StatusOK, gin.H{
 		"subscribed":   sub.Status == "active",
 		"subscription": sub,
 	})
@@ -69,31 +57,24 @@ type VerificationRequest struct {
 	// In a real scenario, you'd also receive a receipt token here
 }
 
-func VerifyAndRecordSubscription(c *gin.Context) {
+func VerifyAndRecordSubscription(ctx *gin.Context) {
 	var req VerificationRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
 
-	d, ok := c.Get("db")
+	db := ctx.MustGet("db").(*gorm.DB)
+	uid, ok := utils.GetUID(ctx)
 	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "db not found"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
 		return
 	}
-	db := d.(*gorm.DB)
-
-	uidStr, ok := c.Get("uid")
-	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
-		return
-	}
-	uid, _ := strconv.ParseUint(uidStr.(string), 10, 32)
 
 	// Fetch the plan
 	var plan models.SubscriptionPlan
 	if err := db.First(&plan, req.PlanID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "plan not found"})
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "plan not found"})
 		return
 	}
 
@@ -155,9 +136,9 @@ func VerifyAndRecordSubscription(c *gin.Context) {
 
 	if err != nil {
 		slog.Error("Failed to record subscription", "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to record subscription"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to record subscription"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "subscription recorded successfully"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "subscription recorded successfully"})
 }

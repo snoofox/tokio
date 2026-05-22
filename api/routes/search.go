@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"api/util"
+	"api/utils"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -33,25 +33,25 @@ type SearchResponse struct {
 	Image    string `json:"Image"`
 }
 
-func Search(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+func Search(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
 
-	q := c.DefaultQuery("q", c.PostForm("q"))
+	q := ctx.DefaultQuery("q", ctx.PostForm("q"))
 	if q == "" {
-		c.JSON(http.StatusOK, gin.H{
+		ctx.JSON(http.StatusOK, gin.H{
 			"products": []SearchResponse{},
 			"page":     1,
 			"next":     false,
 		})
 		return
 	}
-	cat := c.DefaultQuery("category", c.PostForm("category"))
-	minP := c.DefaultQuery("min_price", c.PostForm("min_price"))
-	maxP := c.DefaultQuery("max_price", c.PostForm("max_price"))
-	srt := c.DefaultQuery("sort", c.PostForm("sort"))
-	gen := util.NormalizeGender(c.DefaultQuery("gender", c.PostForm("gender")))
+	cat := ctx.DefaultQuery("category", ctx.PostForm("category"))
+	minP := ctx.DefaultQuery("min_price", ctx.PostForm("min_price"))
+	maxP := ctx.DefaultQuery("max_price", ctx.PostForm("max_price"))
+	srt := ctx.DefaultQuery("sort", ctx.PostForm("sort"))
+	gen := utils.NormalizeGender(ctx.DefaultQuery("gender", ctx.PostForm("gender")))
 
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	page, _ := strconv.Atoi(ctx.DefaultQuery("page", "1"))
 	if page < 1 {
 		page = 1
 	}
@@ -101,7 +101,7 @@ func Search(c *gin.Context) {
 	}
 
 	if err := qry.Limit(limit).Offset(off).Scan(&results).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "search failed"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "search failed"})
 		return
 	}
 
@@ -115,11 +115,11 @@ func Search(c *gin.Context) {
 			Currency: r.Currency,
 			Category: r.Category,
 			Fabric:   r.Fabric,
-			Image:    util.ProxyImageURL(r.Image),
+			Image:    utils.ProxyImageURL(r.Image),
 		}
 	}
 
-	c.JSON(http.StatusOK, gin.H{
+	ctx.JSON(http.StatusOK, gin.H{
 		"products": res,
 		"page":     page,
 		"next":     len(results) == limit,

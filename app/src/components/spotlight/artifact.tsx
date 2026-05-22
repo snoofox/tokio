@@ -3,12 +3,12 @@ import { TouchableOpacity, Image } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Box, Text } from "@/components/ui/primitives";
 import { useLayout } from "@/hooks/use-layout";
+import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { Product } from "@/types/chat";
 
 interface ArtifactProps {
   onOpen: () => void;
-  theme: Theme;
   products?: Product[];
   title?: string;
   subtitle?: string;
@@ -32,12 +32,12 @@ function imageUri(item: Product): string | null {
 
 export function Artifact({
   onOpen,
-  theme,
   products = [],
   title = "Search Results",
   subtitle = "Tap to view products",
   icon = "auto-awesome",
 }: ArtifactProps) {
+  const theme = useTheme<Theme>();
   const { isDesktop } = useLayout();
   const max = isDesktop ? 5 : 4;
   const shown = products.slice(0, max);

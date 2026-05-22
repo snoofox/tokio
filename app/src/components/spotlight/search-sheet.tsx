@@ -1,14 +1,7 @@
-import React from "react";
-import {
-  View,
-  TouchableOpacity,
-  StyleSheet,
-  Modal,
-  ScrollView,
-  ActivityIndicator,
-} from "react-native";
-import { useLayout } from "@/hooks/use-layout";
-import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import React, { useRef, useEffect } from "react";
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
+import { BottomSheetModal, BottomSheetScrollView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
+import { useTheme } from "@shopify/restyle";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Theme } from "@/theme";
@@ -27,7 +20,6 @@ interface SearchSheetProps {
   onSelectSkip: () => void;
   onSelectAttribute: (attr: string) => void;
   onClose: () => void;
-  theme: Theme;
 }
 
 export function SearchSheet({
@@ -41,33 +33,17 @@ export function SearchSheet({
   onSelectSkip,
   onSelectAttribute,
   onClose,
-  theme,
 }: SearchSheetProps) {
-  const { isDesktop, width, height: SCREEN_HEIGHT } = useLayout();
-  const containerWidth = isDesktop ? 450 : width;
-  const horizontalPadding = 16;
+  const theme = useTheme<Theme>();
+  const bottomSheetRef = useRef<BottomSheetModal>(null);
 
-  const offset = useSharedValue(isDesktop ? containerWidth : SCREEN_HEIGHT);
-  const backdropOpacity = useSharedValue(0);
-
-  React.useEffect(() => {
+  useEffect(() => {
     if (visible) {
-      offset.value = withTiming(0, { duration: 300 });
-      backdropOpacity.value = withTiming(0.5, { duration: 300 });
+      bottomSheetRef.current?.present();
     } else {
-      offset.value = withTiming(isDesktop ? containerWidth : SCREEN_HEIGHT, { duration: 250 });
-      backdropOpacity.value = withTiming(0, { duration: 250 });
+      bottomSheetRef.current?.dismiss();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, isDesktop, containerWidth, SCREEN_HEIGHT]);
-
-  const sheetStyle = useAnimatedStyle(() => ({
-    transform: [isDesktop ? { translateX: offset.value } : { translateY: offset.value }],
-  }));
-
-  const backdropStyle = useAnimatedStyle(() => ({
-    opacity: backdropOpacity.value,
-  }));
+  }, [visible]);
 
   const getImageUri = (item: Product): string | null => {
     if (!item.images) return null;
@@ -80,8 +56,6 @@ export function SearchSheet({
     }
     return null;
   };
-
-  if (!visible) return null;
 
   let title = "Pick a product";
   let subtitle = "Select one you like, or Skip to see different options";
@@ -100,219 +74,168 @@ export function SearchSheet({
   const attributes = ["Color", "Fabric", "Fit", "Something else"];
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <View
-        style={[styles.overlay, isDesktop && { flexDirection: "row", justifyContent: "flex-end" }]}
-      >
-        <Animated.View style={[styles.backdrop, backdropStyle]}>
-          <TouchableOpacity activeOpacity={1} onPress={onClose} style={StyleSheet.absoluteFill} />
-        </Animated.View>
-
-        <Animated.View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: theme.colors.background,
-              width: containerWidth,
-              height: isDesktop ? "100%" : undefined,
-              maxHeight: isDesktop ? "100%" : "90%",
-              bottom: 0,
-              top: isDesktop ? 0 : undefined,
-              right: isDesktop ? 0 : undefined,
-              alignSelf: isDesktop ? undefined : "center",
-              borderRadius: 0,
-              borderTopLeftRadius: 24,
-              borderBottomLeftRadius: isDesktop ? 24 : 0,
-              borderTopRightRadius: isDesktop ? 0 : 24,
-            },
-            sheetStyle,
-          ]}
+    <BottomSheetModal
+      ref={bottomSheetRef}
+      index={0}
+      snapPoints={["90%"]}
+      enablePanDownToClose
+      onDismiss={onClose}
+      backdropComponent={(props) => (
+        <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.5} />
+      )}
+      backgroundStyle={{ backgroundColor: theme.colors.background }}
+      handleIndicatorStyle={{ backgroundColor: theme.colors.muted }}
+    >
+      <View style={{ flex: 1 }}>
+        <Box
+          flexDirection="row"
+          alignItems="center"
+          justifyContent="space-between"
+          paddingHorizontal="l"
+          paddingTop="m"
+          marginBottom="s"
         >
-          {!isDesktop && <View style={styles.handle} />}
-
-          <Box
-            flexDirection="row"
-            alignItems="center"
-            justifyContent="space-between"
-            paddingHorizontal="l"
-            paddingTop="m"
-            marginBottom="s"
-          >
-            <Box flexDirection="row" alignItems="center" gap="s">
-              <Box
-                backgroundColor="primary"
-                width={28}
-                height={28}
-                borderRadius="m"
-                alignItems="center"
-                justifyContent="center"
-              >
-                <MaterialIcons
-                  name="auto-awesome"
-                  size={14}
-                  color={theme.colors.primaryForeground}
-                />
-              </Box>
-              <Text variant="bodyBold">{title}</Text>
+          <Box flexDirection="row" alignItems="center" gap="s">
+            <Box
+              backgroundColor="primary"
+              width={28}
+              height={28}
+              borderRadius="m"
+              alignItems="center"
+              justifyContent="center"
+            >
+              <MaterialIcons name="auto-awesome" size={14} color={theme.colors.primaryForeground} />
             </Box>
-            <TouchableOpacity onPress={onClose}>
-              <MaterialIcons name="close" size={24} color={theme.colors.mutedForeground} />
-            </TouchableOpacity>
+            <Text variant="bodyBold">{title}</Text>
           </Box>
+          <TouchableOpacity onPress={() => bottomSheetRef.current?.dismiss()}>
+            <MaterialIcons name="close" size={24} color={theme.colors.mutedForeground} />
+          </TouchableOpacity>
+        </Box>
 
-          <Box paddingHorizontal="l" marginBottom="m" gap="xs">
-            {/* Step indicator for pick/attribute phases */}
-            {type === "deep_search" && stage !== "similar" && (
-              <Box flexDirection="row" gap="xs" marginBottom="xs">
-                {[1, 2, 3].map((step) => {
-                  const stepRound = stage === "attribute" ? round : round;
-                  const filled = step < stepRound || (step === stepRound && stage === "attribute");
-                  const active = step === stepRound;
-                  return (
-                    <Box
-                      key={step}
-                      height={4}
-                      flex={1}
-                      borderRadius="full"
-                      backgroundColor={filled ? "primary" : active ? "primary" : "border"}
-                      style={{ opacity: filled ? 1 : active ? 0.5 : 0.25 }}
-                    />
-                  );
-                })}
-              </Box>
-            )}
-            <Text variant="caption" color="mutedForeground">
-              {subtitle}
+        <Box paddingHorizontal="l" marginBottom="m" gap="xs">
+          {type === "deep_search" && stage !== "similar" && (
+            <Box flexDirection="row" gap="xs" marginBottom="xs">
+              {[1, 2, 3].map((step) => {
+                const stepRound = stage === "attribute" ? round : round;
+                const filled = step < stepRound || (step === stepRound && stage === "attribute");
+                const active = step === stepRound;
+                return (
+                  <Box
+                    key={step}
+                    height={4}
+                    flex={1}
+                    borderRadius="full"
+                    backgroundColor={filled ? "primary" : active ? "primary" : "border"}
+                    style={{ opacity: filled ? 1 : active ? 0.5 : 0.25 }}
+                  />
+                );
+              })}
+            </Box>
+          )}
+          <Text variant="caption" color="mutedForeground">
+            {subtitle}
+          </Text>
+        </Box>
+
+        {loading ? (
+          <Box flex={1} alignItems="center" justifyContent="center" paddingVertical="xl">
+            <ActivityIndicator size="large" color={theme.colors.primary} />
+            <Text variant="caption" color="mutedForeground" marginTop="m">
+              Working on it...
             </Text>
           </Box>
-
-          {loading ? (
-            <Box flex={1} alignItems="center" justifyContent="center" paddingVertical="xl">
-              <ActivityIndicator size="large" color={theme.colors.primary} />
-              <Text variant="caption" color="mutedForeground" marginTop="m">
-                Working on it...
-              </Text>
-            </Box>
-          ) : stage === "attribute" ? (
-            <Box paddingHorizontal="l" paddingBottom="xl">
-              {attributes.map((attr) => (
-                <TouchableOpacity
-                  key={attr}
-                  onPress={() => onSelectAttribute(attr)}
-                  style={styles.attributeButton}
-                >
-                  <Box
-                    backgroundColor="card"
-                    padding="m"
-                    borderRadius="m"
-                    marginBottom="s"
-                    flexDirection="row"
-                    alignItems="center"
-                    justifyContent="space-between"
-                  >
-                    <Text variant="bodyMedium">{attr}</Text>
-                    <MaterialIcons
-                      name="chevron-right"
-                      size={20}
-                      color={theme.colors.mutedForeground}
-                    />
-                  </Box>
-                </TouchableOpacity>
-              ))}
-            </Box>
-          ) : products.length === 0 ? (
-            <Box flex={1} alignItems="center" justifyContent="center" paddingVertical="xl">
-              <MaterialIcons name="search-off" size={48} color={theme.colors.mutedForeground} />
-              <Text variant="bodyBold" marginTop="m">
-                No results found
-              </Text>
-              <Text variant="caption" color="mutedForeground" marginTop="s" textAlign="center">
-                Try different keywords
-              </Text>
-            </Box>
-          ) : (
-            <>
-              <ScrollView
-                style={styles.scrollContainer}
-                contentContainerStyle={[
-                  styles.scrollContent,
-                  { paddingHorizontal: horizontalPadding },
-                ]}
+        ) : stage === "attribute" ? (
+          <Box paddingHorizontal="l" paddingBottom="xl">
+            {attributes.map((attr) => (
+              <TouchableOpacity
+                key={attr}
+                onPress={() => onSelectAttribute(attr)}
+                style={styles.attributeButton}
               >
-                <View style={[styles.grid, { justifyContent: "space-between" }]}>
-                  {products.map((item) => (
-                    <View
-                      key={item.id}
-                      style={{ width: "48%", marginBottom: 16, opacity: loading ? 0.5 : 1 }}
-                    >
-                      <ProductCard
-                        id={item.id.toString()}
-                        image={getImageUri(item)}
-                        title={item.title}
-                        price={item.price}
-                        currency={item.currency}
-                        onPress={() => onSelectProduct(item.id)}
-                      />
-                    </View>
-                  ))}
-                </View>
-              </ScrollView>
-              {type === "deep_search" && stage === "pick" && (
                 <Box
+                  backgroundColor="card"
                   padding="m"
-                  backgroundColor="background"
-                  borderTopWidth={1}
-                  borderTopColor="border"
-                  style={styles.footer}
+                  borderRadius="m"
+                  marginBottom="s"
+                  flexDirection="row"
+                  alignItems="center"
+                  justifyContent="space-between"
                 >
-                  <Button
-                    label="Skip"
-                    variant="outline"
-                    onPress={onSelectSkip}
-                    disabled={loading}
-                    block
+                  <Text variant="bodyMedium">{attr}</Text>
+                  <MaterialIcons
+                    name="chevron-right"
+                    size={20}
+                    color={theme.colors.mutedForeground}
                   />
                 </Box>
-              )}
-            </>
-          )}
-        </Animated.View>
+              </TouchableOpacity>
+            ))}
+          </Box>
+        ) : products.length === 0 ? (
+          <Box flex={1} alignItems="center" justifyContent="center" paddingVertical="xl">
+            <MaterialIcons name="search-off" size={48} color={theme.colors.mutedForeground} />
+            <Text variant="bodyBold" marginTop="m">
+              No results found
+            </Text>
+            <Text variant="caption" color="mutedForeground" marginTop="s" textAlign="center">
+              Try different keywords
+            </Text>
+          </Box>
+        ) : (
+          <>
+            <BottomSheetScrollView
+              style={styles.scrollContainer}
+              contentContainerStyle={styles.scrollContent}
+            >
+              <View style={[styles.grid, { justifyContent: "space-between" }]}>
+                {products.map((item) => (
+                  <View
+                    key={item.id}
+                    style={{ width: "48%", marginBottom: 16, opacity: loading ? 0.5 : 1 }}
+                  >
+                    <ProductCard
+                      id={item.id.toString()}
+                      image={getImageUri(item)}
+                      title={item.title}
+                      price={item.price}
+                      currency={item.currency}
+                      onPress={() => onSelectProduct(item.id)}
+                    />
+                  </View>
+                ))}
+              </View>
+            </BottomSheetScrollView>
+            {type === "deep_search" && stage === "pick" && (
+              <Box
+                padding="m"
+                backgroundColor="background"
+                borderTopWidth={1}
+                borderTopColor="border"
+                style={styles.footer}
+              >
+                <Button
+                  label="Skip"
+                  variant="outline"
+                  onPress={onSelectSkip}
+                  disabled={loading}
+                  block
+                />
+              </Box>
+            )}
+          </>
+        )}
       </View>
-    </Modal>
+    </BottomSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "#000",
-  },
-  sheet: {
-    position: "absolute",
-    paddingBottom: 34,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
-    overflow: "hidden",
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    backgroundColor: "#ccc",
-    borderRadius: 2,
-    alignSelf: "center",
-    marginTop: 12,
-  },
   scrollContainer: {
     flex: 1,
   },
   scrollContent: {
+    paddingHorizontal: 16,
     paddingBottom: 40,
   },
   grid: {

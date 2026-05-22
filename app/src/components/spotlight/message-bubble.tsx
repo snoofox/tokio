@@ -5,18 +5,18 @@ import React, { memo, useMemo } from "react";
 import { ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import Markdown from "react-native-markdown-display";
+import { useTheme } from "@shopify/restyle";
 import { Artifact } from "./artifact";
 
 export const MessageBubble = memo(
   ({
     item,
-    theme,
     onOpenArtifact,
   }: {
     item: Message;
-    theme: Theme;
     onOpenArtifact?: (id: string) => void;
   }) => {
+    const theme = useTheme<Theme>();
     const isUser = item.role === "user";
 
     const bubbleStyle: ViewStyle = {
@@ -81,7 +81,6 @@ export const MessageBubble = memo(
                 <Box key={idx} marginTop="s" width="85%">
                   <Artifact
                     onOpen={() => onOpenArtifact(item.id)}
-                    theme={theme}
                     title="Search Results"
                     icon="shopping-bag"
                     products={block.products}
@@ -94,7 +93,6 @@ export const MessageBubble = memo(
                 <Box key={idx} marginTop="s" width="85%">
                   <Artifact
                     onOpen={() => onOpenArtifact(item.id)}
-                    theme={theme}
                     title="Deep Search Results"
                     icon="auto-awesome"
                     products={block.products}

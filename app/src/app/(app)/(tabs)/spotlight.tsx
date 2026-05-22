@@ -538,7 +538,7 @@ export default function Spotlight() {
           ref={flashListRef}
           data={spotlight.messages}
           renderItem={({ item }) => (
-            <MessageBubble item={item} theme={theme} onOpenArtifact={spotlight.openArtifact} />
+            <MessageBubble item={item} onOpenArtifact={spotlight.openArtifact} />
           )}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingBottom: 100, paddingTop: 20 }}
@@ -737,7 +737,6 @@ export default function Spotlight() {
         onSelectSkip={spotlight.skip}
         onSelectAttribute={spotlight.selectAttribute}
         onClose={() => spotlight.setSheetVisible(false)}
-        theme={theme}
       />
     </SafeAreaView>
   );

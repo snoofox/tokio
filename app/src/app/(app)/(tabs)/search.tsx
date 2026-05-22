@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from "react";
+import React, { useState, useRef } from "react";
 import { TextInput, TouchableOpacity, Pressable, RefreshControl } from "react-native";
 import {
   BottomSheetModal,
@@ -14,19 +14,27 @@ import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { DesktopContainer } from "@/components/ui/container";
 import { useAuth } from "@/ctx/auth";
-import { usePaywall } from "@/ctx/paywall";
-import { MSG } from "@/utils/const";
 import { ProductCard } from "@/components/ui/card";
 import { Shimmer } from "@/components/ui/shimmer";
 import getCurrencySymbol from "@/utils/symbol";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import WindowShoppingSvg from "@/assets/svg/undraw_window-shopping_9l2k.svg";
 import http from "@/libs/http";
+
+interface SearchProduct {
+  ID: number;
+  Title: string;
+  Brand: string;
+  Price: string;
+  Currency: string;
+  Category: string;
+  Fabric: string;
+  Image: string;
+}
 
 const SORT_OPTIONS = [
   { label: "Recommended", value: "relevance" },
@@ -48,49 +56,8 @@ const getPriceRanges = (symbol: string) =>
 
 type PriceRange = ReturnType<typeof getPriceRanges>[number];
 
-interface Product {
-  ID: number;
-  Title: string;
-  Brand: string;
-  Price: string;
-  Currency: string;
-  Category: string;
-  Fabric: string;
-  Image: string;
-}
-
-const FilterChip = ({
-  label,
-  selected,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}) => (
-  <Pressable onPress={onPress}>
-    <Box
-      paddingHorizontal="m"
-      paddingVertical="s"
-      borderRadius="full"
-      backgroundColor={selected ? "primary" : "transparent"}
-      borderWidth={1}
-      borderColor={selected ? "primary" : "muted"}
-    >
-      <Text
-        variant="captionSemiBold"
-        fontSize={13}
-        color={selected ? "primaryForeground" : "mutedForeground"}
-      >
-        {label}
-      </Text>
-    </Box>
-  </Pressable>
-);
-
 export default function Search() {
   const { user } = useAuth();
-  const theme = useTheme<Theme>();
   const { cols } = useLayout();
 
   const inputRef = useRef<TextInput>(null);
@@ -109,16 +76,15 @@ export default function Search() {
   const [selectedSort, setSelectedSort] = useState<SortOption>(SORT_OPTIONS[0]);
   const filterSheetRef = useRef<BottomSheetModal>(null);
 
-  const { show } = usePaywall();
-  const [hasHitPaywall, setHasHitPaywall] = useState(false);
   const [focused, setFocused] = useState(false);
+  const theme = useTheme<Theme>();
 
   const {
-    data: searchData,
+    data: search,
     isLoading,
     isRefetching,
     refetch,
-  } = useQuery<{ products: Product[] }>({
+  } = useQuery<{ products: SearchProduct[] }>({
     queryKey: [
       "search",
       activeQuery,
@@ -128,182 +94,21 @@ export default function Search() {
       user?.Gender,
     ],
     queryFn: async () => {
-      const trimmedQuery = activeQuery.trim();
-      if (!trimmedQuery) return { products: [] };
-
       const query: Record<string, string> = {
         sort: selectedSort.value,
-        q: trimmedQuery,
+        q: activeQuery.trim(),
       };
       if (selectedPriceRange.min > 0) query.min_price = selectedPriceRange.min.toString();
       if (selectedPriceRange.max > 0) query.max_price = selectedPriceRange.max.toString();
       if (user?.Gender) query.gender = user.Gender;
 
-      try {
-        const { data } = await http.get("/search", {
-          params: query,
-        });
-        return {
-          products: (data.products as Product[]) || [],
-        };
-      } catch (err) {
-        if (err instanceof AxiosError && err.response?.status === 429) {
-          setHasHitPaywall(true);
-          show(MSG.PAYWALL.IMAGE_SEARCH);
-          return { products: [] };
-        }
-        throw err;
-      }
+      const { data } = await http.get("/search", { params: query });
+      return {
+        products: (data.products as SearchProduct[]) || [],
+      };
     },
     enabled: !!activeQuery.trim(),
-    retry: false,
   });
-
-  const products = hasHitPaywall ? [] : (searchData?.products ?? []);
-
-  const commitSearch = useCallback(() => {
-    setActiveQuery(inputText.trim());
-  }, [inputText]);
-
-  const clearInput = useCallback(() => {
-    setInputText("");
-    setHasDraft(false);
-    setActiveQuery("");
-    inputRef.current?.focus();
-  }, []);
-
-  const handleClearFilters = useCallback(() => {
-    setSelectedPriceRange(PRICE_RANGES[0]);
-    setSelectedSort(SORT_OPTIONS[0]);
-    filterSheetRef.current?.dismiss();
-  }, [PRICE_RANGES]);
-
-  const header = (
-    <Box paddingBottom="s" backgroundColor="background">
-      <Box paddingHorizontal="m" style={{ paddingTop: 20 }}>
-        <Box flexDirection="row" gap="s" alignItems="center" marginBottom="m">
-          <Box flex={1}>
-            <Box
-              flexDirection="row"
-              alignItems="center"
-              backgroundColor="card"
-              borderWidth={1}
-              borderRadius="m"
-              height={48}
-              paddingHorizontal="m"
-              borderColor={focused ? "primary" : "muted"}
-            >
-              <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
-              <TextInput
-                ref={inputRef}
-                style={{
-                  flex: 1,
-                  marginLeft: 10,
-                  fontSize: 16,
-                  fontFamily: "Poppins_400Regular",
-                  color: theme.colors.foreground,
-                  height: "100%",
-                }}
-                placeholder="What are you looking for?"
-                placeholderTextColor={theme.colors.mutedForeground}
-                value={inputText}
-                onChangeText={(v) => {
-                  setInputText(v);
-                  const next = v.length > 0;
-                  if (next !== hasDraft) setHasDraft(next);
-                }}
-                onSubmitEditing={commitSearch}
-                returnKeyType="search"
-                onFocus={() => setFocused(true)}
-                onBlur={() => setFocused(false)}
-              />
-              {hasDraft && (
-                <TouchableOpacity onPress={clearInput} hitSlop={8}>
-                  <MaterialIcons name="cancel" size={18} color={theme.colors.mutedForeground} />
-                </TouchableOpacity>
-              )}
-            </Box>
-          </Box>
-
-          <TouchableOpacity onPress={() => filterSheetRef.current?.present()}>
-            <Box
-              width={48}
-              height={48}
-              borderRadius="m"
-              backgroundColor="card"
-              borderWidth={1}
-              borderColor="muted"
-              alignItems="center"
-              justifyContent="center"
-            >
-              <MaterialIcons name="tune" size={22} color={theme.colors.foreground} />
-              {(selectedPriceRange.min > 0 || selectedSort.value !== "relevance") && (
-                <Box
-                  position="absolute"
-                  top={8}
-                  right={8}
-                  width={8}
-                  height={8}
-                  borderRadius="full"
-                  backgroundColor="primary"
-                />
-              )}
-            </Box>
-          </TouchableOpacity>
-        </Box>
-      </Box>
-    </Box>
-  );
-
-  const renderItem = useCallback(
-    ({ item }: { item: Product }) => (
-      <Box padding="s" flex={1}>
-        <ProductCard
-          id={item.ID.toString()}
-          image={item.Image}
-          title={item.Title}
-          price={item.Price}
-          currency={item.Currency}
-          onPress={() =>
-            router.push({ pathname: `/product/[id]`, params: { id: item.ID.toString() } })
-          }
-        />
-      </Box>
-    ),
-    [],
-  );
-
-  const initialEmptyState = (
-    <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
-      <WindowShoppingSvg width={220} height={160} style={{ marginBottom: 32 }} />
-      <Text variant="header" textAlign="center" marginBottom="s">
-        Search
-      </Text>
-      <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
-        Find your favorite items by title or brand
-      </Text>
-    </Box>
-  );
-
-  const emptyState = (
-    <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
-      <Box alignItems="center" marginBottom="xl">
-        <VoidSvg width={200} height={150} style={{ marginBottom: 24 }} />
-      </Box>
-      <Text variant="header" textAlign="center" marginBottom="s">
-        No matches found
-      </Text>
-      <Text
-        variant="body"
-        color="mutedForeground"
-        textAlign="center"
-        lineHeight={22}
-        marginBottom="l"
-      >
-        Try changing your keywords or removing some filters to see more results.
-      </Text>
-    </Box>
-  );
 
   return (
     <SafeAreaView
@@ -312,14 +117,142 @@ export default function Search() {
     >
       <Box flex={1} backgroundColor="background">
         <DesktopContainer>
-          {header}
+          <Box paddingBottom="s" backgroundColor="background">
+            <Box paddingHorizontal="m" style={{ paddingTop: 20 }}>
+              <Box flexDirection="row" gap="s" alignItems="center" marginBottom="m">
+                <Box flex={1}>
+                  <Box
+                    flexDirection="row"
+                    alignItems="center"
+                    backgroundColor="card"
+                    borderWidth={1}
+                    borderRadius="m"
+                    height={48}
+                    paddingHorizontal="m"
+                    borderColor={focused ? "primary" : "muted"}
+                  >
+                    <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
+                    <TextInput
+                      ref={inputRef}
+                      style={{
+                        flex: 1,
+                        marginLeft: 10,
+                        fontSize: 16,
+                        fontFamily: "Poppins_400Regular",
+                        color: theme.colors.foreground,
+                        height: "100%",
+                      }}
+                      placeholder="What are you looking for?"
+                      placeholderTextColor={theme.colors.mutedForeground}
+                      value={inputText}
+                      onChangeText={(v) => {
+                        setInputText(v);
+                        const next = v.length > 0;
+                        if (next !== hasDraft) setHasDraft(next);
+                      }}
+                      onSubmitEditing={() => setActiveQuery(inputText.trim())}
+                      returnKeyType="search"
+                      onFocus={() => setFocused(true)}
+                      onBlur={() => setFocused(false)}
+                    />
+                    {hasDraft && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setInputText("");
+                          setHasDraft(false);
+                          setActiveQuery("");
+                          inputRef.current?.focus();
+                        }}
+                        hitSlop={8}
+                      >
+                        <MaterialIcons
+                          name="cancel"
+                          size={18}
+                          color={theme.colors.mutedForeground}
+                        />
+                      </TouchableOpacity>
+                    )}
+                  </Box>
+                </Box>
+
+                <TouchableOpacity onPress={() => filterSheetRef.current?.present()}>
+                  <Box
+                    width={48}
+                    height={48}
+                    borderRadius="m"
+                    backgroundColor="card"
+                    borderWidth={1}
+                    borderColor="muted"
+                    alignItems="center"
+                    justifyContent="center"
+                  >
+                    <MaterialIcons name="tune" size={22} color={theme.colors.foreground} />
+                    {(selectedPriceRange.min > 0 || selectedSort.value !== "relevance") && (
+                      <Box
+                        position="absolute"
+                        top={8}
+                        right={8}
+                        width={8}
+                        height={8}
+                        borderRadius="full"
+                        backgroundColor="primary"
+                      />
+                    )}
+                  </Box>
+                </TouchableOpacity>
+              </Box>
+            </Box>
+          </Box>
           <FlashList
-            data={products}
-            renderItem={renderItem}
+            data={search?.products ?? []}
+            renderItem={({ item }: { item: SearchProduct }) => (
+              <Box padding="s" flex={1}>
+                <ProductCard
+                  id={item.ID.toString()}
+                  image={item.Image}
+                  title={item.Title}
+                  price={item.Price}
+                  currency={item.Currency}
+                  onPress={() =>
+                    router.push({ pathname: `/product/[id]`, params: { id: item.ID.toString() } })
+                  }
+                />
+              </Box>
+            )}
             numColumns={cols}
             key={cols}
             ListEmptyComponent={
-              isLoading ? <Skeleton /> : !activeQuery ? initialEmptyState : emptyState
+              isLoading ? (
+                <Skeleton />
+              ) : !activeQuery ? (
+                <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
+                  <WindowShoppingSvg width={220} height={160} style={{ marginBottom: 32 }} />
+                  <Text variant="header" textAlign="center" marginBottom="s">
+                    Search
+                  </Text>
+                  <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
+                    Find your favorite items by title or brand
+                  </Text>
+                </Box>
+              ) : (
+                <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
+                  <Box alignItems="center" marginBottom="xl">
+                    <VoidSvg width={200} height={150} style={{ marginBottom: 24 }} />
+                  </Box>
+                  <Text variant="header" textAlign="center" marginBottom="s">
+                    No matches found
+                  </Text>
+                  <Text
+                    variant="body"
+                    color="mutedForeground"
+                    textAlign="center"
+                    lineHeight={22}
+                    marginBottom="l"
+                  >
+                    Try changing your keywords or removing some filters to see more results.
+                  </Text>
+                </Box>
+              )
             }
             contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }}
             refreshControl={
@@ -360,7 +293,14 @@ export default function Search() {
                 borderColor="muted"
                 backgroundColor="background"
               >
-                <TouchableOpacity onPress={handleClearFilters} style={{ flex: 1 }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setSelectedPriceRange(PRICE_RANGES[0]);
+                    setSelectedSort(SORT_OPTIONS[0]);
+                    filterSheetRef.current?.dismiss();
+                  }}
+                  style={{ flex: 1 }}
+                >
                   <Box
                     alignItems="center"
                     padding="m"
@@ -396,12 +336,26 @@ export default function Search() {
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {SORT_OPTIONS.map((opt) => (
-                <FilterChip
-                  key={opt.value}
-                  label={opt.label}
-                  selected={selectedSort.value === opt.value}
-                  onPress={() => setSelectedSort(opt)}
-                />
+                <Pressable key={opt.value} onPress={() => setSelectedSort(opt)}>
+                  <Box
+                    paddingHorizontal="m"
+                    paddingVertical="s"
+                    borderRadius="full"
+                    backgroundColor={selectedSort.value === opt.value ? "primary" : "transparent"}
+                    borderWidth={1}
+                    borderColor={selectedSort.value === opt.value ? "primary" : "muted"}
+                  >
+                    <Text
+                      variant="captionSemiBold"
+                      fontSize={13}
+                      color={
+                        selectedSort.value === opt.value ? "primaryForeground" : "mutedForeground"
+                      }
+                    >
+                      {opt.label}
+                    </Text>
+                  </Box>
+                </Pressable>
               ))}
             </Box>
 
@@ -410,12 +364,30 @@ export default function Search() {
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {PRICE_RANGES.map((r) => (
-                <FilterChip
-                  key={r.label}
-                  label={r.label}
-                  selected={selectedPriceRange.label === r.label}
-                  onPress={() => setSelectedPriceRange(r)}
-                />
+                <Pressable key={r.label} onPress={() => setSelectedPriceRange(r)}>
+                  <Box
+                    paddingHorizontal="m"
+                    paddingVertical="s"
+                    borderRadius="full"
+                    backgroundColor={
+                      selectedPriceRange.label === r.label ? "primary" : "transparent"
+                    }
+                    borderWidth={1}
+                    borderColor={selectedPriceRange.label === r.label ? "primary" : "muted"}
+                  >
+                    <Text
+                      variant="captionSemiBold"
+                      fontSize={13}
+                      color={
+                        selectedPriceRange.label === r.label
+                          ? "primaryForeground"
+                          : "mutedForeground"
+                      }
+                    >
+                      {r.label}
+                    </Text>
+                  </Box>
+                </Pressable>
               ))}
             </Box>
           </BottomSheetScrollView>
@@ -424,24 +396,6 @@ export default function Search() {
     </SafeAreaView>
   );
 }
-
-const SkeletonItem = () => (
-  <Box flex={1} padding="s">
-    <Box borderRadius="m" padding="none" overflow="hidden" backgroundColor="card">
-      <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
-        <Shimmer width="100%" height="100%" borderRadius={0} />
-        <Box position="absolute" bottom={8} right={8}>
-          <Shimmer width={50} height={20} borderRadius={4} />
-        </Box>
-      </Box>
-      <Box padding="m">
-        <Shimmer height={14} width="90%" style={{ marginBottom: 6 }} />
-        <Shimmer height={14} width="70%" style={{ marginBottom: 6 }} />
-        <Shimmer height={14} width="50%" />
-      </Box>
-    </Box>
-  </Box>
-);
 
 function Skeleton() {
   const { cols } = useLayout();
@@ -461,7 +415,23 @@ function Skeleton() {
           paddingBottom: 100,
         }}
         keyExtractor={(item) => item.id.toString()}
-        renderItem={() => <SkeletonItem />}
+        renderItem={() => (
+          <Box flex={1} padding="s">
+            <Box borderRadius="m" padding="none" overflow="hidden" backgroundColor="card">
+              <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
+                <Shimmer width="100%" height="100%" borderRadius={0} />
+                <Box position="absolute" bottom={8} right={8}>
+                  <Shimmer width={50} height={20} borderRadius={4} />
+                </Box>
+              </Box>
+              <Box padding="m">
+                <Shimmer height={14} width="90%" style={{ marginBottom: 6 }} />
+                <Shimmer height={14} width="70%" style={{ marginBottom: 6 }} />
+                <Shimmer height={14} width="50%" />
+              </Box>
+            </Box>
+          </Box>
+        )}
       />
     </Box>
   );

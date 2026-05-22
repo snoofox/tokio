@@ -10,7 +10,6 @@ import { Image } from "expo-image";
 import { useLocalSearchParams, router, useNavigation } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
-import { ErrorBanner } from "@/components/ui/error-banner";
 import { Theme } from "@/theme";
 import { useAuth } from "@/ctx/auth";
 import { Message, SharedProduct, DeepSearchState, ContentBlock, Product } from "@/types/chat";
@@ -92,7 +91,6 @@ export default function Spotlight() {
 
   const [liveMessages, setLiveMessages] = useState<Message[]>([]);
   const [isTyping, setIsTyping] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const { show } = usePaywall();
   const [remainingChat, setRemainingChat] = useState<number | null>(null);
   const [remainingDeepSearch, setRemainingDeepSearch] = useState<number | null>(null);
@@ -103,6 +101,7 @@ export default function Spotlight() {
   const [deepSearch, setDeepSearch] = useState<DeepSearchState | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [sheetLoading, setSheetLoading] = useState(false);
+  const [error, setError] = useState("");
 
   const esRef = useRef<{ close: () => void } | null>(null);
 
@@ -455,7 +454,6 @@ export default function Spotlight() {
   const spotlight = {
     messages,
     isTyping,
-    error,
     remainingChat: remainingChat_,
     remainingDeepSearch,
     input,
@@ -472,7 +470,6 @@ export default function Spotlight() {
     setUseDeepSearch,
     setInputHeight,
     setSheetVisible,
-    setError,
     send,
     abort,
     selectProduct,
@@ -557,12 +554,6 @@ export default function Spotlight() {
           }
         />
       </DesktopContainer>
-
-      <ErrorBanner
-        message={spotlight.error || ""}
-        visible={!!spotlight.error}
-        onDismiss={() => spotlight.setError(null)}
-      />
 
       <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom + 50 }}>
         <DesktopContainer maxWidth={700}>

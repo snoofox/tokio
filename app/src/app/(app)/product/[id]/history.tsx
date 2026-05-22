@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useDisclosure } from "@/hooks/use-disclosure";
 import {
   ScrollView,
   RefreshControl,
@@ -57,7 +58,7 @@ export default function PriceHistoryScreen() {
   }>();
   const theme = useTheme<Theme>();
   const { width } = useLayout();
-  const [isModalVisible, setIsModalVisible] = useState(false);
+  const alertDialog = useDisclosure();
   const [targetPrice, setTargetPrice] = useState("");
   const { show } = usePaywall();
   const qc = useQueryClient();
@@ -85,9 +86,7 @@ export default function PriceHistoryScreen() {
         toast.error(msg);
       }
     },
-    onSettled: () => {
-      setIsModalVisible(false);
-    },
+    onSettled: () => alertDialog.close(),
   });
 
   const deleteAlert = useMutation({
@@ -426,7 +425,7 @@ export default function PriceHistoryScreen() {
                     setTargetPrice(
                       alerts ? alerts.TargetPrice.toFixed(0) : (stats.current * 0.9).toFixed(0),
                     );
-                    setIsModalVisible(true);
+                    alertDialog.open();
                   }}
                 >
                   <View
@@ -458,7 +457,7 @@ export default function PriceHistoryScreen() {
                     <TouchableOpacity
                       onPress={() => {
                         setTargetPrice(alerts.TargetPrice.toFixed(0));
-                        setIsModalVisible(true);
+                        alertDialog.open();
                       }}
                       style={{ padding: 4 }}
                     >
@@ -472,7 +471,7 @@ export default function PriceHistoryScreen() {
                   <TouchableOpacity
                     onPress={() => {
                       setTargetPrice((stats.current * 0.9).toFixed(0));
-                      setIsModalVisible(true);
+                      alertDialog.open();
                     }}
                   >
                     <MaterialIcons name="chevron-right" size={20} color={c.mutedForeground} />
@@ -483,11 +482,7 @@ export default function PriceHistoryScreen() {
           </DesktopContainer>
 
           {/* ── Set/edit alert dialog ── */}
-          <Dialog
-            visible={isModalVisible}
-            onClose={() => setIsModalVisible(false)}
-            title="Set Price Alert"
-          >
+          <Dialog visible={alertDialog.isOpen} onClose={alertDialog.close} title="Set Price Alert">
             <Text variant="body" color="mutedForeground" marginBottom="l" fontSize={14}>
               We&apos;ll notify you when the price drops below your target.
             </Text>
@@ -529,12 +524,7 @@ export default function PriceHistoryScreen() {
                 isLoading={createAlert.isPending}
                 block
               />
-              <Button
-                variant="ghost"
-                label="Cancel"
-                onPress={() => setIsModalVisible(false)}
-                block
-              />
+              <Button variant="ghost" label="Cancel" onPress={alertDialog.close} block />
             </Box>
           </Dialog>
         </Box>

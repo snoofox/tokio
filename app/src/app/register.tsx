@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useDisclosure } from "@/hooks/use-disclosure";
 import { Platform, ScrollView, Pressable, Image, ActivityIndicator, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -65,7 +66,7 @@ export default function Register() {
   const { regions, isLoading: regionsLoading } = useRegions();
   const [step, setStep] = useState<Step>("account");
   const [secureTextEntry, setSecureTextEntry] = useState(true);
-  const [showSkipDialog, setShowSkipDialog] = useState(false);
+  const skipDialog = useDisclosure();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const [form, setForm] = useState<FormData>({
@@ -231,10 +232,10 @@ export default function Register() {
 
   const handleSubmit = (forceSkip = false) => {
     if (form.pics.length === 0 && !forceSkip) {
-      setShowSkipDialog(true);
+      skipDialog.open();
       return;
     }
-    setShowSkipDialog(false);
+    skipDialog.close();
     mutate();
   };
 
@@ -574,8 +575,8 @@ export default function Register() {
         </KeyboardAvoidingView>
 
         <Dialog
-          visible={showSkipDialog}
-          onClose={() => setShowSkipDialog(false)}
+          visible={skipDialog.isOpen}
+          onClose={skipDialog.close}
           title="Missing Photos?"
         >
           <Box alignItems="center" marginBottom="l">
@@ -599,7 +600,7 @@ export default function Register() {
             <Button
               label="Add Photos"
               variant="primary"
-              onPress={() => setShowSkipDialog(false)}
+              onPress={skipDialog.close}
               block
             />
             <Button

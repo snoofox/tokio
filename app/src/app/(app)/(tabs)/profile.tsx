@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useDisclosure } from "@/hooks/use-disclosure";
 import {
   ScrollView,
   Switch,
@@ -126,7 +127,7 @@ export default function ProfileScreen() {
   const theme = useTheme<Theme>();
   const { theme: currentTheme, toggle: toggleTheme } = useCustomTheme();
 
-  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const deleteDialog = useDisclosure();
   const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
 
   const query = useQuery<User, QueryError>({
@@ -135,7 +136,7 @@ export default function ProfileScreen() {
 
   const { mutate: deleteAccount, isPending: deleteLoading } = useMutation({
     mutationFn: () => http.delete("/auth/me"),
-    onSettled: () => setDeleteModalVisible(false),
+    onSettled: () => deleteDialog.close(),
     onSuccess: () => {
       queryClient.clear();
       authStorage.clear();
@@ -339,7 +340,7 @@ export default function ProfileScreen() {
                   icon="delete-forever"
                   label="Delete My Account"
                   isDestructive
-                  onPress={() => setDeleteModalVisible(true)}
+                  onPress={deleteDialog.open}
                 />
               </Box>
             </Box>
@@ -426,9 +427,9 @@ export default function ProfileScreen() {
           </ScrollView>
 
           <Dialog
-            visible={deleteModalVisible}
+            visible={deleteDialog.isOpen}
             onClose={() => {
-              setDeleteModalVisible(false);
+              deleteDialog.close();
               setDeleteConfirmationText("");
             }}
             title="Delete Account"
@@ -458,7 +459,7 @@ export default function ProfileScreen() {
                   variant="outline"
                   flex={1}
                   onPress={() => {
-                    setDeleteModalVisible(false);
+                    deleteDialog.close();
                     setDeleteConfirmationText("");
                   }}
                 />

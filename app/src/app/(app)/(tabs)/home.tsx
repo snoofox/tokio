@@ -8,7 +8,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 
 import { Box } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import { QueryError } from "@/types/api";
+import { AnyError } from "@/types/api";
 import { Shimmer } from "@/components/ui/shimmer";
 import { DesktopContainer } from "@/components/ui/container";
 import { ProductCard } from "@/components/ui/card";
@@ -35,7 +35,7 @@ export default function Home() {
   const theme = useTheme<Theme>();
   const { cols } = useLayout();
 
-  const query = useInfiniteQuery<FeedResponse, QueryError>({
+  const query = useInfiniteQuery<FeedResponse, AnyError>({
     queryKey: ["/feed"],
     initialPageParam: 1,
     getNextPageParam: (lastPage, allPages) => (lastPage.next ? allPages.length + 1 : undefined),

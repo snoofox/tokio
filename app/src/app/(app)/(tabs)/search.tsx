@@ -24,7 +24,7 @@ import getCurrencySymbol from "@/utils/symbol";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import WindowShoppingSvg from "@/assets/svg/undraw_window-shopping_9l2k.svg";
 import Await from "@/components/ui/await";
-import { QueryError } from "@/types/api";
+import { AnyError } from "@/types/api";
 
 interface SearchProduct {
   ID: number;
@@ -88,7 +88,7 @@ export default function Search() {
   if (selectedPriceRange.max > 0) queryParts.push(`max_price=${selectedPriceRange.max}`);
   if (user?.Gender) queryParts.push(`gender=${encodeURIComponent(user.Gender)}`);
 
-  const { data: searchResults, ...query } = useQuery<{ products: SearchProduct[] }, QueryError>({
+  const { data: searchResults, ...query } = useQuery<{ products: SearchProduct[] }, AnyError>({
     queryKey: [`/search?${queryParts.join("&")}`],
     enabled: !!activeQuery.trim(),
   });

@@ -15,7 +15,7 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Theme } from "@/theme";
-import { QueryError, WardrobeItem } from "@/types/api";
+import { AnyError, WardrobeItem } from "@/types/api";
 import { Shimmer } from "@/components/ui/shimmer";
 import { ScreenHeader } from "@/components/ui/header";
 import { DesktopContainer } from "@/components/ui/container";
@@ -46,7 +46,7 @@ export default function Wardrobe() {
   const { cols } = useLayout();
   const qc = useQueryClient();
 
-  const { data: items, ...query } = useQuery<WardrobeItem[], QueryError>({
+  const { data: items, ...query } = useQuery<WardrobeItem[], AnyError>({
     queryKey: ["/wardrobe"],
   });
 

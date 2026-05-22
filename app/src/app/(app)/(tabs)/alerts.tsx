@@ -25,7 +25,7 @@ import { DesktopContainer } from "@/components/ui/container";
 import { Theme } from "@/theme";
 import { usePaywall } from "@/ctx/paywall";
 import { MSG } from "@/utils/const";
-import { QueryError } from "@/types/api";
+import { AnyError } from "@/types/api";
 import { toast } from "@/libs/toast";
 import EmptyAlertsSvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import Await from "@/components/ui/await";
@@ -57,7 +57,7 @@ export default function AlertsScreen() {
     setSearchQuery("");
   }, []);
 
-  const query = useQuery<AlertsData, QueryError>({
+  const query = useQuery<AlertsData, AnyError>({
     queryKey: ["/alerts"],
   });
 

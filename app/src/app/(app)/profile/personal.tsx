@@ -16,7 +16,7 @@ import { router } from "expo-router";
 import { useRegions } from "@/hooks/use-regions";
 import { DesktopContainer } from "@/components/ui/container";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { QueryError, UploadResponse, UploadError } from "@/types/api";
+import { AnyError, UploadResponse, UploadError } from "@/types/api";
 import { Shimmer } from "@/components/ui/shimmer";
 import { AxiosError, isAxiosError } from "axios";
 import { authStorage } from "@/libs/storage";
@@ -45,7 +45,7 @@ type UpdateError =
   | { type: "network" };
 
 export default function PersonalScreen() {
-  const query = useQuery<User, QueryError>({
+  const query = useQuery<User, AnyError>({
     queryKey: ["/auth/me"],
   });
 

@@ -26,7 +26,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Shimmer } from "@/components/ui/shimmer";
 import { Avatar } from "@/components/ui/avatar";
 import { AxiosError } from "axios";
-import { QueryError } from "@/types/api";
+import { AnyError } from "@/types/api";
 import { authStorage } from "@/libs/storage";
 import { queryClient } from "@/libs/query";
 import { toast } from "@/libs/toast";
@@ -130,7 +130,7 @@ export default function ProfileScreen() {
   const deleteDialog = useDisclosure();
   const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
 
-  const query = useQuery<User, QueryError>({
+  const query = useQuery<User, AnyError>({
     queryKey: ["/auth/me"],
   });
 

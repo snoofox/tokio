@@ -26,7 +26,7 @@ import { AxiosError } from "axios";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
-import { PriceHistory, PriceAlert, QueryError } from "@/types/api";
+import { PriceHistory, PriceAlert, AnyError } from "@/types/api";
 
 import { Shimmer } from "@/components/ui/shimmer";
 import { Button } from "@/components/ui/button";
@@ -64,7 +64,7 @@ export default function PriceHistoryScreen() {
   const qc = useQueryClient();
   const c = theme.colors;
 
-  const { data: history, ...query } = useQuery<PriceHistory[], QueryError>({
+  const { data: history, ...query } = useQuery<PriceHistory[], AnyError>({
     queryKey: [`/product/${id}/price-history`],
   });
 

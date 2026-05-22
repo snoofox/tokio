@@ -88,7 +88,7 @@ export interface PriceAlert {
   IsActive: boolean;
 }
 
-export type QueryError =
+export type AnyError =
   | { type: "unauthorized" }
   | { type: "forbidden" }
   | { type: "not_found" }

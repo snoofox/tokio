@@ -23,7 +23,7 @@ import { Image } from "expo-image";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { APP_URL } from "@/utils/cfg";
-import { Comment, Product, QueryError } from "@/types/api";
+import { Comment, Product, AnyError } from "@/types/api";
 import { Shimmer } from "@/components/ui/shimmer";
 import { ProductCarousel } from "@/components/carousel/product-carousel";
 import { DesktopContainer } from "@/components/ui/container";
@@ -60,7 +60,7 @@ export default function ProductDetails() {
 
   const qc = useQueryClient();
 
-  const query = useQuery<ProductResponse, QueryError>({
+  const query = useQuery<ProductResponse, AnyError>({
     queryKey: [`/product/${id}`],
   });
 

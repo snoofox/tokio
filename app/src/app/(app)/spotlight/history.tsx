@@ -11,7 +11,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Shimmer } from "@/components/ui/shimmer";
 import { DesktopContainer } from "@/components/ui/container";
 import { ScreenHeader } from "@/components/ui/header";
-import { QueryError } from "@/types/api";
+import { AnyError } from "@/types/api";
 import { toast } from "@/libs/toast";
 import Await from "@/components/ui/await";
 import http from "@/libs/http";
@@ -26,7 +26,7 @@ export default function HistoryScreen() {
   const theme = useTheme<Theme>();
   const qc = useQueryClient();
 
-  const { data: conversations, ...query } = useQuery<Thread[], QueryError>({
+  const { data: conversations, ...query } = useQuery<Thread[], AnyError>({
     queryKey: [`${AGENT_URL}/api/chat/threads`],
   });
 

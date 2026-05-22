@@ -23,7 +23,8 @@ import { Shimmer } from "@/components/ui/shimmer";
 import getCurrencySymbol from "@/utils/symbol";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import WindowShoppingSvg from "@/assets/svg/undraw_window-shopping_9l2k.svg";
-import http from "@/libs/http";
+import Await from "@/components/ui/await";
+import { QueryError } from "@/types/api";
 
 interface SearchProduct {
   ID: number;
@@ -59,6 +60,7 @@ type PriceRange = ReturnType<typeof getPriceRanges>[number];
 export default function Search() {
   const { user } = useAuth();
   const { cols } = useLayout();
+  const theme = useTheme<Theme>();
 
   const inputRef = useRef<TextInput>(null);
 
@@ -77,36 +79,17 @@ export default function Search() {
   const filterSheetRef = useRef<BottomSheetModal>(null);
 
   const [focused, setFocused] = useState(false);
-  const theme = useTheme<Theme>();
 
-  const {
-    data: search,
-    isLoading,
-    isRefetching,
-    refetch,
-  } = useQuery<{ products: SearchProduct[] }>({
-    queryKey: [
-      "search",
-      activeQuery,
-      selectedSort.value,
-      selectedPriceRange.min,
-      selectedPriceRange.max,
-      user?.Gender,
-    ],
-    queryFn: async () => {
-      const query: Record<string, string> = {
-        sort: selectedSort.value,
-        q: activeQuery.trim(),
-      };
-      if (selectedPriceRange.min > 0) query.min_price = selectedPriceRange.min.toString();
-      if (selectedPriceRange.max > 0) query.max_price = selectedPriceRange.max.toString();
-      if (user?.Gender) query.gender = user.Gender;
+  const queryParts = [
+    `sort=${encodeURIComponent(selectedSort.value)}`,
+    `q=${encodeURIComponent(activeQuery.trim())}`,
+  ];
+  if (selectedPriceRange.min > 0) queryParts.push(`min_price=${selectedPriceRange.min}`);
+  if (selectedPriceRange.max > 0) queryParts.push(`max_price=${selectedPriceRange.max}`);
+  if (user?.Gender) queryParts.push(`gender=${encodeURIComponent(user.Gender)}`);
 
-      const { data } = await http.get("/search", { params: query });
-      return {
-        products: (data.products as SearchProduct[]) || [],
-      };
-    },
+  const { data: searchResults, ...query } = useQuery<{ products: SearchProduct[] }, QueryError>({
+    queryKey: [`/search?${queryParts.join("&")}`],
     enabled: !!activeQuery.trim(),
   });
 
@@ -203,68 +186,68 @@ export default function Search() {
               </Box>
             </Box>
           </Box>
-          <FlashList
-            data={search?.products ?? []}
-            renderItem={({ item }: { item: SearchProduct }) => (
-              <Box padding="s" flex={1}>
-                <ProductCard
-                  id={item.ID.toString()}
-                  image={item.Image}
-                  title={item.Title}
-                  price={item.Price}
-                  currency={item.Currency}
-                  onPress={() =>
-                    router.push({ pathname: `/product/[id]`, params: { id: item.ID.toString() } })
-                  }
-                />
-              </Box>
-            )}
-            numColumns={cols}
-            key={cols}
-            ListEmptyComponent={
-              isLoading ? (
-                <Skeleton />
-              ) : !activeQuery ? (
-                <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
-                  <WindowShoppingSvg width={220} height={160} style={{ marginBottom: 32 }} />
-                  <Text variant="header" textAlign="center" marginBottom="s">
-                    Search
-                  </Text>
-                  <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
-                    Find your favorite items by title or brand
-                  </Text>
+          <Await state={query} fallback={<Skeleton />} inline>
+            <FlashList
+              data={searchResults?.products ?? []}
+              renderItem={({ item }: { item: SearchProduct }) => (
+                <Box padding="s" flex={1}>
+                  <ProductCard
+                    id={item.ID.toString()}
+                    image={item.Image}
+                    title={item.Title}
+                    price={item.Price}
+                    currency={item.Currency}
+                    onPress={() =>
+                      router.push({ pathname: `/product/[id]`, params: { id: item.ID.toString() } })
+                    }
+                  />
                 </Box>
-              ) : (
-                <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
-                  <Box alignItems="center" marginBottom="xl">
-                    <VoidSvg width={200} height={150} style={{ marginBottom: 24 }} />
+              )}
+              numColumns={cols}
+              key={cols}
+              ListEmptyComponent={
+                !activeQuery ? (
+                  <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
+                    <WindowShoppingSvg width={220} height={160} style={{ marginBottom: 32 }} />
+                    <Text variant="header" textAlign="center" marginBottom="s">
+                      Search
+                    </Text>
+                    <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
+                      Find your favorite items by title or brand
+                    </Text>
                   </Box>
-                  <Text variant="header" textAlign="center" marginBottom="s">
-                    No matches found
-                  </Text>
-                  <Text
-                    variant="body"
-                    color="mutedForeground"
-                    textAlign="center"
-                    lineHeight={22}
-                    marginBottom="l"
-                  >
-                    Try changing your keywords or removing some filters to see more results.
-                  </Text>
-                </Box>
-              )
-            }
-            contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }}
-            refreshControl={
-              activeQuery.trim() ? (
-                <RefreshControl
-                  refreshing={isRefetching}
-                  onRefresh={refetch}
-                  tintColor={theme.colors.primary}
-                />
-              ) : undefined
-            }
-          />
+                ) : (
+                  <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
+                    <Box alignItems="center" marginBottom="xl">
+                      <VoidSvg width={200} height={150} style={{ marginBottom: 24 }} />
+                    </Box>
+                    <Text variant="header" textAlign="center" marginBottom="s">
+                      No matches found
+                    </Text>
+                    <Text
+                      variant="body"
+                      color="mutedForeground"
+                      textAlign="center"
+                      lineHeight={22}
+                      marginBottom="l"
+                    >
+                      Try changing your keywords or removing some filters to see more results.
+                    </Text>
+                  </Box>
+                )
+              }
+              contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }}
+              refreshControl={
+                activeQuery.trim() ? (
+                  <RefreshControl
+                    refreshing={query.isRefetching}
+                    onRefresh={query.refetch}
+                    tintColor={theme.colors.primary}
+                  />
+                ) : undefined
+              }
+            />
+          </Await>
         </DesktopContainer>
 
         <BottomSheetModal

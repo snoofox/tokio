@@ -21,22 +21,36 @@ interface ErrorScreenProps {
   title: string;
   message: string;
   action?: { label: string; onPress: () => void };
+  inline?: boolean;
 }
 
-function ErrorScreen({ svg, title, message, action }: ErrorScreenProps) {
+function ScreenWrapper({ children, inline }: { children: ReactNode; inline?: boolean }) {
   const theme = useTheme<Theme>();
+  if (inline) return <>{children}</>;
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: theme.colors.background }}
       edges={["top", "bottom", "left", "right"]}
     >
+      {children}
+    </SafeAreaView>
+  );
+}
+
+function ErrorScreen({ svg, title, message, action, inline }: ErrorScreenProps) {
+  const theme = useTheme<Theme>();
+
+  return (
+    <ScreenWrapper inline={inline}>
       <Box flex={1} backgroundColor="background">
-        <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))}
-          style={{ padding: 16, alignSelf: "flex-start" }}
-        >
-          <Ionicons name="arrow-back" size={24} color={theme.colors.foreground} />
-        </Pressable>
+        {!inline && (
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))}
+            style={{ padding: 16, alignSelf: "flex-start" }}
+          >
+            <Ionicons name="arrow-back" size={24} color={theme.colors.foreground} />
+          </Pressable>
+        )}
         <Box flex={1} justifyContent="center" alignItems="center" padding="xl">
           {svg}
           <Text variant="header" textAlign="center" marginTop="xl">
@@ -58,35 +72,37 @@ function ErrorScreen({ svg, title, message, action }: ErrorScreenProps) {
           )}
         </Box>
       </Box>
-    </SafeAreaView>
+    </ScreenWrapper>
   );
 }
 
-function Loader() {
-  const theme = useTheme<Theme>();
+function Loader({ inline }: { inline?: boolean }) {
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <Box flex={1} justifyContent="center" alignItems="center">
+    <ScreenWrapper inline={inline}>
+      <Box flex={1} justifyContent="center" alignItems="center" backgroundColor="background">
         <ActivityIndicator />
       </Box>
-    </SafeAreaView>
+    </ScreenWrapper>
   );
 }
 
 export default function Await({
   state,
-  fallback = <Loader />,
+  fallback,
+  inline,
   children,
 }: {
   state: Pick<UseQueryResult<unknown, AnyError>, "isPending" | "isSuccess" | "error" | "refetch">;
   fallback?: ReactNode;
+  inline?: boolean;
   children: ReactNode;
 }) {
   const { isPending, isSuccess, error, refetch } = state;
-  if (isPending) return fallback;
+  if (isPending) return fallback || <Loader inline={inline} />;
   if (error?.type === "not_found")
     return (
       <ErrorScreen
+        inline={inline}
         svg={<NotFoundSvg width={200} height={200} />}
         title="Not Found"
         message="The page you're looking for doesn't exist."
@@ -95,6 +111,7 @@ export default function Await({
   if (error?.type === "network")
     return (
       <ErrorScreen
+        inline={inline}
         svg={<ConnectionLostSvg width={200} height={200} />}
         title="Connection Lost"
         message="Please check your internet connection."
@@ -104,6 +121,7 @@ export default function Await({
   if (error?.type === "unauthorized")
     return (
       <ErrorScreen
+        inline={inline}
         svg={<AccessDeniedSvg width={200} height={200} />}
         title="Session Expired"
         message="Your session has expired."
@@ -113,6 +131,7 @@ export default function Await({
   if (error?.type === "server")
     return (
       <ErrorScreen
+        inline={inline}
         svg={<ServerDownSvg width={200} height={200} />}
         title="Something went wrong"
         message="We couldn't load the data."
@@ -122,6 +141,7 @@ export default function Await({
   if (!isSuccess)
     return (
       <ErrorScreen
+        inline={inline}
         svg={<FilesMissingSvg width={200} height={200} />}
         title="Session Expired"
         message="An unexpected error occurred."

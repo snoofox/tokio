@@ -15,11 +15,10 @@ import { User } from "@/ctx/auth";
 import { router } from "expo-router";
 import { useRegions } from "@/hooks/use-regions";
 import { DesktopContainer } from "@/components/ui/container";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnyError, UploadResponse, UploadError } from "@/types/api";
 import { Shimmer } from "@/components/ui/shimmer";
 import { AxiosError, isAxiosError } from "axios";
-import { authStorage } from "@/libs/storage";
 import { ScreenHeader } from "@/components/ui/header";
 import { Avatar } from "@/components/ui/avatar";
 import { toast } from "@/libs/toast";
@@ -51,13 +50,14 @@ export default function PersonalScreen() {
 
   return (
     <Await state={query} fallback={<Skeleton />}>
-      <PersonalForm user={query.data!} refetch={query.refetch} />
+      <PersonalForm user={query.data!} />
     </Await>
   );
 }
 
-function PersonalForm({ user, refetch }: { user: User; refetch: () => void }) {
+function PersonalForm({ user }: { user: User }) {
   const theme = useTheme<Theme>();
+  const qc = useQueryClient();
   const { regions } = useRegions();
 
   const [name, setName] = useState(user.Name ?? "");
@@ -107,8 +107,7 @@ function PersonalForm({ user, refetch }: { user: User; refetch: () => void }) {
       }
     },
     onSuccess: async (updated) => {
-      await authStorage.setUser(updated);
-      refetch();
+      qc.setQueryData(["/auth/me"], updated);
       toast.success("Profile updated", {
         action: { label: "OK", onClick: () => router.back() },
       });

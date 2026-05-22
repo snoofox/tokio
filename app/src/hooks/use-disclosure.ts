@@ -6,5 +6,6 @@ export function useDisclosure(initial = false) {
     isOpen,
     open: useCallback(() => setIsOpen(true), []),
     close: useCallback(() => setIsOpen(false), []),
+    toggle: useCallback(() => setIsOpen((prev) => !prev), []),
   };
 }

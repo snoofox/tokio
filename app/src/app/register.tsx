@@ -574,11 +574,7 @@ export default function Register() {
           </ScrollView>
         </KeyboardAvoidingView>
 
-        <Dialog
-          visible={skipDialog.isOpen}
-          onClose={skipDialog.close}
-          title="Missing Photos?"
-        >
+        <Dialog visible={skipDialog.isOpen} onClose={skipDialog.close} title="Missing Photos?">
           <Box alignItems="center" marginBottom="l">
             <Box
               width={60}
@@ -597,12 +593,7 @@ export default function Register() {
             </Text>
           </Box>
           <Box gap="m">
-            <Button
-              label="Add Photos"
-              variant="primary"
-              onPress={skipDialog.close}
-              block
-            />
+            <Button label="Add Photos" variant="primary" onPress={skipDialog.close} block />
             <Button
               label="Skip anyway"
               variant="outline"

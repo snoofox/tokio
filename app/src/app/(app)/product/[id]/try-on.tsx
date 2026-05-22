@@ -16,7 +16,7 @@ import { Theme } from "@/theme";
 import { getAuthHeaders } from "@/libs/http";
 import { BASE_URL } from "@/utils/cfg";
 import { usePaywall } from "@/ctx/paywall";
-import { MSG } from "@/utils/msg";
+import { MSG } from "@/utils/const";
 import { toast } from "@/libs/toast";
 
 type GeneratingOverlayProps = {

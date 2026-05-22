@@ -18,7 +18,7 @@ import { MessageBubble } from "@/components/spotlight/message-bubble";
 import { TypingDots } from "@/components/spotlight/typing-dots";
 import { SearchSheet } from "@/components/spotlight/search-sheet";
 import { usePaywall } from "@/ctx/paywall";
-import { MSG } from "@/utils/msg";
+import { MSG } from "@/utils/const";
 import { Shimmer } from "@/components/ui/shimmer";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 import { DesktopContainer } from "@/components/ui/container";

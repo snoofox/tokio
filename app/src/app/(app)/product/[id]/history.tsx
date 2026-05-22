@@ -30,7 +30,7 @@ import { PriceHistory, PriceAlert } from "@/types/api";
 import { Shimmer } from "@/components/ui/shimmer";
 import { Button } from "@/components/ui/button";
 import { usePaywall } from "@/ctx/paywall";
-import { MSG } from "@/utils/msg";
+import { MSG } from "@/utils/const";
 import { Dialog } from "@/components/ui/dialog";
 import { DesktopContainer } from "@/components/ui/container";
 import { ScreenHeader } from "@/components/ui/header";

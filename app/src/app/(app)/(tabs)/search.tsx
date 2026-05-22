@@ -20,7 +20,7 @@ import { Theme } from "@/theme";
 import { DesktopContainer } from "@/components/ui/container";
 import { useAuth } from "@/ctx/auth";
 import { usePaywall } from "@/ctx/paywall";
-import { MSG } from "@/utils/msg";
+import { MSG } from "@/utils/const";
 import { ProductCard } from "@/components/ui/card";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import { Shimmer } from "@/components/ui/shimmer";

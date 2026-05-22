@@ -8,7 +8,7 @@ import { BottomSheetModal, BottomSheetView, BottomSheetBackdrop } from "@gorhom/
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MSG } from "@/utils/msg";
+import { MSG } from "@/utils/const";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 

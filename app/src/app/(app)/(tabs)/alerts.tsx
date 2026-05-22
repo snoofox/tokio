@@ -25,7 +25,7 @@ import { DesktopContainer } from "@/components/ui/container";
 import { Theme } from "@/theme";
 import EmptyAlertsSvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import { usePaywall } from "@/ctx/paywall";
-import { MSG } from "@/utils/msg";
+import { MSG } from "@/utils/const";
 import { QueryError } from "@/types/api";
 import Await from "@/components/ui/await";
 import http from "@/libs/http";

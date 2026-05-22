@@ -2,23 +2,7 @@ import React, { memo } from "react";
 import { TouchableOpacity } from "react-native";
 import { Image } from "expo-image";
 import { Box, Text } from "@/components/ui/primitives";
-
-const getCurrencySymbol = (currency: string) => {
-  switch (currency) {
-    case "INR":
-      return "₹";
-    case "USD":
-      return "$";
-    case "EUR":
-      return "€";
-    case "GBP":
-      return "£";
-    case "JPY":
-      return "¥";
-    default:
-      return currency;
-  }
-};
+import getCurrencySymbol from "@/utils/symbol";
 
 interface ProductCardProps {
   id: string;

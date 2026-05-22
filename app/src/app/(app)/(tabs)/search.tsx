@@ -22,8 +22,9 @@ import { useAuth } from "@/ctx/auth";
 import { usePaywall } from "@/ctx/paywall";
 import { MSG } from "@/utils/const";
 import { ProductCard } from "@/components/ui/card";
-import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import { Shimmer } from "@/components/ui/shimmer";
+import getCurrencySymbol from "@/utils/symbol";
+import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import WindowShoppingSvg from "@/assets/svg/undraw_window-shopping_9l2k.svg";
 import http from "@/libs/http";
 
@@ -35,23 +36,6 @@ const SORT_OPTIONS = [
 ] as const;
 
 type SortOption = (typeof SORT_OPTIONS)[number];
-
-const getCurrencySymbol = (currency: string) => {
-  switch (currency) {
-    case "INR":
-      return "₹";
-    case "USD":
-      return "$";
-    case "EUR":
-      return "€";
-    case "GBP":
-      return "£";
-    case "JPY":
-      return "¥";
-    default:
-      return currency;
-  }
-};
 
 const getPriceRanges = (symbol: string) =>
   [

@@ -14,10 +14,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useAuth } from "@/ctx/auth";
-import { UploadResponse, UploadError } from "@/types/api";
-import { useRegions } from "@/hooks/use-regions";
+import { UploadResponse, UploadError, Region } from "@/types/api";
 import { Dialog } from "@/components/ui/dialog";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { TokenPair, User } from "@/types/auth";
 import { AxiosError, isAxiosError } from "axios";
 import { queryClient } from "@/libs/query";
@@ -63,7 +62,16 @@ interface FormData {
 export default function Register() {
   const theme = useTheme<Theme>();
   const { authenticate } = useAuth();
-  const { regions, isLoading: regionsLoading } = useRegions();
+  const {
+    data: regions = [],
+    isLoading: regionsLoading,
+    isError: regionsError,
+    refetch: refetchRegions,
+    isRefetching: isRefetchingRegions,
+  } = useQuery<Region[]>({
+    queryKey: ["/regions"],
+    staleTime: 3600000,
+  });
   const [step, setStep] = useState<Step>("account");
   const [secureTextEntry, setSecureTextEntry] = useState(true);
   const skipDialog = useDisclosure();
@@ -427,6 +435,20 @@ export default function Register() {
                     marginBottom="xxl"
                     error={fieldErrors.region ? [fieldErrors.region] : undefined}
                   />
+                  {regionsError && (
+                    <Box flexDirection="row" alignItems="center" gap="s" marginTop="xs">
+                      <Text variant="caption" color="destructive">
+                        Failed to load regions.
+                      </Text>
+                      <Button
+                        label="Retry"
+                        variant="outline"
+                        onPress={() => refetchRegions()}
+                        isLoading={isRefetchingRegions}
+                        style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 4 }}
+                      />
+                    </Box>
+                  )}
                 </>
               )}
 

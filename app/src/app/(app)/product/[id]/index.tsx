@@ -21,6 +21,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { Image } from "expo-image";
 
 import { Box, Text } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
 import { Theme } from "@/theme";
 import { APP_URL } from "@/utils/cfg";
 import { Comment, Product, AnyError } from "@/types/api";
@@ -69,9 +70,10 @@ export default function ProductDetails() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-    isRefetching: isCommentsRefetching,
+    isRefetching: isRefetchingComments,
     refetch: refetchComments,
-  } = useInfiniteQuery<CommentsResponse>({
+    isError: isCommentsError,
+  } = useInfiniteQuery<CommentsResponse, AnyError>({
     queryKey: [`/product/${id}/comments`],
     queryFn: async ({ pageParam = 1 }) => {
       const res = await http.get(`/product/${id}/comments?page=${pageParam}`);
@@ -179,7 +181,7 @@ export default function ProductDetails() {
                 keyboardDismissMode="on-drag"
                 refreshControl={
                   <RefreshControl
-                    refreshing={query.isRefetching || isCommentsRefetching}
+                    refreshing={query.isRefetching || isRefetchingComments}
                     onRefresh={async () => await Promise.all([query.refetch(), refetchComments()])}
                     tintColor={theme.colors.primary}
                   />
@@ -797,14 +799,35 @@ export default function ProductDetails() {
                 }
                 ListEmptyComponent={
                   <Box alignItems="center" paddingVertical="xl">
-                    <MaterialIcons
-                      name="chat-bubble-outline"
-                      size={48}
-                      color={theme.colors.mutedForeground}
-                    />
-                    <Text variant="body" color="mutedForeground" marginTop="m" textAlign="center">
-                      No comments yet. Be the first!
-                    </Text>
+                    {isCommentsError ? (
+                      <Box alignItems="center" gap="s">
+                        <Text variant="body" color="destructive">
+                          Failed to load comments.
+                        </Text>
+                        <Button
+                          label="Retry"
+                          variant="outline"
+                          onPress={() => refetchComments()}
+                          isLoading={isRefetchingComments}
+                        />
+                      </Box>
+                    ) : (
+                      <>
+                        <MaterialIcons
+                          name="chat-bubble-outline"
+                          size={48}
+                          color={theme.colors.mutedForeground}
+                        />
+                        <Text
+                          variant="body"
+                          color="mutedForeground"
+                          marginTop="m"
+                          textAlign="center"
+                        >
+                          No comments yet. Be the first!
+                        </Text>
+                      </>
+                    )}
                   </Box>
                 }
               />

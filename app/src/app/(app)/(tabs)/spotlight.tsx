@@ -50,13 +50,6 @@ import { Button } from "@/components/ui/button";
 import { useLayout } from "@/hooks/use-layout";
 import { useDisclosure } from "@/hooks/use-disclosure";
 
-function axiosErrMsg(err: unknown): string {
-  if (err instanceof AxiosError)
-    return err.response?.data?.error || err.response?.data?.message || err.message;
-  if (err instanceof Error) return err.message;
-  return "An unexpected error occurred.";
-}
-
 interface ArtifactProps {
   onOpen: () => void;
   products?: Product[];
@@ -613,10 +606,15 @@ export default function Spotlight() {
   const esRef = useRef<{ close: () => void } | null>(null);
 
   useEffect(() => () => esRef.current?.close(), []);
-
   const navigation = useNavigation();
 
-  const { data: history, isLoading: loading } = useQuery({
+  const {
+    data: history,
+    isLoading: loading,
+    isError: isHistoryError,
+    refetch: refetchHistory,
+    isRefetching: isRefetchingHistory,
+  } = useQuery({
     queryKey: ["chat-history", threadId],
     queryFn: async () => (await http.get(`${AGENT_URL}/api/chat/history?id=${threadId}`)).data,
     enabled: !!threadId && liveMessages.length === 0,
@@ -701,10 +699,15 @@ export default function Spotlight() {
       setDeepSearch({ msgId: dsId, runId: data.runId });
     },
     onError: (err) => {
-      if (err instanceof AxiosError && err.response?.status === 429) {
-        show(MSG.PAYWALL.DEEP_SEARCH);
+      if (err instanceof AxiosError) {
+        if (err.response?.status === 429) {
+          show(MSG.PAYWALL.DEEP_SEARCH);
+        } else {
+          const msg = err.response?.data?.error || err.response?.data?.message || err.message;
+          toast.error(msg || "Something went wrong.");
+        }
       } else {
-        toast.error(axiosErrMsg(err));
+        toast.error(err.message || "An unexpected error occurred.");
       }
       searchSheet.close();
     },
@@ -819,7 +822,12 @@ export default function Spotlight() {
         else toast.error("Connection failed. Please check your internet and try again.");
       });
     } catch (err) {
-      toast.error(axiosErrMsg(err));
+      if (err instanceof AxiosError) {
+        const msg = err.response?.data?.error || err.response?.data?.message || err.message;
+        toast.error(msg || "Something went wrong.");
+      } else {
+        toast.error("An unexpected error occurred.");
+      }
       setIsTyping(false);
     }
   };
@@ -894,10 +902,15 @@ export default function Spotlight() {
       }
     },
     onError: (err) => {
-      if (err instanceof AxiosError && err.response?.status === 429) {
-        show(MSG.PAYWALL.DEEP_SEARCH);
+      if (err instanceof AxiosError) {
+        if (err.response?.status === 429) {
+          show(MSG.PAYWALL.DEEP_SEARCH);
+        } else {
+          const msg = err.response?.data?.error || err.response?.data?.message || err.message;
+          toast.error(msg || "Something went wrong.");
+        }
       } else {
-        toast.error(axiosErrMsg(err));
+        toast.error(err.message || "An unexpected error occurred.");
       }
     },
   });
@@ -1023,13 +1036,34 @@ export default function Spotlight() {
               padding="xl"
               style={{ marginTop: 60 }}
             >
-              <CatSvg width={180} height={180} />
-              <Text variant="header" marginTop="m">
-                Hi! I&apos;m Tokio
-              </Text>
-              <Text variant="body" textAlign="center" color="mutedForeground" marginVertical="m">
-                Your AI fashion stylist. Ask me anything about fashion!
-              </Text>
+              {isHistoryError ? (
+                <Box alignItems="center" gap="m">
+                  <Text variant="body" color="destructive">
+                    Failed to load chat history.
+                  </Text>
+                  <Button
+                    label="Retry"
+                    variant="outline"
+                    onPress={() => refetchHistory()}
+                    isLoading={isRefetchingHistory}
+                  />
+                </Box>
+              ) : (
+                <>
+                  <CatSvg width={180} height={180} />
+                  <Text variant="header" marginTop="m">
+                    Hi! I&apos;m Tokio
+                  </Text>
+                  <Text
+                    variant="body"
+                    textAlign="center"
+                    color="mutedForeground"
+                    marginVertical="m"
+                  >
+                    Your AI fashion stylist. Ask me anything about fashion!
+                  </Text>
+                </>
+              )}
               <Box width="100%" gap="s">
                 {suggestPrompts.map((t) => (
                   <TouchableOpacity

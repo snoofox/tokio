@@ -13,10 +13,9 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { User } from "@/ctx/auth";
 import { router } from "expo-router";
-import { useRegions } from "@/hooks/use-regions";
 import { DesktopContainer } from "@/components/ui/container";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { AnyError, UploadResponse, UploadError } from "@/types/api";
+import { AnyError, UploadResponse, UploadError, Region } from "@/types/api";
 import { Shimmer } from "@/components/ui/shimmer";
 import { AxiosError, isAxiosError } from "axios";
 import { ScreenHeader } from "@/components/ui/header";
@@ -58,7 +57,15 @@ export default function PersonalScreen() {
 function PersonalForm({ user }: { user: User }) {
   const theme = useTheme<Theme>();
   const qc = useQueryClient();
-  const { regions } = useRegions();
+  const {
+    data: regions = [],
+    isError: regionsError,
+    refetch: refetchRegions,
+    isRefetching: isRefetchingRegions,
+  } = useQuery<Region[]>({
+    queryKey: ["/regions"],
+    staleTime: 3600000,
+  });
 
   const [name, setName] = useState(user.Name ?? "");
   const [age, setAge] = useState(user.Age?.toString() ?? "");
@@ -494,6 +501,20 @@ function PersonalForm({ user }: { user: User }) {
                       placeholder="Select your region"
                       marginBottom="s"
                     />
+                    {regionsError && (
+                      <Box flexDirection="row" alignItems="center" gap="s" marginBottom="s">
+                        <Text variant="caption" color="destructive">
+                          Failed to load regions.
+                        </Text>
+                        <Button
+                          label="Retry"
+                          variant="outline"
+                          onPress={() => refetchRegions()}
+                          isLoading={isRefetchingRegions}
+                          style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 4 }}
+                        />
+                      </Box>
+                    )}
                     <Text variant="caption" color="mutedForeground" fontStyle="italic">
                       Your feed will be personalized based on this region.
                     </Text>

@@ -68,7 +68,12 @@ export default function PriceHistoryScreen() {
     queryKey: [`/product/${id}/price-history`],
   });
 
-  const { data: alerts } = useQuery<PriceAlert | null>({
+  const {
+    data: alerts,
+    isError: isAlertsError,
+    refetch: refetchAlerts,
+    isRefetching: isRefetchingAlerts,
+  } = useQuery<PriceAlert | null>({
     queryKey: [`/product/${id}/alert`],
     enabled: !!id,
   });
@@ -407,6 +412,29 @@ export default function PriceHistoryScreen() {
                       : "Prices have been lower previously. Consider setting an alert for your target price."}
                 </Text>
               </Box>
+
+              {isAlertsError && (
+                <Box
+                  padding="m"
+                  backgroundColor="card"
+                  borderRadius="m"
+                  marginBottom="m"
+                  flexDirection="row"
+                  alignItems="center"
+                  gap="s"
+                >
+                  <Text variant="caption" color="destructive">
+                    Failed to load price alerts.
+                  </Text>
+                  <Button
+                    label="Retry"
+                    variant="outline"
+                    onPress={() => refetchAlerts()}
+                    isLoading={isRefetchingAlerts}
+                    style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 4 }}
+                  />
+                </Box>
+              )}
 
               {/* ── Alert card ── */}
               <Box

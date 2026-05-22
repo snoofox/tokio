@@ -1,7 +1,7 @@
-import React, { useState } from "react";
-import { TouchableOpacity, Modal, ScrollView, Platform, RefreshControl } from "react-native";
+import React, { useState, useRef } from "react";
+import { TouchableOpacity, Platform, RefreshControl } from "react-native";
+import { BottomSheetModal, BottomSheetScrollView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
 import { useLayout } from "@/hooks/use-layout";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { FlashList } from "@shopify/flash-list";
@@ -50,7 +50,7 @@ export default function Wardrobe() {
     queryKey: ["/wardrobe"],
   });
 
-  const [isModalVisible, setIsModalVisible] = useState(false);
+  const sheetRef = useRef<BottomSheetModal>(null);
   const [title, setTitle] = useState("");
   const [newCategory, setNewCategory] = useState("");
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -122,7 +122,7 @@ export default function Wardrobe() {
       setTitle("");
       setNewCategory("");
       setSelectedImage(null);
-      setIsModalVisible(false);
+      sheetRef.current?.dismiss();
       qc.invalidateQueries({ queryKey: ["/wardrobe"] });
     },
     onError: (err) => {
@@ -155,7 +155,7 @@ export default function Wardrobe() {
             showBackButton
             rightElement={
               <TouchableOpacity
-                onPress={() => setIsModalVisible(true)}
+                onPress={() => sheetRef.current?.present()}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 style={{ marginRight: 8 }}
               >
@@ -235,143 +235,128 @@ export default function Wardrobe() {
                     Start adding items you own to get better style advice.
                   </Text>
                   <Box marginTop="l">
-                    <Button label="Add First Item" onPress={() => setIsModalVisible(true)} />
+                    <Button label="Add First Item" onPress={() => sheetRef.current?.present()} />
                   </Box>
                 </Box>
               )}
             />
 
-            {/* Add Item Modal */}
-            <Modal
-              visible={isModalVisible}
-              animationType="slide"
-              transparent={false}
-              onRequestClose={() => setIsModalVisible(false)}
+            {/* Add Item Sheet */}
+            <BottomSheetModal
+              ref={sheetRef}
+              index={0}
+              enableDynamicSizing={false}
+              snapPoints={["95%"]}
+              enablePanDownToClose
+              keyboardBehavior="extend"
+              backdropComponent={(props) => (
+                <BottomSheetBackdrop
+                  {...props}
+                  disappearsOnIndex={-1}
+                  appearsOnIndex={0}
+                  opacity={0.5}
+                />
+              )}
+              backgroundStyle={{ backgroundColor: theme.colors.background }}
+              handleIndicatorStyle={{ backgroundColor: theme.colors.muted }}
             >
-              <KeyboardAvoidingView behavior={"padding"} style={{ flex: 1 }}>
-                <SafeAreaView
-                  style={{ flex: 1, backgroundColor: theme.colors.background }}
-                  edges={["top", "left", "right"]}
-                >
-                  <Box flex={1} backgroundColor="background">
-                    <Box
-                      flexDirection="row"
-                      justifyContent="space-between"
-                      alignItems="center"
-                      padding="m"
-                      borderBottomWidth={1}
-                      borderBottomColor="muted"
-                    >
-                      <TouchableOpacity
-                        onPress={() => {
-                          setIsModalVisible(false);
-                        }}
+              <BottomSheetScrollView
+                contentContainerStyle={{
+                  padding: theme.spacing.m,
+                  alignItems: "center",
+                  paddingBottom: 40,
+                }}
+                showsVerticalScrollIndicator={false}
+              >
+                <Box width="100%" maxWidth={400}>
+                  <TouchableOpacity onPress={pickImage}>
+                    <Box position="relative" marginBottom="m" marginRight="s">
+                      <Box
+                        width="100%"
+                        style={{ aspectRatio: 1 }}
+                        backgroundColor="muted"
+                        borderRadius="m"
+                        borderWidth={selectedImage ? 0 : 1}
+                        borderStyle={selectedImage ? "solid" : "dashed"}
+                        borderColor="muted"
+                        justifyContent="center"
+                        alignItems="center"
+                        overflow="hidden"
                       >
-                        <MaterialIcons name="close" size={28} color={theme.colors.foreground} />
-                      </TouchableOpacity>
-                    </Box>
-
-                    <ScrollView
-                      contentContainerStyle={{
-                        padding: theme.spacing.m,
-                        alignItems: "center",
-                      }}
-                      showsVerticalScrollIndicator={false}
-                    >
-                      <Box width="100%" maxWidth={400}>
-                        <TouchableOpacity onPress={pickImage}>
-                          <Box position="relative" marginBottom="m" marginRight="s">
-                            <Box
-                              width="100%"
-                              style={{ aspectRatio: 1 }}
-                              backgroundColor="muted"
-                              borderRadius="m"
-                              borderWidth={selectedImage ? 0 : 1}
-                              borderStyle={selectedImage ? "solid" : "dashed"}
-                              borderColor="muted"
-                              justifyContent="center"
-                              alignItems="center"
-                              overflow="hidden"
-                            >
-                              {selectedImage ? (
-                                <Image
-                                  source={selectedImage}
-                                  style={{ width: "100%", height: "100%" }}
-                                  contentFit="cover"
-                                />
-                              ) : (
-                                <Box alignItems="center">
-                                  <MaterialIcons
-                                    name="add-a-photo"
-                                    size={48}
-                                    color={theme.colors.mutedForeground}
-                                  />
-                                  <Text variant="caption" marginTop="s">
-                                    Tap to upload photo
-                                  </Text>
-                                </Box>
-                              )}
-                            </Box>
+                        {selectedImage ? (
+                          <Image
+                            source={selectedImage}
+                            style={{ width: "100%", height: "100%" }}
+                            contentFit="cover"
+                          />
+                        ) : (
+                          <Box alignItems="center">
+                            <MaterialIcons
+                              name="add-a-photo"
+                              size={48}
+                              color={theme.colors.mutedForeground}
+                            />
+                            <Text variant="caption" marginTop="s">
+                              Tap to upload photo
+                            </Text>
                           </Box>
-                        </TouchableOpacity>
-
-                        <Input
-                          label="Title"
-                          placeholder="e.g. Vintage Denim Jacket"
-                          value={title}
-                          onChangeText={setTitle}
-                          marginBottom="m"
-                        />
-
-                        <Box width="100%" marginBottom="xl">
-                          <Text variant="bodyBold" marginBottom="s">
-                            Category
-                          </Text>
-                          <Box flexDirection="row" flexWrap="wrap">
-                            {FASHION_CATEGORIES.map((cat) => {
-                              const selected = newCategory === cat;
-                              return (
-                                <TouchableOpacity
-                                  key={cat}
-                                  onPress={() => {
-                                    setNewCategory(cat);
-                                  }}
-                                  style={{ marginRight: 8, marginBottom: 8 }}
-                                >
-                                  <Box
-                                    backgroundColor={selected ? "primary" : "muted"}
-                                    borderRadius="full"
-                                  >
-                                    <Box paddingHorizontal="l" paddingVertical="s">
-                                      <Text color={selected ? "primaryForeground" : "foreground"}>
-                                        {cat}
-                                      </Text>
-                                    </Box>
-                                  </Box>
-                                </TouchableOpacity>
-                              );
-                            })}
-                          </Box>
-                        </Box>
-
-                        <Button
-                          label={addMutation.isPending ? "Adding..." : "Add to Wardrobe"}
-                          onPress={() => {
-                            addMutation.mutate({
-                              image: selectedImage,
-                              title: title,
-                              category: newCategory,
-                            });
-                          }}
-                          isLoading={addMutation.isPending}
-                          block
-                        />
+                        )}
                       </Box>
-                    </ScrollView>
+                    </Box>
+                  </TouchableOpacity>
+
+                  <Input
+                    label="Title"
+                    placeholder="e.g. Vintage Denim Jacket"
+                    value={title}
+                    onChangeText={setTitle}
+                    marginBottom="m"
+                  />
+
+                  <Box width="100%" marginBottom="xl">
+                    <Text variant="bodyBold" marginBottom="s">
+                      Category
+                    </Text>
+                    <Box flexDirection="row" flexWrap="wrap">
+                      {FASHION_CATEGORIES.map((cat) => {
+                        const selected = newCategory === cat;
+                        return (
+                          <TouchableOpacity
+                            key={cat}
+                            onPress={() => setNewCategory(cat)}
+                            style={{ marginRight: 8, marginBottom: 8 }}
+                          >
+                            <Box
+                              backgroundColor={selected ? "primary" : "muted"}
+                              borderRadius="full"
+                            >
+                              <Box paddingHorizontal="l" paddingVertical="s">
+                                <Text color={selected ? "primaryForeground" : "foreground"}>
+                                  {cat}
+                                </Text>
+                              </Box>
+                            </Box>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </Box>
                   </Box>
-                </SafeAreaView>
-              </KeyboardAvoidingView>
-            </Modal>
+
+                  <Button
+                    label={addMutation.isPending ? "Adding..." : "Add to Wardrobe"}
+                    onPress={() =>
+                      addMutation.mutate({
+                        image: selectedImage,
+                        title: title,
+                        category: newCategory,
+                      })
+                    }
+                    isLoading={addMutation.isPending}
+                    block
+                  />
+                </Box>
+              </BottomSheetScrollView>
+            </BottomSheetModal>
           </Box>
         </DesktopContainer>
       </SafeAreaView>

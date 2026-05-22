@@ -1,12 +1,12 @@
 import React, { useState, useCallback, useRef } from "react";
+import { TextInput, TouchableOpacity, Pressable, RefreshControl } from "react-native";
 import {
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  Pressable,
-  Modal,
-  RefreshControl,
-} from "react-native";
+  BottomSheetModal,
+  BottomSheetScrollView,
+  BottomSheetBackdrop,
+  BottomSheetFooter,
+  BottomSheetFooterProps,
+} from "@gorhom/bottom-sheet";
 import { useLayout } from "@/hooks/use-layout";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
@@ -123,7 +123,7 @@ export default function Search() {
   const [activeQuery, setActiveQuery] = useState("");
   const [selectedPriceRange, setSelectedPriceRange] = useState<PriceRange>(PRICE_RANGES[0]);
   const [selectedSort, setSelectedSort] = useState<SortOption>(SORT_OPTIONS[0]);
-  const [filterVisible, setFilterVisible] = useState(false);
+  const filterSheetRef = useRef<BottomSheetModal>(null);
 
   const { show } = usePaywall();
   const [hasHitPaywall, setHasHitPaywall] = useState(false);
@@ -191,7 +191,7 @@ export default function Search() {
   const handleClearFilters = useCallback(() => {
     setSelectedPriceRange(PRICE_RANGES[0]);
     setSelectedSort(SORT_OPTIONS[0]);
-    setFilterVisible(false);
+    filterSheetRef.current?.dismiss();
   }, [PRICE_RANGES]);
 
   const header = (
@@ -241,7 +241,7 @@ export default function Search() {
             </Box>
           </Box>
 
-          <TouchableOpacity onPress={() => setFilterVisible(true)}>
+          <TouchableOpacity onPress={() => filterSheetRef.current?.present()}>
             <Box
               width={48}
               height={48}
@@ -350,73 +350,32 @@ export default function Search() {
           />
         </DesktopContainer>
 
-        <Modal
-          animationType="slide"
-          transparent
-          visible={filterVisible}
-          onRequestClose={() => setFilterVisible(false)}
-        >
-          <Box
-            flex={1}
-            backgroundColor="background"
-            opacity={0.3}
-            position="absolute"
-            top={0}
-            left={0}
-            right={0}
-            bottom={0}
-          />
-          <Box flex={1} justifyContent="flex-end">
-            <Box
-              backgroundColor="background"
-              borderTopLeftRadius="l"
-              borderTopRightRadius="l"
-              height="70%"
-              padding="l"
-            >
+        <BottomSheetModal
+          ref={filterSheetRef}
+          index={0}
+          enableDynamicSizing
+          enablePanDownToClose
+          backdropComponent={(props) => (
+            <BottomSheetBackdrop
+              {...props}
+              disappearsOnIndex={-1}
+              appearsOnIndex={0}
+              opacity={0.5}
+            />
+          )}
+          backgroundStyle={{ backgroundColor: theme.colors.background }}
+          handleIndicatorStyle={{ backgroundColor: theme.colors.muted }}
+          footerComponent={(props: BottomSheetFooterProps) => (
+            <BottomSheetFooter {...props}>
               <Box
                 flexDirection="row"
-                justifyContent="space-between"
-                alignItems="center"
-                marginBottom="l"
+                gap="m"
+                paddingHorizontal="l"
+                paddingVertical="m"
+                borderTopWidth={1}
+                borderColor="muted"
+                backgroundColor="background"
               >
-                <Text variant="subheader">Refine Results</Text>
-                <TouchableOpacity onPress={() => setFilterVisible(false)}>
-                  <MaterialIcons name="close" size={24} color={theme.colors.foreground} />
-                </TouchableOpacity>
-              </Box>
-
-              <ScrollView showsVerticalScrollIndicator={false}>
-                <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
-                  Sort By
-                </Text>
-                <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
-                  {SORT_OPTIONS.map((opt) => (
-                    <FilterChip
-                      key={opt.value}
-                      label={opt.label}
-                      selected={selectedSort.value === opt.value}
-                      onPress={() => setSelectedSort(opt)}
-                    />
-                  ))}
-                </Box>
-
-                <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
-                  Price Range
-                </Text>
-                <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
-                  {PRICE_RANGES.map((r) => (
-                    <FilterChip
-                      key={r.label}
-                      label={r.label}
-                      selected={selectedPriceRange.label === r.label}
-                      onPress={() => setSelectedPriceRange(r)}
-                    />
-                  ))}
-                </Box>
-              </ScrollView>
-
-              <Box flexDirection="row" gap="m" paddingVertical="m">
                 <TouchableOpacity onPress={handleClearFilters} style={{ flex: 1 }}>
                   <Box
                     alignItems="center"
@@ -424,14 +383,16 @@ export default function Search() {
                     borderRadius="m"
                     borderWidth={1}
                     borderColor="muted"
-                    backgroundColor="transparent"
                   >
                     <Text variant="bodySemiBold" color="mutedForeground">
                       Reset
                     </Text>
                   </Box>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => setFilterVisible(false)} style={{ flex: 1 }}>
+                <TouchableOpacity
+                  onPress={() => filterSheetRef.current?.dismiss()}
+                  style={{ flex: 1 }}
+                >
                   <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
                     <Text variant="bodyBold" color="primaryForeground">
                       Apply
@@ -439,9 +400,42 @@ export default function Search() {
                   </Box>
                 </TouchableOpacity>
               </Box>
+            </BottomSheetFooter>
+          )}
+        >
+          <BottomSheetScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ padding: theme.spacing.l, paddingBottom: 100 }}
+          >
+            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
+              Sort By
+            </Text>
+            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
+              {SORT_OPTIONS.map((opt) => (
+                <FilterChip
+                  key={opt.value}
+                  label={opt.label}
+                  selected={selectedSort.value === opt.value}
+                  onPress={() => setSelectedSort(opt)}
+                />
+              ))}
             </Box>
-          </Box>
-        </Modal>
+
+            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
+              Price Range
+            </Text>
+            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
+              {PRICE_RANGES.map((r) => (
+                <FilterChip
+                  key={r.label}
+                  label={r.label}
+                  selected={selectedPriceRange.label === r.label}
+                  onPress={() => setSelectedPriceRange(r)}
+                />
+              ))}
+            </Box>
+          </BottomSheetScrollView>
+        </BottomSheetModal>
       </Box>
     </SafeAreaView>
   );

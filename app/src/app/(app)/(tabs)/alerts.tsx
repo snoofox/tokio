@@ -23,10 +23,11 @@ import { Button } from "@/components/ui/button";
 import { Shimmer } from "@/components/ui/shimmer";
 import { DesktopContainer } from "@/components/ui/container";
 import { Theme } from "@/theme";
-import EmptyAlertsSvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import { usePaywall } from "@/ctx/paywall";
 import { MSG } from "@/utils/const";
 import { QueryError } from "@/types/api";
+import { toast } from "@/libs/toast";
+import EmptyAlertsSvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import Await from "@/components/ui/await";
 import http from "@/libs/http";
 
@@ -46,7 +47,7 @@ export default function AlertsScreen() {
   const bottomSheetRef = useRef<BottomSheetModal>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const { show: showPaywall } = usePaywall();
+  const { show } = usePaywall();
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [targetPrice, setTargetPrice] = useState("");
 
@@ -58,20 +59,23 @@ export default function AlertsScreen() {
 
   const query = useQuery<AlertsData, QueryError>({
     queryKey: ["/alerts"],
-    queryFn: async () => (await http.get("/alerts")).data,
   });
 
-  const { data: bookmarks, isLoading: isLoadingBookmarks } = useQuery<Product[]>({
+  const {
+    data: bookmarks,
+    isLoading: isLoadingBookmarks,
+    isError: isBookmarksError,
+  } = useQuery<Product[]>({
     queryKey: ["/bookmarks"],
-    queryFn: async () => (await http.get("/bookmarks")).data,
   });
 
-  const { data: searchResults, isFetching: isSearching } = useQuery<SearchProduct[]>({
-    queryKey: ["search-quick", searchQuery],
-    queryFn: async () => {
-      if (!searchQuery) return [];
-      return (await http.get(`/search?q=${searchQuery}`)).data.products;
-    },
+  const {
+    data: searchResults,
+    isFetching: isSearching,
+    isError: isSearchError,
+  } = useQuery<{ products: SearchProduct[] }, Error, SearchProduct[]>({
+    queryKey: [`/search?q=${searchQuery}`],
+    select: (data) => data.products || [],
     enabled: searchQuery.length > 2,
   });
 
@@ -88,9 +92,13 @@ export default function AlertsScreen() {
       }
       queryClient.invalidateQueries({ queryKey: ["/alerts"] });
     },
-    onError: (err: AxiosError) => {
-      if (err.response?.status === 429) {
-        showPaywall(MSG.PAYWALL.ALERTS);
+    onError: (err) => {
+      const axiosErr = err as AxiosError<{ error: string }>;
+
+      if (axiosErr.response?.status === 429) {
+        show(MSG.PAYWALL.ALERTS);
+      } else {
+        toast.error(axiosErr.response?.data?.error || "Something went wrong");
       }
     },
     onSettled: () => closeBottomSheet(),
@@ -416,7 +424,16 @@ export default function AlertsScreen() {
                         >
                           Search Results
                         </Text>
-                        {searchResults && searchResults.length > 0 ? (
+                        {isSearchError ? (
+                          <Text
+                            variant="body"
+                            color="destructive"
+                            textAlign="center"
+                            marginTop="xl"
+                          >
+                            Failed to load search results
+                          </Text>
+                        ) : searchResults && searchResults.length > 0 ? (
                           searchResults.map((p) => (
                             <ProductRow
                               key={p.ID}
@@ -469,6 +486,15 @@ export default function AlertsScreen() {
                         </Text>
                         {isLoadingBookmarks ? (
                           <ActivityIndicator style={{ marginTop: 20 }} color={c.primary} />
+                        ) : isBookmarksError ? (
+                          <Text
+                            variant="body"
+                            color="destructive"
+                            textAlign="center"
+                            marginTop="xl"
+                          >
+                            Failed to load bookmarks
+                          </Text>
                         ) : bookmarks && bookmarks.length > 0 ? (
                           bookmarks.map((p) => (
                             <ProductRow

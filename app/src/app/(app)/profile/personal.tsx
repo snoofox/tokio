@@ -49,7 +49,7 @@ export default function PersonalScreen() {
 
   return (
     <Await state={query} fallback={<Skeleton />}>
-      <PersonalForm user={query.data!} />
+      {(user) => <PersonalForm user={user} />}
     </Await>
   );
 }

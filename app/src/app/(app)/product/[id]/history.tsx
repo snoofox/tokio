@@ -64,7 +64,7 @@ export default function PriceHistoryScreen() {
   const qc = useQueryClient();
   const c = theme.colors;
 
-  const { data: history, ...query } = useQuery<PriceHistory[], AnyError>({
+  const query = useQuery<PriceHistory[], AnyError>({
     queryKey: [`/product/${id}/price-history`],
   });
 
@@ -111,32 +111,32 @@ export default function PriceHistoryScreen() {
   });
 
   const stats = useMemo(() => {
-    if (!history?.length) {
+    if (!query.data?.length) {
       const v = Number(currentPrice) || 0;
       return { lowest: v, highest: v, average: v, current: v };
     }
-    const prices = history.map((d) => d.Price);
+    const prices = query.data.map((d) => d.Price);
     return {
       lowest: Math.min(...prices),
       highest: Math.max(...prices),
       average: prices.reduce((a, b) => a + b, 0) / prices.length,
-      current: history[history.length - 1].Price,
+      current: query.data[query.data.length - 1].Price,
     };
-  }, [history, currentPrice]);
+  }, [query.data, currentPrice]);
 
   const chart = useMemo(() => {
-    if (!history || history.length < 2) return null;
+    if (!query.data || query.data.length < 2) return null;
 
-    const prices = history.map((d) => d.Price);
+    const prices = query.data.map((d) => d.Price);
     const minPrice = Math.min(...prices) * 0.95;
     const maxPrice = Math.max(...prices) * 1.05;
     const range = maxPrice - minPrice || 1;
     const chartW = width - 48;
     const innerW = chartW - CHART_PAD_X * 2;
     const innerH = CHART_HEIGHT - CHART_PAD_Y * 2;
-    const stepX = innerW / (history.length - 1);
+    const stepX = innerW / (query.data.length - 1);
 
-    const points = history.map((d, i) => ({
+    const points = query.data.map((d, i) => ({
       x: CHART_PAD_X + i * stepX,
       y: CHART_PAD_Y + innerH - ((d.Price - minPrice) / range) * innerH,
       price: d.Price,
@@ -159,7 +159,7 @@ export default function PriceHistoryScreen() {
     }));
 
     return { points, path, areaPath, guides, chartW };
-  }, [history, width]);
+  }, [query.data, width]);
 
   const isNearLow = stats.current <= stats.lowest * 1.05;
   const volatility =
@@ -270,9 +270,10 @@ export default function PriceHistoryScreen() {
                     >
                       Price Trend
                     </Text>
-                    {history && history.length >= 2 && (
+                    {query.data && query.data.length >= 2 && (
                       <Text variant="caption" fontSize={11} color="mutedForeground">
-                        {fmtDate(history[0].SeenAt)} — {fmtDate(history[history.length - 1].SeenAt)}
+                        {fmtDate(query.data[0].SeenAt)} —{" "}
+                        {fmtDate(query.data[query.data.length - 1].SeenAt)}
                       </Text>
                     )}
                   </Box>

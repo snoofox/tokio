@@ -86,18 +86,21 @@ function Loader({ inline }: { inline?: boolean }) {
   );
 }
 
-export default function Await({
+export default function Await<T>({
   state,
   fallback,
   inline,
   children,
 }: {
-  state: Pick<UseQueryResult<unknown, AnyError>, "isPending" | "isSuccess" | "error" | "refetch">;
+  state: Pick<
+    UseQueryResult<T, AnyError>,
+    "isPending" | "isSuccess" | "error" | "refetch" | "data"
+  >;
   fallback?: ReactNode;
   inline?: boolean;
-  children: ReactNode;
+  children: ReactNode | ((data: T) => ReactNode);
 }) {
-  const { isPending, isSuccess, error, refetch } = state;
+  const { isPending, isSuccess, error, refetch, data } = state;
   if (isPending) return fallback || <Loader inline={inline} />;
   if (error?.type === "not_found")
     return (
@@ -148,5 +151,5 @@ export default function Await({
         action={{ label: "Try again", onPress: refetch }}
       />
     );
-  return <>{children}</>;
+  return <>{typeof children === "function" ? children(data as T) : children}</>;
 }

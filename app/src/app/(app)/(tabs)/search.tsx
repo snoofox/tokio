@@ -88,7 +88,7 @@ export default function Search() {
   if (selectedPriceRange.max > 0) queryParts.push(`max_price=${selectedPriceRange.max}`);
   if (user?.Gender) queryParts.push(`gender=${encodeURIComponent(user.Gender)}`);
 
-  const { data: searchResults, ...query } = useQuery<{ products: SearchProduct[] }, AnyError>({
+  const query = useQuery<{ products: SearchProduct[] }, AnyError>({
     queryKey: [`/search?${queryParts.join("&")}`],
     enabled: !!activeQuery.trim(),
   });
@@ -186,37 +186,30 @@ export default function Search() {
               </Box>
             </Box>
           </Box>
-          <Await state={query} fallback={<Skeleton />} inline>
-            <FlashList
-              data={searchResults?.products ?? []}
-              renderItem={({ item }: { item: SearchProduct }) => (
-                <Box padding="s" flex={1}>
-                  <ProductCard
-                    id={item.ID.toString()}
-                    image={item.Image}
-                    title={item.Title}
-                    price={item.Price}
-                    currency={item.Currency}
-                    onPress={() =>
-                      router.push({ pathname: `/product/[id]`, params: { id: item.ID.toString() } })
-                    }
-                  />
-                </Box>
-              )}
-              numColumns={cols}
-              key={cols}
-              ListEmptyComponent={
-                !activeQuery ? (
-                  <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
-                    <WindowShoppingSvg width={220} height={160} style={{ marginBottom: 32 }} />
-                    <Text variant="header" textAlign="center" marginBottom="s">
-                      Search
-                    </Text>
-                    <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
-                      Find your favorite items by title or brand
-                    </Text>
+          {activeQuery.trim() ? (
+            <Await state={query} fallback={<Skeleton />} inline>
+              <FlashList
+                data={query.data?.products ?? []}
+                renderItem={({ item }: { item: SearchProduct }) => (
+                  <Box padding="s" flex={1}>
+                    <ProductCard
+                      id={item.ID.toString()}
+                      image={item.Image}
+                      title={item.Title}
+                      price={item.Price}
+                      currency={item.Currency}
+                      onPress={() =>
+                        router.push({
+                          pathname: `/product/[id]`,
+                          params: { id: item.ID.toString() },
+                        })
+                      }
+                    />
                   </Box>
-                ) : (
+                )}
+                numColumns={cols}
+                key={cols}
+                ListEmptyComponent={
                   <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
                     <Box alignItems="center" marginBottom="xl">
                       <VoidSvg width={200} height={150} style={{ marginBottom: 24 }} />
@@ -234,20 +227,35 @@ export default function Search() {
                       Try changing your keywords or removing some filters to see more results.
                     </Text>
                   </Box>
-                )
-              }
-              contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }}
-              refreshControl={
-                activeQuery.trim() ? (
+                }
+                contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }}
+                refreshControl={
                   <RefreshControl
                     refreshing={query.isRefetching}
                     onRefresh={query.refetch}
                     tintColor={theme.colors.primary}
                   />
-                ) : undefined
+                }
+              />
+            </Await>
+          ) : (
+            <FlashList
+              data={[]}
+              renderItem={() => null}
+              ListEmptyComponent={
+                <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
+                  <WindowShoppingSvg width={220} height={160} style={{ marginBottom: 32 }} />
+                  <Text variant="header" textAlign="center" marginBottom="s">
+                    Search
+                  </Text>
+                  <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
+                    Find your favorite items by title or brand
+                  </Text>
+                </Box>
               }
+              contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }}
             />
-          </Await>
+          )}
         </DesktopContainer>
 
         <BottomSheetModal

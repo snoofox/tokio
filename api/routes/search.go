@@ -101,7 +101,7 @@ func Search(c *gin.Context) {
 	}
 
 	if err := qry.Limit(limit).Offset(off).Scan(&results).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "search failed"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "search failed"})
 		return
 	}
 

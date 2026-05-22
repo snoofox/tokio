@@ -17,7 +17,7 @@ func CreatePriceAlert(c *gin.Context) {
 		TargetPrice float64 `json:"target_price"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
 
@@ -27,13 +27,13 @@ func CreatePriceAlert(c *gin.Context) {
 	}
 
 	if req.ProductID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"message": "product_id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "product_id is required"})
 		return
 	}
 
 	uidStr, ok := c.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthenticated"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
 		return
 	}
 
@@ -59,7 +59,7 @@ func CreatePriceAlert(c *gin.Context) {
 
 	var p models.Product
 	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"message": "product not found"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
 
@@ -74,7 +74,7 @@ func CreatePriceAlert(c *gin.Context) {
 		a.TargetPrice = req.TargetPrice
 		a.IsActive = true
 		if err := db.Save(&a).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to update"})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update"})
 			return
 		}
 	case gorm.ErrRecordNotFound:
@@ -85,11 +85,11 @@ func CreatePriceAlert(c *gin.Context) {
 			IsActive:    true,
 		}
 		if err := db.Create(&a).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to create"})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create"})
 			return
 		}
 	default:
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "db error"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
 	}
 
@@ -103,7 +103,7 @@ func GetPriceAlerts(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 	uidStr, ok := c.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthenticated"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
 		return
 	}
 
@@ -112,7 +112,7 @@ func GetPriceAlerts(c *gin.Context) {
 
 	var as []models.PriceAlert
 	if err := db.Preload("Product").Where("user_id = ?", uid).Find(&as).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to fetch"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch"})
 		return
 	}
 
@@ -130,7 +130,7 @@ func DeletePriceAlert(c *gin.Context) {
 	id := c.Param("id")
 	uidStr, ok := c.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthenticated"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
 		return
 	}
 
@@ -138,7 +138,7 @@ func DeletePriceAlert(c *gin.Context) {
 	uid := uint(u64)
 
 	if err := db.Where("id = ? AND user_id = ?", id, uid).Delete(&models.PriceAlert{}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to delete"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete"})
 		return
 	}
 
@@ -153,7 +153,7 @@ func GetProductAlert(c *gin.Context) {
 	pid := c.Param("id")
 	uidStr, ok := c.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthenticated"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
 		return
 	}
 
@@ -166,7 +166,7 @@ func GetProductAlert(c *gin.Context) {
 			c.JSON(http.StatusOK, gin.H{"alert": nil})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "db error"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
 	}
 

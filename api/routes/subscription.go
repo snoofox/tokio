@@ -17,7 +17,7 @@ func GetSubscriptionPlans(c *gin.Context) {
 	var plans []models.SubscriptionPlan
 	if err := db.Where("active = ?", true).Find(&plans).Error; err != nil {
 		slog.Error("Failed to fetch subscription plans", "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to fetch plans"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch plans"})
 		return
 	}
 
@@ -27,20 +27,20 @@ func GetSubscriptionPlans(c *gin.Context) {
 func GetUserSubscription(c *gin.Context) {
 	d, ok := c.Get("db")
 	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db not found"})
 		return
 	}
 	db := d.(*gorm.DB)
 
 	uidStr, ok := c.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
 		return
 	}
 
 	uid, err := strconv.ParseUint(uidStr.(string), 10, 32)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid user id"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
 
@@ -51,12 +51,12 @@ func GetUserSubscription(c *gin.Context) {
 		return
 	} else if err != nil {
 		slog.Error("Failed to fetch user subscription", "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "error fetching subscription"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "error fetching subscription"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"subscribed": sub.Status == "active",
+		"subscribed":   sub.Status == "active",
 		"subscription": sub,
 	})
 }
@@ -72,20 +72,20 @@ type VerificationRequest struct {
 func VerifyAndRecordSubscription(c *gin.Context) {
 	var req VerificationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
 
 	d, ok := c.Get("db")
 	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "db not found"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db not found"})
 		return
 	}
 	db := d.(*gorm.DB)
 
 	uidStr, ok := c.Get("uid")
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "user not authenticated"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
 		return
 	}
 	uid, _ := strconv.ParseUint(uidStr.(string), 10, 32)
@@ -93,11 +93,11 @@ func VerifyAndRecordSubscription(c *gin.Context) {
 	// Fetch the plan
 	var plan models.SubscriptionPlan
 	if err := db.First(&plan, req.PlanID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"message": "plan not found"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "plan not found"})
 		return
 	}
 
-	// NOTE: In a production app, you MUST verify the receipt/transaction 
+	// NOTE: In a production app, you MUST verify the receipt/transaction
 	// with Apple/Google servers here before proceeding.
 	// This code assumes the frontend verified it and is just reporting it.
 	// THIS IS INSECURE FOR PRODUCTION.
@@ -106,7 +106,7 @@ func VerifyAndRecordSubscription(c *gin.Context) {
 		// 1. Create/Update UserSubscription
 		var sub models.UserSubscription
 		res := tx.Where("user_id = ?", uid).First(&sub)
-		
+
 		status := "active"
 		// Set expiration based on plan interval (simplistic)
 		expiry := time.Now().AddDate(0, 1, 0) // default 1 month
@@ -155,7 +155,7 @@ func VerifyAndRecordSubscription(c *gin.Context) {
 
 	if err != nil {
 		slog.Error("Failed to record subscription", "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to record subscription"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to record subscription"})
 		return
 	}
 

@@ -216,7 +216,7 @@ func Feed(c *gin.Context) {
 
 		if err := db.Raw(query, pq.Array(ids)).Scan(&products).Error; err != nil {
 			slog.Error("product fetch failed", "err", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"message": "db query failed"})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "db query failed"})
 			return
 		}
 	} else {

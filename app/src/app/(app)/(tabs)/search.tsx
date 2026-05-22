@@ -187,7 +187,7 @@ export default function Search() {
             </Box>
           </Box>
           {activeQuery.trim() ? (
-            <Await state={query} fallback={<Skeleton />} inline>
+            <Await state={query} fallback={<Skeleton />}>
               <FlashList
                 data={query.data?.products ?? []}
                 renderItem={({ item }: { item: SearchProduct }) => (

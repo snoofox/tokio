@@ -175,390 +175,401 @@ export default function PriceHistoryScreen() {
   ];
 
   return (
-    <Await state={query} fallback={<Skeleton />}>
-      <SafeAreaView
-        style={{ flex: 1, backgroundColor: c.background }}
-        edges={["left", "right", "bottom"]}
-      >
-        <Box flex={1} backgroundColor="background">
-          <DesktopContainer>
-            <ScreenHeader showBackButton />
-            <ScrollView
-              contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
-              refreshControl={
-                <RefreshControl
-                  refreshing={query.isRefetching}
-                  onRefresh={async () =>
-                    await Promise.all([
-                      query.refetch(),
-                      qc.invalidateQueries({ queryKey: [`/product/${id}/alert`] }),
-                    ])
-                  }
-                  tintColor={c.primary}
-                />
-              }
-            >
-              {/* ── Hero block ── */}
-              <Box marginBottom="xl" paddingTop="m">
-                <Text
-                  variant="captionBold"
-                  color="primary"
-                  textTransform="uppercase"
-                  letterSpacing={2}
-                  fontSize={11}
-                  marginBottom="xs"
-                >
-                  Price Analytics
-                </Text>
-                <Text
-                  variant="subheader"
-                  fontSize={22}
-                  lineHeight={28}
-                  marginBottom="s"
-                  numberOfLines={2}
-                >
-                  {title}
-                </Text>
-                <Box flexDirection="row" alignItems="flex-end" gap="s">
-                  <Text variant="header" color="primary" fontSize={36} lineHeight={40}>
-                    {fmtPrice(currency, stats.current)}
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: c.background }}
+      edges={["left", "right", "bottom"]}
+    >
+      <Box flex={1} backgroundColor="background">
+        <DesktopContainer>
+          <Await state={query} fallback={<Skeleton />}>
+            <>
+              <ScreenHeader showBackButton />
+              <ScrollView
+                contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
+                refreshControl={
+                  <RefreshControl
+                    refreshing={query.isRefetching}
+                    onRefresh={async () =>
+                      await Promise.all([
+                        query.refetch(),
+                        qc.invalidateQueries({ queryKey: [`/product/${id}/alert`] }),
+                      ])
+                    }
+                    tintColor={c.primary}
+                  />
+                }
+              >
+                {/* ── Hero block ── */}
+                <Box marginBottom="xl" paddingTop="m">
+                  <Text
+                    variant="captionBold"
+                    color="primary"
+                    textTransform="uppercase"
+                    letterSpacing={2}
+                    fontSize={11}
+                    marginBottom="xs"
+                  >
+                    Price Analytics
                   </Text>
-                  {isNearLow && (
+                  <Text
+                    variant="subheader"
+                    fontSize={22}
+                    lineHeight={28}
+                    marginBottom="s"
+                    numberOfLines={2}
+                  >
+                    {title}
+                  </Text>
+                  <Box flexDirection="row" alignItems="flex-end" gap="s">
+                    <Text variant="header" color="primary" fontSize={36} lineHeight={40}>
+                      {fmtPrice(currency, stats.current)}
+                    </Text>
+                    {isNearLow && (
+                      <Box
+                        backgroundColor="secondary"
+                        px="s"
+                        py="xs"
+                        borderRadius="s"
+                        style={{ marginBottom: 4 }}
+                      >
+                        <Text
+                          variant="captionExtraBold"
+                          fontSize={10}
+                          letterSpacing={0.5}
+                          color="secondaryForeground"
+                        >
+                          ALL-TIME LOW
+                        </Text>
+                      </Box>
+                    )}
+                  </Box>
+                </Box>
+
+                {/* ── Chart ── */}
+                <Box marginBottom="xl">
+                  <Box
+                    backgroundColor="card"
+                    borderRadius="m"
+                    borderWidth={1}
+                    borderColor="muted"
+                    overflow="hidden"
+                  >
                     <Box
-                      backgroundColor="secondary"
-                      px="s"
-                      py="xs"
-                      borderRadius="s"
-                      style={{ marginBottom: 4 }}
+                      paddingHorizontal="m"
+                      paddingTop="m"
+                      paddingBottom="s"
+                      flexDirection="row"
+                      alignItems="center"
+                      justifyContent="space-between"
                     >
                       <Text
-                        variant="captionExtraBold"
-                        fontSize={10}
-                        letterSpacing={0.5}
-                        color="secondaryForeground"
+                        variant="captionBold"
+                        fontSize={11}
+                        letterSpacing={1.5}
+                        textTransform="uppercase"
+                        color="mutedForeground"
                       >
-                        ALL-TIME LOW
+                        Price Trend
+                      </Text>
+                      {query.data && query.data.length >= 2 && (
+                        <Text variant="caption" fontSize={11} color="mutedForeground">
+                          {fmtDate(query.data[0].SeenAt)} —{" "}
+                          {fmtDate(query.data[query.data.length - 1].SeenAt)}
+                        </Text>
+                      )}
+                    </Box>
+
+                    {chart ? (
+                      <Svg height={CHART_HEIGHT} width={chart.chartW}>
+                        <Defs>
+                          <LinearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
+                            <Stop offset="0" stopColor={c.primary} stopOpacity="0.12" />
+                            <Stop offset="1" stopColor={c.primary} stopOpacity="0" />
+                          </LinearGradient>
+                        </Defs>
+
+                        {chart.guides.map((g, i) => (
+                          <React.Fragment key={i}>
+                            <Line
+                              x1={CHART_PAD_X}
+                              y1={g.y}
+                              x2={chart.chartW - CHART_PAD_X}
+                              y2={g.y}
+                              stroke={c.border}
+                              strokeWidth="1"
+                              strokeDasharray="4,4"
+                            />
+                            <SvgText
+                              x={CHART_PAD_X}
+                              y={g.y - 4}
+                              fill={c.mutedForeground}
+                              fontSize="9"
+                              fontFamily="Poppins_500Medium"
+                            >
+                              {fmtPrice(currency, g.price)}
+                            </SvgText>
+                          </React.Fragment>
+                        ))}
+
+                        <Path d={chart.areaPath} fill="url(#grad)" />
+                        <Path d={chart.path} stroke={c.primary} strokeWidth="2" fill="none" />
+
+                        {chart.points.map((p, i) => {
+                          const isEdge = i === 0 || i === chart.points.length - 1;
+                          const isExtreme = p.price === stats.lowest || p.price === stats.highest;
+                          if (!isEdge && !isExtreme) return null;
+                          return (
+                            <Circle
+                              key={i}
+                              cx={p.x}
+                              cy={p.y}
+                              r={isExtreme ? 5 : 3}
+                              fill={isExtreme ? c.primary : c.card}
+                              stroke={c.primary}
+                              strokeWidth="2"
+                            />
+                          );
+                        })}
+                      </Svg>
+                    ) : (
+                      <Box
+                        height={CHART_HEIGHT}
+                        alignItems="center"
+                        justifyContent="center"
+                        gap="s"
+                      >
+                        <MaterialIcons name="insights" size={36} color={c.border} />
+                        <Text variant="caption" color="mutedForeground" textAlign="center">
+                          More data needed to show trend
+                        </Text>
+                      </Box>
+                    )}
+                  </Box>
+                </Box>
+
+                {/* ── Stats grid ── */}
+                <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="xl">
+                  {statItems.map((item) => (
+                    <Box
+                      key={item.label}
+                      flex={1}
+                      minWidth="45%"
+                      backgroundColor="card"
+                      padding="m"
+                      borderRadius="m"
+                      borderWidth={1}
+                      borderColor="muted"
+                    >
+                      <Text
+                        variant="captionBold"
+                        color="mutedForeground"
+                        fontSize={10}
+                        textTransform="uppercase"
+                        letterSpacing={1}
+                        marginBottom="xs"
+                      >
+                        {item.label}
+                      </Text>
+                      <Text
+                        variant="bodyExtraBold"
+                        fontSize={17}
+                        color={item.highlight ? "primary" : "foreground"}
+                      >
+                        {item.val}
                       </Text>
                     </Box>
-                  )}
+                  ))}
                 </Box>
-              </Box>
 
-              {/* ── Chart ── */}
-              <Box marginBottom="xl">
+                {/* ── Insight ── */}
+                <Box
+                  marginBottom="xl"
+                  padding="m"
+                  borderRadius="m"
+                  borderWidth={1}
+                  borderColor="muted"
+                  backgroundColor="card"
+                >
+                  <Box flexDirection="row" alignItems="center" gap="s" marginBottom="s">
+                    <Box
+                      width={32}
+                      height={32}
+                      borderRadius="full"
+                      backgroundColor="secondary"
+                      alignItems="center"
+                      justifyContent="center"
+                    >
+                      <MaterialIcons name="lightbulb" size={16} color="black" />
+                    </Box>
+                    <Text
+                      variant="bodyBold"
+                      fontSize={13}
+                      textTransform="uppercase"
+                      letterSpacing={0.5}
+                      color="secondary"
+                    >
+                      Tokio Insight
+                    </Text>
+                  </Box>
+                  <Text variant="body" fontSize={14} lineHeight={22} color="mutedForeground">
+                    {!history || history.length < 2
+                      ? "We've just started tracking this product. Check back soon for price drop insights."
+                      : isNearLow
+                        ? "The price is near its all-time low. This is the optimal time to buy."
+                        : "Prices have been lower previously. Consider setting an alert for your target price."}
+                  </Text>
+                </Box>
+
+                {isAlertsError && (
+                  <Box
+                    padding="m"
+                    backgroundColor="card"
+                    borderRadius="m"
+                    marginBottom="m"
+                    flexDirection="row"
+                    alignItems="center"
+                    gap="s"
+                  >
+                    <Text variant="caption" color="destructive">
+                      Failed to load price alerts.
+                    </Text>
+                    <Button
+                      label="Retry"
+                      variant="outline"
+                      onPress={() => refetchAlerts()}
+                      isLoading={isRefetchingAlerts}
+                      style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 4 }}
+                    />
+                  </Box>
+                )}
+
+                {/* ── Alert card ── */}
                 <Box
                   backgroundColor="card"
                   borderRadius="m"
                   borderWidth={1}
                   borderColor="muted"
-                  overflow="hidden"
-                >
-                  <Box
-                    paddingHorizontal="m"
-                    paddingTop="m"
-                    paddingBottom="s"
-                    flexDirection="row"
-                    alignItems="center"
-                    justifyContent="space-between"
-                  >
-                    <Text
-                      variant="captionBold"
-                      fontSize={11}
-                      letterSpacing={1.5}
-                      textTransform="uppercase"
-                      color="mutedForeground"
-                    >
-                      Price Trend
-                    </Text>
-                    {query.data && query.data.length >= 2 && (
-                      <Text variant="caption" fontSize={11} color="mutedForeground">
-                        {fmtDate(query.data[0].SeenAt)} —{" "}
-                        {fmtDate(query.data[query.data.length - 1].SeenAt)}
-                      </Text>
-                    )}
-                  </Box>
-
-                  {chart ? (
-                    <Svg height={CHART_HEIGHT} width={chart.chartW}>
-                      <Defs>
-                        <LinearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
-                          <Stop offset="0" stopColor={c.primary} stopOpacity="0.12" />
-                          <Stop offset="1" stopColor={c.primary} stopOpacity="0" />
-                        </LinearGradient>
-                      </Defs>
-
-                      {chart.guides.map((g, i) => (
-                        <React.Fragment key={i}>
-                          <Line
-                            x1={CHART_PAD_X}
-                            y1={g.y}
-                            x2={chart.chartW - CHART_PAD_X}
-                            y2={g.y}
-                            stroke={c.border}
-                            strokeWidth="1"
-                            strokeDasharray="4,4"
-                          />
-                          <SvgText
-                            x={CHART_PAD_X}
-                            y={g.y - 4}
-                            fill={c.mutedForeground}
-                            fontSize="9"
-                            fontFamily="Poppins_500Medium"
-                          >
-                            {fmtPrice(currency, g.price)}
-                          </SvgText>
-                        </React.Fragment>
-                      ))}
-
-                      <Path d={chart.areaPath} fill="url(#grad)" />
-                      <Path d={chart.path} stroke={c.primary} strokeWidth="2" fill="none" />
-
-                      {chart.points.map((p, i) => {
-                        const isEdge = i === 0 || i === chart.points.length - 1;
-                        const isExtreme = p.price === stats.lowest || p.price === stats.highest;
-                        if (!isEdge && !isExtreme) return null;
-                        return (
-                          <Circle
-                            key={i}
-                            cx={p.x}
-                            cy={p.y}
-                            r={isExtreme ? 5 : 3}
-                            fill={isExtreme ? c.primary : c.card}
-                            stroke={c.primary}
-                            strokeWidth="2"
-                          />
-                        );
-                      })}
-                    </Svg>
-                  ) : (
-                    <Box height={CHART_HEIGHT} alignItems="center" justifyContent="center" gap="s">
-                      <MaterialIcons name="insights" size={36} color={c.border} />
-                      <Text variant="caption" color="mutedForeground" textAlign="center">
-                        More data needed to show trend
-                      </Text>
-                    </Box>
-                  )}
-                </Box>
-              </Box>
-
-              {/* ── Stats grid ── */}
-              <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="xl">
-                {statItems.map((item) => (
-                  <Box
-                    key={item.label}
-                    flex={1}
-                    minWidth="45%"
-                    backgroundColor="card"
-                    padding="m"
-                    borderRadius="m"
-                    borderWidth={1}
-                    borderColor="muted"
-                  >
-                    <Text
-                      variant="captionBold"
-                      color="mutedForeground"
-                      fontSize={10}
-                      textTransform="uppercase"
-                      letterSpacing={1}
-                      marginBottom="xs"
-                    >
-                      {item.label}
-                    </Text>
-                    <Text
-                      variant="bodyExtraBold"
-                      fontSize={17}
-                      color={item.highlight ? "primary" : "foreground"}
-                    >
-                      {item.val}
-                    </Text>
-                  </Box>
-                ))}
-              </Box>
-
-              {/* ── Insight ── */}
-              <Box
-                marginBottom="xl"
-                padding="m"
-                borderRadius="m"
-                borderWidth={1}
-                borderColor="muted"
-                backgroundColor="card"
-              >
-                <Box flexDirection="row" alignItems="center" gap="s" marginBottom="s">
-                  <Box
-                    width={32}
-                    height={32}
-                    borderRadius="full"
-                    backgroundColor="secondary"
-                    alignItems="center"
-                    justifyContent="center"
-                  >
-                    <MaterialIcons name="lightbulb" size={16} color="black" />
-                  </Box>
-                  <Text
-                    variant="bodyBold"
-                    fontSize={13}
-                    textTransform="uppercase"
-                    letterSpacing={0.5}
-                    color="secondary"
-                  >
-                    Tokio Insight
-                  </Text>
-                </Box>
-                <Text variant="body" fontSize={14} lineHeight={22} color="mutedForeground">
-                  {!history || history.length < 2
-                    ? "We've just started tracking this product. Check back soon for price drop insights."
-                    : isNearLow
-                      ? "The price is near its all-time low. This is the optimal time to buy."
-                      : "Prices have been lower previously. Consider setting an alert for your target price."}
-                </Text>
-              </Box>
-
-              {isAlertsError && (
-                <Box
                   padding="m"
-                  backgroundColor="card"
-                  borderRadius="m"
-                  marginBottom="m"
                   flexDirection="row"
                   alignItems="center"
-                  gap="s"
                 >
-                  <Text variant="caption" color="destructive">
-                    Failed to load price alerts.
-                  </Text>
-                  <Button
-                    label="Retry"
-                    variant="outline"
-                    onPress={() => refetchAlerts()}
-                    isLoading={isRefetchingAlerts}
-                    style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 4 }}
-                  />
-                </Box>
-              )}
-
-              {/* ── Alert card ── */}
-              <Box
-                backgroundColor="card"
-                borderRadius="m"
-                borderWidth={1}
-                borderColor="muted"
-                padding="m"
-                flexDirection="row"
-                alignItems="center"
-              >
-                <TouchableOpacity
-                  activeOpacity={0.75}
-                  style={{ flex: 1, flexDirection: "row", alignItems: "center" }}
-                  onPress={() => {
-                    setTargetPrice(
-                      alerts ? alerts.TargetPrice.toFixed(0) : (stats.current * 0.9).toFixed(0),
-                    );
-                    alertDialog.open();
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.alertIcon,
-                      { backgroundColor: alerts ? c.secondary : c.accent, marginRight: 16 },
-                    ]}
-                  >
-                    <MaterialIcons
-                      name={alerts ? "notifications-active" : "notifications-none"}
-                      size={20}
-                      color={alerts ? "black" : c.primary}
-                    />
-                  </View>
-                  <Box flex={1}>
-                    <Text variant="bodySemiBold" fontSize={14}>
-                      {alerts ? "Price Alert Active" : "Set Price Alert"}
-                    </Text>
-                    <Text variant="caption" color="mutedForeground" fontSize={12}>
-                      {alerts
-                        ? `Notifying at ${fmtPrice(currency, alerts.TargetPrice)}`
-                        : "Get notified when the price drops"}
-                    </Text>
-                  </Box>
-                </TouchableOpacity>
-
-                {alerts ? (
-                  <Box flexDirection="row" alignItems="center" gap="s">
-                    <TouchableOpacity
-                      onPress={() => {
-                        setTargetPrice(alerts.TargetPrice.toFixed(0));
-                        alertDialog.open();
-                      }}
-                      style={{ padding: 4 }}
-                    >
-                      <MaterialIcons name="edit" size={20} color={c.mutedForeground} />
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => deleteAlert.mutate()} style={{ padding: 4 }}>
-                      <MaterialIcons name="delete-outline" size={22} color={c.primary} />
-                    </TouchableOpacity>
-                  </Box>
-                ) : (
                   <TouchableOpacity
+                    activeOpacity={0.75}
+                    style={{ flex: 1, flexDirection: "row", alignItems: "center" }}
                     onPress={() => {
-                      setTargetPrice((stats.current * 0.9).toFixed(0));
+                      setTargetPrice(
+                        alerts ? alerts.TargetPrice.toFixed(0) : (stats.current * 0.9).toFixed(0),
+                      );
                       alertDialog.open();
                     }}
                   >
-                    <MaterialIcons name="chevron-right" size={20} color={c.mutedForeground} />
+                    <View
+                      style={[
+                        styles.alertIcon,
+                        { backgroundColor: alerts ? c.secondary : c.accent, marginRight: 16 },
+                      ]}
+                    >
+                      <MaterialIcons
+                        name={alerts ? "notifications-active" : "notifications-none"}
+                        size={20}
+                        color={alerts ? "black" : c.primary}
+                      />
+                    </View>
+                    <Box flex={1}>
+                      <Text variant="bodySemiBold" fontSize={14}>
+                        {alerts ? "Price Alert Active" : "Set Price Alert"}
+                      </Text>
+                      <Text variant="caption" color="mutedForeground" fontSize={12}>
+                        {alerts
+                          ? `Notifying at ${fmtPrice(currency, alerts.TargetPrice)}`
+                          : "Get notified when the price drops"}
+                      </Text>
+                    </Box>
                   </TouchableOpacity>
-                )}
-              </Box>
-            </ScrollView>
-          </DesktopContainer>
 
-          {/* ── Set/edit alert dialog ── */}
-          <Dialog visible={alertDialog.isOpen} onClose={alertDialog.close} title="Set Price Alert">
-            <Text variant="body" color="mutedForeground" marginBottom="l" fontSize={14}>
-              We&apos;ll notify you when the price drops below your target.
-            </Text>
+                  {alerts ? (
+                    <Box flexDirection="row" alignItems="center" gap="s">
+                      <TouchableOpacity
+                        onPress={() => {
+                          setTargetPrice(alerts.TargetPrice.toFixed(0));
+                          alertDialog.open();
+                        }}
+                        style={{ padding: 4 }}
+                      >
+                        <MaterialIcons name="edit" size={20} color={c.mutedForeground} />
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => deleteAlert.mutate()} style={{ padding: 4 }}>
+                        <MaterialIcons name="delete-outline" size={22} color={c.primary} />
+                      </TouchableOpacity>
+                    </Box>
+                  ) : (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setTargetPrice((stats.current * 0.9).toFixed(0));
+                        alertDialog.open();
+                      }}
+                    >
+                      <MaterialIcons name="chevron-right" size={20} color={c.mutedForeground} />
+                    </TouchableOpacity>
+                  )}
+                </Box>
+              </ScrollView>
 
-            <Box
-              flexDirection="row"
-              alignItems="center"
-              borderWidth={1}
-              borderColor="border"
-              borderRadius="m"
-              paddingHorizontal="m"
-              marginBottom="xl"
-              height={52}
-              backgroundColor="card"
-            >
-              <Text variant="bodySemiBold" marginRight="s" color="mutedForeground">
-                {currency}
-              </Text>
-              <TextInput
-                style={{
-                  flex: 1,
-                  fontSize: 20,
-                  fontFamily: "Poppins_700Bold",
-                  color: c.foreground,
-                }}
-                keyboardType="numeric"
-                value={targetPrice}
-                onChangeText={setTargetPrice}
-                placeholder="Target price"
-                placeholderTextColor={c.mutedForeground}
-                autoFocus
-              />
-            </Box>
+              {/* ── Set/edit alert dialog ── */}
+              <Dialog
+                visible={alertDialog.isOpen}
+                onClose={alertDialog.close}
+                title="Set Price Alert"
+              >
+                <Text variant="body" color="mutedForeground" marginBottom="l" fontSize={14}>
+                  We&apos;ll notify you when the price drops below your target.
+                </Text>
 
-            <Box gap="s">
-              <Button
-                label={alerts ? "Update Alert" : "Set Alert"}
-                onPress={() => createAlert.mutate(Number(targetPrice))}
-                isLoading={createAlert.isPending}
-                block
-              />
-              <Button variant="ghost" label="Cancel" onPress={alertDialog.close} block />
-            </Box>
-          </Dialog>
-        </Box>
-      </SafeAreaView>
-    </Await>
+                <Box
+                  flexDirection="row"
+                  alignItems="center"
+                  borderWidth={1}
+                  borderColor="border"
+                  borderRadius="m"
+                  paddingHorizontal="m"
+                  marginBottom="xl"
+                  height={52}
+                  backgroundColor="card"
+                >
+                  <Text variant="bodySemiBold" marginRight="s" color="mutedForeground">
+                    {currency}
+                  </Text>
+                  <TextInput
+                    style={{
+                      flex: 1,
+                      fontSize: 20,
+                      fontFamily: "Poppins_700Bold",
+                      color: c.foreground,
+                    }}
+                    keyboardType="numeric"
+                    value={targetPrice}
+                    onChangeText={setTargetPrice}
+                    placeholder="Target price"
+                    placeholderTextColor={c.mutedForeground}
+                    autoFocus
+                  />
+                </Box>
+
+                <Box gap="s">
+                  <Button
+                    label={alerts ? "Update Alert" : "Set Alert"}
+                    onPress={() => createAlert.mutate(Number(targetPrice))}
+                    isLoading={createAlert.isPending}
+                    block
+                  />
+                  <Button variant="ghost" label="Cancel" onPress={alertDialog.close} block />
+                </Box>
+              </Dialog>
+            </>
+          </Await>
+        </DesktopContainer>
+      </Box>
+    </SafeAreaView>
   );
 }
 

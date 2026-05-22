@@ -2,7 +2,6 @@ import React, { ReactNode } from "react";
 import { ActivityIndicator, Pressable } from "react-native";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { UseQueryResult } from "@tanstack/react-query";
 import ConnectionLostSvg from "@/assets/svg/undraw_connection-lost_am29.svg";
 import AccessDeniedSvg from "@/assets/svg/undraw_access-denied_krem.svg";
@@ -16,80 +15,59 @@ import { Theme } from "@/theme";
 
 type AnyError = { type: string; message?: string };
 
-interface ErrorScreenProps {
+interface ErrorProps {
   svg: React.ReactNode;
   title: string;
   message: string;
   action?: { label: string; onPress: () => void };
-  inline?: boolean;
 }
 
-function ScreenWrapper({ children, inline }: { children: ReactNode; inline?: boolean }) {
-  const theme = useTheme<Theme>();
-  if (inline) return <>{children}</>;
-  return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
-      edges={["top", "bottom", "left", "right"]}
-    >
-      {children}
-    </SafeAreaView>
-  );
-}
-
-function ErrorScreen({ svg, title, message, action, inline }: ErrorScreenProps) {
+function Error({ svg, title, message, action }: ErrorProps) {
   const theme = useTheme<Theme>();
 
   return (
-    <ScreenWrapper inline={inline}>
-      <Box flex={1} backgroundColor="background">
-        {!inline && (
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))}
-            style={{ padding: 16, alignSelf: "flex-start" }}
-          >
-            <Ionicons name="arrow-back" size={24} color={theme.colors.foreground} />
-          </Pressable>
+    <Box flex={1} backgroundColor="background">
+      <Pressable
+        onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))}
+        style={{ padding: 16, alignSelf: "flex-start" }}
+      >
+        <Ionicons name="arrow-back" size={24} color={theme.colors.foreground} />
+      </Pressable>
+      <Box flex={1} justifyContent="center" alignItems="center" padding="xl">
+        {svg}
+        <Text variant="header" textAlign="center" marginTop="xl">
+          {title}
+        </Text>
+        <Text
+          variant="body"
+          color="mutedForeground"
+          marginTop="s"
+          textAlign="center"
+          paddingHorizontal="xl"
+        >
+          {message}
+        </Text>
+        {action && (
+          <Box marginTop="xl" width="100%" maxWidth={300}>
+            <Button onPress={action.onPress} label={action.label} block />
+          </Box>
         )}
-        <Box flex={1} justifyContent="center" alignItems="center" padding="xl">
-          {svg}
-          <Text variant="header" textAlign="center" marginTop="xl">
-            {title}
-          </Text>
-          <Text
-            variant="body"
-            color="mutedForeground"
-            marginTop="s"
-            textAlign="center"
-            paddingHorizontal="xl"
-          >
-            {message}
-          </Text>
-          {action && (
-            <Box marginTop="xl" width="100%" maxWidth={300}>
-              <Button onPress={action.onPress} label={action.label} block />
-            </Box>
-          )}
-        </Box>
       </Box>
-    </ScreenWrapper>
+    </Box>
   );
 }
 
-function Loader({ inline }: { inline?: boolean }) {
+function Loader() {
   return (
-    <ScreenWrapper inline={inline}>
-      <Box flex={1} justifyContent="center" alignItems="center" backgroundColor="background">
-        <ActivityIndicator />
-      </Box>
-    </ScreenWrapper>
+    <Box flex={1} justifyContent="center" alignItems="center" backgroundColor="background">
+      <ActivityIndicator />
+    </Box>
   );
 }
 
 export default function Await<T>({
   state,
   fallback,
-  inline,
   children,
 }: {
   state: Pick<
@@ -97,15 +75,13 @@ export default function Await<T>({
     "isPending" | "isSuccess" | "error" | "refetch" | "data"
   >;
   fallback?: ReactNode;
-  inline?: boolean;
   children: ReactNode | ((data: T) => ReactNode);
 }) {
   const { isPending, isSuccess, error, refetch, data } = state;
-  if (isPending) return fallback || <Loader inline={inline} />;
+  if (isPending) return fallback || <Loader />;
   if (error?.type === "not_found")
     return (
-      <ErrorScreen
-        inline={inline}
+      <Error
         svg={<NotFoundSvg width={200} height={200} />}
         title="Not Found"
         message="The page you're looking for doesn't exist."
@@ -113,8 +89,7 @@ export default function Await<T>({
     );
   if (error?.type === "network")
     return (
-      <ErrorScreen
-        inline={inline}
+      <Error
         svg={<ConnectionLostSvg width={200} height={200} />}
         title="Connection Lost"
         message="Please check your internet connection."
@@ -123,8 +98,7 @@ export default function Await<T>({
     );
   if (error?.type === "unauthorized")
     return (
-      <ErrorScreen
-        inline={inline}
+      <Error
         svg={<AccessDeniedSvg width={200} height={200} />}
         title="Session Expired"
         message="Your session has expired."
@@ -133,8 +107,7 @@ export default function Await<T>({
     );
   if (error?.type === "server")
     return (
-      <ErrorScreen
-        inline={inline}
+      <Error
         svg={<ServerDownSvg width={200} height={200} />}
         title="Something went wrong"
         message="We couldn't load the data."
@@ -143,8 +116,7 @@ export default function Await<T>({
     );
   if (!isSuccess)
     return (
-      <ErrorScreen
-        inline={inline}
+      <Error
         svg={<FilesMissingSvg width={200} height={200} />}
         title="Session Expired"
         message="An unexpected error occurred."

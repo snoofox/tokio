@@ -113,58 +113,60 @@ export default function HistoryScreen() {
   );
 
   return (
-    <Await state={query} fallback={<Skeleton />}>
-      {(conversations) => (
-        <SafeAreaView
-          style={{ flex: 1, backgroundColor: theme.colors.background }}
-          edges={["left", "right", "bottom"]}
-        >
-          <DesktopContainer>
-            <ScreenHeader title="History" showBackButton />
-            <Box flex={1} backgroundColor="background">
-              <FlatList
-                data={conversations}
-                keyExtractor={(item) => item.id}
-                renderItem={renderItem}
-                contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
-                refreshControl={
-                  <RefreshControl
-                    refreshing={query.isRefetching}
-                    onRefresh={query.refetch}
-                    tintColor={theme.colors.primary}
-                    colors={[theme.colors.primary]}
-                  />
-                }
-                ListEmptyComponent={
-                  !query.isPending ? (
-                    <Box paddingVertical="xxl" alignItems="center" px="xl">
-                      <Box
-                        width={56}
-                        height={56}
-                        borderRadius="full"
-                        backgroundColor="accent"
-                        alignItems="center"
-                        justifyContent="center"
-                        marginBottom="m"
-                      >
-                        <MaterialIcons
-                          name="history"
-                          size={28}
-                          color={theme.colors.mutedForeground}
-                        />
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["left", "right", "bottom"]}
+    >
+      <DesktopContainer>
+        <Await state={query} fallback={<Skeleton />}>
+          {(conversations) => (
+            <>
+              <ScreenHeader title="History" showBackButton />
+              <Box flex={1} backgroundColor="background">
+                <FlatList
+                  data={conversations}
+                  keyExtractor={(item) => item.id}
+                  renderItem={renderItem}
+                  contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
+                  refreshControl={
+                    <RefreshControl
+                      refreshing={query.isRefetching}
+                      onRefresh={query.refetch}
+                      tintColor={theme.colors.primary}
+                      colors={[theme.colors.primary]}
+                    />
+                  }
+                  ListEmptyComponent={
+                    !query.isPending ? (
+                      <Box paddingVertical="xxl" alignItems="center" px="xl">
+                        <Box
+                          width={56}
+                          height={56}
+                          borderRadius="full"
+                          backgroundColor="accent"
+                          alignItems="center"
+                          justifyContent="center"
+                          marginBottom="m"
+                        >
+                          <MaterialIcons
+                            name="history"
+                            size={28}
+                            color={theme.colors.mutedForeground}
+                          />
+                        </Box>
+                        <Text variant="bodyBold" color="mutedForeground">
+                          No sessions yet
+                        </Text>
                       </Box>
-                      <Text variant="bodyBold" color="mutedForeground">
-                        No sessions yet
-                      </Text>
-                    </Box>
-                  ) : null
-                }
-              />
-            </Box>
-          </DesktopContainer>
-        </SafeAreaView>
-      )}
-    </Await>
+                    ) : null
+                  }
+                />
+              </Box>
+            </>
+          )}
+        </Await>
+      </DesktopContainer>
+    </SafeAreaView>
   );
 }
 

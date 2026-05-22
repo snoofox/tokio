@@ -43,14 +43,24 @@ type UpdateError =
   | { type: "network" };
 
 export default function PersonalScreen() {
+  const theme = useTheme<Theme>();
   const query = useQuery<User, AnyError>({
     queryKey: ["/auth/me"],
   });
 
   return (
-    <Await state={query} fallback={<Skeleton />}>
-      {(user) => <PersonalForm user={user} />}
-    </Await>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["left", "right", "bottom"]}
+    >
+      <Box flex={1} backgroundColor="background">
+        <DesktopContainer maxWidth={600}>
+          <Await state={query} fallback={<Skeleton />}>
+            {(user) => <PersonalForm user={user} />}
+          </Await>
+        </DesktopContainer>
+      </Box>
+    </SafeAreaView>
   );
 }
 
@@ -191,451 +201,430 @@ function PersonalForm({ user }: { user: User }) {
   const busy = isUpdating || isUploading;
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
-      edges={["left", "right", "bottom"]}
-    >
-      <Box flex={1} backgroundColor="background">
-        <DesktopContainer maxWidth={600}>
-          <ScreenHeader showBackButton />
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "padding"}
-            style={{ flex: 1 }}
-            keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
-          >
-            <ScrollView
-              contentContainerStyle={{ padding: theme.spacing.m, paddingBottom: theme.spacing.xxl }}
-              showsVerticalScrollIndicator={false}
-            >
-              {/* Avatar */}
-              <Box marginBottom="xl" alignItems="center">
-                <Box position="relative">
-                  {user.Avatar ? (
-                    <Box
-                      width={120}
-                      height={120}
-                      borderRadius="full"
-                      backgroundColor="accent"
-                      alignItems="center"
-                      justifyContent="center"
-                      overflow="hidden"
-                      style={{
-                        shadowColor: "#000",
-                        shadowOffset: { width: 0, height: 1 },
-                        shadowOpacity: 0.05,
-                        shadowRadius: 4,
-                        elevation: 1,
-                      }}
-                    >
-                      <Image
-                        source={{ uri: user.Avatar }}
-                        style={{ width: "100%", height: "100%" }}
-                        resizeMode="cover"
-                      />
-                    </Box>
-                  ) : (
-                    <Avatar name={user?.Name || "Anon"} size={100} />
-                  )}
-                  <TouchableOpacity
-                    style={styles.editBadge}
-                    activeOpacity={0.8}
-                    onPress={pickAvatar}
-                  >
-                    <Box
-                      backgroundColor="secondary"
-                      width={40}
-                      height={40}
-                      borderRadius="full"
-                      borderWidth={1}
-                      borderColor="muted"
-                      alignItems="center"
-                      justifyContent="center"
-                    >
-                      <MaterialIcons name="camera-alt" size={20} color="black" />
-                    </Box>
-                  </TouchableOpacity>
+    <>
+      <ScreenHeader showBackButton />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "padding"}
+        style={{ flex: 1 }}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
+      >
+        <ScrollView
+          contentContainerStyle={{ padding: theme.spacing.m, paddingBottom: theme.spacing.xxl }}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Avatar */}
+          <Box marginBottom="xl" alignItems="center">
+            <Box position="relative">
+              {user.Avatar ? (
+                <Box
+                  width={120}
+                  height={120}
+                  borderRadius="full"
+                  backgroundColor="accent"
+                  alignItems="center"
+                  justifyContent="center"
+                  overflow="hidden"
+                  style={{
+                    shadowColor: "#000",
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: 0.05,
+                    shadowRadius: 4,
+                    elevation: 1,
+                  }}
+                >
+                  <Image
+                    source={{ uri: user.Avatar }}
+                    style={{ width: "100%", height: "100%" }}
+                    resizeMode="cover"
+                  />
                 </Box>
-                <Box marginTop="l" alignItems="center">
-                  <Text variant="subheader" style={{ fontSize: 28 }}>
-                    {user.Name || "Your Profile"}
-                  </Text>
+              ) : (
+                <Avatar name={user?.Name || "Anon"} size={100} />
+              )}
+              <TouchableOpacity style={styles.editBadge} activeOpacity={0.8} onPress={pickAvatar}>
+                <Box
+                  backgroundColor="secondary"
+                  width={40}
+                  height={40}
+                  borderRadius="full"
+                  borderWidth={1}
+                  borderColor="muted"
+                  alignItems="center"
+                  justifyContent="center"
+                >
+                  <MaterialIcons name="camera-alt" size={20} color="black" />
                 </Box>
-              </Box>
+              </TouchableOpacity>
+            </Box>
+            <Box marginTop="l" alignItems="center">
+              <Text variant="subheader" style={{ fontSize: 28 }}>
+                {user.Name || "Your Profile"}
+              </Text>
+            </Box>
+          </Box>
 
-              <Box gap="l">
-                {/* Reference Photos */}
-                <Box>
-                  <Box flexDirection="row" alignItems="center" marginBottom="m" gap="s">
+          <Box gap="l">
+            {/* Reference Photos */}
+            <Box>
+              <Box flexDirection="row" alignItems="center" marginBottom="m" gap="s">
+                <Box
+                  backgroundColor="blue"
+                  width={12}
+                  height={12}
+                  borderRadius="none"
+                  style={{ transform: [{ rotate: "45deg" }] }}
+                />
+                <Text
+                  variant="captionExtraBold"
+                  color="foreground"
+                  style={{ letterSpacing: 1, textTransform: "uppercase" }}
+                >
+                  Reference Photos
+                </Text>
+              </Box>
+              <Box
+                padding="l"
+                borderRadius="m"
+                backgroundColor="card"
+                style={{
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.05,
+                  shadowRadius: 4,
+                  elevation: 1,
+                }}
+              >
+                <Box flexDirection="row" flexWrap="wrap" gap="m">
+                  {pics.map((pic) => (
                     <Box
-                      backgroundColor="blue"
-                      width={12}
-                      height={12}
-                      borderRadius="none"
-                      style={{ transform: [{ rotate: "45deg" }] }}
-                    />
-                    <Text
-                      variant="captionExtraBold"
-                      color="foreground"
-                      style={{ letterSpacing: 1, textTransform: "uppercase" }}
+                      key={pic}
+                      position="relative"
+                      width={80}
+                      height={80}
+                      marginBottom="s"
+                      marginRight="s"
                     >
-                      Reference Photos
-                    </Text>
-                  </Box>
-                  <Box
-                    padding="l"
-                    borderRadius="m"
-                    backgroundColor="card"
-                    style={{
-                      shadowColor: "#000",
-                      shadowOffset: { width: 0, height: 1 },
-                      shadowOpacity: 0.05,
-                      shadowRadius: 4,
-                      elevation: 1,
-                    }}
-                  >
-                    <Box flexDirection="row" flexWrap="wrap" gap="m">
-                      {pics.map((pic) => (
+                      <Box
+                        width={80}
+                        height={80}
+                        borderRadius="m"
+                        overflow="hidden"
+                        backgroundColor="card"
+                      >
+                        <Image
+                          source={{ uri: pic }}
+                          style={{ width: "100%", height: "100%" }}
+                          resizeMode="cover"
+                        />
+                      </Box>
+                      <TouchableOpacity
+                        onPress={() => setPics((prev) => prev.filter((p) => p !== pic))}
+                        style={styles.removeImageBadge}
+                      >
                         <Box
-                          key={pic}
-                          position="relative"
-                          width={80}
-                          height={80}
-                          marginBottom="s"
-                          marginRight="s"
+                          backgroundColor="destructive"
+                          width={24}
+                          height={24}
+                          borderRadius="full"
+                          alignItems="center"
+                          justifyContent="center"
                         >
-                          <Box
-                            width={80}
-                            height={80}
-                            borderRadius="m"
-                            overflow="hidden"
-                            backgroundColor="card"
-                          >
-                            <Image
-                              source={{ uri: pic }}
-                              style={{ width: "100%", height: "100%" }}
-                              resizeMode="cover"
-                            />
-                          </Box>
-                          <TouchableOpacity
-                            onPress={() => setPics((prev) => prev.filter((p) => p !== pic))}
-                            style={styles.removeImageBadge}
-                          >
-                            <Box
-                              backgroundColor="destructive"
-                              width={24}
-                              height={24}
-                              borderRadius="full"
-                              alignItems="center"
-                              justifyContent="center"
-                            >
-                              <MaterialIcons name="close" size={14} color="white" />
-                            </Box>
-                          </TouchableOpacity>
-                        </Box>
-                      ))}
-                      <TouchableOpacity onPress={pickImage}>
-                        <Box width={80} height={80} marginBottom="s" marginRight="s">
-                          <Box
-                            width={80}
-                            height={80}
-                            borderRadius="m"
-                            borderWidth={1}
-                            borderColor="muted"
-                            borderStyle="dashed"
-                            backgroundColor="muted"
-                            alignItems="center"
-                            justifyContent="center"
-                          >
-                            <MaterialIcons
-                              name="add-a-photo"
-                              size={24}
-                              color={theme.colors.mutedForeground}
-                            />
-                          </Box>
+                          <MaterialIcons name="close" size={14} color="white" />
                         </Box>
                       </TouchableOpacity>
                     </Box>
-                    <Text
-                      variant="caption"
-                      color="mutedForeground"
-                      marginTop="m"
-                      style={{ fontSize: 12 }}
-                    >
-                      These photos help Tokio understand your style and body type for better
-                      recommendations.
-                    </Text>
-                  </Box>
-                </Box>
-
-                {/* Basic Details */}
-                <Box>
-                  <Box flexDirection="row" alignItems="center" marginBottom="m" gap="s">
-                    <Box
-                      backgroundColor="primary"
-                      width={12}
-                      height={12}
-                      borderRadius="none"
-                      style={{ transform: [{ rotate: "45deg" }] }}
-                    />
-                    <Text
-                      variant="captionExtraBold"
-                      color="foreground"
-                      style={{ letterSpacing: 1, textTransform: "uppercase" }}
-                    >
-                      Basic Details
-                    </Text>
-                  </Box>
-                  <Box
-                    padding="l"
-                    borderRadius="m"
-                    backgroundColor="card"
-                    style={{
-                      shadowColor: "#000",
-                      shadowOffset: { width: 0, height: 1 },
-                      shadowOpacity: 0.05,
-                      shadowRadius: 4,
-                      elevation: 1,
-                    }}
-                  >
-                    <Input
-                      label="DISPLAY NAME"
-                      value={name}
-                      onChangeText={setName}
-                      placeholder="How should we call you?"
-                      marginBottom={
-                        updateError?.type === "validation" && updateError.fields["Name"] ? "s" : "l"
-                      }
-                    />
-
-                    <Input
-                      label="AGE"
-                      value={age}
-                      onChangeText={setAge}
-                      keyboardType="numeric"
-                      placeholder="Your age"
-                      marginBottom={
-                        updateError?.type === "validation" && updateError.fields["Age"] ? "s" : "l"
-                      }
-                    />
-
-                    <Box marginBottom="m">
-                      <Text
-                        variant="bodyExtraBold"
-                        marginBottom="m"
-                        style={{ fontSize: 14, color: theme.colors.mutedForeground }}
+                  ))}
+                  <TouchableOpacity onPress={pickImage}>
+                    <Box width={80} height={80} marginBottom="s" marginRight="s">
+                      <Box
+                        width={80}
+                        height={80}
+                        borderRadius="m"
+                        borderWidth={1}
+                        borderColor="muted"
+                        borderStyle="dashed"
+                        backgroundColor="muted"
+                        alignItems="center"
+                        justifyContent="center"
                       >
-                        GENDER
-                      </Text>
-                      <Box flexDirection="row" gap="m">
-                        {(["male", "female", "other"] as const).map((g) => {
-                          const selected = gender === g;
-                          return (
-                            <TouchableOpacity
-                              key={g}
-                              onPress={() => setGender(g)}
-                              style={{ flex: 1 }}
-                            >
-                              <Box
-                                paddingVertical="m"
-                                paddingHorizontal="s"
-                                borderRadius="m"
-                                alignItems="center"
-                                justifyContent="center"
-                                backgroundColor={selected ? "primary" : "card"}
-                                borderWidth={1}
-                                borderColor={selected ? "primary" : "muted"}
-                              >
-                                <MaterialIcons
-                                  name={g === "other" ? "person-outline" : g}
-                                  size={24}
-                                  color={
-                                    selected
-                                      ? theme.colors.primaryForeground
-                                      : theme.colors.foreground
-                                  }
-                                />
-                              </Box>
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </Box>
-                    </Box>
-                  </Box>
-                </Box>
-
-                {/* Location & Region */}
-                <Box>
-                  <Box flexDirection="row" alignItems="center" marginBottom="m" gap="s">
-                    <Box
-                      backgroundColor="secondary"
-                      width={12}
-                      height={12}
-                      borderRadius="none"
-                      style={{ transform: [{ rotate: "45deg" }] }}
-                    />
-                    <Text
-                      variant="captionExtraBold"
-                      color="foreground"
-                      style={{ letterSpacing: 1, textTransform: "uppercase" }}
-                    >
-                      Location & Region
-                    </Text>
-                  </Box>
-                  <Box
-                    padding="l"
-                    borderRadius="m"
-                    backgroundColor="card"
-                    style={{
-                      shadowColor: "#000",
-                      shadowOffset: { width: 0, height: 1 },
-                      shadowOpacity: 0.05,
-                      shadowRadius: 4,
-                      elevation: 1,
-                    }}
-                  >
-                    <Select
-                      label="CURRENCY / REGION"
-                      value={region}
-                      onValueChange={setRegion}
-                      options={regions.map((r) => ({ label: r.Code, value: r.Code }))}
-                      placeholder="Select your region"
-                      marginBottom="s"
-                    />
-                    {regionsError && (
-                      <Box flexDirection="row" alignItems="center" gap="s" marginBottom="s">
-                        <Text variant="caption" color="destructive">
-                          Failed to load regions.
-                        </Text>
-                        <Button
-                          label="Retry"
-                          variant="outline"
-                          onPress={() => refetchRegions()}
-                          isLoading={isRefetchingRegions}
-                          style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 4 }}
+                        <MaterialIcons
+                          name="add-a-photo"
+                          size={24}
+                          color={theme.colors.mutedForeground}
                         />
                       </Box>
-                    )}
-                    <Text variant="caption" color="mutedForeground" fontStyle="italic">
-                      Your feed will be personalized based on this region.
-                    </Text>
+                    </Box>
+                  </TouchableOpacity>
+                </Box>
+                <Text
+                  variant="caption"
+                  color="mutedForeground"
+                  marginTop="m"
+                  style={{ fontSize: 12 }}
+                >
+                  These photos help Tokio understand your style and body type for better
+                  recommendations.
+                </Text>
+              </Box>
+            </Box>
+
+            {/* Basic Details */}
+            <Box>
+              <Box flexDirection="row" alignItems="center" marginBottom="m" gap="s">
+                <Box
+                  backgroundColor="primary"
+                  width={12}
+                  height={12}
+                  borderRadius="none"
+                  style={{ transform: [{ rotate: "45deg" }] }}
+                />
+                <Text
+                  variant="captionExtraBold"
+                  color="foreground"
+                  style={{ letterSpacing: 1, textTransform: "uppercase" }}
+                >
+                  Basic Details
+                </Text>
+              </Box>
+              <Box
+                padding="l"
+                borderRadius="m"
+                backgroundColor="card"
+                style={{
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.05,
+                  shadowRadius: 4,
+                  elevation: 1,
+                }}
+              >
+                <Input
+                  label="DISPLAY NAME"
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="How should we call you?"
+                  marginBottom={
+                    updateError?.type === "validation" && updateError.fields["Name"] ? "s" : "l"
+                  }
+                />
+
+                <Input
+                  label="AGE"
+                  value={age}
+                  onChangeText={setAge}
+                  keyboardType="numeric"
+                  placeholder="Your age"
+                  marginBottom={
+                    updateError?.type === "validation" && updateError.fields["Age"] ? "s" : "l"
+                  }
+                />
+
+                <Box marginBottom="m">
+                  <Text
+                    variant="bodyExtraBold"
+                    marginBottom="m"
+                    style={{ fontSize: 14, color: theme.colors.mutedForeground }}
+                  >
+                    GENDER
+                  </Text>
+                  <Box flexDirection="row" gap="m">
+                    {(["male", "female", "other"] as const).map((g) => {
+                      const selected = gender === g;
+                      return (
+                        <TouchableOpacity key={g} onPress={() => setGender(g)} style={{ flex: 1 }}>
+                          <Box
+                            paddingVertical="m"
+                            paddingHorizontal="s"
+                            borderRadius="m"
+                            alignItems="center"
+                            justifyContent="center"
+                            backgroundColor={selected ? "primary" : "card"}
+                            borderWidth={1}
+                            borderColor={selected ? "primary" : "muted"}
+                          >
+                            <MaterialIcons
+                              name={g === "other" ? "person-outline" : g}
+                              size={24}
+                              color={
+                                selected ? theme.colors.primaryForeground : theme.colors.foreground
+                              }
+                            />
+                          </Box>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </Box>
                 </Box>
+              </Box>
+            </Box>
 
-                {/* Account Info */}
-                <Box>
-                  <Box flexDirection="row" alignItems="center" marginBottom="m" gap="s">
-                    <Box
-                      backgroundColor="mutedForeground"
-                      width={12}
-                      height={12}
-                      borderRadius="none"
-                      style={{ transform: [{ rotate: "45deg" }] }}
-                    />
-                    <Text
-                      variant="captionExtraBold"
-                      color="mutedForeground"
-                      style={{ letterSpacing: 1, textTransform: "uppercase" }}
-                    >
-                      Account Information
+            {/* Location & Region */}
+            <Box>
+              <Box flexDirection="row" alignItems="center" marginBottom="m" gap="s">
+                <Box
+                  backgroundColor="secondary"
+                  width={12}
+                  height={12}
+                  borderRadius="none"
+                  style={{ transform: [{ rotate: "45deg" }] }}
+                />
+                <Text
+                  variant="captionExtraBold"
+                  color="foreground"
+                  style={{ letterSpacing: 1, textTransform: "uppercase" }}
+                >
+                  Location & Region
+                </Text>
+              </Box>
+              <Box
+                padding="l"
+                borderRadius="m"
+                backgroundColor="card"
+                style={{
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.05,
+                  shadowRadius: 4,
+                  elevation: 1,
+                }}
+              >
+                <Select
+                  label="CURRENCY / REGION"
+                  value={region}
+                  onValueChange={setRegion}
+                  options={regions.map((r) => ({ label: r.Code, value: r.Code }))}
+                  placeholder="Select your region"
+                  marginBottom="s"
+                />
+                {regionsError && (
+                  <Box flexDirection="row" alignItems="center" gap="s" marginBottom="s">
+                    <Text variant="caption" color="destructive">
+                      Failed to load regions.
                     </Text>
+                    <Button
+                      label="Retry"
+                      variant="outline"
+                      onPress={() => refetchRegions()}
+                      isLoading={isRefetchingRegions}
+                      style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 4 }}
+                    />
                   </Box>
-                  <Box
-                    padding="l"
-                    borderRadius="m"
-                    backgroundColor="muted"
-                    style={{
-                      shadowColor: "#000",
-                      shadowOffset: { width: 0, height: 1 },
-                      shadowOpacity: 0.05,
-                      shadowRadius: 4,
-                      elevation: 1,
-                    }}
+                )}
+                <Text variant="caption" color="mutedForeground" fontStyle="italic">
+                  Your feed will be personalized based on this region.
+                </Text>
+              </Box>
+            </Box>
+
+            {/* Account Info */}
+            <Box>
+              <Box flexDirection="row" alignItems="center" marginBottom="m" gap="s">
+                <Box
+                  backgroundColor="mutedForeground"
+                  width={12}
+                  height={12}
+                  borderRadius="none"
+                  style={{ transform: [{ rotate: "45deg" }] }}
+                />
+                <Text
+                  variant="captionExtraBold"
+                  color="mutedForeground"
+                  style={{ letterSpacing: 1, textTransform: "uppercase" }}
+                >
+                  Account Information
+                </Text>
+              </Box>
+              <Box
+                padding="l"
+                borderRadius="m"
+                backgroundColor="muted"
+                style={{
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.05,
+                  shadowRadius: 4,
+                  elevation: 1,
+                }}
+              >
+                <Box marginBottom="s">
+                  <Text
+                    variant="bodyExtraBold"
+                    marginBottom="s"
+                    style={{ fontSize: 14, color: theme.colors.mutedForeground }}
                   >
-                    <Box marginBottom="s">
-                      <Text
-                        variant="bodyExtraBold"
-                        marginBottom="s"
-                        style={{ fontSize: 14, color: theme.colors.mutedForeground }}
-                      >
-                        EMAIL ADDRESS
-                      </Text>
-                      <Box
-                        borderRadius="m"
-                        backgroundColor="input"
-                        paddingHorizontal="m"
-                        height={52}
-                        justifyContent="center"
-                        style={{ opacity: 0.7 }}
-                      >
-                        <Box flexDirection="row" alignItems="center" gap="s">
-                          <MaterialIcons
-                            name="lock"
-                            size={16}
-                            color={theme.colors.mutedForeground}
-                          />
-                          <Text variant="bodySemiBold" color="mutedForeground">
-                            {user.Email}
-                          </Text>
-                        </Box>
-                      </Box>
-                      <Text
-                        variant="caption"
-                        color="mutedForeground"
-                        marginTop="s"
-                        style={{ fontSize: 12 }}
-                      >
-                        Email is linked to your login provider and cannot be changed.
+                    EMAIL ADDRESS
+                  </Text>
+                  <Box
+                    borderRadius="m"
+                    backgroundColor="input"
+                    paddingHorizontal="m"
+                    height={52}
+                    justifyContent="center"
+                    style={{ opacity: 0.7 }}
+                  >
+                    <Box flexDirection="row" alignItems="center" gap="s">
+                      <MaterialIcons name="lock" size={16} color={theme.colors.mutedForeground} />
+                      <Text variant="bodySemiBold" color="mutedForeground">
+                        {user.Email}
                       </Text>
                     </Box>
                   </Box>
-                </Box>
-
-                {updateError?.type === "validation" &&
-                  Object.keys(updateError.fields).map((key) => (
-                    <Text key={key} variant="caption" color="destructive" marginBottom="l">
-                      {updateError.fields[key]}
-                    </Text>
-                  ))}
-
-                <Box marginTop="m" gap="m">
-                  <Button
-                    label="UPDATE PROFILE"
-                    onPress={() =>
-                      updateProfile({
-                        Name: name,
-                        Age: parseInt(age, 10),
-                        Gender: gender,
-                        Region: region,
-                        Avatar: avatar,
-                        Pics: pics,
-                      })
-                    }
-                    isLoading={busy}
-                    disabled={busy}
-                    block
-                  />
-                  <Button
-                    label="DISCARD CHANGES"
-                    variant="ghost"
-                    onPress={() => router.back()}
-                    disabled={busy}
-                    block
+                  <Text
+                    variant="caption"
+                    color="mutedForeground"
                     marginTop="s"
-                  />
+                    style={{ fontSize: 12 }}
+                  >
+                    Email is linked to your login provider and cannot be changed.
+                  </Text>
                 </Box>
               </Box>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </DesktopContainer>
-      </Box>
-    </SafeAreaView>
+            </Box>
+
+            {updateError?.type === "validation" &&
+              Object.keys(updateError.fields).map((key) => (
+                <Text key={key} variant="caption" color="destructive" marginBottom="l">
+                  {updateError.fields[key]}
+                </Text>
+              ))}
+
+            <Box marginTop="m" gap="m">
+              <Button
+                label="UPDATE PROFILE"
+                onPress={() =>
+                  updateProfile({
+                    Name: name,
+                    Age: parseInt(age, 10),
+                    Gender: gender,
+                    Region: region,
+                    Avatar: avatar,
+                    Pics: pics,
+                  })
+                }
+                isLoading={busy}
+                disabled={busy}
+                block
+              />
+              <Button
+                label="DISCARD CHANGES"
+                variant="ghost"
+                onPress={() => router.back()}
+                disabled={busy}
+                block
+                marginTop="s"
+              />
+            </Box>
+          </Box>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </>
   );
 }
 
 function Skeleton() {
   const theme = useTheme<Theme>();
   return (
-    <Box flex={1} backgroundColor="background" testID="personal-info-skeleton">
+    <Box flex={1} testID="personal-info-skeleton">
       <ScrollView contentContainerStyle={{ padding: theme.spacing.m }}>
         <Box alignItems="center" marginBottom="l">
           <Shimmer width={100} height={100} borderRadius={50} />

@@ -44,12 +44,12 @@ export default function Home() {
   const products = query.data ? query.data.pages.flatMap((page) => page?.products ?? []) : [];
 
   return (
-    <Await state={query} fallback={<Skeleton />}>
-      <SafeAreaView
-        style={{ flex: 1, backgroundColor: theme.colors.background }}
-        edges={["top", "left", "right"]}
-      >
-        <DesktopContainer>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      edges={["top", "left", "right"]}
+    >
+      <DesktopContainer>
+        <Await state={query} fallback={<Skeleton />}>
           <Box flex={1} backgroundColor="background">
             <FlashList
               data={products}
@@ -104,9 +104,9 @@ export default function Home() {
               )}
             />
           </Box>
-        </DesktopContainer>
-      </SafeAreaView>
-    </Await>
+        </Await>
+      </DesktopContainer>
+    </SafeAreaView>
   );
 }
 

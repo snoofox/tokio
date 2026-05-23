@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   View,
   ViewStyle,
+  Platform,
 } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import Animated, {
@@ -1208,6 +1209,15 @@ export default function Spotlight() {
                   placeholder="Message Tokio..."
                   placeholderTextColor={theme.colors.mutedForeground}
                   multiline
+                  onKeyPress={(e) => {
+                    const event = e.nativeEvent as unknown as { key: string; shiftKey?: boolean };
+                    if (Platform.OS === "web" && event.key === "Enter" && event.shiftKey) {
+                      e.preventDefault();
+                      if (input.trim() || pendingImage || isTyping) {
+                        handleSend();
+                      }
+                    }
+                  }}
                 />
                 <TouchableOpacity
                   onPressOut={handleSend}
@@ -1222,11 +1232,13 @@ export default function Spotlight() {
                     },
                   ]}
                 >
-                  <MaterialIcons
-                    name={isTyping ? "stop" : "arrow-upward"}
-                    size={20}
-                    color={theme.colors.primaryForeground}
-                  />
+                  <View>
+                    <MaterialIcons
+                      name={isTyping ? "stop" : "arrow-upward"}
+                      size={20}
+                      color={theme.colors.primaryForeground}
+                    />
+                  </View>
                 </TouchableOpacity>
               </Box>
             </Box>

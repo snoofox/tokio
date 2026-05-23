@@ -18,7 +18,13 @@ import { useLocalSearchParams, router } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  InfiniteData,
+} from "@tanstack/react-query";
 import { Image } from "expo-image";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -90,7 +96,10 @@ export default function ProductDetails() {
   const { mutate: addComment, isPending: commenting } = useMutation({
     mutationFn: async (productId: string) =>
       await http.post("/comment", { product_id: productId, text: text.trim() }),
-    onSuccess: () => refetchComments(),
+    onSuccess: () => {
+      refetchComments();
+      setText("");
+    },
     onError: (error) => {
       const axiosErr = error as AxiosError<{ error: string }>;
       const msg = axiosErr.response?.data?.error || "Something went wrong";
@@ -104,10 +113,33 @@ export default function ProductDetails() {
     variables: deletingId,
   } = useMutation({
     mutationFn: async (commentId: number) => await http.delete(`/comment/${commentId}`),
-    onError: (error) => {
+    onMutate: async (commentId) => {
+      await qc.cancelQueries({ queryKey: [`/product/${id}/comments`] });
+      const prev = qc.getQueryData([`/product/${id}/comments`]);
+      qc.setQueryData<InfiniteData<{ comments: Comment[]; total: number; next: boolean }>>(
+        [`/product/${id}/comments`],
+        (old) => {
+          if (!old || !old.pages) return old;
+          return {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              comments: page.comments.filter((c) => c.ID !== commentId),
+              total: Math.max(0, (page.total || 1) - 1),
+            })),
+          };
+        },
+      );
+      return { prev };
+    },
+    onError: (error, _, context) => {
+      if (context?.prev) qc.setQueryData([`/product/${id}/comments`], context.prev);
       const axiosErr = error as AxiosError<{ error: string }>;
       const msg = axiosErr.response?.data?.error || "Something went wrong";
       toast.error(msg);
+    },
+    onSettled: () => {
+      refetchComments();
     },
   });
 
@@ -823,6 +855,22 @@ export default function ProductDetails() {
                                     maxHeight: 120,
                                     fontFamily: "Poppins_400Regular",
                                     textAlignVertical: "top",
+                                  }}
+                                  onKeyPress={(e) => {
+                                    const event = e.nativeEvent as unknown as {
+                                      key: string;
+                                      shiftKey?: boolean;
+                                    };
+                                    if (
+                                      Platform.OS === "web" &&
+                                      event.key === "Enter" &&
+                                      event.shiftKey
+                                    ) {
+                                      e.preventDefault();
+                                      if (text.trim() && !commenting) {
+                                        addComment(product.ID);
+                                      }
+                                    }
                                   }}
                                 />
                               </Box>

@@ -21,25 +21,6 @@ services:
       retries: 5
 
   # =========================================================================
-  # PostgreSQL Database for Scraper
-  # =========================================================================
-  postgres-scraper:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: tokio
-      POSTGRES_PASSWORD: tokio
-      POSTGRES_DB: scraper
-    ports:
-      - "5433:5432"
-    volumes:
-      - pgdata-scraper:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tokio -d scraper"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-
-  # =========================================================================
   # NATS Message Broker
   # =========================================================================
   nats:
@@ -81,7 +62,6 @@ services:
       - QDRANT_URL=qdrant
       - EMBED_SERVICE_URL=http://embed:5004
       - AGENT_URL=http://agent:5003
-      - SCRAPER_URL=http://scraper:5005
       - NATS_URL=nats://nats:4222
       - NATS_KEY=${NATS_KEY:-tokio_dev_token}
     depends_on:
@@ -137,30 +117,6 @@ services:
       qdrant:
         condition: service_started
 
-  # =========================================================================
-  # Scraper Service (Python)
-  # =========================================================================
-  scraper:
-    build:
-      context: ./scraper
-      dockerfile: Dockerfile
-    ports:
-      - "5005:5005"
-    env_file:
-      - .env
-    environment:
-      - PORT=5005
-      - APP_ENV=dev
-      - DATABASE_URL=postgresql://tokio:tokio@postgres-scraper:5432/scraper
-      - NATS_URL=nats://nats:4222
-      - NATS_KEY=${NATS_KEY:-tokio_dev_token}
-    depends_on:
-      postgres-scraper:
-        condition: service_healthy
-      nats:
-        condition: service_started
-
 volumes:
   pgdata:
-  pgdata-scraper:
   qdrant_data:

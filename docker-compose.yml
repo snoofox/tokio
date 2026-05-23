@@ -1,0 +1,166 @@
+version: '3.8'
+
+services:
+  # =========================================================================
+  # PostgreSQL Database
+  # =========================================================================
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tokio
+      POSTGRES_PASSWORD: tokio
+      POSTGRES_DB: tokio
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tokio"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # =========================================================================
+  # PostgreSQL Database for Scraper
+  # =========================================================================
+  postgres-scraper:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tokio
+      POSTGRES_PASSWORD: tokio
+      POSTGRES_DB: scraper
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata-scraper:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tokio -d scraper"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # =========================================================================
+  # NATS Message Broker
+  # =========================================================================
+  nats:
+    image: nats:2.10-alpine
+    ports:
+      - "4222:4222"   # Client port
+      - "8222:8222"   # HTTP Monitoring port
+    command: ["--auth", "${NATS_KEY:-tokio_dev_token}"]
+
+  # =========================================================================
+  # Qdrant Vector Database
+  # =========================================================================
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6333:6333"   # HTTP REST API
+      - "6334:6334"   # gRPC API
+    environment:
+      - QDRANT__SERVICE__API_KEY=${QDRANT_API_KEY}
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  # =========================================================================
+  # API Service (Go)
+  # =========================================================================
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    ports:
+      - "5002:5002"
+    env_file:
+      - .env
+    environment:
+      - PORT=5002
+      - APP_ENV=dev
+      # Use docker network service names
+      - DATABASE_URL=postgresql://tokio:tokio@postgres:5432/tokio
+      - QDRANT_URL=qdrant
+      - EMBED_SERVICE_URL=http://embed:5004
+      - AGENT_URL=http://agent:5003
+      - SCRAPER_URL=http://scraper:5005
+      - NATS_URL=nats://nats:4222
+      - NATS_KEY=${NATS_KEY:-tokio_dev_token}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_started
+      qdrant:
+        condition: service_started
+
+  # =========================================================================
+  # Agent Service (Node.js/TypeScript/Mastra)
+  # =========================================================================
+  agent:
+    build:
+      context: ./agent
+      dockerfile: Dockerfile
+    ports:
+      - "5003:5003"
+    env_file:
+      - .env
+    environment:
+      - PORT=5003
+      - APP_ENV=dev
+      - DATABASE_URL=postgresql://tokio:tokio@postgres:5432/tokio
+      - QDRANT_URL=qdrant
+      - EMBED_SERVICE_URL=http://embed:5004
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+
+  # =========================================================================
+  # Embed Service (Python/FastAPI/ONNX/CLIP)
+  # =========================================================================
+  embed:
+    build:
+      context: ./embed
+      dockerfile: Dockerfile
+    ports:
+      - "5004:5004"
+    env_file:
+      - .env
+    environment:
+      - PORT=5004
+      - APP_ENV=dev
+      - DATABASE_URL=postgresql://tokio:tokio@postgres:5432/tokio
+      - QDRANT_URL=qdrant
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+
+  # =========================================================================
+  # Scraper Service (Python)
+  # =========================================================================
+  scraper:
+    build:
+      context: ./scraper
+      dockerfile: Dockerfile
+    ports:
+      - "5005:5005"
+    env_file:
+      - .env
+    environment:
+      - PORT=5005
+      - APP_ENV=dev
+      - DATABASE_URL=postgresql://tokio:tokio@postgres-scraper:5432/scraper
+      - NATS_URL=nats://nats:4222
+      - NATS_KEY=${NATS_KEY:-tokio_dev_token}
+    depends_on:
+      postgres-scraper:
+        condition: service_healthy
+      nats:
+        condition: service_started
+
+volumes:
+  pgdata:
+  pgdata-scraper:
+  qdrant_data:

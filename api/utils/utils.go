@@ -56,7 +56,7 @@ func DenormalizeGender(g string) string {
 	case "women":
 		return "female"
 	case "unisex":
-		return "other"
+		return "unisex"
 	default:
 		return g
 	}

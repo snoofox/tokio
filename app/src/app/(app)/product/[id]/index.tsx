@@ -644,8 +644,12 @@ export default function ProductDetails() {
                                           {item.label}
                                         </Text>
                                       </Box>
-                                      <Text variant="bodySemiBold" fontSize={14}>
-                                        {item.val}
+                                      <Text
+                                        variant="bodySemiBold"
+                                        fontSize={14}
+                                        textTransform="capitalize"
+                                      >
+                                        {item.val?.toLowerCase()}
                                       </Text>
                                     </Box>
                                   ))}

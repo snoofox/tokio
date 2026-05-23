@@ -5,7 +5,7 @@ import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
-
+import { useIsFocused } from "@react-navigation/native";
 import { Box } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { AnyError } from "@/types/api";
@@ -34,6 +34,7 @@ interface FeedResponse {
 export default function Home() {
   const theme = useTheme<Theme>();
   const { cols } = useLayout();
+  const isFocused = useIsFocused();
 
   const query = useInfiniteQuery<FeedResponse, AnyError>({
     queryKey: ["/feed"],
@@ -80,7 +81,7 @@ export default function Home() {
                 ) : null;
               }}
               onEndReached={() => {
-                if (query.hasNextPage && !query.isFetchingNextPage) {
+                if (isFocused && query.hasNextPage && !query.isFetchingNextPage) {
                   query.fetchNextPage();
                 }
               }}

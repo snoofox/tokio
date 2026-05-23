@@ -15,6 +15,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams, router } from "expo-router";
+import { useIsFocused } from "@react-navigation/native";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -58,6 +59,7 @@ export default function ProductDetails() {
   const [text, setText] = useState("");
   const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
+  const isFocused = useIsFocused();
 
   const qc = useQueryClient();
 
@@ -195,7 +197,7 @@ export default function ProductDetails() {
                         />
                       }
                       onEndReached={() => {
-                        if (hasNextPage && !isFetchingNextPage) {
+                        if (isFocused && hasNextPage && !isFetchingNextPage) {
                           fetchNextPage();
                         }
                       }}

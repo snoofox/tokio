@@ -424,7 +424,7 @@ export default function VisualTryOn() {
           paddingVertical="s"
         >
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
             hitSlop={12}
             style={[styles.navBtn, { backgroundColor: c.card, borderColor: c.muted }]}
           >
@@ -551,7 +551,7 @@ export default function VisualTryOn() {
           gap="m"
         >
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
             style={[styles.navBtn, { backgroundColor: c.card, borderColor: c.muted }]}
           >
             <MaterialIcons name="arrow-back" size={18} color={c.foreground} />

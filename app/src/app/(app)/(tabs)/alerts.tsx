@@ -108,13 +108,12 @@ export default function AlertsScreen() {
     const p = item.Product;
     if (!p) return null;
     const isTriggered = p.Price <= item.TargetPrice;
-    const pctOff = ((Math.abs(p.Price - item.TargetPrice) / item.TargetPrice) * 100).toFixed(0);
 
     return (
       <TouchableOpacity
         onPress={() =>
           router.push({
-            pathname: "/product/[id]/price-history",
+            pathname: "/product/[id]/history",
             params: {
               id: p.ID,
               title: p.Title,
@@ -186,28 +185,6 @@ export default function AlertsScreen() {
             </Box>
           </Box>
 
-          {!isTriggered && (
-            <Box marginTop="m">
-              <Box flexDirection="row" justifyContent="space-between" marginBottom="xs">
-                <Text variant="caption" color="mutedForeground" fontSize={10}>
-                  Progress to target
-                </Text>
-                <Text variant="captionBold" color="mutedForeground" fontSize={10}>
-                  {`${pctOff}% away`}
-                </Text>
-              </Box>
-              <Box height={3} backgroundColor="muted" borderRadius="full" overflow="hidden">
-                <Box
-                  height={3}
-                  borderRadius="full"
-                  backgroundColor="primary"
-                  style={{
-                    width: `${Math.min(100, Math.max(0, (item.TargetPrice / p.Price) * 100))}%`,
-                  }}
-                />
-              </Box>
-            </Box>
-          )}
         </Box>
       </TouchableOpacity>
     );

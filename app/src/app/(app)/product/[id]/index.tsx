@@ -202,7 +202,7 @@ export default function ProductDetails() {
                         }
                       }}
                       renderItem={({ item }) => (
-                        <Box width="100%" alignItems="center">
+                        <Box width="100%">
                           <Box
                             paddingHorizontal="l"
                             paddingVertical="m"
@@ -526,7 +526,7 @@ export default function ProductDetails() {
                               <TouchableOpacity
                                 onPress={() =>
                                   router.push({
-                                    pathname: "/product/[id]/price-history",
+                                    pathname: "/product/[id]/history",
                                     params: {
                                       id: product.ID,
                                       title: product.Title,

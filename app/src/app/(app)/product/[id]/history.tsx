@@ -69,14 +69,16 @@ export default function PriceHistoryScreen() {
   });
 
   const {
-    data: alerts,
+    data: alertsResponse,
     isError: isAlertsError,
     refetch: refetchAlerts,
     isRefetching: isRefetchingAlerts,
-  } = useQuery<PriceAlert | null>({
+  } = useQuery<{ alert: PriceAlert | null } | null>({
     queryKey: [`/product/${id}/alert`],
     enabled: !!id,
   });
+
+  const alerts = alertsResponse?.alert || null;
 
   const createAlert = useMutation({
     mutationFn: async (price: number) =>
@@ -161,7 +163,7 @@ export default function PriceHistoryScreen() {
     return { points, path, areaPath, guides, chartW };
   }, [query.data, width]);
 
-  const isNearLow = stats.current <= stats.lowest * 1.05;
+  const isNearLow = stats.highest > stats.lowest && stats.current <= stats.lowest * 1.05;
   const volatility =
     stats.lowest === stats.highest
       ? "0%"
@@ -414,9 +416,11 @@ export default function PriceHistoryScreen() {
                   <Text variant="body" fontSize={14} lineHeight={22} color="mutedForeground">
                     {!history || history.length < 2
                       ? "We've just started tracking this product. Check back soon for price drop insights."
-                      : isNearLow
-                        ? "The price is near its all-time low. This is the optimal time to buy."
-                        : "Prices have been lower previously. Consider setting an alert for your target price."}
+                      : stats.highest === stats.lowest
+                        ? "The price has remained steady since we started tracking it. Consider setting an alert for price drops."
+                        : isNearLow
+                          ? "The price is near its all-time low. This is the optimal time to buy."
+                          : "Prices have been lower previously. Consider setting an alert for your target price."}
                   </Text>
                 </Box>
 

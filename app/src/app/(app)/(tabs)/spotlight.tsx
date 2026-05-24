@@ -1,4 +1,11 @@
-import React, { useRef, useMemo, memo, useState, useEffect, useCallback } from "react";
+import React, {
+  useRef,
+  useMemo,
+  memo,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
 import {
   TextInput,
   StyleSheet,
@@ -355,7 +362,7 @@ const MessageBubble = memo(
 MessageBubble.displayName = "MessageBubble";
 
 interface SearchSheetProps {
-  visible: boolean;
+  sheetRef: React.RefObject<BottomSheetModal>;
   products: Product[];
   loading: boolean;
   type: "product_list" | "deep_search";
@@ -368,7 +375,7 @@ interface SearchSheetProps {
 }
 
 function SearchSheet({
-  visible,
+  sheetRef,
   products,
   loading,
   type,
@@ -380,15 +387,6 @@ function SearchSheet({
   onClose,
 }: SearchSheetProps) {
   const theme = useTheme<Theme>();
-  const bottomSheetRef = useRef<BottomSheetModal>(null);
-
-  useEffect(() => {
-    if (visible) {
-      bottomSheetRef.current?.present();
-    } else {
-      bottomSheetRef.current?.dismiss();
-    }
-  }, [visible]);
 
   const getImageUri = (item: Product): string | null => {
     if (!item.images) return null;
@@ -420,7 +418,7 @@ function SearchSheet({
 
   return (
     <BottomSheetModal
-      ref={bottomSheetRef}
+      ref={sheetRef}
       index={0}
       snapPoints={["90%"]}
       enablePanDownToClose
@@ -453,7 +451,7 @@ function SearchSheet({
             </Box>
             <Text variant="bodyBold">{title}</Text>
           </Box>
-          <TouchableOpacity onPress={() => bottomSheetRef.current?.dismiss()}>
+          <TouchableOpacity onPress={onClose}>
             <MaterialIcons name="close" size={24} color={theme.colors.mutedForeground} />
           </TouchableOpacity>
         </Box>
@@ -462,7 +460,7 @@ function SearchSheet({
           {type === "deep_search" && stage !== "similar" && (
             <Box flexDirection="row" gap="xs" marginBottom="xs">
               {[1, 2, 3].map((step) => {
-                const stepRound = stage === "attribute" ? round : round;
+                const stepRound = round;
                 const filled = step < stepRound || (step === stepRound && stage === "attribute");
                 const active = step === stepRound;
                 return (
@@ -601,7 +599,8 @@ export default function Spotlight() {
   const deepSearchToggle = useDisclosure();
   const [inputHeight, setInputHeight] = useState<number | undefined>(48);
   const [deepSearch, setDeepSearch] = useState<DeepSearchState | null>(null);
-  const searchSheet = useDisclosure();
+  const [sheetMsgId, setSheetMsgId] = useState<string | null>(null);
+  const searchSheetRef = useRef<BottomSheetModal>(null);
   const { show } = usePaywall();
 
   const esRef = useRef<{ close: () => void } | null>(null);
@@ -671,13 +670,13 @@ export default function Spotlight() {
       });
       return res.data;
     },
-    onMutate: () => searchSheet.open(),
+    onMutate: () => searchSheetRef.current?.present(),
     onSuccess: (data) => {
       if (typeof data.remaining === "number") setRemainingDeepSearch(data.remaining);
       const disc = data.suspendPayload?.["discovery"];
       if (data.status !== "suspended" || disc?.phase !== "pick") {
         toast.error("Failed to start deep search");
-        searchSheet.close();
+        searchSheetRef.current?.dismiss();
         return;
       }
       const dsId = `ds-${crypto.randomUUID()}`;
@@ -698,6 +697,7 @@ export default function Spotlight() {
         },
       ]);
       setDeepSearch({ msgId: dsId, runId: data.runId });
+      setSheetMsgId(dsId);
     },
     onError: (err) => {
       if (err instanceof AxiosError) {
@@ -710,7 +710,7 @@ export default function Spotlight() {
       } else {
         toast.error(err.message || "An unexpected error occurred.");
       }
-      searchSheet.close();
+      searchSheetRef.current?.dismiss();
     },
   });
 
@@ -897,9 +897,9 @@ export default function Spotlight() {
               : m,
           ),
         );
-        searchSheet.close();
+        searchSheetRef.current?.dismiss();
       } else {
-        searchSheet.close();
+        searchSheetRef.current?.dismiss();
       }
     },
     onError: (err) => {
@@ -916,23 +916,6 @@ export default function Spotlight() {
     },
   });
 
-  const selectProduct = useCallback(
-    (productId: number): number | null => {
-      if (!deepSearch) return null;
-      const block = messages
-        .find((m) => m.id === deepSearch.msgId)
-        ?.content.find((b) => b.type === "deep_search" || b.type === "product_list");
-
-      if (!block) return null;
-      if (block.type === "product_list") return productId;
-      if (block.type === "deep_search" && block.stage === "similar") return productId;
-
-      resumeDeepSearch({ action: "select", productId: String(productId) });
-      return null;
-    },
-    [deepSearch, messages, resumeDeepSearch],
-  );
-
   const skip = useCallback(() => resumeDeepSearch({ action: "skip" }), [resumeDeepSearch]);
 
   const selectAttribute = useCallback(
@@ -948,16 +931,17 @@ export default function Spotlight() {
       if (block.type === "deep_search") {
         setDeepSearch({ msgId: id, runId: block.runId });
       } else {
-        setDeepSearch({ msgId: id, runId: id });
+        setDeepSearch(null);
       }
-      searchSheet.open();
+      setSheetMsgId(id);
+      searchSheetRef.current?.present();
     },
-    [messages, searchSheet],
+    [messages],
   );
 
-  const activeBlock = deepSearch
+  const activeBlock = sheetMsgId
     ? (messages
-        .find((m) => m.id === deepSearch.msgId)
+        .find((m) => m.id === sheetMsgId)
         ?.content.find((b) => b.type === "deep_search" || b.type === "product_list") as
         | Extract<ContentBlock, { type: "deep_search" | "product_list" }>
         | undefined)
@@ -1000,18 +984,25 @@ export default function Spotlight() {
     await send(tid);
   };
 
-  const handleSelectProduct = (productId: number) => {
-    const id = selectProduct(productId);
-    if (id !== null) router.push(`/product/${id}`);
-  };
+  const handleSelectProduct = useCallback(
+    (productId: number) => {
+      if (!deepSearch) {
+        router.push(`/product/${productId}`);
+        return;
+      }
+      const block = messages
+        .find((m) => m.id === deepSearch.msgId)
+        ?.content.find((b) => b.type === "deep_search");
+      if (!block || block.stage === "similar") {
+        router.push(`/product/${productId}`);
+        return;
+      }
+      resumeDeepSearch({ action: "select", productId: String(productId) });
+    },
+    [deepSearch, messages, resumeDeepSearch],
+  );
 
   if (loading && !messages.length) return <Skeleton />;
-
-  const renderedActiveBlock = deepSearch
-    ? messages
-        .find((m) => m.id === deepSearch!.msgId)
-        ?.content.find((b) => b.type === "deep_search" || b.type === "product_list")
-    : undefined;
 
   return (
     <SafeAreaView
@@ -1248,16 +1239,16 @@ export default function Spotlight() {
       </KeyboardStickyView>
 
       <SearchSheet
-        visible={searchSheet.isOpen}
-        type={renderedActiveBlock?.type ?? "product_list"}
-        products={renderedActiveBlock?.products ?? []}
+        sheetRef={searchSheetRef}
+        type={activeBlock?.type ?? "product_list"}
+        products={activeBlock?.products ?? []}
         loading={isStartingDeepSearch || isResumingDeepSearch}
         stage={sheetStage}
-        round={renderedActiveBlock?.type === "deep_search" ? renderedActiveBlock.round : 1}
+        round={activeBlock?.type === "deep_search" ? activeBlock.round : 1}
         onSelectProduct={handleSelectProduct}
         onSelectSkip={skip}
         onSelectAttribute={selectAttribute}
-        onClose={() => searchSheet.close()}
+        onClose={() => {}}
       />
     </SafeAreaView>
   );

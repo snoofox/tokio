@@ -113,7 +113,7 @@ export default function Wardrobe() {
       });
 
       return http.post("/wardrobe", {
-        image: resp.data,
+        image: resp.data.path,
         title: title,
         category: category,
       });

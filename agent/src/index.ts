@@ -142,6 +142,7 @@ app.use(
   cors({
     origin: "*",
     allowHeaders: ["*"],
+    exposeHeaders: ["WWW-Authenticate"],
     allowMethods: ["POST", "GET", "OPTIONS", "PUT", "DELETE"],
     maxAge: 86400,
   }),

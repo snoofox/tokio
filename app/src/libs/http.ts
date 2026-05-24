@@ -1,5 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 import createAuthRefreshInterceptor from "axios-auth-refresh";
+import { jwtDecode } from "jwt-decode";
 import { BASE_URL } from "@/utils/cfg";
 import { TokenPair } from "@/types/auth";
 import { logoutEmitter } from "@/utils/logout";
@@ -10,19 +11,46 @@ const http = axios.create({
   timeout: 15_000,
 });
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export const getAuthHeaders = async (): Promise<Record<string, string>> => {
   const tokens = await authStorage.getTokens();
-  if (!tokens?.access) return {};
-  return { Authorization: `Bearer ${tokens.access}` };
+  if (!tokens?.refresh || !tokens?.access) {
+    logoutEmitter?.emit();
+    return {};
+  }
+
+  const { exp } = jwtDecode(tokens.access);
+  if ((exp ?? 0) * 1000 - Date.now() > 60_000) {
+    return { Authorization: `Bearer ${tokens.access}` };
+  }
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const { data } = await axios.post<TokenPair>(`${BASE_URL}/auth/refresh`, {
+        refresh: tokens.refresh,
+      });
+      await authStorage.setTokens(data);
+      return { Authorization: `Bearer ${data.access}` };
+    } catch (err) {
+      const status = (err as AxiosError).response?.status;
+      if (status === 400 || status === 401) {
+        logoutEmitter?.emit();
+        return {};
+      }
+      if (attempt < 3) await sleep(1000);
+    }
+  }
+
+  logoutEmitter?.emit();
+  return {};
 };
 
 http.interceptors.request.use(
   async (cfg: InternalAxiosRequestConfig) => {
-    if (!cfg.skipAuth) {
-      const headers = await getAuthHeaders();
-      if (headers.Authorization) cfg.headers.set("Authorization", headers.Authorization);
-    }
-
+    const tokens = await authStorage.getTokens();
+    if (!tokens?.access) return cfg;
+    cfg.headers.set("Authorization", `Bearer ${tokens.access}`);
     return cfg;
   },
   (err) => Promise.reject(err),
@@ -38,9 +66,7 @@ const refreshAuthLogic = async (failedReq: AxiosError) => {
   try {
     const { data } = await axios.post<TokenPair>(
       `${BASE_URL}/auth/refresh`,
-      {
-        refresh: tokens.refresh,
-      },
+      { refresh: tokens.refresh },
       { skipAuthRefresh: true },
     );
     await authStorage.setTokens(data);

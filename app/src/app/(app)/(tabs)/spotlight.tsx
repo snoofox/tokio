@@ -1038,8 +1038,8 @@ export default function Spotlight() {
               style={{ marginTop: 60 }}
             >
               {isHistoryError ? (
-                <Box alignItems="center" gap="m">
-                  <Text variant="body" color="destructive">
+                <Box alignItems="center" gap="m" width="100%">
+                  <Text variant="body" color="destructive" textAlign="center" alignSelf="stretch">
                     Failed to load chat history.
                   </Text>
                   <Button
@@ -1047,6 +1047,7 @@ export default function Spotlight() {
                     variant="outline"
                     onPress={() => refetchHistory()}
                     isLoading={isRefetchingHistory}
+                    style={{ alignSelf: "center" }}
                   />
                 </Box>
               ) : (
@@ -1063,23 +1064,23 @@ export default function Spotlight() {
                   >
                     Your AI fashion stylist. Ask me anything about fashion!
                   </Text>
+                  <Box width="100%" gap="s">
+                    {suggestPrompts.map((t) => (
+                      <TouchableOpacity
+                        key={t}
+                        onPress={() => {
+                          setInputHeight(undefined);
+                          setInput(t);
+                        }}
+                      >
+                        <Box backgroundColor="card" padding="m" borderRadius="l">
+                          <Text variant="caption">{t}</Text>
+                        </Box>
+                      </TouchableOpacity>
+                    ))}
+                  </Box>
                 </>
               )}
-              <Box width="100%" gap="s">
-                {suggestPrompts.map((t) => (
-                  <TouchableOpacity
-                    key={t}
-                    onPress={() => {
-                      setInputHeight(undefined);
-                      setInput(t);
-                    }}
-                  >
-                    <Box backgroundColor="card" padding="m" borderRadius="l">
-                      <Text variant="caption">{t}</Text>
-                    </Box>
-                  </TouchableOpacity>
-                ))}
-              </Box>
             </Box>
           }
         />

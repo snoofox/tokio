@@ -166,6 +166,7 @@ services:
       - QDRANT_URL=qdrant
       - QDRANT_PORT=6334
       - QDRANT_HTTPS=false
+      - INFERENCE_ZMQ_ADDR=tcp://127.0.0.1:5555
     depends_on:
       postgres:
         condition: service_healthy

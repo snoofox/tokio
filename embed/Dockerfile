@@ -12,4 +12,4 @@ COPY . .
 
 EXPOSE 5004
 
-CMD ["python", "main.py"]
+CMD ["python", "src/main.py"]

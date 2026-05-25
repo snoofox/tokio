@@ -1,0 +1,196 @@
+import base64
+import json
+import signal
+import threading
+import uuid
+from io import BytesIO
+from typing import Any, cast
+
+import msgpack
+import psycopg2
+import zmq
+from config import DATABASE_URL, INFERENCE_ZMQ_ADDR, PRODUCT_COLL, setup_logger
+from qdrant_client.models import PointStruct
+from utils import ensure_collections, get_image, qd
+
+log = setup_logger(__name__)
+
+
+def log_fail(id_val: Any, reason: str, typ: str = "product") -> None:
+    log.error(
+        f"{typ} failed",
+        extra={"extra_data": {"type": typ, "id": id_val, "reason": reason}},
+    )
+
+
+def _mark_product_failed(pid: str, conn: Any) -> None:
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT retry_count FROM products WHERE id = %s", [pid])
+            row = cur.fetchone()
+            if row:
+                rc = (row[0] or 0) + 1
+                delay_sec = min((2**rc) * 15, 86400)
+                cur.execute(
+                    f"UPDATE products SET retry_count = %s, retry_after = NOW() + INTERVAL '{delay_sec} seconds' WHERE id = %s",
+                    [rc, pid],
+                )
+    except Exception as e:
+        log.error(f"failed to update retry state for {pid}: {e}")
+
+
+def _fetch_image(url: str) -> str:
+    img = get_image(url)
+    buffered = BytesIO()
+    img.save(buffered, format="JPEG")
+    return base64.b64encode(buffered.getvalue()).decode("utf-8")
+
+
+def process_product(pid: str, conn: Any, zmq_sock: zmq.Socket) -> None:
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT title, images, category, gender, currency FROM products WHERE id = %s",
+                [pid],
+            )
+            row = cur.fetchone()
+            if not row:
+                log_fail(pid, "not found in db")
+                return
+
+            title, imgs_json, category, gender, currency = row
+            imgs = (
+                imgs_json
+                if isinstance(imgs_json, list)
+                else json.loads(imgs_json)
+                if imgs_json
+                else []
+            )
+            if isinstance(imgs, str):
+                imgs = [imgs]
+            if not imgs or not isinstance(imgs, list):
+                log_fail(pid, "no images")
+                _mark_product_failed(pid, conn)
+                return
+
+            url: str = imgs[0]
+            img_b64 = _fetch_image(url)
+
+            req_payload = {"text": title, "base64_image": img_b64}
+            zmq_sock.send(msgpack.packb(req_payload))
+
+            # Use poller for short recv timeout
+            poller = zmq.Poller()
+            poller.register(zmq_sock, zmq.POLLIN)
+            socks = dict(poller.poll(15000))  # 15s timeout
+            if zmq_sock not in socks:
+                raise Exception("Timeout waiting for inference")
+
+            res_bytes = zmq_sock.recv()
+            res = msgpack.unpackb(res_bytes)
+
+            if res.get("error"):
+                raise Exception(f"Inference error: {res['error']}")
+
+            img_vec = res.get("image")
+            txt_vec = res.get("text")
+
+            if not img_vec or not txt_vec:
+                raise Exception("Missing vectors in response")
+
+            qid = str(uuid.uuid5(uuid.NAMESPACE_DNS, pid))
+            qd.upsert(
+                collection_name=PRODUCT_COLL,
+                points=[
+                    PointStruct(
+                        id=qid,
+                        vector={"img": img_vec, "txt": txt_vec},
+                        payload={
+                            "pid": pid,
+                            "category": category,
+                            "gender": gender,
+                            "currency": currency,
+                        },
+                    )
+                ],
+            )
+            log.info(f"embedded pid={pid}")
+
+            with conn.cursor() as cur2:
+                cur2.execute(
+                    "UPDATE products SET embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
+                    [pid],
+                )
+
+    except Exception as e:
+        msg = str(e).lower()
+        if any(x in msg for x in ["connection", "http error", "closed"]):
+            raise e
+        log_fail(pid, str(e))
+        _mark_product_failed(pid, conn)
+
+
+def start_poller(shutdown_event: threading.Event | Any = None) -> None:
+    log.info("Poller starting")
+    ensure_collections()
+
+    standalone_shutdown = threading.Event()
+    if shutdown_event is None:
+
+        def handle_sig(*args: Any) -> None:
+            standalone_shutdown.set()
+
+        signal.signal(signal.SIGINT, handle_sig)
+        signal.signal(signal.SIGTERM, handle_sig)
+        event_to_check = standalone_shutdown
+    else:
+        event_to_check = shutdown_event
+
+    ctx = zmq.Context()
+    zmq_sock = ctx.socket(zmq.DEALER)
+    zmq_sock.connect(INFERENCE_ZMQ_ADDR)
+
+    conn = psycopg2.connect(cast(str, DATABASE_URL))
+    conn.autocommit = True
+
+    while not event_to_check.is_set():
+        try:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT id
+                    FROM products
+                    WHERE embedded_at IS NULL
+                      AND (retry_after IS NULL OR retry_after <= NOW())
+                    LIMIT 10
+                """)
+                products_to_process = cur.fetchall()
+                if products_to_process:
+                    for (pid,) in products_to_process:
+                        if event_to_check.is_set():
+                            break
+                        process_product(pid, conn, zmq_sock)
+                    continue
+
+        except Exception as e:
+            log.error("DB Error, reconnecting", extra={"extra_data": {"error": str(e)}})
+            if event_to_check.wait(1):
+                break
+            try:
+                conn = psycopg2.connect(DATABASE_URL)
+                conn.autocommit = True
+            except Exception as conn_err:
+                log.error(
+                    "Reconnection failed",
+                    extra={"extra_data": {"error": str(conn_err)}},
+                )
+
+        if event_to_check.wait(10):  # poll every 10s if no work
+            break
+
+    zmq_sock.close()
+    ctx.term()
+    log.info("Poller shut down")
+
+
+if __name__ == "__main__":
+    start_poller()

@@ -9,3 +9,5 @@ psycopg2-binary
 qdrant-client
 onnxruntime
 open-clip-torch
+pyzmq
+msgpack

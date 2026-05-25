@@ -96,33 +96,37 @@ def main(
                 parts = sock.recv_multipart(flags=zmq.NOBLOCK)
                 if len(parts) < 2:
                     continue
-                
-                # ZMQ ROUTER prepends the connection identity. 
+
+                # ZMQ ROUTER prepends the connection identity.
                 # Our DEALERs might send additional envelope frames (e.g., req_id).
                 # The payload is always the last frame.
                 envelope = parts[:-1]
                 payload_bytes = parts[-1]
-                
+
                 payload = msgpack.unpackb(payload_bytes)
-                
+
                 res: dict[str, Any] = {"error": None}
-                
+
                 try:
                     res["text"] = None
                     res["image"] = None
-                    
+
                     if "text" in payload and payload["text"]:
                         res["text"] = vectorize_text(payload["text"])
-                        
+
                     if "base64_image" in payload and payload["base64_image"]:
-                        img = Image.open(BytesIO(base64.b64decode(payload["base64_image"]))).convert("RGB")
+                        img = Image.open(
+                            BytesIO(base64.b64decode(payload["base64_image"]))
+                        ).convert("RGB")
                         res["image"] = vectorize_image(img)
-                        
+
                     if not res["text"] and not res["image"]:
-                        res["error"] = "Invalid payload: must provide text or base64_image"
+                        res["error"] = (
+                            "Invalid payload: must provide text or base64_image"
+                        )
                 except Exception as e:
                     res["error"] = str(e)
-                    
+
                 # Echo back the entire envelope (identity + req_id) followed by the response
                 reply = envelope + [msgpack.packb(res)]
                 sock.send_multipart(reply)

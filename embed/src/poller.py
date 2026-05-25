@@ -1,17 +1,21 @@
 import base64
 import json
+import random
 import signal
 import threading
+import time
 import uuid
 from io import BytesIO
 from typing import Any, cast
 
+import httpx
 import msgpack
 import psycopg2
 import zmq
-from config import DATABASE_URL, INFERENCE_ZMQ_ADDR, PRODUCT_COLL, setup_logger
+from config import DATABASE_URL, IMAGE_PROXIES, INFERENCE_ZMQ_ADDR, PRODUCT_COLL, setup_logger
+from PIL import Image
 from qdrant_client.models import PointStruct
-from utils import ensure_collections, get_image, qd
+from utils import ensure_collections, qd
 
 log = setup_logger(__name__)
 
@@ -40,10 +44,25 @@ def _mark_product_failed(pid: str, conn: Any) -> None:
 
 
 def _fetch_image(url: str) -> str:
-    img = get_image(url)
-    buffered = BytesIO()
-    img.save(buffered, format="JPEG")
-    return base64.b64encode(buffered.getvalue()).decode("utf-8")
+    if IMAGE_PROXIES:
+        url = f"{random.choice(IMAGE_PROXIES)}{url}"
+
+    hdrs = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Accept-Encoding": "gzip, deflate, br",
+        "Connection": "keep-alive",
+    }
+
+    r = httpx.get(url, headers=hdrs, timeout=10.0)
+    r.raise_for_status()
+    img = Image.open(BytesIO(r.content)).convert("RGB")
+    time.sleep(random.uniform(0.5, 1.5))
+
+    buf = BytesIO()
+    img.save(buf, format="JPEG")
+    return base64.b64encode(buf.getvalue()).decode("utf-8")
 
 
 def process_product(pid: str, conn: Any, zmq_sock: zmq.Socket) -> None:

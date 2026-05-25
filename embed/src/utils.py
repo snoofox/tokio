@@ -1,11 +1,5 @@
-import random
-import time
-from typing import Any, cast
-
 import numpy as np
-import requests
 from config import (
-    IMAGE_PROXIES,
     PRODUCT_COLL,
     QD_API_KEY,
     QD_HTTPS,
@@ -14,7 +8,6 @@ from config import (
     USER_COLL,
     setup_logger,
 )
-from PIL import Image
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PayloadSchemaType, VectorParams
 
@@ -62,27 +55,6 @@ def ensure_collections() -> None:
                 ]:
                     qd.create_payload_index(name, field, typ)
                 log.info(f"created payload indexes: {name}")
-
-
-def get_image(url: str) -> Image.Image:
-    target_url = url
-    if IMAGE_PROXIES:
-        proxy = random.choice(IMAGE_PROXIES)
-        target_url = f"{proxy}{url}"
-
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.9",
-        "Accept-Encoding": "gzip, deflate, br",
-        "Connection": "keep-alive",
-    }
-
-    resp = requests.get(target_url, headers=headers, timeout=10, stream=True)
-    resp.raise_for_status()
-    img = Image.open(cast(Any, resp.raw))
-    time.sleep(random.uniform(0.5, 1.5))
-    return img.convert("RGB")
 
 
 def _norm(v: np.ndarray) -> list[float]:

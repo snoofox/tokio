@@ -2,7 +2,7 @@ fastapi
 uvicorn
 pydantic
 python-dotenv
-requests
+httpx
 numpy
 pillow
 psycopg2-binary

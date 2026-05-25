@@ -30,13 +30,13 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { useAuth } from "@/ctx/auth";
-import { Message, SharedProduct, DeepSearchState, ContentBlock, Product } from "@/types/chat";
+import { Message, SharedProduct, ContentBlock, Product } from "@/types/chat";
 import { usePaywall } from "@/ctx/paywall";
 import { MSG } from "@/utils/const";
 import { Shimmer } from "@/components/ui/shimmer";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 import { DesktopContainer } from "@/components/ui/container";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/libs/toast";
 import { AxiosError } from "axios";
 import EventSource, { ErrorEvent } from "react-native-sse";
@@ -355,7 +355,7 @@ const MessageBubble = memo(
 MessageBubble.displayName = "MessageBubble";
 
 interface SearchSheetProps {
-  sheetRef: React.RefObject<BottomSheetModal>;
+  sheetRef: React.RefObject<BottomSheetModal | null>;
   products: Product[];
   loading: boolean;
   type: "product_list" | "deep_search";
@@ -572,7 +572,33 @@ export default function Spotlight() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ threadId?: string; sharedProduct?: string }>();
 
+  const queryClient = useQueryClient();
   const threadId = params.threadId || null;
+  const navigation = useNavigation();
+  const { show } = usePaywall();
+
+  const [isTyping, setIsTyping] = useState(false);
+  const [draft, setDraft] = useState({
+    text: "",
+    imageUri: null as string | null,
+    height: 48 as number | undefined,
+  });
+  const deepSearchToggle = useDisclosure();
+
+  type DeepSearchSession = {
+    runId: string;
+    msgId: string;
+  };
+  const [activeDeepSearch, setActiveDeepSearch] = useState<DeepSearchSession | null>(null);
+
+  const [sheetView, setSheetView] = useState<{
+    type: "active" | "historical";
+    msgId?: string;
+  } | null>(null);
+
+  const searchSheetRef = useRef<BottomSheetModal>(null);
+  const esRef = useRef<{ close: () => void } | null>(null);
+  const flashListRef = useRef<FlashListRef<Message>>(null);
 
   const sharedProduct = useMemo<SharedProduct | null>(() => {
     if (!params.sharedProduct) return null;
@@ -583,21 +609,7 @@ export default function Spotlight() {
     }
   }, [params.sharedProduct]);
 
-  const [liveMessages, setLiveMessages] = useState<Message[]>([]);
-  const [isTyping, setIsTyping] = useState(false);
-  const [input, setInput] = useState("");
-  const [pendingImage, setPendingImage] = useState<string | null>(null);
-  const deepSearchToggle = useDisclosure();
-  const [inputHeight, setInputHeight] = useState<number | undefined>(48);
-  const [deepSearch, setDeepSearch] = useState<DeepSearchState | null>(null);
-  const [sheetMsgId, setSheetMsgId] = useState<string | null>(null);
-  const searchSheetRef = useRef<BottomSheetModal>(null);
-  const { show } = usePaywall();
-
-  const esRef = useRef<{ close: () => void } | null>(null);
-
-  useEffect(() => () => esRef.current?.close(), []);
-  const navigation = useNavigation();
+  const sharedProductAnim = useSharedValue(0);
 
   const {
     data: history,
@@ -608,48 +620,11 @@ export default function Spotlight() {
   } = useQuery({
     queryKey: ["chat-history", threadId],
     queryFn: async () => (await http.get(`${AGENT_URL}/api/chat/history?id=${threadId}`)).data,
-    enabled: !!threadId && liveMessages.length === 0,
+    enabled: !!threadId,
     retry: false,
   });
 
-  useEffect(() => {
-    if (history?.title) navigation.setOptions({ title: history.title });
-  }, [history?.title, navigation]);
-
-  const messages = useMemo(() => {
-    if (!threadId) return [];
-    const hist: Message[] = history?.messages ?? [];
-    const histIds = new Set(hist.map((m) => m.id));
-    return [...hist, ...liveMessages.filter((m) => !histIds.has(m.id))];
-  }, [threadId, history?.messages, liveMessages]);
-
-  const send = async (tid: string): Promise<void> => {
-    if ((!input.trim() && !pendingImage) || isTyping) return;
-
-    const userContent: ContentBlock[] = [];
-    if (input.trim()) userContent.push({ type: "text", text: input.trim() });
-    if (pendingImage) userContent.push({ type: "image_url", image_url: { url: pendingImage } });
-    if (sharedProduct) userContent.push({ type: "shared_product", product: sharedProduct });
-
-    const userMsg: Message = {
-      id: crypto.randomUUID(),
-      role: "user",
-      content: userContent,
-    };
-
-    setLiveMessages((prev) => [...prev, userMsg]);
-    setInput("");
-    setPendingImage(null);
-    setInputHeight(48);
-
-    if (deepSearchToggle.isOpen) {
-      await startDeepSearch({ userMsg, tid });
-      return;
-    }
-    streamChat(userMsg, tid);
-  };
-
-  const { mutateAsync: startDeepSearch, isPending: isStartingDeepSearch } = useMutation({
+  const { mutateAsync: startDeepSearchMut, isPending: isStartingDeepSearch } = useMutation({
     mutationFn: async ({ userMsg, tid }: { userMsg: Message; tid: string }) => {
       const res = await http.post(`${AGENT_URL}/api/workflow/deep-search`, {
         threadId: tid,
@@ -661,48 +636,126 @@ export default function Spotlight() {
       });
       return res.data;
     },
-    onMutate: () => searchSheetRef.current?.present(),
-    onSuccess: (data) => {
-      const disc = data.suspendPayload?.["discovery"];
-      if (data.status !== "suspended" || disc?.phase !== "pick") {
-        toast.error("Failed to start deep search");
-        searchSheetRef.current?.dismiss();
-        return;
-      }
-      const dsId = `ds-${crypto.randomUUID()}`;
-      setLiveMessages((prev) => [
-        ...prev,
-        {
-          id: dsId,
-          role: "assistant",
-          content: [
-            {
-              type: "deep_search" as const,
-              runId: data.runId,
-              stage: "pick" as const,
-              round: disc.round ?? 1,
-              products: disc.products ?? [],
-            },
-          ],
-        },
-      ]);
-      setDeepSearch({ msgId: dsId, runId: data.runId });
-      setSheetMsgId(dsId);
-    },
-    onError: (err) => {
-      if (err instanceof AxiosError) {
-        if (err.response?.status === 429) {
-          show(MSG.PAYWALL.DEEP_SEARCH);
-        } else {
-          const msg = err.response?.data?.error || err.response?.data?.message || err.message;
-          toast.error(msg || "Something went wrong.");
-        }
-      } else {
-        toast.error(err.message || "An unexpected error occurred.");
-      }
-      searchSheetRef.current?.dismiss();
+  });
+
+  const { mutateAsync: resumeDeepSearchMut, isPending: isResumingDeepSearch } = useMutation({
+    mutationFn: async ({
+      runId,
+      resumeData,
+    }: {
+      runId: string;
+      resumeData: Record<string, unknown>;
+    }) => {
+      const res = await http.post(`${AGENT_URL}/api/workflow/deep-search/resume`, {
+        runId,
+        threadId: threadId || "",
+        resumeData,
+      });
+      return res.data;
     },
   });
+
+  useEffect(() => () => esRef.current?.close(), []);
+
+  useEffect(() => {
+    if (history?.title) navigation.setOptions({ title: history.title });
+  }, [history?.title, navigation]);
+
+  useEffect(() => {
+    sharedProductAnim.value = withSpring(sharedProduct ? 1 : 0);
+  }, [sharedProduct, sharedProductAnim]);
+
+  const messages: Message[] = useMemo(() => history?.messages ?? [], [history?.messages]);
+
+  const send = async (tid: string): Promise<void> => {
+    if ((!draft.text.trim() && !draft.imageUri) || isTyping) return;
+
+    const userContent: ContentBlock[] = [];
+    if (draft.text.trim()) userContent.push({ type: "text", text: draft.text.trim() });
+    if (draft.imageUri) userContent.push({ type: "image_url", image_url: { url: draft.imageUri } });
+    if (sharedProduct) userContent.push({ type: "shared_product", product: sharedProduct });
+
+    const userMsg: Message = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: userContent,
+    };
+
+    queryClient.setQueryData(
+      ["chat-history", tid],
+      (old: { messages: Message[]; title?: string } | undefined) => ({
+        ...old,
+        messages: [...(old?.messages || []), userMsg],
+      }),
+    );
+
+    setDraft({ text: "", imageUri: null, height: 48 });
+
+    if (deepSearchToggle.isOpen) {
+      searchSheetRef.current?.present();
+
+      try {
+        const data = await startDeepSearchMut({ userMsg, tid });
+        const disc = data.suspendPayload?.["discovery"];
+        if (data.status !== "suspended" || disc?.phase !== "pick") {
+          toast.error("Failed to start deep search");
+          searchSheetRef.current?.dismiss();
+          return;
+        }
+
+        const dsId = `ds-${crypto.randomUUID()}`;
+
+        queryClient.setQueryData(
+          ["chat-history", tid],
+          (old: { messages: Message[]; title?: string } | undefined) => ({
+            ...old,
+            messages: [
+              ...(old?.messages || []),
+              {
+                id: dsId,
+                role: "assistant",
+                content: [
+                  {
+                    type: "deep_search",
+                    runId: data.runId,
+                    stage: "pick",
+                    round: disc.round ?? 1,
+                    products: disc.products ?? [],
+                  },
+                ],
+              },
+            ],
+          }),
+        );
+
+        setActiveDeepSearch({
+          runId: data.runId,
+          msgId: dsId,
+        });
+        setSheetView({ type: "active" });
+      } catch (err) {
+        handleError(err);
+        searchSheetRef.current?.dismiss();
+      }
+      return;
+    }
+    streamChat(userMsg, tid);
+  };
+
+  const handleError = (err: unknown) => {
+    if (err instanceof AxiosError) {
+      if (err.response?.status === 429) {
+        show(MSG.PAYWALL.DEEP_SEARCH);
+      } else {
+        const msg = err.response?.data?.error || err.response?.data?.message || err.message;
+        toast.error(msg || "Something went wrong.");
+      }
+    } else {
+      toast.error(
+        (err instanceof Error ? err.message : String(err)) || "An unexpected error occurred.",
+      );
+    }
+  };
 
   const abort = useCallback(() => {
     if (esRef.current) {
@@ -714,7 +767,14 @@ export default function Spotlight() {
   const streamChat = async (userMsg: Message, tid: string) => {
     setIsTyping(true);
     const assistantId = crypto.randomUUID();
-    setLiveMessages((prev) => [...prev, { id: assistantId, role: "assistant", content: [] }]);
+
+    queryClient.setQueryData(
+      ["chat-history", tid],
+      (old: { messages: Message[]; title?: string } | undefined) => ({
+        ...old,
+        messages: [...(old?.messages || []), { id: assistantId, role: "assistant", content: [] }],
+      }),
+    );
 
     try {
       const authHeaders = await getAuthHeaders();
@@ -756,38 +816,46 @@ export default function Spotlight() {
           const data = JSON.parse(e.data);
           const choice = data.choices?.[0]?.delta;
           if (choice?.type === "text") {
-            setLiveMessages((prev) =>
-              prev.map((m) => {
-                if (m.id !== assistantId) return m;
-                const existing = m.content.find((b) => b.type === "text");
-                if (existing) {
+            queryClient.setQueryData(
+              ["chat-history", tid],
+              (old: { messages: Message[]; title?: string } | undefined) => ({
+                ...old,
+                messages: (old?.messages || []).map((m: Message) => {
+                  if (m.id !== assistantId) return m;
+                  const existing = m.content.find((b: ContentBlock) => b.type === "text");
+                  if (existing) {
+                    return {
+                      ...m,
+                      content: m.content.map((b: ContentBlock) =>
+                        b.type === "text" ? { ...b, text: b.text + choice.content } : b,
+                      ),
+                    };
+                  }
                   return {
                     ...m,
-                    content: m.content.map((b) =>
-                      b.type === "text" ? { ...b, text: b.text + choice.content } : b,
-                    ),
+                    content: [...m.content, { type: "text" as const, text: choice.content }],
                   };
-                }
-                return {
-                  ...m,
-                  content: [...m.content, { type: "text" as const, text: choice.content }],
-                };
+                }),
               }),
             );
           } else if (choice?.type === "tool_result" && choice?.tool_name === "searchTool") {
             const products: Product[] = choice.result || [];
-            setLiveMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantId
-                  ? {
-                      ...m,
-                      content: [
-                        ...m.content,
-                        { type: "product_list" as const, source: "search" as const, products },
-                      ],
-                    }
-                  : m,
-              ),
+            queryClient.setQueryData(
+              ["chat-history", tid],
+              (old: { messages: Message[]; title?: string } | undefined) => ({
+                ...old,
+                messages: (old?.messages || []).map((m: Message) =>
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        content: [
+                          ...m.content,
+                          { type: "product_list" as const, source: "search" as const, products },
+                        ],
+                      }
+                    : m,
+                ),
+              }),
             );
           }
         } catch {
@@ -798,150 +866,157 @@ export default function Spotlight() {
       es.addEventListener("error", (e) => {
         es.close();
         setIsTyping(false);
-        const hasText = liveMessages
-          .find((m) => m.id === assistantId)
-          ?.content.some((b) => b.type === "text");
+        const currentData = queryClient.getQueryData(["chat-history", tid]) as
+          | { messages: Message[]; title?: string }
+          | undefined;
+        const currentMessages = currentData?.messages || [];
+        const hasText = currentMessages
+          .find((m: Message) => m.id === assistantId)
+          ?.content.some((b: ContentBlock) => b.type === "text");
         if (hasText) return;
-        setLiveMessages((prev) => prev.filter((m) => m.id !== assistantId));
+
+        queryClient.setQueryData(
+          ["chat-history", tid],
+          (old: { messages: Message[]; title?: string } | undefined) => ({
+            ...old,
+            messages: (old?.messages || []).filter((m: Message) => m.id !== assistantId),
+          }),
+        );
+
         const status = (e as ErrorEvent).xhrStatus;
         if (status === 429) show(MSG.PAYWALL.CHAT);
         else if (status === 401) toast.error("Session expired. Please log in again.");
         else toast.error("Connection failed. Please check your internet and try again.");
       });
     } catch (err) {
-      if (err instanceof AxiosError) {
-        const msg = err.response?.data?.error || err.response?.data?.message || err.message;
-        toast.error(msg || "Something went wrong.");
-      } else {
-        toast.error("An unexpected error occurred.");
-      }
+      handleError(err);
       setIsTyping(false);
     }
   };
 
-  const { mutate: resumeDeepSearch, isPending: isResumingDeepSearch } = useMutation({
-    mutationFn: async (resumeData: Record<string, unknown>) => {
-      const res = await http.post(`${AGENT_URL}/api/workflow/deep-search/resume`, {
-        runId: deepSearch!.runId,
-        threadId: threadId || "",
-        resumeData,
-      });
-      return res.data;
+  const handleResumeSuccess = (
+    data: {
+      status?: string;
+      suspendPayload?: Record<string, { phase?: string; round?: number; products?: Product[] }>;
+      result?: { recommendations?: Product[] };
     },
-    onSuccess: (data) => {
-      const disc = data.suspendPayload?.["discovery"];
-      if (data.status === "suspended" && disc) {
-        if (disc.phase === "attribute") {
-          setLiveMessages((prev) =>
-            prev.map((m) =>
-              m.id === deepSearch!.msgId
-                ? {
-                    ...m,
-                    content: m.content.map((b) =>
-                      b.type === "deep_search"
-                        ? { ...b, stage: "attribute" as const, round: disc.round, products: [] }
-                        : b,
-                    ),
-                  }
-                : m,
-            ),
-          );
-        } else {
-          setLiveMessages((prev) =>
-            prev.map((m) =>
-              m.id === deepSearch!.msgId
-                ? {
-                    ...m,
-                    content: m.content.map((b) =>
-                      b.type === "deep_search"
-                        ? {
-                            ...b,
-                            stage: "pick" as const,
-                            round: disc.round,
-                            products: disc.products ?? [],
-                          }
-                        : b,
-                    ),
-                  }
-                : m,
-            ),
-          );
-        }
-      } else if (data.status === "success") {
-        const recs: Product[] = data.result?.recommendations ?? [];
-        setLiveMessages((prev) =>
-          prev.map((m) =>
-            m.id === deepSearch!.msgId
+    msgId: string,
+  ) => {
+    const disc = data.suspendPayload?.["discovery"];
+    if (data.status === "suspended" && disc) {
+      const nextStage = disc.phase === "attribute" ? "attribute" : "pick";
+      const nextRound = disc.round ?? 1;
+      const nextProducts = disc.products ?? [];
+
+      queryClient.setQueryData(
+        ["chat-history", threadId],
+        (old: { messages: Message[]; title?: string } | undefined) => ({
+          ...old,
+          messages: (old?.messages || []).map((m: Message) =>
+            m.id === msgId
               ? {
                   ...m,
                   content: m.content.map((b) =>
                     b.type === "deep_search"
-                      ? { ...b, stage: "similar" as const, products: recs }
+                      ? { ...b, stage: nextStage, round: nextRound, products: nextProducts }
                       : b,
                   ),
                 }
               : m,
           ),
-        );
-        searchSheetRef.current?.dismiss();
-      } else {
-        searchSheetRef.current?.dismiss();
-      }
-    },
-    onError: (err) => {
-      if (err instanceof AxiosError) {
-        if (err.response?.status === 429) {
-          show(MSG.PAYWALL.DEEP_SEARCH);
-        } else {
-          const msg = err.response?.data?.error || err.response?.data?.message || err.message;
-          toast.error(msg || "Something went wrong.");
-        }
-      } else {
-        toast.error(err.message || "An unexpected error occurred.");
-      }
-    },
-  });
+        }),
+      );
+    } else if (data.status === "success") {
+      const recs: Product[] = data.result?.recommendations ?? [];
 
-  const skip = useCallback(() => resumeDeepSearch({ action: "skip" }), [resumeDeepSearch]);
+      queryClient.setQueryData(
+        ["chat-history", threadId],
+        (old: { messages: Message[]; title?: string } | undefined) => ({
+          ...old,
+          messages: (old?.messages || []).map((m: Message) =>
+            m.id === msgId
+              ? {
+                  ...m,
+                  content: m.content.map((b) =>
+                    b.type === "deep_search" ? { ...b, stage: "similar", products: recs } : b,
+                  ),
+                }
+              : m,
+          ),
+        }),
+      );
+      searchSheetRef.current?.dismiss();
+      setActiveDeepSearch(null);
+    } else {
+      searchSheetRef.current?.dismiss();
+      setActiveDeepSearch(null);
+    }
+  };
 
-  const selectAttribute = useCallback(
-    (attr: string) => resumeDeepSearch({ action: "attribute", attribute: attr }),
-    [resumeDeepSearch],
-  );
+  const skip = async () => {
+    if (!activeDeepSearch) return;
+    try {
+      const data = await resumeDeepSearchMut({
+        runId: activeDeepSearch.runId,
+        resumeData: { action: "skip" },
+      });
+      handleResumeSuccess(data, activeDeepSearch.msgId);
+    } catch (err) {
+      handleError(err);
+    }
+  };
+
+  const selectAttribute = async (attr: string) => {
+    if (!activeDeepSearch) return;
+    try {
+      const data = await resumeDeepSearchMut({
+        runId: activeDeepSearch.runId,
+        resumeData: { action: "attribute", attribute: attr },
+      });
+      handleResumeSuccess(data, activeDeepSearch.msgId);
+    } catch (err) {
+      handleError(err);
+    }
+  };
 
   const openArtifact = useCallback(
     (id: string) => {
       const msg = messages.find((m) => m.id === id);
       const block = msg?.content.find((b) => b.type === "deep_search" || b.type === "product_list");
       if (!block) return;
-      if (block.type === "deep_search") {
-        setDeepSearch({ msgId: id, runId: block.runId });
+
+      if (activeDeepSearch?.msgId === id) {
+        setSheetView({ type: "active" });
       } else {
-        setDeepSearch(null);
+        setSheetView({ type: "historical", msgId: id });
       }
-      setSheetMsgId(id);
       searchSheetRef.current?.present();
     },
-    [messages],
+    [messages, activeDeepSearch?.msgId],
   );
 
-  const activeBlock = sheetMsgId
-    ? (messages
-        .find((m) => m.id === sheetMsgId)
-        ?.content.find((b) => b.type === "deep_search" || b.type === "product_list") as
-        | Extract<ContentBlock, { type: "deep_search" | "product_list" }>
-        | undefined)
-    : undefined;
+  const activeBlock = useMemo(() => {
+    const msgId = sheetView?.type === "active" ? activeDeepSearch?.msgId : sheetView?.msgId;
+    if (!msgId) return null;
+
+    const msg = messages.find((m) => m.id === msgId);
+    const block = msg?.content.find(
+      (b) => b.type === "deep_search" || b.type === "product_list",
+    ) as Extract<ContentBlock, { type: "deep_search" | "product_list" }> | undefined;
+
+    if (block) {
+      return {
+        type: block.type,
+        stage: block.type === "deep_search" ? block.stage : "pick",
+        round: block.type === "deep_search" ? block.round : 1,
+        products: block.products,
+      };
+    }
+    return null;
+  }, [sheetView, activeDeepSearch?.msgId, messages]);
 
   const sheetStage: "pick" | "attribute" | "similar" =
     activeBlock?.type === "deep_search" ? activeBlock.stage : "pick";
-
-  const flashListRef = useRef<FlashListRef<Message>>(null);
-  const sharedProductAnim = useSharedValue(0);
-
-  React.useEffect(() => {
-    sharedProductAnim.value = withSpring(sharedProduct ? 1 : 0);
-  }, [sharedProduct, sharedProductAnim]);
 
   const animatedSharedProductStyle = useAnimatedStyle(() => ({
     opacity: sharedProductAnim.value,
@@ -970,23 +1045,28 @@ export default function Spotlight() {
     await send(tid);
   };
 
-  const handleSelectProduct = useCallback(
-    (productId: number) => {
-      if (!deepSearch) {
-        router.push(`/product/${productId}`);
-        return;
-      }
-      const block = messages
-        .find((m) => m.id === deepSearch.msgId)
-        ?.content.find((b) => b.type === "deep_search");
-      if (!block || block.stage === "similar") {
-        router.push(`/product/${productId}`);
-        return;
-      }
-      resumeDeepSearch({ action: "select", productId: String(productId) });
-    },
-    [deepSearch, messages, resumeDeepSearch],
-  );
+  const handleSelectProduct = async (productId: number) => {
+    if (!activeDeepSearch || sheetView?.type === "historical") {
+      router.push(`/product/${productId}`);
+      return;
+    }
+
+    // Check if the current stage is "similar" to redirect instead of resume
+    if (activeBlock?.stage === "similar") {
+      router.push(`/product/${productId}`);
+      return;
+    }
+
+    try {
+      const data = await resumeDeepSearchMut({
+        runId: activeDeepSearch.runId,
+        resumeData: { action: "select", productId: String(productId) },
+      });
+      handleResumeSuccess(data, activeDeepSearch.msgId);
+    } catch (err) {
+      handleError(err);
+    }
+  };
 
   if (loading && !messages.length) return <Skeleton />;
 
@@ -1046,8 +1126,7 @@ export default function Spotlight() {
                       <TouchableOpacity
                         key={t}
                         onPress={() => {
-                          setInputHeight(undefined);
-                          setInput(t);
+                          setDraft((prev) => ({ ...prev, text: t, height: undefined }));
                         }}
                       >
                         <Box backgroundColor="card" padding="m" borderRadius="l">
@@ -1091,10 +1170,13 @@ export default function Spotlight() {
               </Animated.View>
             )}
 
-            {pendingImage && (
+            {draft.imageUri && (
               <Box marginBottom="s" flexDirection="row" alignItems="center">
-                <Image source={pendingImage} style={{ width: 60, height: 60, borderRadius: 4 }} />
-                <TouchableOpacity onPress={() => setPendingImage(null)} style={{ marginLeft: 8 }}>
+                <Image source={draft.imageUri} style={{ width: 60, height: 60, borderRadius: 4 }} />
+                <TouchableOpacity
+                  onPress={() => setDraft((prev) => ({ ...prev, imageUri: null }))}
+                  style={{ marginLeft: 8 }}
+                >
                   <MaterialIcons name="close" size={20} color={theme.colors.mutedForeground} />
                 </TouchableOpacity>
               </Box>
@@ -1147,7 +1229,10 @@ export default function Spotlight() {
                     base64: true,
                   });
                   if (!result.canceled && result.assets[0]?.base64)
-                    setPendingImage(`data:image/jpeg;base64,${result.assets[0].base64}`);
+                    setDraft((prev) => ({
+                      ...prev,
+                      imageUri: `data:image/jpeg;base64,${result.assets[0].base64}`,
+                    }));
                 }}
                 style={[styles.iconButton, { backgroundColor: theme.colors.muted }]}
               >
@@ -1166,13 +1251,15 @@ export default function Spotlight() {
                   style={[
                     styles.input,
                     {
-                      height: inputHeight ? Math.min(inputHeight, 120) : undefined,
+                      height: draft.height ? Math.min(draft.height, 120) : undefined,
                       color: theme.colors.foreground,
                     },
                   ]}
-                  value={input}
-                  onChangeText={setInput}
-                  onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
+                  value={draft.text}
+                  onChangeText={(t) => setDraft((prev) => ({ ...prev, text: t }))}
+                  onContentSizeChange={(e) =>
+                    setDraft((prev) => ({ ...prev, height: e.nativeEvent.contentSize.height }))
+                  }
                   placeholder="Message Tokio..."
                   placeholderTextColor={theme.colors.mutedForeground}
                   multiline
@@ -1180,7 +1267,7 @@ export default function Spotlight() {
                     const event = e.nativeEvent as unknown as { key: string; shiftKey?: boolean };
                     if (Platform.OS === "web" && event.key === "Enter" && event.shiftKey) {
                       e.preventDefault();
-                      if (input.trim() || pendingImage || isTyping) {
+                      if (draft.text.trim() || draft.imageUri || isTyping) {
                         handleSend();
                       }
                     }
@@ -1188,12 +1275,12 @@ export default function Spotlight() {
                 />
                 <TouchableOpacity
                   onPressOut={handleSend}
-                  disabled={!input.trim() && !pendingImage && !isTyping}
+                  disabled={!draft.text.trim() && !draft.imageUri && !isTyping}
                   style={[
                     styles.sendButton,
                     {
                       backgroundColor:
-                        input.trim() || pendingImage || isTyping
+                        draft.text.trim() || draft.imageUri || isTyping
                           ? theme.colors.primary
                           : theme.colors.muted,
                     },

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { TouchableOpacity, StyleSheet, Platform, Animated, ScrollView, View } from "react-native";
 import { useLayout } from "@/hooks/use-layout";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -205,13 +205,6 @@ export default function VisualTryOn() {
   const [selected, setSelected] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const { show } = usePaywall();
-  const qc = useQueryClient();
-
-  const { data: remaining } = useQuery<number | null>({
-    queryKey: ["tryon-remaining"],
-    enabled: false,
-    initialData: null,
-  });
 
   const [pulseAnim] = useState(() => new Animated.Value(1));
   const [fadeAnim] = useState(() => new Animated.Value(0));
@@ -247,9 +240,6 @@ export default function VisualTryOn() {
     },
     onSuccess: (data) => {
       setResult(`data:image/png;base64,${data.image}`);
-      if (typeof data.remaining === "number") {
-        qc.setQueryData(["tryon-remaining"], data.remaining);
-      }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
     onError: (err) => {
@@ -438,15 +428,7 @@ export default function VisualTryOn() {
             </Text>
           </Box>
 
-          {remaining !== null ? (
-            <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
-              <Text variant="captionExtraBold" color="primary" fontSize={10}>
-                {remaining} left
-              </Text>
-            </Box>
-          ) : (
-            <Box width={60} />
-          )}
+          <Box width={36} />
         </Box>
 
         {/* Preview */}
@@ -562,13 +544,6 @@ export default function VisualTryOn() {
               Try-On Studio
             </Text>
           </Box>
-          {remaining !== null && (
-            <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
-              <Text variant="captionExtraBold" color="primary" fontSize={11}>
-                {remaining} try-ons left
-              </Text>
-            </Box>
-          )}
         </Box>
 
         <Box flex={1} flexDirection="row">

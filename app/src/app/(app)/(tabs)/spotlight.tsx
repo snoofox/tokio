@@ -1,11 +1,4 @@
-import React, {
-  useRef,
-  useMemo,
-  memo,
-  useState,
-  useEffect,
-  useCallback,
-} from "react";
+import React, { useRef, useMemo, memo, useState, useEffect, useCallback } from "react";
 import {
   TextInput,
   StyleSheet,
@@ -592,8 +585,6 @@ export default function Spotlight() {
 
   const [liveMessages, setLiveMessages] = useState<Message[]>([]);
   const [isTyping, setIsTyping] = useState(false);
-  const [remainingChat, setRemainingChat] = useState<number | null>(null);
-  const [remainingDeepSearch, setRemainingDeepSearch] = useState<number | null>(null);
   const [input, setInput] = useState("");
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const deepSearchToggle = useDisclosure();
@@ -672,7 +663,6 @@ export default function Spotlight() {
     },
     onMutate: () => searchSheetRef.current?.present(),
     onSuccess: (data) => {
-      if (typeof data.remaining === "number") setRemainingDeepSearch(data.remaining);
       const disc = data.suspendPayload?.["discovery"];
       if (data.status !== "suspended" || disc?.phase !== "pick") {
         toast.error("Failed to start deep search");
@@ -754,10 +744,6 @@ export default function Spotlight() {
         }),
       });
       esRef.current = es;
-
-      es.addEventListener("remaining", (e) => {
-        if (e.data) setRemainingChat(Number(e.data));
-      });
 
       es.addEventListener("message", (e) => {
         if (e.data === "[DONE]") {
@@ -1144,21 +1130,10 @@ export default function Spotlight() {
                     fontSize={11}
                     style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
                   >
-                    Deep Search {deepSearchToggle.isOpen ? "ON" : "OFF"}{" "}
-                    {deepSearchToggle.isOpen &&
-                      remainingDeepSearch !== null &&
-                      `(${remainingDeepSearch})`}
+                    Deep Search {deepSearchToggle.isOpen ? "ON" : "OFF"}
                   </Text>
                 </Box>
               </TouchableOpacity>
-
-              {!deepSearchToggle.isOpen && (remainingChat ?? history?.remaining) != null && (
-                <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
-                  <Text variant="captionExtraBold" color="primary" fontSize={10}>
-                    {remainingChat ?? history?.remaining} left
-                  </Text>
-                </Box>
-              )}
             </Box>
 
             <Box flexDirection="row" alignItems="flex-end" gap="s">

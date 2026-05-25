@@ -184,7 +184,6 @@ export default function AlertsScreen() {
               )}
             </Box>
           </Box>
-
         </Box>
       </TouchableOpacity>
     );
@@ -226,7 +225,7 @@ export default function AlertsScreen() {
     >
       <DesktopContainer>
         <Await state={query} fallback={<Skeleton />}>
-          {({ alerts, remaining }) => (
+          {({ alerts }) => (
             <>
               <Box flex={1} paddingHorizontal="m" paddingTop="m">
                 <Box
@@ -240,13 +239,6 @@ export default function AlertsScreen() {
                       <Text variant="header" fontSize={26}>
                         Price Alerts
                       </Text>
-                      {remaining != null && (
-                        <Box backgroundColor="accent" px="s" py="xs" borderRadius="s">
-                          <Text variant="captionExtraBold" color="primary" fontSize={10}>
-                            {remaining} left
-                          </Text>
-                        </Box>
-                      )}
                     </Box>
                     <Text variant="caption" color="mutedForeground">
                       {alerts?.length

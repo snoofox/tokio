@@ -69,7 +69,7 @@ def process_product(pid: str, conn: Any, zmq_sock: zmq.Socket) -> None:
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT title, images, category, gender, currency FROM products WHERE id = %s",
+                "SELECT title, images, category, gender, currency, deleted_at FROM products WHERE id = %s",
                 [pid],
             )
             row = cur.fetchone()
@@ -77,7 +77,18 @@ def process_product(pid: str, conn: Any, zmq_sock: zmq.Socket) -> None:
                 log_fail(pid, "not found in db")
                 return
 
-            title, imgs_json, category, gender, currency = row
+            title, imgs_json, category, gender, currency, deleted_at = row
+            
+            if deleted_at is not None:
+                qid = str(uuid.uuid5(uuid.NAMESPACE_DNS, pid))
+                qd.delete(collection_name=PRODUCT_COLL, points_selector=[qid])
+                log.info(f"deleted pid={pid} from qdrant")
+                cur.execute(
+                    "UPDATE products SET embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
+                    [pid],
+                )
+                return
+
             imgs = (
                 imgs_json
                 if isinstance(imgs_json, list)

@@ -17,7 +17,13 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-type scrapedProduct struct {
+type ScraperMessage struct {
+	Type string         `json:"type"`
+	Data scrapedMessage `json:"data"`
+}
+
+type scrapedMessage struct {
+	// Product fields
 	ID             string   `json:"id"`
 	URL            string   `json:"url"`
 	Title          string   `json:"title"`
@@ -34,6 +40,10 @@ type scrapedProduct struct {
 	Tags           []string `json:"tags"`
 	Images         []string `json:"images"`
 	Available      bool     `json:"available"`
+
+	// Event fields
+	StoreID    uint  `json:"store_id"`
+	CrawlStart int64 `json:"crawl_start"`
 }
 
 func StartScraperConsumer(ctx context.Context, db *gorm.DB, nc *nats.Conn) {
@@ -83,11 +93,31 @@ func StartScraperConsumer(ctx context.Context, db *gorm.DB, nc *nats.Conn) {
 			return
 		}
 
-		var item scrapedProduct
-		if err := json.Unmarshal(msg.Data(), &item); err != nil {
-			slog.Error("scraper_consumer_decode_err", "err", err)
-			msg.Nak()
-			continue
+		var envelope ScraperMessage
+		var item scrapedMessage
+
+		if err := json.Unmarshal(msg.Data(), &envelope); err == nil && envelope.Type != "" {
+			item = envelope.Data
+
+			if envelope.Type == "crawl_finished" {
+				cutoff := time.Unix(item.CrawlStart, 0)
+				db.Model(&models.Product{}).
+					Where("store_id = ? AND fetch_at < ?", item.StoreID, cutoff).
+					Update("deleted_at", time.Now())
+				msg.Ack()
+				continue
+			} else if envelope.Type != "product" {
+				msg.Ack()
+				continue
+			}
+		} else {
+			// Todo: Eventually delete this code
+			// Fallback: Parse as a raw product (old format)
+			if err := json.Unmarshal(msg.Data(), &item); err != nil {
+				slog.Error("scraper_consumer_decode_err", "err", err)
+				msg.Nak()
+				continue
+			}
 		}
 
 		if err := upsert(db, item); err != nil {
@@ -100,7 +130,7 @@ func StartScraperConsumer(ctx context.Context, db *gorm.DB, nc *nats.Conn) {
 	}
 }
 
-func upsert(db *gorm.DB, item scrapedProduct) error {
+func upsert(db *gorm.DB, item scrapedMessage) error {
 	var domain string
 	if u, err := url.Parse(item.URL); err == nil {
 		domain = strings.ToLower(u.Hostname())
@@ -118,10 +148,6 @@ func upsert(db *gorm.DB, item scrapedProduct) error {
 	var existing []models.Product
 	db.Unscoped().Select("id, title, gender, category, currency, price, compare_at_price, available, deleted_at").
 		Where("id = ?", item.ID).Limit(1).Find(&existing)
-
-	if len(existing) > 0 && existing[0].DeletedAt.Valid {
-		return nil
-	}
 
 	now := time.Now()
 
@@ -160,11 +186,8 @@ func upsert(db *gorm.DB, item scrapedProduct) error {
 		DoUpdates: clause.AssignmentColumns([]string{
 			"url", "title", "brand", "price", "compare_at_price", "currency",
 			"color", "fabric", "fit", "gender", "category", "desc", "tags",
-			"images", "available", "fetch_at", "updated_at", "store_id",
+			"images", "available", "fetch_at", "updated_at", "store_id", "deleted_at",
 		}),
-		Where: clause.Where{Exprs: []clause.Expression{
-			clause.Expr{SQL: "products.deleted_at IS NULL"},
-		}},
 	}).Create(&p)
 	if res.Error != nil {
 		return res.Error

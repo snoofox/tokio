@@ -10,7 +10,7 @@ import signal
 import nats
 
 from scraper.config import get_logger, setup_logging
-from scraper.config.config import NATS_URL, NATS_KEY
+from scraper.config.config import NATS_KEY, NATS_URL
 from scraper.core import crawl
 from scraper.db import init_db
 from scraper.db.database import SessionLocal
@@ -21,7 +21,9 @@ setup_logging()
 logger = get_logger(__name__)
 
 
-async def crawler_loop(queue: asyncio.Queue[tuple[str, int]], stop_event: asyncio.Event, js) -> None:
+async def crawler_loop(
+    queue: asyncio.Queue[tuple[str, int]], stop_event: asyncio.Event, js
+) -> None:
     try:
         while not stop_event.is_set():
             logger.info("waiting_for_url")
@@ -40,12 +42,23 @@ async def crawler_loop(queue: asyncio.Queue[tuple[str, int]], stop_event: asynci
             logger.info("processing", url=url)
 
             try:
+                import time
+
+                crawl_start = int(time.time())
                 async for batch in crawl([(url, store_id)]):
                     if stop_event.is_set():
                         break
                     for p in batch:
-                        await js.publish("scraper.products", json.dumps(p).encode())
+                        msg = {"type": "product", "data": p}
+                        await js.publish("scraper.products", json.dumps(msg).encode())
                     logger.info("published_batch", count=len(batch))
+
+                if not stop_event.is_set():
+                    marker = {"store_id": store_id, "crawl_start": crawl_start}
+                    msg = {"type": "crawl_finished", "data": marker}
+                    await js.publish("scraper.products", json.dumps(msg).encode())
+                    logger.info("published_crawl_finished", store_id=store_id)
+
             except Exception as e:
                 logger.error("crawl_failed", url=url, error=str(e))
             finally:

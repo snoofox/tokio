@@ -211,7 +211,7 @@ func Feed(ctx *gin.Context) {
 		       COALESCE(p.images->>0, '') AS image
 		FROM products p
 		JOIN unnest(?::text[]) WITH ORDINALITY AS t(id, ord) ON p.id = t.id
-		WHERE p.available = true
+		WHERE p.available = true AND p.deleted_at IS NULL
 		ORDER BY t.ord
 		`
 

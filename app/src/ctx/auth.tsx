@@ -48,16 +48,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     const unsub = logoutEmitter.subscribe(async () => {
-      const tokens = await authStorage.getTokens();
+      try {
+        const tokens = await authStorage.getTokens();
 
-      if (tokens?.refresh) {
-        await http.post("/auth/logout", { refresh: tokens.refresh }, { skipAuth: true });
+        if (tokens?.refresh) {
+          await http.post("/auth/logout", { refresh: tokens.refresh }, { skipAuth: true });
+        }
+      } catch {
+        console.error("failed to logout");
+      } finally {
+        await authStorage.clear();
+        setStatus("unauthenticated");
+        queryClient.clear();
+        router.replace("/login");
       }
-
-      await authStorage.clear();
-      setStatus("unauthenticated");
-      queryClient.clear();
-      router.replace("/login");
     });
     return unsub;
   }, []);

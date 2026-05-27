@@ -116,7 +116,7 @@ func upsert(db *gorm.DB, item scrapedProduct) error {
 	}
 
 	var existing []models.Product
-	db.Unscoped().Select("id, price, compare_at_price, available, deleted_at").
+	db.Unscoped().Select("id, title, gender, category, currency, price, compare_at_price, available, deleted_at").
 		Where("id = ?", item.ID).Limit(1).Find(&existing)
 
 	if len(existing) > 0 && existing[0].DeletedAt.Valid {
@@ -171,11 +171,16 @@ func upsert(db *gorm.DB, item scrapedProduct) error {
 	}
 
 	isNew := len(existing) == 0
-	var priceChanged, availChanged bool
+	var priceChanged, availChanged, payloadChanged bool
 	if !isNew {
 		ex := existing[0]
 		priceChanged = math.Abs(ex.Price-item.Price) > 1e-5*math.Max(math.Abs(ex.Price), math.Abs(item.Price))
 		availChanged = ex.Available != item.Available
+		payloadChanged = ex.Title != item.Title || ex.Gender != item.Gender || ex.Category != item.Category || ex.Currency != item.Currency
+	}
+
+	if payloadChanged {
+		db.Model(&models.Product{}).Where("id = ?", item.ID).Update("embedded_at", nil)
 	}
 
 	if isNew || priceChanged || availChanged {

@@ -121,9 +121,11 @@ GENDER_TAGS = {
 }
 
 
-def _extract_gender_heuristic(tokens: set[str]) -> str:
+def _extract_gender_heuristic(tokens: set[str], default: str | None = None) -> str:
     has = {g for g, terms in GENDER_TAGS.items() if terms & tokens}
-    return has.pop() if len(has) == 1 else "unisex"
+    if len(has) == 1:
+        return has.pop()
+    return default if default else "unisex"
 
 
 def extract_gender(product: dict, cfg: StoreConfig | None = None) -> str:
@@ -132,7 +134,7 @@ def extract_gender(product: dict, cfg: StoreConfig | None = None) -> str:
         if val:
             return str(val).strip().lower()
     tokens = _tokenize(_get_search_text(product))
-    return _extract_gender_heuristic(tokens)
+    return _extract_gender_heuristic(tokens, default=cfg.default_gender if cfg else None)
 
 
 # ── fabric ────────────────────────────────────────────────────────────

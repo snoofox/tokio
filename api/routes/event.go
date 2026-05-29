@@ -3,10 +3,10 @@ package routes
 import (
 	"api/libs"
 	"api/models"
+	"api/utils"
 	"context"
 	"log/slog"
 	"net/http"
-	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/qdrant/go-client/qdrant"
@@ -24,19 +24,11 @@ func Event(ctx *gin.Context) {
 		return
 	}
 
-	uidStr, ok := ctx.Get("uid")
+	uid, ok := utils.GetUID(ctx)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
-		return
-	}
-
-	u64, err := strconv.ParseUint(uidStr.(string), 10, 32)
-	if err != nil {
-		slog.Error("uid_parse_err", "err", err)
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
-	uid := uint(u64)
 
 	var p models.Product
 	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {

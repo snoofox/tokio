@@ -8,6 +8,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"io"
 	"log/slog"
 	"mime/multipart"
@@ -15,23 +18,23 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"golang.org/x/image/webp"
 	"gorm.io/gorm"
 )
 
-const defaultTryOnPrompt = "Show how the clothing item in the second image would look when worn by the person in the first image. Generate a realistic virtual try-on result with proper fit, drape, and lighting."
+const (
+	defaultTryOnPrompt = "Show how the clothing item in the second image would look when worn by the person in the first image. Generate a realistic virtual try-on result with proper fit, drape, and lighting."
+	maxImageSize       = 10 * 1024 * 1024
+	maxImageDim        = 512
+)
 
 func TryOn(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 	cfg := config.Get()
 
-	userID, ok := ctx.Get("uid")
+	uid, ok := utils.GetUID(ctx)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
-		return
-	}
-	uid, err := utils.ConvertUserID(userID)
-	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "invalid user ID"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
 
@@ -55,6 +58,17 @@ func TryOn(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "user_image required"})
 		return
 	}
+	if userFile.Size > maxImageSize {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "image too large (max 10MB)"})
+		return
+	}
+
+	mime := userFile.Header.Get("Content-Type")
+	ext, ok := utils.GetExt(mime)
+	if !ok {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "unsupported image format (jpeg, png, webp only)"})
+		return
+	}
 
 	productImageURL := ctx.PostForm("product_image_url")
 	if productImageURL == "" {
@@ -62,19 +76,11 @@ func TryOn(ctx *gin.Context) {
 		return
 	}
 
-	if userFile.Size > 10*1024*1024 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "image too large (max 10MB)"})
-		return
-	}
-
 	prompt := ctx.PostForm("prompt")
 	if prompt == "" {
 		prompt = defaultTryOnPrompt
 	}
-
-	fit := ctx.PostForm("fit")
-	fabric := ctx.PostForm("fabric")
-	if fit != "" || fabric != "" {
+	if fit, fabric := ctx.PostForm("fit"), ctx.PostForm("fabric"); fit != "" || fabric != "" {
 		details := []string{}
 		if fit != "" {
 			details = append(details, fmt.Sprintf("fit: %s", fit))
@@ -95,18 +101,40 @@ func TryOn(ctx *gin.Context) {
 	}
 	defer userReader.Close()
 
+	userBytes, err := io.ReadAll(userReader)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "cannot read user image"})
+		return
+	}
+	if err := validateImg(userBytes, mime); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
 	pURL := utils.ProxyImageURL(productImageURL)
 	pResp, err := http.Get(pURL)
-	if err != nil {
+	if err != nil || pResp.StatusCode != http.StatusOK {
 		lim.Rollback(uid, "try_on")
 		ctx.JSON(http.StatusBadGateway, gin.H{"error": "cannot fetch product image"})
 		return
 	}
 	defer pResp.Body.Close()
 
-	if pResp.StatusCode != http.StatusOK {
+	productBytes, err := io.ReadAll(pResp.Body)
+	if err != nil {
 		lim.Rollback(uid, "try_on")
-		ctx.JSON(http.StatusBadGateway, gin.H{"error": "cannot fetch product image"})
+		ctx.JSON(http.StatusBadGateway, gin.H{"error": "cannot read product image"})
+		return
+	}
+	productMime := pResp.Header.Get("Content-Type")
+	if _, ok := utils.GetExt(productMime); !ok {
+		lim.Rollback(uid, "try_on")
+		ctx.JSON(http.StatusBadGateway, gin.H{"error": "product image format not supported"})
+		return
+	}
+	if err := validateImg(productBytes, productMime); err != nil {
+		lim.Rollback(uid, "try_on")
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "product image: " + err.Error()})
 		return
 	}
 
@@ -117,28 +145,21 @@ func TryOn(ctx *gin.Context) {
 
 	var b bytes.Buffer
 	w := multipart.NewWriter(&b)
-
 	w.WriteField("prompt", prompt)
 	w.WriteField("width", width)
 	w.WriteField("height", height)
 
-	part, err := w.CreateFormFile("input_image_0", "user"+extFromMime(userFile.Header.Get("Content-Type")))
-	if err != nil {
+	if err := fwrite(w, "input_image_0", "user"+ext, userBytes); err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "form error"})
 		return
 	}
-	io.Copy(part, userReader)
-
-	part, err = w.CreateFormFile("input_image_1", "product"+extFromMime(pResp.Header.Get("Content-Type")))
-	if err != nil {
+	productExt, _ := utils.GetExt(productMime)
+	if err := fwrite(w, "input_image_1", "product"+productExt, productBytes); err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "form error"})
 		return
 	}
-	io.Copy(part, pResp.Body)
-
 	w.Close()
 
-	cli := &http.Client{}
 	req, err := http.NewRequest("POST", cfURL, &b)
 	if err != nil {
 		lim.Rollback(uid, "try_on")
@@ -148,7 +169,7 @@ func TryOn(ctx *gin.Context) {
 	req.Header.Set("Authorization", "Bearer "+cfg.CFToken)
 	req.Header.Set("Content-Type", w.FormDataContentType())
 
-	resp, err := cli.Do(req)
+	resp, err := (&http.Client{}).Do(req)
 	if err != nil {
 		slog.Error("cf_req_err", "err", err)
 		lim.Rollback(uid, "try_on")
@@ -163,7 +184,6 @@ func TryOn(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadGateway, gin.H{"error": "read response failed"})
 		return
 	}
-
 	if resp.StatusCode != http.StatusOK {
 		slog.Error("cf_err", "status", resp.StatusCode, "body", string(rBody))
 		lim.Rollback(uid, "try_on")
@@ -180,13 +200,11 @@ func TryOn(ctx *gin.Context) {
 			Message string `json:"message"`
 		} `json:"errors"`
 	}
-
 	if err := json.Unmarshal(rBody, &cfResp); err != nil {
 		lim.Rollback(uid, "try_on")
 		ctx.JSON(http.StatusBadGateway, gin.H{"error": "invalid AI response"})
 		return
 	}
-
 	if !cfResp.Success || cfResp.Result.Image == "" {
 		lim.Rollback(uid, "try_on")
 		msg := "AI generation failed"
@@ -196,7 +214,6 @@ func TryOn(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadGateway, gin.H{"error": msg})
 		return
 	}
-
 	if _, err := base64.StdEncoding.DecodeString(cfResp.Result.Image); err != nil {
 		lim.Rollback(uid, "try_on")
 		ctx.JSON(http.StatusBadGateway, gin.H{"error": "invalid image data"})
@@ -209,13 +226,29 @@ func TryOn(ctx *gin.Context) {
 	})
 }
 
-func extFromMime(mime string) string {
-	switch strings.ToLower(mime) {
-	case "image/png":
-		return ".png"
-	case "image/webp":
-		return ".webp"
-	default:
-		return ".jpg"
+func validateImg(data []byte, mime string) error {
+	r := bytes.NewReader(data)
+	var cfg image.Config
+	var err error
+	if strings.Contains(mime, "webp") {
+		cfg, err = webp.DecodeConfig(r)
+	} else {
+		cfg, _, err = image.DecodeConfig(r)
 	}
+	if err != nil {
+		return fmt.Errorf("cannot decode image")
+	}
+	if cfg.Width > maxImageDim || cfg.Height > maxImageDim {
+		return fmt.Errorf("image must be %dx%d or smaller", maxImageDim, maxImageDim)
+	}
+	return nil
+}
+
+func fwrite(w *multipart.Writer, field, filename string, data []byte) error {
+	part, err := w.CreateFormFile(field, filename)
+	if err != nil {
+		return err
+	}
+	_, err = part.Write(data)
+	return err
 }

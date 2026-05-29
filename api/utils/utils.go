@@ -16,7 +16,7 @@ func GetUID(ctx *gin.Context) (uint, bool) {
 	if !ok {
 		return 0, false
 	}
-	n, err := strconv.ParseUint(s.(string), 10, 32)
+	n, err := strconv.ParseUint(s.(string), 10, 64)
 	if err != nil {
 		return 0, false
 	}
@@ -94,4 +94,17 @@ func ProxyImagesJSON(data []byte) []byte {
 	}
 	out, _ := json.Marshal(arr)
 	return out
+}
+
+func GetExt(mime string) (string, bool) {
+	switch strings.ToLower(mime) {
+	case "image/jpeg", "image/jpg":
+		return ".jpg", true
+	case "image/png":
+		return ".png", true
+	case "image/webp":
+		return ".webp", true
+	default:
+		return "", false
+	}
 }

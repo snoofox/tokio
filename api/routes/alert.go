@@ -3,8 +3,8 @@ package routes
 import (
 	"api/libs"
 	"api/models"
+	"api/utils"
 	"net/http"
-	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -13,7 +13,6 @@ import (
 func CreatePriceAlert(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 	var req struct {
-		ProductID   string  `json:"product_id"`
 		TargetPrice float64 `json:"target_price"`
 	}
 	if err := ctx.ShouldBindJSON(&req); err != nil {
@@ -22,23 +21,10 @@ func CreatePriceAlert(ctx *gin.Context) {
 	}
 
 	pid := ctx.Param("id")
-	if pid != "" {
-		req.ProductID = pid
-	}
-
-	if req.ProductID == "" {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "product_id is required"})
-		return
-	}
-
-	uidStr, ok := ctx.Get("uid")
+	uid, ok := utils.GetUID(ctx)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
-		return
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "user_id is invalid"})
 	}
-
-	u64, _ := strconv.ParseUint(uidStr.(string), 10, 32)
-	uid := uint(u64)
 
 	lim := libs.NewFeatureLimiter(db)
 	usage, err := lim.CheckAndIncrement(uid, "price_alerts")
@@ -55,10 +41,8 @@ func CreatePriceAlert(ctx *gin.Context) {
 		return
 	}
 
-	rem := usage.Remaining
-
 	var p models.Product
-	if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
+	if err := db.First(&p, "id = ?", pid).Error; err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
@@ -68,7 +52,7 @@ func CreatePriceAlert(ctx *gin.Context) {
 	}
 
 	var a models.PriceAlert
-	err = db.Where("user_id = ? AND product_id = ?", uid, req.ProductID).First(&a).Error
+	err = db.Where("user_id = ? AND product_id = ?", uid, pid).First(&a).Error
 	switch err {
 	case nil:
 		a.TargetPrice = req.TargetPrice
@@ -80,7 +64,7 @@ func CreatePriceAlert(ctx *gin.Context) {
 	case gorm.ErrRecordNotFound:
 		a = models.PriceAlert{
 			UserID:      uid,
-			ProductID:   req.ProductID,
+			ProductID:   pid,
 			TargetPrice: req.TargetPrice,
 			IsActive:    true,
 		}
@@ -95,20 +79,18 @@ func CreatePriceAlert(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"alert":     a,
-		"remaining": rem,
+		"remaining": usage.Remaining,
 	})
 }
 
 func GetPriceAlerts(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
-	uidStr, ok := ctx.Get("uid")
+
+	uid, ok := utils.GetUID(ctx)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
-
-	u64, _ := strconv.ParseUint(uidStr.(string), 10, 32)
-	uid := uint(u64)
 
 	var as []models.PriceAlert
 	if err := db.Preload("Product").Where("user_id = ?", uid).Find(&as).Error; err != nil {
@@ -127,17 +109,14 @@ func GetPriceAlerts(ctx *gin.Context) {
 
 func DeletePriceAlert(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
-	id := ctx.Param("id")
-	uidStr, ok := ctx.Get("uid")
+	pid := ctx.Param("id")
+
+	uid, ok := utils.GetUID(ctx)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
-		return
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 	}
 
-	u64, _ := strconv.ParseUint(uidStr.(string), 10, 32)
-	uid := uint(u64)
-
-	if err := db.Where("id = ? AND user_id = ?", id, uid).Delete(&models.PriceAlert{}).Error; err != nil {
+	if err := db.Where("id = ? AND user_id = ?", pid, uid).Delete(&models.PriceAlert{}).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete"})
 		return
 	}
@@ -151,14 +130,11 @@ func DeletePriceAlert(ctx *gin.Context) {
 func GetProductAlert(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 	pid := ctx.Param("id")
-	uidStr, ok := ctx.Get("uid")
-	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated"})
-		return
-	}
 
-	u64, _ := strconv.ParseUint(uidStr.(string), 10, 32)
-	uid := uint(u64)
+	uid, ok := utils.GetUID(ctx)
+	if !ok {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+	}
 
 	var a models.PriceAlert
 	if err := db.Where("user_id = ? AND product_id = ?", uid, pid).First(&a).Error; err != nil {

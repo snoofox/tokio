@@ -29,15 +29,9 @@ func ProductDetails(ctx *gin.Context) {
 
 	pid := ctx.Param("id")
 
-	uidStr, ok := ctx.Get("uid")
+	uid, ok := utils.GetUID(ctx)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return
-	}
-
-	uid, err := strconv.ParseUint(uidStr.(string), 10, 64)
-	if err != nil {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid uid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
 
@@ -90,11 +84,8 @@ func Feed(ctx *gin.Context) {
 		return
 	}
 
-	v, ok := ctx.Get("vector")
-	if !ok {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "vector db not found"})
-		return
-	}
+	v := ctx.MustGet("vector")
+
 	q, ok := v.(*qdrant.Client)
 	if !ok {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "invalid vector client"})
@@ -103,15 +94,9 @@ func Feed(ctx *gin.Context) {
 
 	db := ctx.MustGet("db").(*gorm.DB)
 
-	uidStr, ok := ctx.Get("uid")
+	uid, ok := utils.GetUID(ctx)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return
-	}
-
-	uid, err := strconv.ParseUint(uidStr.(string), 10, 64)
-	if err != nil {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid uid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
 
@@ -138,7 +123,7 @@ func Feed(ctx *gin.Context) {
 
 	userPt, err := q.Get(reqCtx, &qdrant.GetPoints{
 		CollectionName: "users",
-		Ids:            []*qdrant.PointId{qdrant.NewIDNum(uid)},
+		Ids:            []*qdrant.PointId{qdrant.NewIDNum(uint64(uid))},
 		WithVectors:    qdrant.NewWithVectors(true),
 	})
 

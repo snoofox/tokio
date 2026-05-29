@@ -26,11 +26,13 @@ func getUserStats(db *gorm.DB, uid uint) *models.UserStats {
 
 func Me(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
-	uid, ok := ctx.Get("uid")
+
+	uid, ok := utils.GetUID(ctx)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
+
 	var user models.User
 	if err := db.First(&user, uid).Error; err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
@@ -60,11 +62,13 @@ func Me(ctx *gin.Context) {
 
 func UpdateMe(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
-	uid, ok := ctx.Get("uid")
+
+	uid, ok := utils.GetUID(ctx)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
+
 	var user models.User
 	if err := db.First(&user, uid).Error; err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
@@ -140,11 +144,12 @@ func UpdateMe(ctx *gin.Context) {
 
 func UpdatePushToken(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
-	uid, ok := ctx.Get("uid")
+	uid, ok := utils.GetUID(ctx)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
+
 	var in struct {
 		PushToken string `json:"pushToken" binding:"required"`
 	}

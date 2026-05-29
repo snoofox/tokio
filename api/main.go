@@ -107,7 +107,7 @@ func main() {
 	defer nc.Close()
 
 	go libs.AlertWorker(ctx, db, fcm)
-	go libs.StartScraperConsumer(ctx, db, nc)
+	go libs.ScraperConsumer(ctx, db, nc)
 
 	r.Static("/uploads", "./uploads")
 

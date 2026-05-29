@@ -17,13 +17,12 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-type ScraperMessage struct {
-	Type string         `json:"type"`
-	Data scrapedMessage `json:"data"`
+type envelope struct {
+	Type string          `json:"type"`
+	Data json.RawMessage `json:"data"`
 }
 
-type scrapedMessage struct {
-	// Product fields
+type product struct {
 	ID             string   `json:"id"`
 	URL            string   `json:"url"`
 	Title          string   `json:"title"`
@@ -40,13 +39,14 @@ type scrapedMessage struct {
 	Tags           []string `json:"tags"`
 	Images         []string `json:"images"`
 	Available      bool     `json:"available"`
+}
 
-	// Event fields
+type event struct {
 	StoreID    uint  `json:"store_id"`
 	CrawlStart int64 `json:"crawl_start"`
 }
 
-func StartScraperConsumer(ctx context.Context, db *gorm.DB, nc *nats.Conn) {
+func ScraperConsumer(ctx context.Context, db *gorm.DB, nc *nats.Conn) {
 	js, err := jetstream.New(nc)
 	if err != nil {
 		slog.Error("scraper_consumer_js_err", "err", err)
@@ -92,45 +92,58 @@ func StartScraperConsumer(ctx context.Context, db *gorm.DB, nc *nats.Conn) {
 			slog.Error("scraper_consumer_next_err", "err", err)
 			return
 		}
-
-		var envelope ScraperMessage
-		var item scrapedMessage
-
+		var envelope envelope
 		if err := json.Unmarshal(msg.Data(), &envelope); err == nil && envelope.Type != "" {
-			item = envelope.Data
-
 			if envelope.Type == "crawl_finished" {
-				cutoff := time.Unix(item.CrawlStart, 0)
-				db.Model(&models.Product{}).
-					Where("store_id = ? AND fetch_at < ?", item.StoreID, cutoff).
-					Update("deleted_at", time.Now())
-				msg.Ack()
-				continue
-			} else if envelope.Type != "product" {
+				var e event
+				if err := json.Unmarshal(envelope.Data, &e); err != nil {
+					slog.Error("scraper_consumer_decode_err", "err", err)
+					msg.Nak()
+					continue
+				}
+				cutoff := time.Unix(e.CrawlStart, 0)
+				db.Model(&models.Product{}).Where("store_id = ? AND fetch_at < ?", e.StoreID, cutoff).Update("deleted_at", time.Now())
 				msg.Ack()
 				continue
 			}
+
+			if envelope.Type != "product" {
+				msg.Ack()
+				continue
+			}
+
+			var item product
+			if err := json.Unmarshal(envelope.Data, &item); err != nil {
+				slog.Error("scraper_consumer_decode_err", "err", err)
+				msg.Nak()
+				continue
+			}
+			if err := upsert(db, item); err != nil {
+				slog.Error("scraper_consumer_upsert_err", "id", item.ID, "err", err)
+				msg.Nak()
+				continue
+			}
+			msg.Ack()
 		} else {
 			// Todo: Eventually delete this code
 			// Fallback: Parse as a raw product (old format)
+			var item product
 			if err := json.Unmarshal(msg.Data(), &item); err != nil {
 				slog.Error("scraper_consumer_decode_err", "err", err)
 				msg.Nak()
 				continue
 			}
+			if err := upsert(db, item); err != nil {
+				slog.Error("scraper_consumer_upsert_err", "id", item.ID, "err", err)
+				msg.Nak()
+				continue
+			}
+			msg.Ack()
 		}
-
-		if err := upsert(db, item); err != nil {
-			slog.Error("scraper_consumer_upsert_err", "id", item.ID, "err", err)
-			msg.Nak()
-			continue
-		}
-
-		msg.Ack()
 	}
 }
 
-func upsert(db *gorm.DB, item scrapedMessage) error {
+func upsert(db *gorm.DB, item product) error {
 	var domain string
 	if u, err := url.Parse(item.URL); err == nil {
 		domain = strings.ToLower(u.Hostname())
@@ -186,7 +199,7 @@ func upsert(db *gorm.DB, item scrapedMessage) error {
 		DoUpdates: clause.AssignmentColumns([]string{
 			"url", "title", "brand", "price", "compare_at_price", "currency",
 			"color", "fabric", "fit", "gender", "category", "desc", "tags",
-			"images", "available", "fetch_at", "updated_at", "store_id", "deleted_at",
+			"images", "available", "fetch_at", "updated_at", "store_id",
 		}),
 	}).Create(&p)
 	if res.Error != nil {

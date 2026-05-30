@@ -9,17 +9,13 @@ import (
 	"api/routes/admin"
 	"context"
 	"fmt"
-	"net/http"
 	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
 	firebase "firebase.google.com/go/v4"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
-	"github.com/nats-io/nats.go"
 	"github.com/qdrant/go-client/qdrant"
 	"google.golang.org/api/option"
 )
@@ -53,19 +49,19 @@ func main() {
 		return
 	}
 
-	app, err := firebase.NewApp(context.Background(), nil, option.WithCredentialsJSON([]byte(cfg.FirebaseServiceAccount)))
+	fb, err := firebase.NewApp(context.Background(), nil, option.WithCredentialsJSON([]byte(cfg.FirebaseServiceAccount)))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize Firebase app: %v\n", err)
 		return
 	}
 
-	fcm, err := app.Messaging(context.Background())
+	fcm, err := fb.Messaging(context.Background())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize FCM client: %v\n", err)
 		return
 	}
 
-	client, err := qdrant.NewClient(&qdrant.Config{
+	qd, err := qdrant.NewClient(&qdrant.Config{
 		Host:                   cfg.QdrantURL,
 		Port:                   cfg.QdrantPort,
 		APIKey:                 cfg.QdrantAPIKey,
@@ -92,22 +88,11 @@ func main() {
 	r.Use(middleware.RateLimitMiddleware())
 	r.Use(func(ctx *gin.Context) {
 		ctx.Set("db", db)
-		ctx.Set("fcm", fcm)
 		ctx.Next()
 	})
 
-	ctx, stop := context.WithCancel(context.Background())
-	defer stop()
-
-	nc, err := nats.Connect(cfg.NatsURL, nats.Token(cfg.NatsKey))
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "ERROR: Failed to connect to NATS: %v\n", err)
-		return
-	}
-	defer nc.Close()
-
-	go libs.AlertWorker(ctx, db, fcm)
-	go libs.ScraperConsumer(ctx, db, nc)
+	go libs.AlertWorker(db, fcm)
+	go libs.ScraperConsumer(db, qd)
 
 	r.Static("/uploads", "./uploads")
 
@@ -122,7 +107,7 @@ func main() {
 		auth.PUT("/me", middleware.AuthMiddleware, routes.UpdateMe)
 		auth.PUT("/push-token", middleware.AuthMiddleware, routes.UpdatePushToken)
 		auth.POST("/verify-email", middleware.AuthMiddleware, routes.SendVerificationEmail)
-		auth.DELETE("/me", middleware.AuthMiddleware, middleware.VectorMiddleware(client), routes.DeleteMe)
+		auth.DELETE("/me", middleware.AuthMiddleware, routes.DeleteMe(qd))
 	}
 
 	r.GET("/regions", routes.GetRegions)
@@ -132,13 +117,13 @@ func main() {
 	protected.Use(middleware.AuthMiddleware)
 	{
 		protected.GET("/", routes.Ping)
-		protected.GET("/feed", middleware.VectorMiddleware(client), routes.Feed)
-		protected.POST("/event", middleware.VectorMiddleware(client), routes.Event)
+		protected.GET("/feed", routes.Feed(qd))
+		protected.POST("/event", routes.Event(qd))
 		protected.GET("/product/:id", routes.ProductDetails)
-		protected.Match([]string{"GET", "POST"}, "/search", middleware.VectorMiddleware(client), routes.Search)
+		protected.Match([]string{"GET", "POST"}, "/search", routes.Search)
 		protected.POST("/bookmark", routes.ToggleBookmark)
 		protected.GET("/bookmarks", routes.GetBookmarks)
-		protected.POST("/comment", middleware.VectorMiddleware(client), routes.AddComment)
+		protected.POST("/comment", routes.AddComment(qd))
 		protected.GET("/product/:id/comments", routes.GetComments)
 		protected.DELETE("/comment/:id", routes.DeleteComment)
 		protected.GET("/product/:id/price-history", routes.ProductPriceHistory)
@@ -158,12 +143,11 @@ func main() {
 	adminAPI := r.Group("/admin")
 	adminAPI.Use(middleware.AuthMiddleware)
 	adminAPI.Use(middleware.AdminMiddleware)
-	adminAPI.Use(middleware.VectorMiddleware(client))
 	{
 		adminAPI.GET("/products", admin.GetProducts)
 		adminAPI.POST("/products", admin.CreateProduct)
 		adminAPI.PATCH("/products/:id", admin.UpdateProduct)
-		adminAPI.DELETE("/products/:id", admin.DeleteProduct)
+		adminAPI.DELETE("/products/:id", admin.DeleteProduct(qd))
 
 		adminAPI.GET("/stores", admin.GetStores)
 		adminAPI.POST("/stores", admin.CreateStore)
@@ -200,32 +184,10 @@ func main() {
 		adminAPI.DELETE("/subscription-plans/:id", admin.DeleteSubscriptionPlan)
 
 		adminAPI.GET("/payment-history", admin.GetPaymentHistory)
-		adminAPI.POST("/notify", admin.SendNotification)
+		adminAPI.POST("/notify", admin.SendNotification(fcm))
 	}
 
-	srv := &http.Server{
-		Addr:    ":" + cfg.Port,
-		Handler: r,
+	if err := r.Run(":" + cfg.Port); err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
 	}
-
-	go func() {
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
-		}
-	}()
-
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-	<-quit
-	fmt.Fprintln(os.Stderr, "Shutting down server...")
-
-	stop()
-
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		fmt.Fprintf(os.Stderr, "Server forced to shutdown: %v\n", err)
-	}
-
-	fmt.Fprintln(os.Stderr, "Server exiting")
 }

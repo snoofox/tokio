@@ -248,14 +248,14 @@ func UpdateProduct(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"product": p})
 }
 
-func DeleteProduct(ctx *gin.Context) {
-	db := ctx.MustGet("db").(*gorm.DB)
-	id := ctx.Param("id")
+func DeleteProduct(qd *qdrant.Client) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		db := ctx.MustGet("db").(*gorm.DB)
+		id := ctx.Param("id")
 
-	if v, ok := ctx.Get("vector"); ok {
-		q := v.(*qdrant.Client)
+	if qd != nil {
 		qid := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(id)).String()
-		_, err := q.Delete(ctx.Request.Context(), &qdrant.DeletePoints{
+		_, err := qd.Delete(ctx.Request.Context(), &qdrant.DeletePoints{
 			CollectionName: "products",
 			Points:         qdrant.NewPointsSelector(qdrant.NewIDUUID(qid)),
 			Wait:           qdrant.PtrOf(true),
@@ -271,4 +271,5 @@ func DeleteProduct(ctx *gin.Context) {
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{"message": "product deleted"})
+	}
 }

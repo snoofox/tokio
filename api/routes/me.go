@@ -164,8 +164,9 @@ func UpdatePushToken(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"message": "push token updated"})
 }
 
-func DeleteMe(ctx *gin.Context) {
-	db := ctx.MustGet("db").(*gorm.DB)
+func DeleteMe(qd *qdrant.Client) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		db := ctx.MustGet("db").(*gorm.DB)
 	uid, ok := ctx.Get("uid")
 	if !ok {
 		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
@@ -179,17 +180,15 @@ func DeleteMe(ctx *gin.Context) {
 		return
 	}
 
-	if v, ok := ctx.Get("vector"); ok {
-		if q, ok := v.(*qdrant.Client); ok {
-			reqCtx := ctx.Request.Context()
-			_, err := q.Delete(reqCtx, &qdrant.DeletePoints{
-				CollectionName: "users",
-				Points:         qdrant.NewPointsSelector(qdrant.NewIDNum(uidInt)),
-				Wait:           qdrant.PtrOf(true),
-			})
-			if err != nil {
-				slog.Error("Failed to delete user point from Qdrant", "error", err, "uid", uidInt)
-			}
+	if qd != nil {
+		reqCtx := ctx.Request.Context()
+		_, err := qd.Delete(reqCtx, &qdrant.DeletePoints{
+			CollectionName: "users",
+			Points:         qdrant.NewPointsSelector(qdrant.NewIDNum(uidInt)),
+			Wait:           qdrant.PtrOf(true),
+		})
+		if err != nil {
+			slog.Error("Failed to delete user point from Qdrant", "error", err, "uid", uidInt)
 		}
 	}
 
@@ -204,4 +203,5 @@ func DeleteMe(ctx *gin.Context) {
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{"message": "account deleted successfully"})
+	}
 }

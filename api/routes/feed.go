@@ -77,18 +77,11 @@ func ProductPriceHistory(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, history)
 }
 
-func Feed(ctx *gin.Context) {
+func Feed(qd *qdrant.Client) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
 	page, err := strconv.Atoi(ctx.DefaultQuery("page", "1"))
 	if err != nil || page < 1 {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "page must be >=1"})
-		return
-	}
-
-	v := ctx.MustGet("vector")
-
-	q, ok := v.(*qdrant.Client)
-	if !ok {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "invalid vector client"})
 		return
 	}
 
@@ -121,7 +114,7 @@ func Feed(ctx *gin.Context) {
 
 	var pts []*qdrant.ScoredPoint
 
-	userPt, err := q.Get(reqCtx, &qdrant.GetPoints{
+	userPt, err := qd.Get(reqCtx, &qdrant.GetPoints{
 		CollectionName: "users",
 		Ids:            []*qdrant.PointId{qdrant.NewIDNum(uint64(uid))},
 		WithVectors:    qdrant.NewWithVectors(true),
@@ -140,7 +133,7 @@ func Feed(ctx *gin.Context) {
 			if dense == nil || len(dense.Data) == 0 {
 				slog.Warn("dense_vec_miss", "uid", uid)
 			} else {
-				pts, err = q.Query(reqCtx, &qdrant.QueryPoints{
+				pts, err = qd.Query(reqCtx, &qdrant.QueryPoints{
 					CollectionName: "products",
 					Query: qdrant.NewQueryNearest(
 						qdrant.NewVectorInputDense(dense.Data),
@@ -160,7 +153,7 @@ func Feed(ctx *gin.Context) {
 	}
 
 	if len(pts) == 0 {
-		pts, err = q.Query(reqCtx, &qdrant.QueryPoints{
+		pts, err = qd.Query(reqCtx, &qdrant.QueryPoints{
 			CollectionName: "products",
 			Query:          qdrant.NewQuerySample(qdrant.Sample_Random),
 			Filter:         filter,
@@ -218,4 +211,5 @@ func Feed(ctx *gin.Context) {
 		"products": products,
 		"next":     len(pts) == int(lim),
 	})
+	}
 }

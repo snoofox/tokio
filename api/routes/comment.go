@@ -14,8 +14,9 @@ import (
 	"gorm.io/gorm"
 )
 
-func AddComment(ctx *gin.Context) {
-	db := ctx.MustGet("db").(*gorm.DB)
+func AddComment(qd *qdrant.Client) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		db := ctx.MustGet("db").(*gorm.DB)
 
 	var in struct {
 		ProductID string `json:"product_id" binding:"required"`
@@ -49,13 +50,12 @@ func AddComment(ctx *gin.Context) {
 		return
 	}
 
-	if v, ok := ctx.Get("vector"); ok {
-		if q, ok := v.(*qdrant.Client); ok {
-			go libs.UpdateUserPref(context.Background(), q, db, uint64(uid), "comment")
-		}
+	if qd != nil {
+		go libs.UpdateUserPref(context.Background(), qd, db, uint64(uid), "comment")
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{"message": "comment added", "comment": comment})
+	}
 }
 
 func GetComments(ctx *gin.Context) {

@@ -1,6 +1,7 @@
 package libs
 
 import (
+	"api/config"
 	"api/models"
 	"context"
 	"encoding/json"
@@ -10,8 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -46,7 +49,15 @@ type event struct {
 	CrawlStart int64 `json:"crawl_start"`
 }
 
-func ScraperConsumer(ctx context.Context, db *gorm.DB, nc *nats.Conn) {
+func ScraperConsumer(db *gorm.DB, qd *qdrant.Client) {
+	cfg := config.Get()
+	nc, err := nats.Connect(cfg.NatsURL, nats.Token(cfg.NatsKey))
+	if err != nil {
+		slog.Error("scraper_consumer_nats_err", "err", err)
+		return
+	}
+
+	ctx := context.Background()
 	js, err := jetstream.New(nc)
 	if err != nil {
 		slog.Error("scraper_consumer_js_err", "err", err)
@@ -92,63 +103,50 @@ func ScraperConsumer(ctx context.Context, db *gorm.DB, nc *nats.Conn) {
 			slog.Error("scraper_consumer_next_err", "err", err)
 			return
 		}
-		var envelope envelope
-		if err := json.Unmarshal(msg.Data(), &envelope); err == nil && envelope.Type != "" {
-			if envelope.Type == "crawl_finished" {
-				var e event
-				if err := json.Unmarshal(envelope.Data, &e); err != nil {
-					slog.Error("scraper_consumer_decode_err", "err", err)
-					msg.Nak()
-					continue
-				}
-				cutoff := time.Unix(e.CrawlStart, 0)
-				db.Model(&models.Product{}).Where("store_id = ? AND fetch_at < ?", e.StoreID, cutoff).Update("deleted_at", time.Now())
-				msg.Ack()
-				continue
-			}
-
-			if envelope.Type != "product" {
-				msg.Ack()
-				continue
-			}
-
-			var item product
-			if err := json.Unmarshal(envelope.Data, &item); err != nil {
-				slog.Error("scraper_consumer_decode_err", "err", err)
-				msg.Nak()
-				continue
-			}
-			if err := upsert(db, item); err != nil {
-				slog.Error("scraper_consumer_upsert_err", "id", item.ID, "err", err)
-				msg.Nak()
-				continue
-			}
+		var env envelope
+		if err := json.Unmarshal(msg.Data(), &env); err != nil || env.Type == "" {
 			msg.Ack()
-		} else {
-			// Todo: Eventually delete this code
-			// Fallback: Parse as a raw product (old format)
-			var item product
-			if err := json.Unmarshal(msg.Data(), &item); err != nil {
-				slog.Error("scraper_consumer_decode_err", "err", err)
-				msg.Nak()
-				continue
-			}
-			if err := upsert(db, item); err != nil {
-				slog.Error("scraper_consumer_upsert_err", "id", item.ID, "err", err)
-				msg.Nak()
-				continue
-			}
-			msg.Ack()
+			continue
 		}
+
+		if env.Type == "crawl_finished" {
+			var e event
+			if err := json.Unmarshal(env.Data, &e); err != nil {
+				slog.Error("scraper_consumer_decode_err", "err", err)
+				msg.Nak()
+				continue
+			}
+			cutoff := time.Unix(e.CrawlStart, 0)
+			db.Model(&models.Product{}).Where("store_id = ? AND fetch_at < ?", e.StoreID, cutoff).Update("deleted_at", time.Now())
+			msg.Ack()
+			continue
+		}
+
+		if env.Type != "product" {
+			msg.Ack()
+			continue
+		}
+
+		var item product
+		if err := json.Unmarshal(env.Data, &item); err != nil {
+			slog.Error("scraper_consumer_decode_err", "err", err)
+			msg.Nak()
+			continue
+		}
+		if err := upsert(db, qd, item); err != nil {
+			slog.Error("scraper_consumer_upsert_err", "id", item.ID, "err", err)
+			msg.Nak()
+			continue
+		}
+		msg.Ack()
 	}
 }
 
-func upsert(db *gorm.DB, item product) error {
+func upsert(db *gorm.DB, qd *qdrant.Client, item product) error {
 	var domain string
 	if u, err := url.Parse(item.URL); err == nil {
 		domain = strings.ToLower(u.Hostname())
 	}
-
 	if domain == "" {
 		return gorm.ErrRecordNotFound
 	}
@@ -207,16 +205,33 @@ func upsert(db *gorm.DB, item product) error {
 	}
 
 	isNew := len(existing) == 0
-	var priceChanged, availChanged, payloadChanged bool
+	var priceChanged, availChanged, titleChanged, metaChanged bool
 	if !isNew {
 		ex := existing[0]
 		priceChanged = math.Abs(ex.Price-item.Price) > 1e-5*math.Max(math.Abs(ex.Price), math.Abs(item.Price))
 		availChanged = ex.Available != item.Available
-		payloadChanged = ex.Title != item.Title || ex.Gender != item.Gender || ex.Category != item.Category || ex.Currency != item.Currency
+		titleChanged = ex.Title != item.Title
+		metaChanged = ex.Gender != item.Gender || ex.Category != item.Category || ex.Currency != item.Currency
 	}
 
-	if payloadChanged {
+	if titleChanged {
 		db.Model(&models.Product{}).Where("id = ?", item.ID).Update("embedded_at", nil)
+	}
+
+	if metaChanged && qd != nil {
+		qid := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(item.ID)).String()
+		_, err := qd.SetPayload(context.Background(), &qdrant.SetPayloadPoints{
+			CollectionName: "products",
+			PointsSelector: qdrant.NewPointsSelector(qdrant.NewIDUUID(qid)),
+			Payload: map[string]*qdrant.Value{
+				"gender":   qdrant.NewValueString(item.Gender),
+				"category": qdrant.NewValueString(item.Category),
+				"currency": qdrant.NewValueString(item.Currency),
+			},
+		})
+		if err != nil {
+			slog.Warn("scraper_qdrant_patch_err", "id", item.ID, "err", err)
+		}
 	}
 
 	if isNew || priceChanged || availChanged {

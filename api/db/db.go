@@ -11,9 +11,6 @@ import (
 
 func InitDB() (*gorm.DB, error) {
 	cfg := config.Get()
-	if cfg.DatabaseURL == "" {
-		return nil, fmt.Errorf("DATABASE_URL environment variable is not set")
-	}
 
 	db, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{})
 	if err != nil {
@@ -43,14 +40,6 @@ func InitDB() (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}
 
-	if err := ensureTriggers(db); err != nil {
-		return nil, err
-	}
-
-	return db, nil
-}
-
-func ensureTriggers(db *gorm.DB) error {
 	sql := `
 	CREATE OR REPLACE FUNCTION record_price_history()
 	RETURNS TRIGGER AS $$
@@ -92,7 +81,8 @@ func ensureTriggers(db *gorm.DB) error {
 	`
 
 	if err := db.Exec(sql).Error; err != nil {
-		return fmt.Errorf("failed to ensure triggers: %w", err)
+		return nil, fmt.Errorf("failed to setup pg triggers: %w", err)
 	}
-	return nil
+
+	return db, nil
 }

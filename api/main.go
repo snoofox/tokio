@@ -135,9 +135,9 @@ func main() {
 		protected.POST("/wardrobe", routes.AddWardrobeItem)
 		protected.DELETE("/wardrobe/:id", routes.DeleteWardrobeItem)
 		protected.POST("/api/tryon", routes.TryOn)
-		protected.GET("/plans", routes.GetSubscriptionPlans)
-		protected.GET("/subscription", routes.GetUserSubscription)
-		protected.POST("/subscription/verify", routes.VerifyAndRecordSubscription)
+		protected.GET("/plans", routes.GetPlans)
+		protected.GET("/plan", routes.GetUserPlan)
+		protected.POST("/plan/verify", routes.VerifyAndRecordPlan)
 	}
 
 	adminAPI := r.Group("/admin")
@@ -173,15 +173,15 @@ func main() {
 		adminAPI.PATCH("/features/:id", admin.UpdateFeature)
 		adminAPI.DELETE("/features/:id", admin.DeleteFeature)
 
-		adminAPI.GET("/plan-feature-limits", admin.GetPlanFeatureLimits)
-		adminAPI.POST("/plan-feature-limits", admin.CreatePlanFeatureLimit)
-		adminAPI.PATCH("/plan-feature-limits/:id", admin.UpdatePlanFeatureLimit)
-		adminAPI.DELETE("/plan-feature-limits/:id", admin.DeletePlanFeatureLimit)
+		adminAPI.GET("/plan-limits", admin.GetPlanLimits)
+		adminAPI.POST("/plan-limits", admin.CreatePlanLimit)
+		adminAPI.PATCH("/plan-limits/:id", admin.UpdatePlanLimit)
+		adminAPI.DELETE("/plan-limits/:id", admin.DeletePlanLimit)
 
-		adminAPI.GET("/subscription-plans", admin.GetSubscriptionPlans)
-		adminAPI.POST("/subscription-plans", admin.CreateSubscriptionPlan)
-		adminAPI.PATCH("/subscription-plans/:id", admin.UpdateSubscriptionPlan)
-		adminAPI.DELETE("/subscription-plans/:id", admin.DeleteSubscriptionPlan)
+		adminAPI.GET("/plans", admin.GetPlans)
+		adminAPI.POST("/plans", admin.CreatePlan)
+		adminAPI.PATCH("/plans/:id", admin.UpdatePlan)
+		adminAPI.DELETE("/plans/:id", admin.DeletePlan)
 
 		adminAPI.GET("/payment-history", admin.GetPaymentHistory)
 		adminAPI.POST("/notify", admin.SendNotification(fcm))

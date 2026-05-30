@@ -150,7 +150,7 @@ func DeleteFeature(ctx *gin.Context) {
 		return
 	}
 
-	if err := tx.Where("feature_id = ?", fid).Delete(&models.PlanFeatureLimit{}).Error; err != nil {
+	if err := tx.Where("feature_id = ?", fid).Delete(&models.PlanLimit{}).Error; err != nil {
 		tx.Rollback()
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete associated plan limits"})
 		return

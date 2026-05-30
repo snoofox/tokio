@@ -21,16 +21,16 @@ type planLimitUpd struct {
 	Limit     *int `json:"limit"`
 }
 
-func GetPlanFeatureLimits(ctx *gin.Context) {
+func GetPlanLimits(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 
-	q := db.Model(&models.PlanFeatureLimit{})
+	q := db.Model(&models.PlanLimit{})
 
 	if planID := ctx.Query("planId"); planID != "" {
 		q = q.Where("plan_id = ?", planID)
 	}
 
-	var ls []models.PlanFeatureLimit
+	var ls []models.PlanLimit
 	res, err := paginate(ctx, q, &ls)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
@@ -40,7 +40,7 @@ func GetPlanFeatureLimits(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"limits": ls, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
-func CreatePlanFeatureLimit(ctx *gin.Context) {
+func CreatePlanLimit(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 
 	var in planLimitIn
@@ -49,7 +49,7 @@ func CreatePlanFeatureLimit(ctx *gin.Context) {
 		return
 	}
 
-	pfl := models.PlanFeatureLimit{
+	pfl := models.PlanLimit{
 		PlanID:    in.PlanID,
 		FeatureID: in.FeatureID,
 		Limit:     in.Limit,
@@ -63,7 +63,7 @@ func CreatePlanFeatureLimit(ctx *gin.Context) {
 	ctx.JSON(http.StatusCreated, gin.H{"planFeatureLimit": pfl})
 }
 
-func UpdatePlanFeatureLimit(ctx *gin.Context) {
+func UpdatePlanLimit(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 
 	lid, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
@@ -72,7 +72,7 @@ func UpdatePlanFeatureLimit(ctx *gin.Context) {
 		return
 	}
 
-	var pfl models.PlanFeatureLimit
+	var pfl models.PlanLimit
 	if err := db.First(&pfl, lid).Error; err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "plan feature limit not found"})
 		return
@@ -107,7 +107,7 @@ func UpdatePlanFeatureLimit(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"planFeatureLimit": pfl})
 }
 
-func DeletePlanFeatureLimit(ctx *gin.Context) {
+func DeletePlanLimit(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 
 	lid, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
@@ -116,7 +116,7 @@ func DeletePlanFeatureLimit(ctx *gin.Context) {
 		return
 	}
 
-	var pfl models.PlanFeatureLimit
+	var pfl models.PlanLimit
 	if err := db.First(&pfl, lid).Error; err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "plan feature limit not found"})
 		return

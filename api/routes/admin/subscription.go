@@ -33,10 +33,10 @@ type planUpd struct {
 	Active      *bool    `json:"active"`
 }
 
-func GetSubscriptionPlans(ctx *gin.Context) {
+func GetPlans(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 
-	q := db.Model(&models.SubscriptionPlan{})
+	q := db.Model(&models.Plan{})
 
 	if s := ctx.Query("search"); s != "" {
 		q = q.Where("name ILIKE ?", "%"+s+"%")
@@ -45,7 +45,7 @@ func GetSubscriptionPlans(ctx *gin.Context) {
 		q = q.Where("active = ?", a == "true")
 	}
 
-	var plans []models.SubscriptionPlan
+	var plans []models.Plan
 	res, err := paginate(ctx, q, &plans)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
@@ -55,7 +55,7 @@ func GetSubscriptionPlans(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"plans": plans, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
-func CreateSubscriptionPlan(ctx *gin.Context) {
+func CreatePlan(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 
 	var in planIn
@@ -64,7 +64,7 @@ func CreateSubscriptionPlan(ctx *gin.Context) {
 		return
 	}
 
-	p := models.SubscriptionPlan{
+	p := models.Plan{
 		Name:        in.Name,
 		Price:       in.Price,
 		Currency:    in.Currency,
@@ -95,7 +95,7 @@ func CreateSubscriptionPlan(ctx *gin.Context) {
 
 	tx := db.Begin()
 	if in.IsDefault != nil && *in.IsDefault {
-		if err := tx.Model(&models.SubscriptionPlan{}).Where("is_default = ?", true).Update("is_default", false).Error; err != nil {
+		if err := tx.Model(&models.Plan{}).Where("is_default = ?", true).Update("is_default", false).Error; err != nil {
 			tx.Rollback()
 			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to unset existing default plan"})
 			return
@@ -112,7 +112,7 @@ func CreateSubscriptionPlan(ctx *gin.Context) {
 	ctx.JSON(http.StatusCreated, gin.H{"plan": p})
 }
 
-func UpdateSubscriptionPlan(ctx *gin.Context) {
+func UpdatePlan(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 
 	pid, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
@@ -121,7 +121,7 @@ func UpdateSubscriptionPlan(ctx *gin.Context) {
 		return
 	}
 
-	var p models.SubscriptionPlan
+	var p models.Plan
 	if err := db.First(&p, pid).Error; err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "subscription plan not found"})
 		return
@@ -164,7 +164,7 @@ func UpdateSubscriptionPlan(ctx *gin.Context) {
 	if in.IsDefault != nil {
 		upd["is_default"] = *in.IsDefault
 		if *in.IsDefault {
-			if err := tx.Model(&models.SubscriptionPlan{}).Where("is_default = ? AND id != ?", true, pid).Update("is_default", false).Error; err != nil {
+			if err := tx.Model(&models.Plan{}).Where("is_default = ? AND id != ?", true, pid).Update("is_default", false).Error; err != nil {
 				tx.Rollback()
 				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to unset existing default plan"})
 				return
@@ -186,7 +186,7 @@ func UpdateSubscriptionPlan(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"plan": p})
 }
 
-func DeleteSubscriptionPlan(ctx *gin.Context) {
+func DeletePlan(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 
 	pid, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
@@ -195,7 +195,7 @@ func DeleteSubscriptionPlan(ctx *gin.Context) {
 		return
 	}
 
-	var p models.SubscriptionPlan
+	var p models.Plan
 	if err := db.First(&p, pid).Error; err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "subscription plan not found"})
 		return
@@ -207,7 +207,7 @@ func DeleteSubscriptionPlan(ctx *gin.Context) {
 		return
 	}
 
-	if err := tx.Where("plan_id = ?", pid).Delete(&models.PlanFeatureLimit{}).Error; err != nil {
+	if err := tx.Where("plan_id = ?", pid).Delete(&models.PlanLimit{}).Error; err != nil {
 		tx.Rollback()
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete associated plan limits"})
 		return

@@ -11,10 +11,10 @@ import (
 	"gorm.io/gorm"
 )
 
-func GetSubscriptionPlans(ctx *gin.Context) {
+func GetPlans(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 
-	var plans []models.SubscriptionPlan
+	var plans []models.Plan
 	if err := db.Where("active = ?", true).Find(&plans).Error; err != nil {
 		slog.Error("Failed to fetch subscription plans", "error", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch plans"})
@@ -24,7 +24,7 @@ func GetSubscriptionPlans(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, plans)
 }
 
-func GetUserSubscription(ctx *gin.Context) {
+func GetUserPlan(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 	uid, ok := utils.GetUID(ctx)
 	if !ok {
@@ -32,7 +32,7 @@ func GetUserSubscription(ctx *gin.Context) {
 		return
 	}
 
-	var sub models.UserSubscription
+	var sub models.UserPlan
 	err := db.Preload("Plan").Where("user_id = ?", uid).First(&sub).Error
 	if err == gorm.ErrRecordNotFound {
 		ctx.JSON(http.StatusOK, gin.H{"subscribed": false})
@@ -57,7 +57,7 @@ type VerificationRequest struct {
 	// In a real scenario, you'd also receive a receipt token here
 }
 
-func VerifyAndRecordSubscription(ctx *gin.Context) {
+func VerifyAndRecordPlan(ctx *gin.Context) {
 	var req VerificationRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
@@ -72,7 +72,7 @@ func VerifyAndRecordSubscription(ctx *gin.Context) {
 	}
 
 	// Fetch the plan
-	var plan models.SubscriptionPlan
+	var plan models.Plan
 	if err := db.First(&plan, req.PlanID).Error; err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "plan not found"})
 		return
@@ -84,8 +84,8 @@ func VerifyAndRecordSubscription(ctx *gin.Context) {
 	// THIS IS INSECURE FOR PRODUCTION.
 
 	err := db.Transaction(func(tx *gorm.DB) error {
-		// 1. Create/Update UserSubscription
-		var sub models.UserSubscription
+		// 1. Create/Update UserPlan
+		var sub models.UserPlan
 		res := tx.Where("user_id = ?", uid).First(&sub)
 
 		status := "active"
@@ -96,7 +96,7 @@ func VerifyAndRecordSubscription(ctx *gin.Context) {
 		}
 
 		if res.Error == gorm.ErrRecordNotFound {
-			sub = models.UserSubscription{
+			sub = models.UserPlan{
 				UserID:           uint(uid),
 				PlanID:           plan.ID,
 				Status:           status,

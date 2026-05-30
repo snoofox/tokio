@@ -7,7 +7,7 @@ import (
 	"gorm.io/gorm"
 )
 
-type SubscriptionPlan struct {
+type Plan struct {
 	gorm.Model
 	Name        string  `gorm:"not null;uniqueIndex"`
 	AppleID     *string `gorm:"uniqueIndex"`
@@ -29,16 +29,16 @@ type Feature struct {
 	Active        bool   `gorm:"not null;default:true"`
 }
 
-type PlanFeatureLimit struct {
+type PlanLimit struct {
 	gorm.Model
 	PlanID    uint             `gorm:"not null;uniqueIndex:idx_plan_feature"`
-	Plan      SubscriptionPlan `gorm:"foreignKey:PlanID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	Plan      Plan `gorm:"foreignKey:PlanID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	FeatureID uint             `gorm:"not null;uniqueIndex:idx_plan_feature"`
 	Feature   Feature          `gorm:"foreignKey:FeatureID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	Limit     int              `gorm:"not null"`
 }
 
-type UserFeatureUsage struct {
+type UserUsage struct {
 	gorm.Model
 	UserID    uint      `gorm:"not null;index:idx_user_feature_usage"`
 	User      User      `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
@@ -53,7 +53,7 @@ type PaymentHistory struct {
 	UserID        *uint            `gorm:"index"`
 	User          User             `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"`
 	PlanID        uint             `gorm:"not null"`
-	Plan          SubscriptionPlan `gorm:"foreignKey:PlanID"`
+	Plan          Plan `gorm:"foreignKey:PlanID"`
 	Amount        float64          `gorm:"type:real;not null"`
 	Currency      string           `gorm:"not null"`
 	Status        string           `gorm:"not null"` // e.g., "succeeded", "failed", "refunded"

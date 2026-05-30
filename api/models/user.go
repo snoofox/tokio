@@ -22,7 +22,7 @@ type User struct {
 	Notify          bool              `gorm:"default:true" json:"Notify"`
 	Verified        bool              `gorm:"default:false" json:"Verified"`
 	Caption         string            `gorm:"type:text" json:"Caption"`
-	Subscription    *UserSubscription `gorm:"foreignKey:UserID" json:"Subscription,omitempty"`
+	Plan            *UserPlan         `gorm:"foreignKey:UserID" json:"Plan,omitempty"`
 	Stats           *UserStats        `json:"Stats,omitempty" gorm:"-"`
 	PrefsEmbeddedAt *time.Time        `json:"PrefsEmbeddedAt,omitempty"`
 }
@@ -33,12 +33,12 @@ type UserStats struct {
 	Saved    int64 `json:"saved"`
 }
 
-type UserSubscription struct {
+type UserPlan struct {
 	gorm.Model
 	UserID            uint             `gorm:"not null;uniqueIndex"`
 	User              User             `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	PlanID            uint             `gorm:"not null"`
-	Plan              SubscriptionPlan `gorm:"foreignKey:PlanID"`
+	Plan              Plan `gorm:"foreignKey:PlanID"`
 	Status            string           `gorm:"not null;index"` // e.g., "active", "cancelled", "expired", "past_due"
 	ExternalID        string           `gorm:"index"`          // ID from Apple/Google
 	CurrentPeriodEnd  time.Time        `gorm:"not null"`

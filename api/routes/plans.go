@@ -116,7 +116,6 @@ func VerifyAndRecordPlan(ctx *gin.Context) {
 			}
 		}
 
-		// 2. Record Payment History
 		u := uint(uid)
 		history := models.PaymentHistory{
 			UserID:        &u,

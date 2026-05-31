@@ -35,7 +35,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Pencil, Trash2, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Plus, Pencil, Trash2, ChevronLeft, ChevronRight, X, LineChart as LineChartIcon } from "lucide-react";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
 import { AxiosError } from "axios";
 
@@ -87,6 +88,7 @@ const Products = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editItem, setEditItem] = useState<Product | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [historyId, setHistoryId] = useState<number | null>(null);
 
   type ProductForm = Partial<Omit<Product, 'Price' | 'CompareAtPrice' | 'Tags' | 'Images'>> & { 
     Price?: string | number; 
@@ -105,6 +107,11 @@ const Products = () => {
       available: availableFilter,
       has_caption: captionFilter
     }],
+  });
+
+  const { data: priceHistory, isLoading: isLoadingHistory } = useQuery<{ Price: number; CompareAtPrice: number | null; SeenAt: string }[]>({
+    queryKey: [`/product/${historyId}/price-history`],
+    enabled: !!historyId,
   });
 
   const createMutation = useMutation({
@@ -164,7 +171,10 @@ const Products = () => {
   return (
     <div className="animate-fade-in">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-serif font-semibold text-foreground">Products</h1>
+        <div>
+          <h1 className="text-2xl font-serif font-semibold text-foreground">Products</h1>
+          <p className="text-sm text-muted-foreground mt-1">Total tracking: {pagination.total} products</p>
+        </div>
         <Button onClick={openCreate} size="sm" className="gap-1.5">
           <Plus className="h-3.5 w-3.5" /> Add
         </Button>
@@ -264,6 +274,9 @@ const Products = () => {
                   </TableCell>
                   <TableCell className="py-3">
                     <div className="flex gap-1">
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground" onClick={() => setHistoryId(p.ID)} title="Price History">
+                        <LineChartIcon className="h-3.5 w-3.5" />
+                      </Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground" onClick={() => openEdit(p)}>
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
@@ -442,6 +455,35 @@ const Products = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={historyId !== null} onOpenChange={(open) => !open && setHistoryId(null)}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="font-serif">Price History</DialogTitle>
+          </DialogHeader>
+          <div className="h-[300px] w-full pt-4">
+            {isLoadingHistory ? (
+              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading history...</div>
+            ) : !priceHistory || priceHistory.length === 0 ? (
+              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">No price history available</div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={priceHistory.map(p => ({
+                  ...p,
+                  date: new Date(p.SeenAt).toLocaleDateString()
+                }))}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="date" fontSize={12} />
+                  <YAxis fontSize={12} />
+                  <RechartsTooltip />
+                  <Line type="stepAfter" dataKey="Price" stroke="#2563eb" strokeWidth={2} dot={false} />
+                  <Line type="stepAfter" dataKey="CompareAtPrice" stroke="#93c5fd" strokeWidth={2} dot={false} strokeDasharray="5 5" />
+                </LineChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

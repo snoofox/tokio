@@ -24,6 +24,7 @@ type AuthState = "loading" | "authenticated" | "unauthenticated";
 interface AuthContextType {
   user: User | undefined;
   status: AuthState;
+  isLoading: boolean;
   authenticate: (tokens: TokenPair) => void;
   logout: () => void;
 }
@@ -40,11 +41,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     });
   }, []);
 
-  const { data: userData } = useQuery<{ user: User }>({
+  const { data: userData, isLoading: isUserLoading } = useQuery<{ user?: User } & Partial<User>>({
     queryKey: ["/auth/me"],
     enabled: status === "authenticated",
   });
-  const user = userData?.user;
+  const user = userData?.user ?? (userData && "ID" in userData ? (userData as User) : undefined);
+  const isLoading = status === "loading" || (status === "authenticated" && isUserLoading);
 
   useEffect(() => {
     const unsub = logoutEmitter.subscribe(async () => {
@@ -75,7 +77,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   return (
-    <AuthContext.Provider value={{ user, status, authenticate, logout }}>
+    <AuthContext.Provider value={{ user, status, isLoading, authenticate, logout }}>
       {children}
     </AuthContext.Provider>
   );

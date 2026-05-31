@@ -34,7 +34,7 @@ const navItems = [
 ];
 
 const AdminLayout = () => {
-  const { user, loading, logout } = useAuth();
+  const { user, status, logout } = useAuth();
   const isMobile = useIsMobile();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -44,7 +44,7 @@ const AdminLayout = () => {
     if (isMobile) setSidebarOpen(false);
   }, [isMobile]);
 
-  if (loading) {
+  if (status === "loading") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <p className="text-muted-foreground text-sm animate-fade-in">Loading…</p>

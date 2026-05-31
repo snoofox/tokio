@@ -1,31 +1,29 @@
 import { useState } from "react";
-import { useAuth } from "@/lib/auth";
+import { useMutation } from "@tanstack/react-query";
+import { useAuth, TokenPair } from "@/lib/auth";
+import { AxiosError } from "axios";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import http from "@/lib/http";
 
 const Login = () => {
-  const { login } = useAuth();
+  const { authenticate } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-    try {
-      await login(email, password);
+  const loginMutation = useMutation<TokenPair, AxiosError<{ error: string }>, void>({
+    mutationFn: async () => {
+      const { data } = await http.post<TokenPair>("/auth/login", { email, password });
+      return data;
+    },
+    onSuccess: (data) => {
+      authenticate(data);
       navigate("/admin");
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Login failed");
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+  });
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
@@ -39,7 +37,10 @@ const Login = () => {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          loginMutation.mutate();
+        }} className="space-y-5">
           <div className="space-y-2">
             <Label htmlFor="email" className="text-xs uppercase tracking-wider text-muted-foreground">
               Email
@@ -71,16 +72,18 @@ const Login = () => {
             />
           </div>
 
-          {error && (
-            <p className="text-sm text-destructive animate-fade-in">{error}</p>
+          {loginMutation.isError && (
+            <p className="text-sm text-destructive animate-fade-in">
+              {loginMutation.error?.response?.data?.error || "Login failed"}
+            </p>
           )}
 
           <Button
             type="submit"
             className="w-full h-11"
-            disabled={loading}
+            disabled={loginMutation.isPending}
           >
-            {loading ? "Signing in…" : "Sign in"}
+            {loginMutation.isPending ? "Signing in…" : "Sign in"}
           </Button>
         </form>
       </div>

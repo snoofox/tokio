@@ -11,5 +11,5 @@ export default {
 };
 
 interface Env {
-  ASSETS: any;
+  ASSETS: { fetch: (req: Request | string | URL) => Promise<Response> };
 }

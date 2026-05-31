@@ -1,7 +1,12 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
-import { apiFetch, setToken, clearToken } from "./api";
+import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { authStorage } from "@/lib/storage";
+import { queryClient } from "@/lib/query";
+import { useNavigate } from "react-router-dom";
+import http from "@/lib/http";
+import { logoutEmitter } from "@/utils/logout";
 
-interface User {
+export interface User {
   ID: number;
   Name: string;
   Email: string;
@@ -9,62 +14,75 @@ interface User {
   [key: string]: unknown;
 }
 
+export interface TokenPair {
+  access: string;
+  refresh: string;
+}
+
+type AuthState = "loading" | "authenticated" | "unauthenticated";
+
 interface AuthContextType {
-  user: User | null;
-  loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  user: User | undefined;
+  status: AuthState;
+  authenticate: (tokens: TokenPair) => void;
   logout: () => void;
 }
 
-const AuthContext = createContext<AuthContextType | null>(null);
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const fetchMe = async () => {
-    try {
-      const data = await apiFetch<{ user: User }>("/auth/me");
-      setUser(data.user ?? (data as unknown as User));
-    } catch {
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  };
+export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [status, setStatus] = useState<AuthState>("loading");
+  const navigate = useNavigate();
 
   useEffect(() => {
-    const token = localStorage.getItem("admin_token");
-    if (token) {
-      fetchMe();
-    } else {
-      setLoading(false);
-    }
+    authStorage.getTokens().then((val) => {
+      setStatus(val ? "authenticated" : "unauthenticated");
+    });
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const data = await apiFetch<{ access: string }>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
+  const { data: userData } = useQuery<{ user: User }>({
+    queryKey: ["/auth/me"],
+    enabled: status === "authenticated",
+  });
+  const user = userData?.user;
+
+  useEffect(() => {
+    const unsub = logoutEmitter.subscribe(async () => {
+      try {
+        const tokens = await authStorage.getTokens();
+        if (tokens?.refresh) {
+          await http.post("/auth/logout", { refresh: tokens.refresh }, { skipAuthRefresh: true } as unknown);
+        }
+      } catch (e) {
+        console.error("logout failed", e);
+      } finally {
+        await authStorage.clear();
+        setStatus("unauthenticated");
+        queryClient.clear();
+        navigate("/login");
+      }
     });
-    setToken(data.access);
-    await fetchMe();
+    return unsub;
+  }, [navigate]);
+
+  const authenticate = (tokens: TokenPair) => {
+    authStorage.setTokens(tokens);
+    setStatus("authenticated");
   };
 
   const logout = () => {
-    clearToken();
-    setUser(null);
+    logoutEmitter.emit();
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, status, authenticate, logout }}>
       {children}
     </AuthContext.Provider>
   );
-}
+};
 
-export function useAuth() {
+export const useAuth = (): AuthContextType => {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
-}
+};

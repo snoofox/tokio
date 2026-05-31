@@ -1,6 +1,11 @@
 import { useState } from "react";
-import { useAdminResource, useAdminFilters } from "@/hooks/use-admin";
-import { AdminCrudPage } from "@/components/AdminCrudPage";
+import { useQuery } from "@tanstack/react-query";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 
 interface Payment {
   ID: number;
@@ -10,59 +15,105 @@ interface Payment {
   Status: string;
   Platform: string;
   CreatedAt: string;
-  [key: string]: unknown;
 }
 
-const columns = [
-  { key: "ID", label: "ID" },
-  { key: "UserID", label: "User" },
-  { key: "Amount", label: "Amount", render: (p: Payment) => `${p.Currency || 'USD'} ${p.Amount ?? 0}` },
-  { key: "Status", label: "Status", render: (p: Payment) => (
-    <span className={
-      p.Status === "succeeded" ? "text-green-600" :
-      p.Status === "failed" ? "text-red-600" : "text-yellow-600"
-    }>
-      {p.Status}
-    </span>
-  )},
-  { key: "Platform", label: "Platform" },
-  { key: "CreatedAt", label: "Date", render: (p: Payment) => 
-    p.CreatedAt ? new Date(p.CreatedAt).toLocaleDateString() : "—"
-  },
-];
-
-const filters = [
-  { key: "userId", label: "User ID", type: "text" as const },
-  { key: "status", label: "Status", type: "select" as const, options: [
-    { value: "succeeded", label: "Succeeded" },
-    { value: "failed", label: "Failed" },
-    { value: "refunded", label: "Refunded" },
-  ]},
-];
+interface PaginatedResponse<T> {
+  "payment-history": T[]; // NOTE: Based on old code `useAdminResource("payment-history")` the key should match. Or we can just use `data` generically.
+  total: number;
+  pages: number;
+  page: number;
+}
 
 const Payments = () => {
   const [page, setPage] = useState(1);
-  const { filters: filterValues, setFilter, clearFilters } = useAdminFilters();
-  const { data, pagination, isLoading } = useAdminResource<Payment>("payment-history", page, filterValues);
+  const [userIdFilter, setUserIdFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
 
-  const handleFilterChange = (key: string, value: string) => {
-    setFilter(key, value);
-    setPage(1);
-  };
+  const { data, isLoading } = useQuery<PaginatedResponse<Payment>>({
+    queryKey: ["/admin/payment-history", { page, userId: userIdFilter, status: statusFilter }],
+  });
+
+  const payments = data?.["payment-history"] || [];
+  const pagination = { page: data?.page || 1, pages: data?.pages || 1, total: data?.total || 0 };
+  const hasFilters = userIdFilter || statusFilter;
 
   return (
-    <AdminCrudPage
-      title="Payment History"
-      data={data}
-      columns={columns}
-      filters={filters}
-      filterValues={filterValues}
-      onFilterChange={handleFilterChange}
-      onClearFilters={clearFilters}
-      pagination={pagination}
-      onPageChange={setPage}
-      isLoading={isLoading}
-    />
+    <div className="animate-fade-in">
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-serif font-semibold text-foreground">Payment History</h1>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 mb-6 p-4 bg-card border border-border rounded-md">
+        <div className="flex items-center gap-2">
+          <Label className="text-xs text-muted-foreground">User ID</Label>
+          <Input type="text" placeholder="Search..." value={userIdFilter} onChange={(e) => { setUserIdFilter(e.target.value); setPage(1); }} className="h-8 w-40" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Label className="text-xs text-muted-foreground">Status</Label>
+          <Select value={statusFilter || undefined} onValueChange={(val) => { setStatusFilter(val); setPage(1); }}>
+            <SelectTrigger className="h-8 w-32"><SelectValue placeholder="All" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="succeeded">Succeeded</SelectItem>
+              <SelectItem value="failed">Failed</SelectItem>
+              <SelectItem value="refunded">Refunded</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {hasFilters && (
+          <Button variant="ghost" size="sm" onClick={() => { setUserIdFilter(""); setStatusFilter(""); setPage(1); }} className="h-8 gap-1">
+            <X className="h-3 w-3" /> Clear
+          </Button>
+        )}
+      </div>
+
+      {isLoading ? (
+        <div className="text-center py-20 text-muted-foreground text-sm">Loading…</div>
+      ) : payments.length === 0 ? (
+        <div className="text-center py-20 text-muted-foreground text-sm">No records found</div>
+      ) : (
+        <div className="border border-border rounded-md overflow-hidden zen-shadow overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-card hover:bg-card">
+                <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">ID</TableHead>
+                <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">User</TableHead>
+                <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Amount</TableHead>
+                <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Status</TableHead>
+                <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Platform</TableHead>
+                <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Date</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {payments.map((p) => (
+                <TableRow key={p.ID} className="hover:bg-secondary/30">
+                  <TableCell className="text-sm py-3">{p.ID}</TableCell>
+                  <TableCell className="text-sm py-3">{p.UserID}</TableCell>
+                  <TableCell className="text-sm py-3">{p.Currency || "USD"} {p.Amount ?? 0}</TableCell>
+                  <TableCell className="text-sm py-3">
+                    <span className={p.Status === "succeeded" ? "text-green-600" : p.Status === "failed" ? "text-red-600" : "text-yellow-600"}>
+                      {p.Status}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-sm py-3">{p.Platform}</TableCell>
+                  <TableCell className="text-sm py-3">{p.CreatedAt ? new Date(p.CreatedAt).toLocaleDateString() : "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      {pagination.pages > 1 && (
+        <div className="flex items-center justify-between mt-4 px-2">
+          <p className="text-sm text-muted-foreground">{pagination.total} total records</p>
+          <div className="flex items-center gap-1">
+            <Button variant="outline" size="icon" className="h-8 w-8" disabled={pagination.page <= 1} onClick={() => setPage(p => p - 1)}><ChevronLeft className="h-4 w-4" /></Button>
+            <div className="flex items-center gap-1 mx-2"><span className="text-sm">{pagination.page}</span><span className="text-sm text-muted-foreground">of</span><span className="text-sm">{pagination.pages}</span></div>
+            <Button variant="outline" size="icon" className="h-8 w-8" disabled={pagination.page >= pagination.pages} onClick={() => setPage(p => p + 1)}><ChevronRight className="h-4 w-4" /></Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
 

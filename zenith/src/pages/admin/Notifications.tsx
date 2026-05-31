@@ -10,45 +10,45 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { apiFetch } from "@/lib/api";
+import { useMutation } from "@tanstack/react-query";
+import http from "@/lib/http";
 import { toast } from "sonner";
 import { Send, Bell } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { AxiosError } from "axios";
+
+interface NotifyBody {
+  userId: number;
+  title: string;
+  body: string;
+}
+
+interface NotifyResponse {
+  message: string;
+  count: number;
+}
 
 const Notifications = () => {
-  const [loading, setLoading] = useState(false);
   const [userId, setUserId] = useState("");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [sendToAll, setSendToAll] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-
-    try {
-      const response = await apiFetch<{ message: string; count: number }>(
-        "/admin/notify",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            userId: sendToAll ? 0 : Number(userId) || 0,
-            title,
-            body,
-          }),
-        },
-      );
-
-      toast.success(`${response.message} (${response.count} devices)`);
+  const notifyMutation = useMutation({
+    mutationFn: async (data: NotifyBody) => {
+      const response = await http.post<NotifyResponse>("/admin/notify", data);
+      return response.data;
+    },
+    onSuccess: (data) => {
+      toast.success(`${data.message} (${data.count} devices)`);
       if (!sendToAll) setUserId("");
       setTitle("");
       setBody("");
-    } catch (err) {
-      toast.error(err.message || "Failed to send notification");
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    onError: (err: AxiosError<{ error: string }>) => {
+      toast.error(err.response?.data?.error || "Failed to send notification");
+    },
+  });
 
   return (
     <div className="animate-fade-in max-w-2xl mx-auto">
@@ -69,7 +69,14 @@ const Notifications = () => {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            notifyMutation.mutate({
+              userId: sendToAll ? 0 : Number(userId) || 0,
+              title,
+              body,
+            });
+          }} className="space-y-6">
             <div className="flex items-center space-x-2 py-2">
               <Checkbox
                 id="sendToAll"
@@ -138,9 +145,9 @@ const Notifications = () => {
               />
             </div>
 
-            <Button type="submit" disabled={loading} className="w-full gap-2">
+            <Button type="submit" disabled={notifyMutation.isPending} className="w-full gap-2">
               <Send className="h-4 w-4" />
-              {loading ? "Sending..." : "Send Notification"}
+              {notifyMutation.isPending ? "Sending..." : "Send Notification"}
             </Button>
           </form>
         </CardContent>

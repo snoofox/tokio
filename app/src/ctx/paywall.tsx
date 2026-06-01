@@ -3,7 +3,7 @@ import { TouchableOpacity, Dimensions } from "react-native";
 import { router } from "expo-router";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
-import AccessDeniedSvg from "@/assets/svg/undraw_access-denied_krem.svg";
+import AccessDeniedSvg from "@/assets/svg/undraw_winter-magic_r5xp.svg";
 import { BottomSheetModal, BottomSheetView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";

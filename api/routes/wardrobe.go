@@ -77,8 +77,13 @@ func DeleteWardrobeItem(ctx *gin.Context) {
 
 	db := ctx.MustGet("db").(*gorm.DB)
 
-	if err := db.Where("id = ? AND user_id = ?", id, uid).Delete(&models.WardrobeItem{}).Error; err != nil {
+	res := db.Where("id = ? AND user_id = ?", id, uid).Delete(&models.WardrobeItem{})
+	if res.Error != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete wardrobe item"})
+		return
+	}
+	if res.RowsAffected == 0 {
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "wardrobe item not found"})
 		return
 	}
 

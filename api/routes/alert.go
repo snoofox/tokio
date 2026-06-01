@@ -118,8 +118,13 @@ func DeletePriceAlert(ctx *gin.Context) {
 		return
 	}
 
-	if err := db.Where("id = ? AND user_id = ?", pid, uid).Delete(&models.PriceAlert{}).Error; err != nil {
+	res := db.Where("id = ? AND user_id = ?", pid, uid).Delete(&models.PriceAlert{})
+	if res.Error != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete"})
+		return
+	}
+	if res.RowsAffected == 0 {
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "alert not found"})
 		return
 	}
 

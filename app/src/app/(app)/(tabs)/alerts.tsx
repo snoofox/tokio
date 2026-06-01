@@ -11,7 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Image } from "expo-image";
 import { AxiosError } from "axios";
@@ -62,12 +62,18 @@ export default function AlertsScreen() {
   });
 
   const {
-    data: bookmarks,
+    data: bookmarksData,
     isLoading: isLoadingBookmarks,
     isError: isBookmarksError,
-  } = useQuery<Product[]>({
+    fetchNextPage: fetchNextBookmarks,
+    hasNextPage: hasNextBookmarks,
+  } = useInfiniteQuery<{ page: number; products: Product[]; next: boolean }, AnyError>({
     queryKey: ["/bookmarks"],
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => (lastPage.next ? lastPage.page + 1 : undefined),
   });
+  
+  const bookmarks = bookmarksData?.pages.flatMap((p) => p.products) || [];
 
   const {
     data: searchResults,
@@ -491,8 +497,16 @@ export default function AlertsScreen() {
                                     No bookmarks yet. Save products you like to track them here.
                                   </Text>
                                 </Box>
-                              )}
-                            </Box>
+                                )}
+                                {hasNextBookmarks && (
+                                  <TouchableOpacity
+                                    onPress={() => fetchNextBookmarks()}
+                                    style={{ paddingVertical: 16, alignItems: "center" }}
+                                  >
+                                    <Text variant="captionBold" color="primary">Load More</Text>
+                                  </TouchableOpacity>
+                                )}
+                              </Box>
                           )}
                         </ScrollView>
                       </Box>

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type FeatureLimiter struct {
@@ -49,36 +50,48 @@ func (f *FeatureLimiter) CheckAndIncrement(uid uint, key string) (*UsageResult, 
 		return nil, err
 	}
 
-	var cur models.UserUsage
 	now := time.Now()
 	resetAt := f.getNextReset(feat.ResetInterval)
+	var limitReached bool
+	var curCount int
 
-	if err := f.db.Where("user_id = ? AND feature_id = ?", uid, feat.ID).First(&cur).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			cur = models.UserUsage{UserID: uid, FeatureID: feat.ID, Count: 0, ResetAt: resetAt}
-			f.db.Create(&cur)
-		} else {
-			return nil, err
+	err = f.db.Transaction(func(tx *gorm.DB) error {
+		var cur models.UserUsage
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("user_id = ? AND feature_id = ?", uid, feat.ID).First(&cur).Error; err != nil {
+			if err == gorm.ErrRecordNotFound {
+				cur = models.UserUsage{UserID: uid, FeatureID: feat.ID, Count: 1, ResetAt: resetAt}
+				curCount = 1
+				return tx.Create(&cur).Error
+			}
+			return err
 		}
-	}
 
-	if now.After(cur.ResetAt) {
-		cur.Count = 0
-		cur.ResetAt = resetAt
-	}
+		if now.After(cur.ResetAt) {
+			cur.Count = 0
+			cur.ResetAt = resetAt
+		}
 
-	if cur.Count >= lim.Limit {
-		return &UsageResult{Allowed: false, Remaining: 0, Limit: lim.Limit}, nil
-	}
+		if cur.Count >= lim.Limit {
+			limitReached = true
+			return nil
+		}
 
-	cur.Count++
-	if err := f.db.Save(&cur).Error; err != nil {
+		cur.Count++
+		curCount = cur.Count
+		return tx.Save(&cur).Error
+	})
+
+	if err != nil {
 		return nil, err
+	}
+
+	if limitReached {
+		return &UsageResult{Allowed: false, Remaining: 0, Limit: lim.Limit}, nil
 	}
 
 	return &UsageResult{
 		Allowed:   true,
-		Remaining: lim.Limit - cur.Count,
+		Remaining: lim.Limit - curCount,
 		Limit:     lim.Limit,
 	}, nil
 }
@@ -89,16 +102,18 @@ func (f *FeatureLimiter) Rollback(uid uint, key string) error {
 		return err
 	}
 
-	var cur models.UserUsage
-	if err := f.db.Where("user_id = ? AND feature_id = ?", uid, feat.ID).First(&cur).Error; err != nil {
-		return err
-	}
+	return f.db.Transaction(func(tx *gorm.DB) error {
+		var cur models.UserUsage
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("user_id = ? AND feature_id = ?", uid, feat.ID).First(&cur).Error; err != nil {
+			return err
+		}
 
-	if cur.Count > 0 {
-		cur.Count--
-		return f.db.Save(&cur).Error
-	}
-	return nil
+		if cur.Count > 0 {
+			cur.Count--
+			return tx.Save(&cur).Error
+		}
+		return nil
+	})
 }
 
 func (f *FeatureLimiter) getUserPlanID(uid uint) (uint, error) {

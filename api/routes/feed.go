@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/lib/pq"
@@ -69,7 +70,8 @@ func ProductPriceHistory(ctx *gin.Context) {
 	pid := ctx.Param("id")
 
 	var history []models.PriceHistory
-	if err := db.Where("product_id = ?", pid).Order("seen_at asc").Find(&history).Error; err != nil {
+	oneYearAgo := time.Now().AddDate(-1, 0, 0)
+	if err := db.Where("product_id = ? AND seen_at >= ?", pid, oneYearAgo).Order("seen_at asc").Find(&history).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch price history"})
 		return
 	}

@@ -5,6 +5,7 @@ import (
 	"api/utils"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -69,8 +70,16 @@ func GetBookmarks(ctx *gin.Context) {
 		return
 	}
 
+	page, err := strconv.Atoi(ctx.DefaultQuery("page", "1"))
+	if err != nil || page < 1 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "page must be >=1"})
+		return
+	}
+	limit := 20
+	offset := (page - 1) * limit
+
 	var bs []models.Bookmark
-	if err := db.Preload("Product").Where("user_id = ?", uid).Find(&bs).Error; err != nil {
+	if err := db.Preload("Product").Where("user_id = ?", uid).Offset(offset).Limit(limit).Find(&bs).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch"})
 		return
 	}
@@ -81,5 +90,9 @@ func GetBookmarks(ctx *gin.Context) {
 		ps[i] = b.Product
 	}
 
-	ctx.JSON(http.StatusOK, ps)
+	ctx.JSON(http.StatusOK, gin.H{
+		"page":     page,
+		"products": ps,
+		"next":     len(bs) == limit,
+	})
 }

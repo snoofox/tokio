@@ -18,9 +18,12 @@ import (
 
 func getUserStats(db *gorm.DB, uid uint) *models.UserStats {
 	var stats models.UserStats
-	db.Model(&models.Event{}).Where("user_id = ? AND action = ?", uid, "like").Count(&stats.Likes)
-	db.Model(&models.Comment{}).Where("user_id = ?", uid).Count(&stats.Comments)
-	db.Model(&models.Bookmark{}).Where("user_id = ?", uid).Count(&stats.Saved)
+	db.Raw(`
+		SELECT
+			(SELECT COUNT(*) FROM events WHERE user_id = ? AND action = 'like') as likes,
+			(SELECT COUNT(*) FROM comments WHERE user_id = ?) as comments,
+			(SELECT COUNT(*) FROM bookmarks WHERE user_id = ?) as saved
+	`, uid, uid, uid).Scan(&stats)
 	return &stats
 }
 
@@ -167,41 +170,41 @@ func UpdatePushToken(ctx *gin.Context) {
 func DeleteMe(qd *qdrant.Client) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		db := ctx.MustGet("db").(*gorm.DB)
-	uid, ok := ctx.Get("uid")
-	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return
-	}
-
-	uidStr := uid.(string)
-	uidInt, err := strconv.ParseUint(uidStr, 10, 64)
-	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
-		return
-	}
-
-	if qd != nil {
-		reqCtx := ctx.Request.Context()
-		_, err := qd.Delete(reqCtx, &qdrant.DeletePoints{
-			CollectionName: "users",
-			Points:         qdrant.NewPointsSelector(qdrant.NewIDNum(uidInt)),
-			Wait:           qdrant.PtrOf(true),
-		})
-		if err != nil {
-			slog.Error("Failed to delete user point from Qdrant", "error", err, "uid", uidInt)
+		uid, ok := ctx.Get("uid")
+		if !ok {
+			ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+			return
 		}
-	}
 
-	err = db.Transaction(func(tx *gorm.DB) error {
-		return tx.Unscoped().Delete(&models.User{}, uidInt).Error
-	})
+		uidStr := uid.(string)
+		uidInt, err := strconv.ParseUint(uidStr, 10, 64)
+		if err != nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+			return
+		}
 
-	if err != nil {
-		slog.Error("Account deletion failed", "error", err, "uid", uid)
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete account"})
-		return
-	}
+		if qd != nil {
+			reqCtx := ctx.Request.Context()
+			_, err := qd.Delete(reqCtx, &qdrant.DeletePoints{
+				CollectionName: "users",
+				Points:         qdrant.NewPointsSelector(qdrant.NewIDNum(uidInt)),
+				Wait:           qdrant.PtrOf(true),
+			})
+			if err != nil {
+				slog.Error("Failed to delete user point from Qdrant", "error", err, "uid", uidInt)
+			}
+		}
 
-	ctx.JSON(http.StatusOK, gin.H{"message": "account deleted successfully"})
+		err = db.Transaction(func(tx *gorm.DB) error {
+			return tx.Unscoped().Delete(&models.User{}, uidInt).Error
+		})
+
+		if err != nil {
+			slog.Error("Account deletion failed", "error", err, "uid", uid)
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete account"})
+			return
+		}
+
+		ctx.JSON(http.StatusOK, gin.H{"message": "account deleted successfully"})
 	}
 }

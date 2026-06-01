@@ -117,7 +117,11 @@ func ScraperConsumer(db *gorm.DB, qd *qdrant.Client) {
 				continue
 			}
 			cutoff := time.Unix(e.CrawlStart, 0)
-			db.Model(&models.Product{}).Where("store_id = ? AND fetch_at < ?", e.StoreID, cutoff).Update("deleted_at", time.Now())
+			if err := db.Where("store_id = ? AND fetch_at < ?", e.StoreID, cutoff).Delete(&models.Product{}).Error; err != nil {
+				slog.Error("scraper_soft_delete_failed", "err", err)
+				msg.Nak()
+				continue
+			}
 			msg.Ack()
 			continue
 		}

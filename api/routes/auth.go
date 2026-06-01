@@ -39,7 +39,7 @@ func Login(ctx *gin.Context) {
 		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
-	access, refresh, err := libs.GetJwt(strconv.FormatInt(int64(user.ID), 10))
+	access, refresh, err := libs.GetJwt(strconv.FormatInt(int64(user.ID), 10), user.Role)
 	if err != nil {
 		slog.Error("jwt_gen_err", "err", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "token failed"})
@@ -115,7 +115,7 @@ func Register(ctx *gin.Context) {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "db failed"})
 		return
 	}
-	access, refresh, err := libs.GetJwt(strconv.FormatInt(int64(user.ID), 10))
+	access, refresh, err := libs.GetJwt(strconv.FormatInt(int64(user.ID), 10), user.Role)
 	if err != nil {
 		slog.Error("jwt_gen_err", "err", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "token failed"})
@@ -172,7 +172,7 @@ func Refresh(ctx *gin.Context) {
 		return
 	}
 
-	access, refresh, err := libs.GetJwt(claims.UserID)
+	access, refresh, err := libs.GetJwt(claims.UserID, claims.Role)
 	if err != nil {
 		slog.Error("access_tok_err", "err", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "token failed"})

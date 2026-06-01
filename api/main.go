@@ -9,6 +9,7 @@ import (
 	"api/routes/admin"
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"time"
 
@@ -142,7 +143,13 @@ func main() {
 
 	adminAPI := r.Group("/admin")
 	adminAPI.Use(middleware.AuthMiddleware)
-	adminAPI.Use(middleware.AdminMiddleware)
+	adminAPI.Use(func(ctx *gin.Context) {
+		if role, _ := ctx.Get("role"); role != "admin" {
+			ctx.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "admin access required"})
+			return
+		}
+		ctx.Next()
+	})
 	{
 		adminAPI.GET("/products", admin.GetProducts)
 		adminAPI.POST("/products", admin.CreateProduct)

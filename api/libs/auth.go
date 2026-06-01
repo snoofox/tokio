@@ -23,13 +23,15 @@ func getSecret() []byte {
 
 type Claims struct {
 	UserID string `json:"uid"`
+	Role   string `json:"role,omitempty"`
 	jwt.RegisteredClaims
 }
 
-func GetJwt(uid string) (access, refresh string, err error) {
+func GetJwt(uid string, role string) (access, refresh string, err error) {
 	now := time.Now()
 	acc := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
 		UserID: uid,
+		Role:   role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(access_exp)),
 			IssuedAt:  jwt.NewNumericDate(now),
@@ -38,6 +40,7 @@ func GetJwt(uid string) (access, refresh string, err error) {
 	})
 	ref := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
 		UserID: uid,
+		Role:   role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(refresh_exp)), // 90 days
 			IssuedAt:  jwt.NewNumericDate(now),

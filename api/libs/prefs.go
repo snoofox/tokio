@@ -1,10 +1,11 @@
 package libs
 
 import (
+	"api/models"
 	"context"
 	"log/slog"
 	"math"
-	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/qdrant/go-client/qdrant"
@@ -12,10 +13,6 @@ import (
 )
 
 var (
-	mu     sync.Mutex
-	scores = make(map[uint64]float64)
-	known  = make(map[uint64]bool)
-
 	weights = map[string]float64{
 		"like":    1.0,
 		"review":  1.5,
@@ -26,18 +23,26 @@ var (
 )
 
 func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint64, action string) {
-	mu.Lock()
-	scores[uid] += math.Abs(weights[action])
-	threshold := 1.0
-	if known[uid] {
-		threshold = 5.0
-	}
-	if scores[uid] < threshold {
-		mu.Unlock()
+	w := weights[action]
+	if w == 0 {
 		return
 	}
-	scores[uid] = 0
-	mu.Unlock()
+
+	var user models.User
+	if err := db.WithContext(ctx).First(&user, uid).Error; err != nil {
+		return
+	}
+
+	user.PrefScore += math.Abs(w)
+	threshold := 1.0
+	if user.PrefsEmbeddedAt != nil {
+		threshold = 5.0
+	}
+
+	if user.PrefScore < threshold {
+		db.WithContext(ctx).Model(&user).Update("pref_score", user.PrefScore)
+		return
+	}
 
 	var evts []struct {
 		ProductID string
@@ -78,7 +83,7 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 		vecs := pt.GetVectors().GetVectors().GetVectors()
 		if v, ok := vecs["img"]; ok {
 			if uuidStr := pt.Id.GetUuid(); uuidStr != "" {
-				vecByID[uuidStr] = v.GetData()
+				vecByID[uuidStr] = v.GetDense().GetData()
 			}
 		}
 	}
@@ -144,7 +149,9 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 		return
 	}
 
-	mu.Lock()
-	known[uid] = true
-	mu.Unlock()
+	now := time.Now()
+	db.WithContext(ctx).Model(&models.User{}).Where("id = ?", uid).Updates(map[string]any{
+		"pref_score":        0,
+		"prefs_embedded_at": now,
+	})
 }

@@ -112,7 +112,8 @@ func TryOn(ctx *gin.Context) {
 	}
 
 	pURL := utils.ProxyImageURL(productImageURL)
-	pResp, err := http.Get(pURL)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	pResp, err := client.Get(pURL)
 	if err != nil || pResp.StatusCode != http.StatusOK {
 		lim.Rollback(uid, "try_on")
 		ctx.JSON(http.StatusBadGateway, gin.H{"error": "cannot fetch product image"})

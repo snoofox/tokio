@@ -20,10 +20,6 @@ func Upload(ctx *gin.Context) {
 		return
 	}
 
-	if f == nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "nil file"})
-		return
-	}
 
 	ext := strings.ToLower(filepath.Ext(f.Filename))
 	if ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp" {

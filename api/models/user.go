@@ -24,7 +24,6 @@ type User struct {
 	Caption         string            `gorm:"type:text" json:"Caption"`
 	Plan            *UserPlan         `gorm:"foreignKey:UserID" json:"Plan,omitempty"`
 	Stats           *UserStats        `json:"Stats,omitempty" gorm:"-"`
-	PrefsEmbeddedAt *time.Time        `json:"PrefsEmbeddedAt,omitempty"`
 }
 
 type UserStats struct {

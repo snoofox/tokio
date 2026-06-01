@@ -4,7 +4,6 @@ import (
 	"api/config"
 	"api/models"
 	"bytes"
-	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -23,7 +22,7 @@ var (
 	rateLimits = make(map[string]time.Time)
 )
 
-func rateLimit(ctx context.Context, key string, cooldown time.Duration) (remaining int, err error) {
+func rateLimit(key string, cooldown time.Duration) (remaining int, err error) {
 	rateMu.Lock()
 	defer rateMu.Unlock()
 
@@ -57,7 +56,7 @@ func SendVerificationEmail(ctx *gin.Context) {
 		return
 	}
 
-	remaining, err := rateLimit(context.Background(), fmt.Sprintf("verify:rate:%d", user.ID), verifyCooldown)
+	remaining, err := rateLimit(fmt.Sprintf("verify:rate:%d", user.ID), verifyCooldown)
 	if err != nil {
 		slog.Error("Rate limit check failed", "error", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})

@@ -115,6 +115,7 @@ func DeletePriceAlert(ctx *gin.Context) {
 	uid, ok := utils.GetUID(ctx)
 	if !ok {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+		return
 	}
 
 	if err := db.Where("id = ? AND user_id = ?", pid, uid).Delete(&models.PriceAlert{}).Error; err != nil {
@@ -135,6 +136,7 @@ func GetProductAlert(ctx *gin.Context) {
 	uid, ok := utils.GetUID(ctx)
 	if !ok {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+		return
 	}
 
 	var a models.PriceAlert

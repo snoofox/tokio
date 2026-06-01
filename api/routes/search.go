@@ -94,8 +94,6 @@ func Search(ctx *gin.Context) {
 		qry = qry.Order("price desc")
 	case "newest":
 		qry = qry.Order("created_at desc")
-	case "relevance":
-		qry = qry.Order("created_at desc")
 	default:
 		qry = qry.Order("created_at desc")
 	}

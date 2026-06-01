@@ -1,16 +1,14 @@
 package libs
 
 import (
-	"api/models"
 	"context"
 	"log/slog"
 	"math"
-	"time"
+	"sync"
 
 	"github.com/google/uuid"
 	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/gorm"
-	"sync"
 )
 
 var (
@@ -32,13 +30,14 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 		return
 	}
 
-	var user models.User
-	if err := db.WithContext(ctx).Select("prefs_embedded_at").First(&user, uid).Error; err != nil {
-		return
-	}
+	existing, _ := q.Get(ctx, &qdrant.GetPoints{
+		CollectionName: "users",
+		Ids:            []*qdrant.PointId{qdrant.NewIDNum(uid)},
+		WithVectors:    qdrant.NewWithVectors(false),
+	})
 
 	threshold := 1.0
-	if user.PrefsEmbeddedAt != nil {
+	if len(existing) > 0 {
 		threshold = 5.0
 	}
 
@@ -61,14 +60,9 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 		return
 	}
 
-	qids := make([]*qdrant.PointId, 0, len(evts)*2)
-	idMap := make(map[string]string) // UUID string -> Original ProductID
-
+	qids := make([]*qdrant.PointId, 0, len(evts))
 	for _, e := range evts {
-		u5 := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(e.ProductID)).String()
-
-		qids = append(qids, qdrant.NewIDUUID(u5))
-		idMap[u5] = e.ProductID
+		qids = append(qids, qdrant.NewIDUUID(uuid.NewSHA1(uuid.NameSpaceDNS, []byte(e.ProductID)).String()))
 	}
 
 	pts, err := q.Get(ctx, &qdrant.GetPoints{
@@ -115,10 +109,6 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 		u5 := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(e.ProductID)).String()
 		vec, ok := vecByID[u5]
 		if !ok {
-			vec, ok = vecByID[e.ProductID]
-		}
-
-		if !ok {
 			continue
 		}
 
@@ -156,6 +146,4 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 		return
 	}
 
-	now := time.Now()
-	db.WithContext(ctx).Model(&models.User{}).Where("id = ?", uid).Update("prefs_embedded_at", now)
 }

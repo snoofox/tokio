@@ -11,7 +11,6 @@ type Config struct {
 	AppEnv                 string
 	Port                   string
 	DatabaseURL            string
-	TestDatabaseURL        string
 	JWTSecret              string
 	S3Endpoint             string
 	S3AccessKey            string
@@ -40,7 +39,6 @@ func Load() (*Config, error) {
 		AppEnv:                 getEnv("APP_ENV", "prod"),
 		Port:                   getEnv("PORT", "5002"),
 		DatabaseURL:            os.Getenv("DATABASE_URL"),
-		TestDatabaseURL:        os.Getenv("TEST_DATABASE_URL"),
 		JWTSecret:              os.Getenv("JWT_SECRET"),
 		S3Endpoint:             os.Getenv("S3_ENDPOINT"),
 		S3AccessKey:            os.Getenv("S3_ACCESS_KEY"),
@@ -110,9 +108,7 @@ func (c *Config) Validate() error {
 	return nil
 }
 
-func (c *Config) IsDev() bool {
-	return c.AppEnv == "dev"
-}
+
 
 func IsDevEnv() bool {
 	return os.Getenv("APP_ENV") == "dev"

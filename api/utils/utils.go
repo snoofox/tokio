@@ -3,7 +3,6 @@ package utils
 import (
 	"api/config"
 	"encoding/json"
-	"fmt"
 	"math/rand"
 	"strconv"
 	"strings"
@@ -23,18 +22,6 @@ func GetUID(ctx *gin.Context) (uint, bool) {
 	return uint(n), true
 }
 
-func ConvertUserID(id any) (uint, error) {
-	switch v := id.(type) {
-	case uint:
-		return v, nil
-	case string:
-		var n uint64
-		fmt.Sscanf(v, "%d", &n)
-		return uint(n), nil
-	default:
-		return 0, fmt.Errorf("invalid user ID type: %T", v)
-	}
-}
 
 func NormalizeGender(g string) string {
 	switch g {

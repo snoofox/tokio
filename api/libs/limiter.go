@@ -22,7 +22,7 @@ type UsageResult struct {
 }
 
 func (f *FeatureLimiter) getLimit(featureKey string, userID uint) (*models.Feature, *models.PlanLimit, error) {
-	planID, err := f.GetUserPlanID(userID)
+	planID, err := f.getUserPlanID(userID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -83,38 +83,6 @@ func (f *FeatureLimiter) CheckAndIncrement(uid uint, key string) (*UsageResult, 
 	}, nil
 }
 
-func (f *FeatureLimiter) Check(uid uint, key string) (*UsageResult, error) {
-	feat, lim, err := f.getLimit(key, uid)
-	if err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return &UsageResult{Allowed: false}, nil
-		}
-		return nil, err
-	}
-
-	var cur models.UserUsage
-	if err := f.db.Where("user_id = ? AND feature_id = ?", uid, feat.ID).First(&cur).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return &UsageResult{Allowed: true, Remaining: lim.Limit, Limit: lim.Limit}, nil
-		}
-		return nil, err
-	}
-
-	if time.Now().After(cur.ResetAt) {
-		return &UsageResult{Allowed: true, Remaining: lim.Limit, Limit: lim.Limit}, nil
-	}
-
-	if cur.Count >= lim.Limit {
-		return &UsageResult{Allowed: false, Remaining: 0, Limit: lim.Limit}, nil
-	}
-
-	return &UsageResult{
-		Allowed:   true,
-		Remaining: lim.Limit - cur.Count,
-		Limit:     lim.Limit,
-	}, nil
-}
-
 func (f *FeatureLimiter) Rollback(uid uint, key string) error {
 	var feat models.Feature
 	if err := f.db.Where("key = ? AND active = ?", key, true).First(&feat).Error; err != nil {
@@ -133,7 +101,7 @@ func (f *FeatureLimiter) Rollback(uid uint, key string) error {
 	return nil
 }
 
-func (f *FeatureLimiter) GetUserPlanID(uid uint) (uint, error) {
+func (f *FeatureLimiter) getUserPlanID(uid uint) (uint, error) {
 	var sub models.UserPlan
 	err := f.db.Where("user_id = ? AND status = ?", uid, "active").
 		Where("current_period_end > ?", time.Now()).

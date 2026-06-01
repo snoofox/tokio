@@ -23,7 +23,10 @@ require (
 	gorm.io/gorm v1.31.1
 )
 
-require golang.org/x/image v0.41.0 // indirect
+require (
+	github.com/hashicorp/golang-lru/v2 v2.0.7 // indirect
+	golang.org/x/image v0.41.0 // indirect
+)
 
 require (
 	cel.dev/expr v0.25.1 // indirect

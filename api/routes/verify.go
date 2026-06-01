@@ -10,32 +10,17 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/hashicorp/golang-lru/v2/expirable"
 	"gorm.io/gorm"
 )
 
-var (
-	rateMu     sync.Mutex
-	rateLimits = make(map[string]time.Time)
-)
-
-func rateLimit(key string, cooldown time.Duration) (remaining int, err error) {
-	rateMu.Lock()
-	defer rateMu.Unlock()
-
-	now := time.Now()
-	if expiry, exists := rateLimits[key]; exists && expiry.After(now) {
-		return int(expiry.Sub(now).Seconds()) + 1, nil
-	}
-
-	rateLimits[key] = now.Add(cooldown)
-	return 0, nil
-}
-
 const verifyCooldown = 60 * time.Second
+
+var rateLimits = expirable.NewLRU[string, struct{}](1_000, nil, verifyCooldown)
+
 
 func SendVerificationEmail(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
@@ -56,16 +41,12 @@ func SendVerificationEmail(ctx *gin.Context) {
 		return
 	}
 
-	remaining, err := rateLimit(fmt.Sprintf("verify:rate:%d", user.ID), verifyCooldown)
-	if err != nil {
-		slog.Error("Rate limit check failed", "error", err)
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+	key := fmt.Sprintf("verify:rate:%d", user.ID)
+	if rateLimits.Contains(key) {
+		ctx.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limited", "retry_after": int(verifyCooldown.Seconds())})
 		return
 	}
-	if remaining > 0 {
-		ctx.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limited", "retry_after": remaining})
-		return
-	}
+	rateLimits.Add(key, struct{}{})
 
 	db.Where("user_id = ?", user.ID).Delete(&models.VerificationToken{})
 

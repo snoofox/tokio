@@ -7,13 +7,15 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
+	"github.com/hashicorp/golang-lru/v2"
 	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/gorm"
 )
 
 var (
-	mu     sync.Mutex
-	scores = make(map[uint64]float64)
+	mu       sync.Mutex
+	scores   = make(map[uint64]float64)
+	embedded, _ = lru.New[uint64, bool](1_000)
 
 	weights = map[string]float64{
 		"like":    1.0,
@@ -30,15 +32,23 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 		return
 	}
 
-	existing, _ := q.Get(ctx, &qdrant.GetPoints{
-		CollectionName: "users",
-		Ids:            []*qdrant.PointId{qdrant.NewIDNum(uid)},
-		WithVectors:    qdrant.NewWithVectors(false),
-	})
-
 	threshold := 1.0
-	if len(existing) > 0 {
-		threshold = 5.0
+	if known, ok := embedded.Get(uid); ok {
+		if known {
+			threshold = 5.0
+		}
+	} else {
+		existing, _ := q.Get(ctx, &qdrant.GetPoints{
+			CollectionName: "users",
+			Ids:            []*qdrant.PointId{qdrant.NewIDNum(uid)},
+			WithVectors:    qdrant.NewWithVectors(false),
+		})
+		if len(existing) > 0 {
+			threshold = 5.0
+			embedded.Add(uid, true)
+		} else {
+			embedded.Add(uid, false)
+		}
 	}
 
 	mu.Lock()
@@ -47,7 +57,7 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 		mu.Unlock()
 		return
 	}
-	delete(scores, uid) // Delete key to prevent memory leak once threshold is reached
+	delete(scores, uid)
 	mu.Unlock()
 
 	var evts []struct {
@@ -145,5 +155,5 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 		slog.Error("user pref upsert failed", "uid", uid, "err", err)
 		return
 	}
-
+	embedded.Add(uid, true)
 }

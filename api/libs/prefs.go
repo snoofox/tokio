@@ -10,9 +10,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/gorm"
+	"sync"
 )
 
 var (
+	mu     sync.Mutex
+	scores = make(map[uint64]float64)
+
 	weights = map[string]float64{
 		"like":    1.0,
 		"review":  1.5,
@@ -29,20 +33,23 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 	}
 
 	var user models.User
-	if err := db.WithContext(ctx).First(&user, uid).Error; err != nil {
+	if err := db.WithContext(ctx).Select("prefs_embedded_at").First(&user, uid).Error; err != nil {
 		return
 	}
 
-	user.PrefScore += math.Abs(w)
 	threshold := 1.0
 	if user.PrefsEmbeddedAt != nil {
 		threshold = 5.0
 	}
 
-	if user.PrefScore < threshold {
-		db.WithContext(ctx).Model(&user).Update("pref_score", user.PrefScore)
+	mu.Lock()
+	scores[uid] += math.Abs(w)
+	if scores[uid] < threshold {
+		mu.Unlock()
 		return
 	}
+	delete(scores, uid) // Delete key to prevent memory leak once threshold is reached
+	mu.Unlock()
 
 	var evts []struct {
 		ProductID string
@@ -150,8 +157,5 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 	}
 
 	now := time.Now()
-	db.WithContext(ctx).Model(&models.User{}).Where("id = ?", uid).Updates(map[string]any{
-		"pref_score":        0,
-		"prefs_embedded_at": now,
-	})
+	db.WithContext(ctx).Model(&models.User{}).Where("id = ?", uid).Update("prefs_embedded_at", now)
 }

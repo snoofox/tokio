@@ -24,6 +24,7 @@ func CreatePriceAlert(ctx *gin.Context) {
 	uid, ok := utils.GetUID(ctx)
 	if !ok {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "user_id is invalid"})
+		return
 	}
 
 	lim := libs.NewFeatureLimiter(db)

@@ -14,7 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useAuth } from "@/ctx/auth";
-import { UploadResponse, UploadError, Region } from "@/types/api";
+import { UploadResponse, Region } from "@/types/api";
 import { Dialog } from "@/components/ui/dialog";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { TokenPair, User } from "@/types/auth";
@@ -98,44 +98,6 @@ export default function Register() {
     }));
   };
 
-  const { mutate: uploadImage, isPending: uploadingImage } = useMutation<
-    UploadResponse,
-    UploadError,
-    string
-  >({
-    mutationFn: async (uri: string) => {
-      try {
-        const fd = new FormData();
-        if (Platform.OS === "web") {
-          const blob = await fetch(uri).then((r) => r.blob());
-          fd.append("image", blob, blob.type === "image/png" ? "photo.png" : "photo.jpg");
-        } else {
-          fd.append("image", {
-            uri,
-            name: uri.split("/").pop() ?? "photo.jpg",
-            type: "image/jpeg",
-          } as unknown as Blob);
-        }
-        const { data } = await http.post<UploadResponse>("/auth/upload", fd, {
-          skipAuth: true,
-        });
-        return data;
-      } catch (err: unknown) {
-        if (isAxiosError(err) && !err.response) throw { type: "network" } satisfies UploadError;
-
-        const axiosErr = err as AxiosError<{ error?: string }>;
-        const msg = axiosErr.response?.data?.error || "Something went wrong";
-        throw { type: "server", message: msg } satisfies UploadError;
-      }
-    },
-    onSuccess: ({ path }) => {
-      update("pics", [...form.pics, path]);
-    },
-    onError: (err) => {
-      toast.error(err.type === "network" ? "Network error" : err.message);
-    },
-  });
-
   const pickImage = async () => {
     if (form.pics.length >= 5) return;
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -145,7 +107,7 @@ export default function Register() {
       quality: 0.8,
     });
     if (!result.canceled && result.assets[0]) {
-      uploadImage(result.assets[0].uri);
+      update("pics", [...form.pics, result.assets[0].uri]);
     }
   };
 
@@ -204,15 +166,38 @@ export default function Register() {
         if (ageNum) payload.age = ageNum;
         if (form.gender) payload.gender = form.gender;
         if (form.region) payload.region = form.region;
-        if (form.pics) payload.pics = form.pics;
 
         const { data: tokens } = await http.post<TokenPair>("/auth/register", payload, {
           skipAuth: true,
         });
-        const { data: user } = await http.get<User>("/auth/me", {
+
+        const options = {
           headers: { Authorization: `Bearer ${tokens.access}` },
           skipAuth: true,
-        });
+        };
+
+        const uploadedPics: string[] = [];
+        for (const uri of form.pics) {
+          const fd = new FormData();
+          if (Platform.OS === "web") {
+            const blob = await fetch(uri).then((r) => r.blob());
+            fd.append("image", blob, blob.type === "image/png" ? "photo.png" : "photo.jpg");
+          } else {
+            fd.append("image", {
+              uri,
+              name: uri.split("/").pop() ?? "photo.jpg",
+              type: "image/jpeg",
+            } as unknown as Blob);
+          }
+          const { data: uploadRes } = await http.post<UploadResponse>("/auth/upload", fd, options);
+          uploadedPics.push(uploadRes.path);
+        }
+
+        const { data: user } =
+          uploadedPics.length > 0
+            ? await http.put<User>("/auth/me", { pics: uploadedPics }, options)
+            : await http.get<User>("/auth/me", options);
+
         return { tokens, user };
       } catch (err: unknown) {
         if (isAxiosError(err) && !err.response) {
@@ -496,7 +481,7 @@ export default function Register() {
                     ))}
 
                     {form.pics.length < 5 && (
-                      <Pressable onPress={pickImage} disabled={uploadingImage}>
+                      <Pressable onPress={pickImage}>
                         <Box
                           width={100}
                           height={130}
@@ -508,11 +493,7 @@ export default function Register() {
                           alignItems="center"
                           justifyContent="center"
                         >
-                          {uploadingImage ? (
-                            <ActivityIndicator color={theme.colors.primary} />
-                          ) : (
-                            <Ionicons name="add" size={28} color={theme.colors.mutedForeground} />
-                          )}
+                          <Ionicons name="add" size={28} color={theme.colors.mutedForeground} />
                         </Box>
                       </Pressable>
                     )}

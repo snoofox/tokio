@@ -149,9 +149,7 @@ function PersonalForm({ user }: { user: User }) {
             type: "image/jpeg",
           } as unknown as Blob);
         }
-        const { data } = await http.post<UploadResponse>("/auth/upload", fd, {
-          skipAuth: true,
-        });
+        const { data } = await http.post<UploadResponse>("/auth/upload", fd);
         return data;
       } catch (err) {
         if (isAxiosError(err) && !err.response) throw { type: "network" } satisfies UploadError;

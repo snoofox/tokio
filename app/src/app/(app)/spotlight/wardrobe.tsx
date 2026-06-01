@@ -108,9 +108,7 @@ export default function Wardrobe() {
         } as unknown as Blob);
       }
 
-      const resp = await http.post<UploadResponse>("/auth/upload", fd, {
-        skipAuth: true,
-      });
+      const resp = await http.post<UploadResponse>("/auth/upload", fd);
 
       return http.post("/wardrobe", {
         image: resp.data.path,

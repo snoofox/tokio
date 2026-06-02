@@ -6,7 +6,6 @@ import (
 	"api/utils"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -16,7 +15,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"golang.org/x/crypto/bcrypt"
-	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
 
@@ -63,9 +61,8 @@ func Register(ctx *gin.Context) {
 		Email    string   `json:"email" binding:"required,email"`
 		Password string   `json:"password" binding:"required,min=8"`
 		Age      uint8    `json:"age" binding:"required,min=13,max=120"`
-		Gender   string   `json:"gender" binding:"required"`
-		Region   string   `json:"region" binding:"required"`
-		Pics     []string `json:"pics" binding:"required,max=5"`
+		Gender   string `json:"gender" binding:"required"`
+		Region   string `json:"region" binding:"required"`
 	}
 	if err := ctx.ShouldBindJSON(&in); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok {
@@ -90,12 +87,6 @@ func Register(ctx *gin.Context) {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "hash failed"})
 		return
 	}
-	picsJSON, err := json.Marshal(in.Pics)
-	if err != nil {
-		slog.Error("pics_marshal_err", "err", err)
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid pics format"})
-		return
-	}
 	user := &models.User{
 		Name:     in.Name,
 		Email:    in.Email,
@@ -103,7 +94,6 @@ func Register(ctx *gin.Context) {
 		Age:      in.Age,
 		Gender:   gender,
 		Region:   in.Region,
-		Pics:     datatypes.JSON(picsJSON),
 	}
 	result := db.Create(user)
 	if result.Error != nil {

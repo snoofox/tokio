@@ -12,6 +12,7 @@ import {
 import { mastra } from "./mastra/index.js";
 import { memory } from "./mastra/memory.js";
 import { RequestContext } from "@mastra/core/request-context";
+import { sql } from "./db/postgres.js";
 import type {
   MastraDBMessage,
   UIMessageWithMetadata,
@@ -304,11 +305,6 @@ app.post(
         content: ContentBlock[] | string;
       }[];
       threadId?: string;
-      context?: {
-        userName?: string;
-        userGender?: string;
-        userCurrency?: string;
-      };
     }>();
 
     const uid = c.get("uid");
@@ -355,9 +351,13 @@ app.post(
       ...(sharedProduct ? { metadata: { sharedProduct } } : {}),
     };
 
+    const [user] = await sql`
+      SELECT name, gender, region, age, caption FROM users WHERE id = ${uid} LIMIT 1
+    `;
+
     const ctx = new RequestContext();
     ctx.set("userId", String(uid));
-    ctx.set("userName", body.context?.userName);
+    ctx.set("userName", user?.name);
     ctx.set(
       "userGender",
       ((_g) => {
@@ -367,9 +367,11 @@ app.post(
           : s.startsWith("w") || s.startsWith("f") || s.includes("girl")
             ? "women"
             : "unisex";
-      })(body.context?.userGender),
+      })(user?.gender),
     );
-    ctx.set("userCurrency", body.context?.userCurrency);
+    ctx.set("userCurrency", user?.region);
+    ctx.set("userAge", user?.age);
+    ctx.set("userCaption", user?.caption);
     ctx.set("sharedProduct", sharedProduct);
 
     const remaining = c.get("remaining") as number;

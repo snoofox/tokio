@@ -44,6 +44,7 @@ export const searchTool = createTool({
       fit: z.string().optional(),
       gender: z.string().optional(),
       category: z.string().optional(),
+      caption: z.string().optional(),
       images: z.any().optional(),
     }),
   ),
@@ -140,6 +141,7 @@ export const searchTool = createTool({
       fit: (r.fit as string) || undefined,
       gender: (r.gender as string) || undefined,
       category: (r.category as string) || undefined,
+      caption: (r.caption as string) || undefined,
       images: r.images
         ? typeof r.images === "string"
           ? JSON.parse(r.images)

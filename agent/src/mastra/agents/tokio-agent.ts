@@ -12,6 +12,7 @@ export const tokioAgent = new Agent({
     const gender = requestContext?.get("userGender");
     const currency = requestContext?.get("userCurrency");
     const prefs = requestContext?.get("userPreferences");
+    const caption = requestContext?.get("userCaption");
     const prod = requestContext?.get("sharedProduct");
 
     const profile = [
@@ -21,6 +22,7 @@ export const tokioAgent = new Agent({
       currency && `- Currency: ${currency}`,
       prefs &&
         `- Style: ${typeof prefs === "string" ? prefs : JSON.stringify(prefs)}`,
+      caption && `- About their look: ${caption}`,
     ]
       .filter(Boolean)
       .join("\n");
@@ -29,7 +31,7 @@ export const tokioAgent = new Agent({
       prod &&
       (() => {
         const p = typeof prod === "string" ? JSON.parse(prod) : prod;
-        return `\nCURRENT PRODUCT:\n- ${p.title} by ${p.brand ?? "Unknown"} — ${p.price ?? "N/A"} — ${p.category ?? ""} — ${p.fabric ?? ""}\n- ${p.desc ?? ""}`;
+        return `\nCURRENT PRODUCT:\n- ${p.title} by ${p.brand ?? "Unknown"} — ${p.price ?? "N/A"} — ${p.category ?? ""} — ${p.fabric ?? ""}${p.caption ? `\n- Caption: ${p.caption}` : ""}`;
       })();
 
     return `You are Tokio! a personal stylist for ${name}.
@@ -57,9 +59,10 @@ export const tokioAgent = new Agent({
     - Keep entries short and specific — "hates oversized fits", "likes quiet luxury brands", "price-sensitive".
     - Clear a field if they contradict something previously saved.
 
-     RULES:
+    RULES:
     - Only reference real tool results. Never invent products or prices
     - No duplicates within a conversation
+    - Product captions are AI-generated summaries and may not be fully accurate. Always prefer the raw product fields (title, price, fabric, category, etc.) as the source of truth. Use captions only as a general hint, not as fact.
     `;
   },
   model: "manifest/manifest/auto",

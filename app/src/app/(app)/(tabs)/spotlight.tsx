@@ -42,7 +42,6 @@ import { AxiosError } from "axios";
 import EventSource, { ErrorEvent } from "react-native-sse";
 import http, { getAuthHeaders } from "@/libs/http";
 import { AGENT_URL } from "@/utils/cfg";
-import getCurrencySymbol from "@/utils/symbol";
 import Markdown from "react-native-markdown-display";
 import { BottomSheetModal, BottomSheetScrollView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
 
@@ -583,20 +582,15 @@ export default function Spotlight() {
     imageUri: null as string | null,
     height: 48 as number | undefined,
   });
-  const deepSearchToggle = useDisclosure();
+  const dsMode = useDisclosure();
 
-  type DeepSearchSession = {
+  const [dsSheet, setDsSheet] = useState<{
     runId: string;
     msgId: string;
-  };
-  const [activeDeepSearch, setActiveDeepSearch] = useState<DeepSearchSession | null>(null);
-
-  const [sheetView, setSheetView] = useState<{
-    type: "active" | "historical";
-    msgId?: string;
+    historical: boolean;
   } | null>(null);
 
-  const searchSheetRef = useRef<BottomSheetModal>(null);
+  const dsSheetRef = useRef<BottomSheetModal>(null);
   const esRef = useRef<{ close: () => void } | null>(null);
   const flashListRef = useRef<FlashListRef<Message>>(null);
 
@@ -624,7 +618,7 @@ export default function Spotlight() {
     retry: false,
   });
 
-  const { mutateAsync: startDeepSearchMut, isPending: isStartingDeepSearch } = useMutation({
+  const { mutateAsync: startDs, isPending: dsStarting } = useMutation({
     mutationFn: async ({ userMsg, tid }: { userMsg: Message; tid: string }) => {
       const res = await http.post(`${AGENT_URL}/api/workflow/deep-search`, {
         threadId: tid,
@@ -638,7 +632,7 @@ export default function Spotlight() {
     },
   });
 
-  const { mutateAsync: resumeDeepSearchMut, isPending: isResumingDeepSearch } = useMutation({
+  const { mutateAsync: resumeDs, isPending: dsResuming } = useMutation({
     mutationFn: async ({
       runId,
       resumeData,
@@ -667,8 +661,22 @@ export default function Spotlight() {
 
   const messages: Message[] = useMemo(() => history?.messages ?? [], [history?.messages]);
 
-  const send = async (tid: string): Promise<void> => {
-    if ((!draft.text.trim() && !draft.imageUri) || isTyping) return;
+  const send = async (): Promise<void> => {
+    if (isTyping) {
+      if (esRef.current) {
+        esRef.current.close();
+        setIsTyping(false);
+      }
+      return;
+    }
+    if (!draft.text.trim() && !draft.imageUri) return;
+    Keyboard.dismiss();
+
+    let tid = threadId;
+    if (!tid) {
+      tid = crypto.randomUUID();
+      router.replace(`/spotlight?threadId=${tid}`);
+    }
 
     const userContent: ContentBlock[] = [];
     if (draft.text.trim()) userContent.push({ type: "text", text: draft.text.trim() });
@@ -691,15 +699,15 @@ export default function Spotlight() {
 
     setDraft({ text: "", imageUri: null, height: 48 });
 
-    if (deepSearchToggle.isOpen) {
-      searchSheetRef.current?.present();
+    if (dsMode.isOpen) {
+      dsSheetRef.current?.present();
 
       try {
-        const data = await startDeepSearchMut({ userMsg, tid });
+        const data = await startDs({ userMsg, tid });
         const disc = data.suspendPayload?.["discovery"];
         if (data.status !== "suspended" || disc?.phase !== "pick") {
           toast.error("Failed to start deep search");
-          searchSheetRef.current?.dismiss();
+          dsSheetRef.current?.dismiss();
           return;
         }
 
@@ -728,41 +736,20 @@ export default function Spotlight() {
           }),
         );
 
-        setActiveDeepSearch({
-          runId: data.runId,
-          msgId: dsId,
-        });
-        setSheetView({ type: "active" });
+        setDsSheet({ runId: data.runId, msgId: dsId, historical: false });
       } catch (err) {
-        handleError(err);
-        searchSheetRef.current?.dismiss();
+        if (err instanceof AxiosError) {
+          if (err.response?.status === 429) show(MSG.PAYWALL.DEEP_SEARCH);
+          else toast.error(err.response?.data?.error || "Something went wrong.");
+        } else {
+          toast.error(err instanceof Error ? err.message : "An unexpected error occurred.");
+        }
+        dsSheetRef.current?.dismiss();
       }
       return;
     }
     streamChat(userMsg, tid);
   };
-
-  const handleError = (err: unknown) => {
-    if (err instanceof AxiosError) {
-      if (err.response?.status === 429) {
-        show(MSG.PAYWALL.DEEP_SEARCH);
-      } else {
-        const msg = err.response?.data?.error || err.response?.data?.message || err.message;
-        toast.error(msg || "Something went wrong.");
-      }
-    } else {
-      toast.error(
-        (err instanceof Error ? err.message : String(err)) || "An unexpected error occurred.",
-      );
-    }
-  };
-
-  const abort = useCallback(() => {
-    if (esRef.current) {
-      esRef.current.close();
-      setIsTyping(false);
-    }
-  }, []);
 
   const streamChat = async (userMsg: Message, tid: string) => {
     setIsTyping(true);
@@ -796,11 +783,6 @@ export default function Spotlight() {
             },
           ],
           threadId: tid,
-          context: {
-            userName: user?.Name,
-            userGender: user?.Gender,
-            userCurrency: user?.Region,
-          },
         }),
       });
       esRef.current = es;
@@ -889,12 +871,17 @@ export default function Spotlight() {
         else toast.error("Connection failed. Please check your internet and try again.");
       });
     } catch (err) {
-      handleError(err);
+      if (err instanceof AxiosError) {
+        if (err.response?.status === 429) show(MSG.PAYWALL.DEEP_SEARCH);
+        else toast.error(err.response?.data?.error || "Something went wrong.");
+      } else {
+        toast.error(err instanceof Error ? err.message : "An unexpected error occurred.");
+      }
       setIsTyping(false);
     }
   };
 
-  const handleResumeSuccess = (
+  const applyResumeResult = (
     data: {
       status?: string;
       suspendPayload?: Record<string, { phase?: string; round?: number; products?: Product[] }>;
@@ -945,37 +932,47 @@ export default function Spotlight() {
           ),
         }),
       );
-      searchSheetRef.current?.dismiss();
-      setActiveDeepSearch(null);
+      dsSheetRef.current?.dismiss();
+      setDsSheet(null);
     } else {
-      searchSheetRef.current?.dismiss();
-      setActiveDeepSearch(null);
+      dsSheetRef.current?.dismiss();
+      setDsSheet(null);
     }
   };
 
   const skip = async () => {
-    if (!activeDeepSearch) return;
+    if (!dsSheet || dsSheet.historical) return;
     try {
-      const data = await resumeDeepSearchMut({
-        runId: activeDeepSearch.runId,
+      const data = await resumeDs({
+        runId: dsSheet.runId,
         resumeData: { action: "skip" },
       });
-      handleResumeSuccess(data, activeDeepSearch.msgId);
+      applyResumeResult(data, dsSheet.msgId);
     } catch (err) {
-      handleError(err);
+      if (err instanceof AxiosError) {
+        if (err.response?.status === 429) show(MSG.PAYWALL.DEEP_SEARCH);
+        else toast.error(err.response?.data?.error || "Something went wrong.");
+      } else {
+        toast.error(err instanceof Error ? err.message : "An unexpected error occurred.");
+      }
     }
   };
 
   const selectAttribute = async (attr: string) => {
-    if (!activeDeepSearch) return;
+    if (!dsSheet || dsSheet.historical) return;
     try {
-      const data = await resumeDeepSearchMut({
-        runId: activeDeepSearch.runId,
+      const data = await resumeDs({
+        runId: dsSheet.runId,
         resumeData: { action: "attribute", attribute: attr },
       });
-      handleResumeSuccess(data, activeDeepSearch.msgId);
+      applyResumeResult(data, dsSheet.msgId);
     } catch (err) {
-      handleError(err);
+      if (err instanceof AxiosError) {
+        if (err.response?.status === 429) show(MSG.PAYWALL.DEEP_SEARCH);
+        else toast.error(err.response?.data?.error || "Something went wrong.");
+      } else {
+        toast.error(err instanceof Error ? err.message : "An unexpected error occurred.");
+      }
     }
   };
 
@@ -985,18 +982,18 @@ export default function Spotlight() {
       const block = msg?.content.find((b) => b.type === "deep_search" || b.type === "product_list");
       if (!block) return;
 
-      if (activeDeepSearch?.msgId === id) {
-        setSheetView({ type: "active" });
-      } else {
-        setSheetView({ type: "historical", msgId: id });
-      }
-      searchSheetRef.current?.present();
+      setDsSheet((prev) => ({
+        runId: prev?.runId ?? "",
+        msgId: id,
+        historical: !(prev && !prev.historical && prev.msgId === id),
+      }));
+      dsSheetRef.current?.present();
     },
-    [messages, activeDeepSearch?.msgId],
+    [messages],
   );
 
-  const activeBlock = useMemo(() => {
-    const msgId = sheetView?.type === "active" ? activeDeepSearch?.msgId : sheetView?.msgId;
+  const dsBlock = useMemo(() => {
+    const msgId = dsSheet?.msgId;
     if (!msgId) return null;
 
     const msg = messages.find((m) => m.id === msgId);
@@ -1013,10 +1010,10 @@ export default function Spotlight() {
       };
     }
     return null;
-  }, [sheetView, activeDeepSearch?.msgId, messages]);
+  }, [dsSheet?.msgId, messages]);
 
-  const sheetStage: "pick" | "attribute" | "similar" =
-    activeBlock?.type === "deep_search" ? activeBlock.stage : "pick";
+  const dsStage: "pick" | "attribute" | "similar" =
+    dsBlock?.type === "deep_search" ? dsBlock.stage : "pick";
 
   const animatedSharedProductStyle = useAnimatedStyle(() => ({
     opacity: sharedProductAnim.value,
@@ -1024,47 +1021,32 @@ export default function Spotlight() {
     marginBottom: sharedProductAnim.value > 0 ? 12 : 0,
   }));
 
-  const currencySymbol = getCurrencySymbol(user?.Region || "INR");
-  const suggestPrompts = [
-    "Find me casual summer outfits",
-    `Show me formal wear under ${currencySymbol}3000`,
-  ];
-
-  // Screen owns all navigation decisions
-  const handleSend = async () => {
-    if (isTyping) {
-      abort();
-      return;
-    }
-    Keyboard.dismiss();
-    let tid = threadId;
-    if (!tid) {
-      tid = crypto.randomUUID();
-      router.replace(`/spotlight?threadId=${tid}`);
-    }
-    await send(tid);
-  };
+  const suggestPrompts = ["Find me casual summer outfits", `Show me formal wear`];
 
   const handleSelectProduct = async (productId: number) => {
-    if (!activeDeepSearch || sheetView?.type === "historical") {
+    if (!dsSheet || dsSheet.historical) {
       router.push(`/product/${productId}`);
       return;
     }
 
-    // Check if the current stage is "similar" to redirect instead of resume
-    if (activeBlock?.stage === "similar") {
+    if (dsBlock?.stage === "similar") {
       router.push(`/product/${productId}`);
       return;
     }
 
     try {
-      const data = await resumeDeepSearchMut({
-        runId: activeDeepSearch.runId,
+      const data = await resumeDs({
+        runId: dsSheet.runId,
         resumeData: { action: "select", productId: String(productId) },
       });
-      handleResumeSuccess(data, activeDeepSearch.msgId);
+      applyResumeResult(data, dsSheet.msgId);
     } catch (err) {
-      handleError(err);
+      if (err instanceof AxiosError) {
+        if (err.response?.status === 429) show(MSG.PAYWALL.DEEP_SEARCH);
+        else toast.error(err.response?.data?.error || "Something went wrong.");
+      } else {
+        toast.error(err instanceof Error ? err.message : "An unexpected error occurred.");
+      }
     }
   };
 
@@ -1184,7 +1166,7 @@ export default function Spotlight() {
 
             <Box marginBottom="s" flexDirection="row" alignItems="center" gap="s">
               <TouchableOpacity
-                onPress={() => deepSearchToggle.toggle()}
+                onPress={() => dsMode.toggle()}
                 activeOpacity={0.8}
                 disabled={isTyping}
               >
@@ -1192,7 +1174,7 @@ export default function Spotlight() {
                   flexDirection="row"
                   alignItems="center"
                   gap="xs"
-                  backgroundColor={deepSearchToggle.isOpen ? "primary" : "muted"}
+                  backgroundColor={dsMode.isOpen ? "primary" : "muted"}
                   paddingHorizontal="m"
                   paddingVertical="xs"
                   borderRadius="full"
@@ -1200,19 +1182,15 @@ export default function Spotlight() {
                   <MaterialIcons
                     name="auto-awesome"
                     size={14}
-                    color={
-                      deepSearchToggle.isOpen
-                        ? theme.colors.primaryForeground
-                        : theme.colors.foreground
-                    }
+                    color={dsMode.isOpen ? theme.colors.primaryForeground : theme.colors.foreground}
                   />
                   <Text
                     variant="captionBold"
-                    color={deepSearchToggle.isOpen ? "primaryForeground" : "foreground"}
+                    color={dsMode.isOpen ? "primaryForeground" : "foreground"}
                     fontSize={11}
                     style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
                   >
-                    Deep Search {deepSearchToggle.isOpen ? "ON" : "OFF"}
+                    Deep Search {dsMode.isOpen ? "ON" : "OFF"}
                   </Text>
                 </Box>
               </TouchableOpacity>
@@ -1268,13 +1246,13 @@ export default function Spotlight() {
                     if (Platform.OS === "web" && event.key === "Enter" && event.shiftKey) {
                       e.preventDefault();
                       if (draft.text.trim() || draft.imageUri || isTyping) {
-                        handleSend();
+                        send();
                       }
                     }
                   }}
                 />
                 <TouchableOpacity
-                  onPressOut={handleSend}
+                  onPressOut={send}
                   disabled={!draft.text.trim() && !draft.imageUri && !isTyping}
                   style={[
                     styles.sendButton,
@@ -1301,12 +1279,12 @@ export default function Spotlight() {
       </KeyboardStickyView>
 
       <SearchSheet
-        sheetRef={searchSheetRef}
-        type={activeBlock?.type ?? "product_list"}
-        products={activeBlock?.products ?? []}
-        loading={isStartingDeepSearch || isResumingDeepSearch}
-        stage={sheetStage}
-        round={activeBlock?.type === "deep_search" ? activeBlock.round : 1}
+        sheetRef={dsSheetRef}
+        type={dsBlock?.type ?? "product_list"}
+        products={dsBlock?.products ?? []}
+        loading={dsStarting || dsResuming}
+        stage={dsStage}
+        round={dsBlock?.type === "deep_search" ? dsBlock.round : 1}
         onSelectProduct={handleSelectProduct}
         onSelectSkip={skip}
         onSelectAttribute={selectAttribute}

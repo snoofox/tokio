@@ -48,6 +48,9 @@ export const searchTool = createTool({
       images: z.any().optional(),
     }),
   ),
+  toModelOutput: (output) => {
+    return output.map(({ images, ...rest }) => rest);
+  },
   execute: async ({ keyword, currency, gender, minPrice, maxPrice }) => {
     const embedServiceUrl = process.env.EMBED_SERVICE_URL;
     if (!embedServiceUrl) {

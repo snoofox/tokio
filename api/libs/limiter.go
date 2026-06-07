@@ -120,6 +120,7 @@ func (f *FeatureLimiter) getUserPlanID(uid uint) (uint, error) {
 	var sub models.UserPlan
 	err := f.db.Where("user_id = ? AND status = ?", uid, "active").
 		Where("current_period_end > ?", time.Now()).
+		Order("current_period_end DESC").
 		First(&sub).Error
 
 	if err == gorm.ErrRecordNotFound {
@@ -156,10 +157,7 @@ func (f *FeatureLimiter) GetRemainingUsage(uid uint, key string) (int, int, erro
 		return lim.Limit, lim.Limit, nil
 	}
 
-	rem := lim.Limit - cur.Count
-	if rem < 0 {
-		rem = 0
-	}
+	rem := max(0, lim.Limit-cur.Count)
 	return rem, lim.Limit, nil
 }
 

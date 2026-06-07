@@ -172,15 +172,25 @@ export const bookmarkProductTool = createTool({
     if (!userId) return { message: "unauthorized", isBookmarked: false };
     try {
       const existing = await sql`
-        SELECT id FROM bookmarks
-        WHERE user_id = ${userId} AND product_id = ${productId} AND deleted_at IS NULL
+        SELECT id, deleted_at FROM bookmarks
+        WHERE user_id = ${userId} AND product_id = ${productId}
       `;
 
       if (existing.length > 0) {
-        await sql`
-          UPDATE bookmarks SET deleted_at = CURRENT_TIMESTAMP WHERE id = ${Number(existing[0].id)}
-        `;
-        return { message: "bookmark removed", isBookmarked: false };
+        const isCurrentlyBookmarked = existing[0].deleted_at === null;
+        if (isCurrentlyBookmarked) {
+          await sql`
+            UPDATE bookmarks SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP 
+            WHERE id = ${Number(existing[0].id)}
+          `;
+          return { message: "bookmark removed", isBookmarked: false };
+        } else {
+          await sql`
+            UPDATE bookmarks SET deleted_at = NULL, updated_at = CURRENT_TIMESTAMP 
+            WHERE id = ${Number(existing[0].id)}
+          `;
+          return { message: "bookmarked", isBookmarked: true };
+        }
       } else {
         await sql`
           INSERT INTO bookmarks (user_id, product_id, created_at, updated_at)

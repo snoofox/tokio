@@ -587,20 +587,21 @@ app.post(
 );
 
 app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
-  const body = await c.req.json<{
-    runId: string;
-    threadId: string;
-    resumeData: {
-      action?: "select" | "skip" | "attribute";
-      productId?: string;
-      attribute?: string;
-    };
-  }>();
+  try {
+    const body = await c.req.json<{
+      runId: string;
+      threadId: string;
+      resumeData: {
+        action?: "select" | "skip" | "attribute";
+        productId?: string;
+        attribute?: string;
+      };
+    }>();
 
-  const resourceId = String(c.get("uid"));
-  const { runId, threadId, resumeData } = body;
-  if (!runId) return c.json({ error: "runId required" }, 400);
-  if (!threadId) return c.json({ error: "threadId required" }, 400);
+    const resourceId = String(c.get("uid"));
+    const { runId, threadId, resumeData } = body;
+    if (!runId) return c.json({ error: "runId required" }, 400);
+    if (!threadId) return c.json({ error: "threadId required" }, 400);
 
   const validActions = ["select", "skip", "attribute"];
   if (resumeData?.action && !validActions.includes(resumeData.action)) {
@@ -724,7 +725,11 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
     });
   }
 
-  return c.json({ ...result, runId, threadId });
+    return c.json({ ...result, runId, threadId });
+  } catch (err) {
+    console.error("deep search resume failed:", err);
+    return c.json({ error: (err as Error).message }, 500);
+  }
 });
 
 serve({ fetch: app.fetch, port: cfg.port }, () => {

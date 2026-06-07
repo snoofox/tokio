@@ -33,16 +33,17 @@ export const rateLimitMiddleware = (featureKey: string): MiddlewareHandler => {
 
 async function getFeatureLimit(uid: number, featureKey: string) {
   const [row] = await sql`
-    SELECT f.id, f.reset_interval, pfl."limit"
+    SELECT f.id, f.reset_interval, pl."limit"
     FROM features f
-    JOIN plan_feature_limits pfl ON pfl.feature_id = f.id
+    JOIN plan_limits pl ON pl.feature_id = f.id
     WHERE f.key = ${featureKey}
       AND f.active = true
-      AND pfl.plan_id = COALESCE(
-        (SELECT plan_id FROM user_subscriptions
+      AND pl.plan_id = COALESCE(
+        (SELECT plan_id FROM user_plans
          WHERE user_id = ${uid} AND status = 'active' AND current_period_end > NOW()
+         ORDER BY current_period_end DESC
          LIMIT 1),
-        (SELECT id FROM subscription_plans WHERE is_default = true AND active = true LIMIT 1)
+        (SELECT id FROM plans WHERE is_default = true AND active = true LIMIT 1)
       )
     LIMIT 1
   `;
@@ -59,7 +60,7 @@ async function checkAndIncrement(
 
   return sql.begin(async (tx): Promise<number> => {
     const [usage] = await tx`
-      SELECT count, reset_at FROM user_feature_usages
+      SELECT count, reset_at FROM user_usages
       WHERE user_id = ${uid} AND feature_id = ${featureId}
       FOR UPDATE
     `;
@@ -75,12 +76,12 @@ async function checkAndIncrement(
 
     if (!usage) {
       await tx`
-        INSERT INTO user_feature_usages (user_id, feature_id, count, reset_at)
+        INSERT INTO user_usages (user_id, feature_id, count, reset_at)
         VALUES (${uid}, ${featureId}, ${newCount}, ${resetAt})
       `;
     } else {
       await tx`
-        UPDATE user_feature_usages
+        UPDATE user_usages
         SET count = ${newCount}, reset_at = ${resetAt}
         WHERE user_id = ${uid} AND feature_id = ${featureId}
       `;

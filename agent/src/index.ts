@@ -466,12 +466,10 @@ app.post(
         });
       }
 
-      const wf = mastra.getWorkflow("shoppingWorkflow");
+      const wf = mastra.getWorkflow("dsWorkflow");
       const run = await wf.createRun({ resourceId });
       const result = await run.start({ inputData });
 
-      // Save user message only after the workflow is confirmed started —
-      // prevents orphaned messages in the thread if run.start throws.
       await memory.saveMessages({
         messages: [
           {
@@ -613,7 +611,7 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
   if (!thread || thread.resourceId !== resourceId)
     return c.json({ error: "forbidden" }, 403);
 
-  const wf = mastra.getWorkflow("shoppingWorkflow");
+  const wf = mastra.getWorkflow("dsWorkflow");
   const run = await wf.createRun({ runId });
   const result = await run.resume({ resumeData });
 

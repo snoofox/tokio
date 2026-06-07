@@ -234,7 +234,23 @@ const deepSearchStep = createStep({
 
     if (productIds.length === 0) return { recommendations: [] };
 
-    const res = await sql`
+    interface ProductRow {
+      id: string;
+      url: string;
+      title: string;
+      brand: string;
+      price: string | number;
+      currency: string;
+      color?: string;
+      fabric?: string;
+      fit?: string;
+      gender?: string;
+      category?: string;
+      caption?: string;
+      images?: string | any[];
+    }
+
+    const res = await sql<ProductRow[]>`
       SELECT p.*
       FROM unnest(${productIds}::text[]) WITH ORDINALITY AS t(id, ord)
       JOIN products p ON p.id = t.id
@@ -244,25 +260,29 @@ const deepSearchStep = createStep({
 
     const products = res.map((r) => ({
       id: String(r.id),
-      url: r.url as string,
-      title: r.title as string,
-      brand: r.brand as string,
+      url: r.url,
+      title: r.title,
+      brand: r.brand,
       price: Number(r.price),
-      currency: r.currency as string,
-      color: (r.color as string) || undefined,
-      fabric: (r.fabric as string) || undefined,
-      fit: (r.fit as string) || undefined,
-      gender: (r.gender as string) || undefined,
-      category: (r.category as string) || undefined,
-      images: r.images || undefined,
+      currency: r.currency,
+      color: r.color || undefined,
+      fabric: r.fabric || undefined,
+      fit: r.fit || undefined,
+      gender: r.gender || undefined,
+      category: r.category || undefined,
+      images: r.images
+        ? typeof r.images === "string"
+          ? JSON.parse(r.images)
+          : r.images
+        : undefined,
     }));
 
     return { recommendations: products };
   },
 });
 
-export const shoppingWorkflow = createWorkflow({
-  id: "shopping-search",
+export const dsWorkflow = createWorkflow({
+  id: "ds-workflow",
   inputSchema: z.object({
     userPrompt: z.string(),
     currency: z.string(),
@@ -275,4 +295,4 @@ export const shoppingWorkflow = createWorkflow({
   }),
 });
 
-shoppingWorkflow.then(discoveryStep).then(deepSearchStep).commit();
+dsWorkflow.then(discoveryStep).then(deepSearchStep).commit();

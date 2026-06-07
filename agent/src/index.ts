@@ -19,10 +19,7 @@ import type {
 } from "@mastra/core/agent";
 import { streamSSE } from "hono/streaming";
 import { authMiddleware } from "./middleware/auth.js";
-import {
-  rateLimitMiddleware,
-  getRemainingCount,
-} from "./middleware/limiter.js";
+import { rateLimitMiddleware } from "./middleware/limiter.js";
 
 type Attachment = { url: string; contentType?: string; name?: string };
 
@@ -130,7 +127,7 @@ const honoLogger = (): MiddlewareHandler => {
 
 const app = new Hono<{
   Bindings: HonoBindings;
-  Variables: HonoVariables & { uid: string; remaining: number };
+  Variables: HonoVariables & { uid: string };
 }>();
 app.use("/*", honoLogger());
 app.use(
@@ -263,11 +260,7 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
     out.push(msg);
   }
 
-  return c.json({
-    messages: out,
-    threadId: targetId,
-    remaining: await getRemainingCount(parseInt(uid, 10), "chat"),
-  });
+  return c.json({ messages: out, threadId: targetId });
 });
 
 app.get("/api/chat/threads", authMiddleware(), async (c) => {
@@ -374,7 +367,6 @@ app.post(
     ctx.set("userCaption", user?.caption);
     ctx.set("sharedProduct", sharedProduct);
 
-    const remaining = c.get("remaining") as number;
     const agent = mastra.getAgent("tokioAgent");
     try {
       const result = await agent.stream(uiMessage, {
@@ -384,7 +376,6 @@ app.post(
       });
 
       return streamSSE(c, async (stream) => {
-        await stream.writeSSE({ event: "remaining", data: String(remaining) });
         try {
           for await (const chunk of result.fullStream) {
             if (chunk.type === "text-delta") {
@@ -449,7 +440,6 @@ app.post(
       }>();
 
       const resourceId = String(c.get("uid"));
-      const remaining = c.get("remaining");
       const threadId = body.threadId;
       if (!threadId) return c.json({ error: "threadId required" }, 400);
 
@@ -476,6 +466,12 @@ app.post(
         });
       }
 
+      const wf = mastra.getWorkflow("shoppingWorkflow");
+      const run = await wf.createRun({ resourceId });
+      const result = await run.start({ inputData });
+
+      // Save user message only after the workflow is confirmed started —
+      // prevents orphaned messages in the thread if run.start throws.
       await memory.saveMessages({
         messages: [
           {
@@ -491,10 +487,6 @@ app.post(
           } satisfies MastraDBMessage,
         ],
       });
-
-      const wf = mastra.getWorkflow("shoppingWorkflow");
-      const run = await wf.createRun({ resourceId });
-      const result = await run.start({ inputData });
 
       if (result.status === "suspended") {
         const disc = (
@@ -560,7 +552,7 @@ app.post(
             ],
           });
         }
-        return c.json({ ...result, runId: run.runId, threadId, remaining });
+        return c.json({ ...result, runId: run.runId, threadId });
       }
 
       const recs =
@@ -588,7 +580,7 @@ app.post(
           } satisfies MastraDBMessage,
         ],
       });
-      return c.json({ ...result, runId: run.runId, threadId, remaining });
+      return c.json({ ...result, runId: run.runId, threadId });
     } catch (err) {
       console.error("deep search failed:", err);
       return c.json({ error: (err as Error).message }, 500);
@@ -611,6 +603,15 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
   const { runId, threadId, resumeData } = body;
   if (!runId) return c.json({ error: "runId required" }, 400);
   if (!threadId) return c.json({ error: "threadId required" }, 400);
+
+  const validActions = ["select", "skip", "attribute"];
+  if (resumeData?.action && !validActions.includes(resumeData.action)) {
+    return c.json({ error: "invalid action" }, 400);
+  }
+
+  const thread = await memory.getThreadById({ threadId });
+  if (!thread || thread.resourceId !== resourceId)
+    return c.json({ error: "forbidden" }, 403);
 
   const wf = mastra.getWorkflow("shoppingWorkflow");
   const run = await wf.createRun({ runId });

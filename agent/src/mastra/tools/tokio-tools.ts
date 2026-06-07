@@ -49,10 +49,6 @@ export const searchTool = createTool({
     }),
   ),
   execute: async ({ keyword, currency, gender, minPrice, maxPrice }) => {
-    console.log(
-      `[searchTool] executing search | keyword: "${keyword}", currency: ${currency}, gender: ${gender}, range: ${minPrice}-${maxPrice}`,
-    );
-
     const embedServiceUrl = process.env.EMBED_SERVICE_URL;
     if (!embedServiceUrl) {
       console.error(
@@ -82,7 +78,9 @@ export const searchTool = createTool({
       return [];
     }
 
-    const filters: any[] = [{ key: "currency", match: { value: currency } }];
+    const filters: Array<{ key: string; match: { value: string } }> = [
+      { key: "currency", match: { value: currency } },
+    ];
     if (gender) {
       filters.push({ key: "gender", match: { value: gender } });
     }
@@ -94,9 +92,6 @@ export const searchTool = createTool({
     });
 
     if (!searchResult.length) {
-      console.log(
-        "[searchTool] qdrant returned 0 results for the given filters and vector",
-      );
       return [];
     }
 
@@ -104,13 +99,24 @@ export const searchTool = createTool({
       .map((r) => r.payload?.pid as string)
       .filter(Boolean);
 
-    console.log(
-      `[searchTool] qdrant found ${ids.length} potential matches. querying postgres for availability/price...`,
-    );
+    interface ProductRow {
+      id: string;
+      url: string;
+      title: string;
+      brand: string;
+      price: string | number;
+      currency: string;
+      color?: string;
+      fabric?: string;
+      fit?: string;
+      gender?: string;
+      category?: string;
+      caption?: string;
+      images?: string | string[];
+    }
 
-    let res;
     try {
-      res = await sql`
+      const res = await sql<ProductRow[]>`
           SELECT p.*
           FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
           JOIN products p ON p.id = t.id
@@ -120,52 +126,47 @@ export const searchTool = createTool({
           ORDER BY t.ord
           LIMIT 5
         `;
-    } catch (dbErr) {
-      console.error("[searchTool] postgres query failed:", dbErr);
+
+      return res.map((r) => ({
+        id: r.id,
+        url: r.url,
+        title: r.title,
+        brand: r.brand,
+        price: Number(r.price),
+        currency: r.currency,
+        color: r.color || undefined,
+        fabric: r.fabric || undefined,
+        fit: r.fit || undefined,
+        gender: r.gender || undefined,
+        category: r.category || undefined,
+        caption: r.caption || undefined,
+        images: r.images
+          ? typeof r.images === "string"
+            ? JSON.parse(r.images)
+            : r.images
+          : undefined,
+      }));
+    } catch (err) {
+      console.error("[searchTool] postgres query failed:", err);
       return [];
     }
-
-    console.log(
-      `[searchTool] returning ${res.length} valid products from postgres`,
-    );
-
-    return res.map((r) => ({
-      id: r.id as string,
-      url: r.url as string,
-      title: r.title as string,
-      brand: r.brand as string,
-      price: Number(r.price),
-      currency: r.currency as string,
-      color: (r.color as string) || undefined,
-      fabric: (r.fabric as string) || undefined,
-      fit: (r.fit as string) || undefined,
-      gender: (r.gender as string) || undefined,
-      category: (r.category as string) || undefined,
-      caption: (r.caption as string) || undefined,
-      images: r.images
-        ? typeof r.images === "string"
-          ? JSON.parse(r.images)
-          : r.images
-        : undefined,
-    }));
   },
 });
 
 export const bookmarkProductTool = createTool({
   id: "bookmarkProduct",
-  description: "Bookmark a product for a user or remove if already bookmarked.",
+  description:
+    "Bookmark a product for the current user or remove if already bookmarked.",
   inputSchema: z.object({
-    userId: z
-      .union([z.number(), z.string()])
-      .pipe(z.coerce.number())
-      .describe("User ID"),
     productId: z.string().describe("Product ID to bookmark"),
   }),
   outputSchema: z.object({
     message: z.string(),
     isBookmarked: z.boolean(),
   }),
-  execute: async ({ userId, productId }) => {
+  execute: async ({ productId }, { requestContext }) => {
+    const userId = Number(requestContext?.get("userId"));
+    if (!userId) return { message: "unauthorized", isBookmarked: false };
     try {
       const existing = await sql`
         SELECT id FROM bookmarks
@@ -196,10 +197,6 @@ export const likeProductTool = createTool({
   description:
     "Record a user interaction with a product (like, view, etc.). Default is 'like'.",
   inputSchema: z.object({
-    userId: z
-      .union([z.number(), z.string()])
-      .pipe(z.coerce.number())
-      .describe("User ID"),
     productId: z.string().describe("Product ID"),
     action: z
       .enum(["like", "dislike", "view", "comment"])
@@ -210,7 +207,9 @@ export const likeProductTool = createTool({
     message: z.string(),
     success: z.boolean(),
   }),
-  execute: async ({ userId, productId, action = "like" }) => {
+  execute: async ({ productId, action = "like" }, { requestContext }) => {
+    const userId = Number(requestContext?.get("userId"));
+    if (!userId) return { message: "unauthorized", success: false };
     try {
       const existing = await sql`
         SELECT id FROM events WHERE user_id = ${userId} AND product_id = ${productId}
@@ -236,12 +235,9 @@ export const likeProductTool = createTool({
 
 export const getWardrobeTool = createTool({
   id: "getWardrobe",
-  description: "Get the user's wardrobe items to see what they already own.",
+  description:
+    "Get the current user's wardrobe items to see what they already own.",
   inputSchema: z.object({
-    userId: z
-      .union([z.number(), z.string()])
-      .pipe(z.coerce.number())
-      .describe("User ID"),
     category: z
       .enum(fashionCategories)
       .optional()
@@ -254,7 +250,9 @@ export const getWardrobeTool = createTool({
       category: z.string().optional(),
     }),
   ),
-  execute: async ({ userId, category }) => {
+  execute: async ({ category }, { requestContext }) => {
+    const userId = Number(requestContext?.get("userId"));
+    if (!userId) return [];
     try {
       const res = await sql`
         SELECT id, title, category FROM wardrobe_items
@@ -269,7 +267,7 @@ export const getWardrobeTool = createTool({
       }));
     } catch (err) {
       console.error("Get wardrobe failed:", err);
-      return [];
+      throw new Error("Database error: Could not fetch wardrobe items");
     }
   },
 });

@@ -11,7 +11,6 @@ export const tokioAgent = new Agent({
     const age = requestContext?.get("userAge");
     const gender = requestContext?.get("userGender");
     const currency = requestContext?.get("userCurrency");
-    const prefs = requestContext?.get("userPreferences");
     const caption = requestContext?.get("userCaption");
     const prod = requestContext?.get("sharedProduct");
 
@@ -20,8 +19,6 @@ export const tokioAgent = new Agent({
       age && `- Age: ${age}`,
       gender && `- Gender: ${gender}`,
       currency && `- Currency: ${currency}`,
-      prefs &&
-        `- Style: ${typeof prefs === "string" ? prefs : JSON.stringify(prefs)}`,
       caption && `- About their look: ${caption}`,
     ]
       .filter(Boolean)

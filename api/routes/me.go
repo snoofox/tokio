@@ -196,7 +196,19 @@ func DeleteMe(qd *qdrant.Client) gin.HandlerFunc {
 		}
 
 		err = db.Transaction(func(tx *gorm.DB) error {
-			return tx.Unscoped().Delete(&models.User{}, uidInt).Error
+			updates := map[string]any{
+				"name":       "Deleted User",
+				"email":      "deleted_" + strconv.FormatUint(uidInt, 10) + "@tokio.invalid",
+				"password":   "",
+				"avatar":     "",
+				"pics":       datatypes.JSON([]byte("[]")),
+				"push_token": "",
+				"verified":   false,
+			}
+			if err := tx.Model(&models.User{}).Where("id = ?", uidInt).Updates(updates).Error; err != nil {
+				return err
+			}
+			return tx.Delete(&models.User{}, uidInt).Error
 		})
 
 		if err != nil {

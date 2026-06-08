@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   Keyboard,
   ScrollView,
-  ActivityIndicator,
   View,
   ViewStyle,
   Platform,
@@ -28,6 +27,7 @@ import { Image } from "expo-image";
 import { useLocalSearchParams, router, useNavigation } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
 import { Theme } from "@/theme";
 import { useAuth } from "@/ctx/auth";
 import { Message, SharedProduct, ContentBlock, Product } from "@/types/chat";
@@ -36,156 +36,16 @@ import { MSG } from "@/utils/const";
 import { Shimmer } from "@/components/ui/shimmer";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 import { DesktopContainer } from "@/components/ui/container";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/libs/toast";
 import { AxiosError } from "axios";
 import EventSource, { ErrorEvent } from "react-native-sse";
 import http, { getAuthHeaders } from "@/libs/http";
 import { AGENT_URL } from "@/utils/cfg";
 import Markdown from "react-native-markdown-display";
-import { BottomSheetModal, BottomSheetScrollView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
 
-import { ProductCard } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { useLayout } from "@/hooks/use-layout";
-import { useDisclosure } from "@/hooks/use-disclosure";
-
-interface ArtifactProps {
-  onOpen: () => void;
-  products?: Product[];
-  title?: string;
-  subtitle?: string;
-  icon?: keyof typeof MaterialIcons.glyphMap;
-}
-
-const THUMB = 38;
-const OVERLAP = 12;
-
-function imageUri(item: Product): string | null {
-  if (!item.images) return null;
-  try {
-    const parsed = typeof item.images === "string" ? JSON.parse(item.images) : item.images;
-    const first = Array.isArray(parsed) ? parsed[0] : parsed;
-    if (typeof first === "string") return first;
-  } catch {
-    if (typeof item.images === "string") return item.images;
-  }
-  return null;
-}
-
-function Artifact({
-  onOpen,
-  products = [],
-  title = "Search Results",
-  subtitle = "Tap to view products",
-  icon = "auto-awesome",
-}: ArtifactProps) {
-  const theme = useTheme<Theme>();
-  const { isDesktop } = useLayout();
-  const max = isDesktop ? 5 : 4;
-  const shown = products.slice(0, max);
-  const overflow = products.length - shown.length;
-  const stackWidth =
-    shown.length > 0
-      ? THUMB + (shown.length - 1) * (THUMB - OVERLAP) + (overflow > 0 ? THUMB - OVERLAP : 0)
-      : 0;
-
-  return (
-    <TouchableOpacity onPress={onOpen} activeOpacity={0.7}>
-      <Box
-        backgroundColor="card"
-        borderRadius="l"
-        padding="m"
-        flexDirection="row"
-        alignItems="center"
-        gap="m"
-      >
-        <Box
-          backgroundColor="primary"
-          width={40}
-          height={40}
-          borderRadius="m"
-          alignItems="center"
-          justifyContent="center"
-        >
-          <MaterialIcons name={icon} size={20} color={theme.colors.primaryForeground} />
-        </Box>
-
-        <Box flex={1}>
-          <Box
-            flexDirection="row"
-            alignItems="center"
-            justifyContent="space-between"
-            marginBottom="xs"
-          >
-            <Box>
-              <Text variant="captionBold">{title}</Text>{" "}
-              <Text variant="caption" color="mutedForeground" fontSize={11}>
-                {products.length} {products.length === 1 ? "product" : "products"} • {subtitle}
-              </Text>
-            </Box>
-            <MaterialIcons name="chevron-right" size={20} color={theme.colors.mutedForeground} />
-          </Box>
-
-          {shown.length > 0 && (
-            <Box flexDirection="row" marginTop="s" height={THUMB} width={stackWidth}>
-              {shown.map((p, i) => {
-                const uri = imageUri(p);
-                return (
-                  <Box
-                    key={i}
-                    position="absolute"
-                    left={i * (THUMB - OVERLAP)}
-                    width={THUMB}
-                    height={THUMB}
-                    borderRadius="full"
-                    backgroundColor="muted"
-                    overflow="hidden"
-                    borderWidth={1}
-                    borderColor="muted"
-                    style={{ zIndex: i }}
-                  >
-                    {uri ? (
-                      <Image source={{ uri }} style={{ width: "100%", height: "100%" }} />
-                    ) : (
-                      <Box flex={1} alignItems="center" justifyContent="center">
-                        <MaterialIcons
-                          name="image"
-                          size={14}
-                          color={theme.colors.mutedForeground}
-                        />
-                      </Box>
-                    )}
-                  </Box>
-                );
-              })}
-
-              {overflow > 0 && (
-                <Box
-                  position="absolute"
-                  left={shown.length * (THUMB - OVERLAP)}
-                  width={THUMB}
-                  height={THUMB}
-                  borderRadius="full"
-                  backgroundColor="muted"
-                  alignItems="center"
-                  justifyContent="center"
-                  borderWidth={1}
-                  borderColor="muted"
-                  style={{ zIndex: shown.length }}
-                >
-                  <Text variant="captionBold" fontSize={10} color="mutedForeground">
-                    +{overflow}
-                  </Text>
-                </Box>
-              )}
-            </Box>
-          )}
-        </Box>
-      </Box>
-    </TouchableOpacity>
-  );
-}
+import { widgetRegistry, workflowRegistry } from "@/components/chat/registry";
+import "@/components/chat/ds-widget";
 
 const Dot = ({ delay, color }: { delay: number; color: string }) => {
   const y = useSharedValue(0);
@@ -254,9 +114,7 @@ const MessageBubble = memo(
     if (!isUser && item.content.length === 0) return null;
 
     const sharedProductBlocks = item.content.filter((b) => b.type === "shared_product");
-    const artifactBlocks = item.content.filter(
-      (b) => b.type === "product_list" || b.type === "deep_search",
-    );
+    const artifactBlocks = item.content.filter((b) => widgetRegistry.get(b.type) !== undefined);
     const innerBlocks = item.content.filter((b) => b.type === "text" || b.type === "image_url");
 
     return (
@@ -291,27 +149,18 @@ const MessageBubble = memo(
 
         {onOpenArtifact &&
           artifactBlocks.map((block, idx) => {
-            if (block.type === "product_list") {
+            const def = widgetRegistry.get(block.type);
+            if (def) {
               return (
                 <Box key={idx} marginTop="s" width="85%">
-                  <Artifact
-                    onOpen={() => onOpenArtifact(item.id)}
-                    title="Search Results"
-                    icon="shopping-bag"
-                    products={block.products}
-                  />
-                </Box>
-              );
-            }
-            if (block.type === "deep_search") {
-              return (
-                <Box key={idx} marginTop="s" width="85%">
-                  <Artifact
-                    onOpen={() => onOpenArtifact(item.id)}
-                    title="Deep Search Results"
-                    icon="auto-awesome"
-                    products={block.products}
-                  />
+                  {def.renderBubble({
+                    threadId: null,
+                    onOpen: () => onOpenArtifact(item.id),
+                    onClose: () => {},
+                    isActive: false,
+                    message: item,
+                    block: block,
+                  })}
                 </Box>
               );
             }
@@ -353,218 +202,6 @@ const MessageBubble = memo(
 );
 MessageBubble.displayName = "MessageBubble";
 
-interface SearchSheetProps {
-  sheetRef: React.RefObject<BottomSheetModal | null>;
-  products: Product[];
-  loading: boolean;
-  type: "product_list" | "deep_search";
-  stage: "pick" | "attribute" | "similar";
-  round: number;
-  onSelectProduct: (productId: number) => void;
-  onSelectSkip: () => void;
-  onSelectAttribute: (attr: string) => void;
-  onClose: () => void;
-}
-
-function SearchSheet({
-  sheetRef,
-  products,
-  loading,
-  type,
-  stage,
-  round,
-  onSelectProduct,
-  onSelectSkip,
-  onSelectAttribute,
-  onClose,
-}: SearchSheetProps) {
-  const theme = useTheme<Theme>();
-
-  const getImageUri = (item: Product): string | null => {
-    if (!item.images) return null;
-    try {
-      const parsed = typeof item.images === "string" ? JSON.parse(item.images) : item.images;
-      const first = Array.isArray(parsed) ? parsed[0] : parsed;
-      if (typeof first === "string") return first;
-    } catch {
-      if (typeof item.images === "string") return item.images;
-    }
-    return null;
-  };
-
-  let title = "Pick a product";
-  let subtitle = "Select one you like, or Skip to see different options";
-
-  if (type === "product_list") {
-    title = "Search Results";
-    subtitle = "Tap any product to view details";
-  } else if (stage === "attribute") {
-    title = "What do you like?";
-    subtitle = "Tell me what to match for similar items";
-  } else if (stage === "similar") {
-    title = "Similar Items";
-    subtitle = "Tap any product to view details";
-  }
-
-  const attributes = ["Color", "Fabric", "Fit", "Something else"];
-
-  return (
-    <BottomSheetModal
-      ref={sheetRef}
-      index={0}
-      snapPoints={["90%"]}
-      enablePanDownToClose
-      onDismiss={onClose}
-      backdropComponent={(props) => (
-        <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.5} />
-      )}
-      backgroundStyle={{ backgroundColor: theme.colors.background }}
-      handleIndicatorStyle={{ backgroundColor: theme.colors.muted }}
-    >
-      <View style={{ flex: 1 }}>
-        <Box
-          flexDirection="row"
-          alignItems="center"
-          justifyContent="space-between"
-          paddingHorizontal="l"
-          paddingTop="m"
-          marginBottom="s"
-        >
-          <Box flexDirection="row" alignItems="center" gap="s">
-            <Box
-              backgroundColor="primary"
-              width={28}
-              height={28}
-              borderRadius="m"
-              alignItems="center"
-              justifyContent="center"
-            >
-              <MaterialIcons name="auto-awesome" size={14} color={theme.colors.primaryForeground} />
-            </Box>
-            <Text variant="bodyBold">{title}</Text>
-          </Box>
-          <TouchableOpacity onPress={onClose}>
-            <MaterialIcons name="close" size={24} color={theme.colors.mutedForeground} />
-          </TouchableOpacity>
-        </Box>
-
-        <Box paddingHorizontal="l" marginBottom="m" gap="xs">
-          {type === "deep_search" && stage !== "similar" && (
-            <Box flexDirection="row" gap="xs" marginBottom="xs">
-              {[1, 2, 3].map((step) => {
-                const stepRound = round;
-                const filled = step < stepRound || (step === stepRound && stage === "attribute");
-                const active = step === stepRound;
-                return (
-                  <Box
-                    key={step}
-                    height={4}
-                    flex={1}
-                    borderRadius="full"
-                    backgroundColor={filled ? "primary" : active ? "primary" : "border"}
-                    style={{ opacity: filled ? 1 : active ? 0.5 : 0.25 }}
-                  />
-                );
-              })}
-            </Box>
-          )}
-          <Text variant="caption" color="mutedForeground">
-            {subtitle}
-          </Text>
-        </Box>
-
-        {loading ? (
-          <Box flex={1} alignItems="center" justifyContent="center" paddingVertical="xl">
-            <ActivityIndicator size="large" color={theme.colors.primary} />
-            <Text variant="caption" color="mutedForeground" marginTop="m">
-              Working on it...
-            </Text>
-          </Box>
-        ) : stage === "attribute" ? (
-          <Box paddingHorizontal="l" paddingBottom="xl">
-            {attributes.map((attr) => (
-              <TouchableOpacity
-                key={attr}
-                onPress={() => onSelectAttribute(attr)}
-                style={styles.attributeButton}
-              >
-                <Box
-                  backgroundColor="card"
-                  padding="m"
-                  borderRadius="m"
-                  marginBottom="s"
-                  flexDirection="row"
-                  alignItems="center"
-                  justifyContent="space-between"
-                >
-                  <Text variant="bodyMedium">{attr}</Text>
-                  <MaterialIcons
-                    name="chevron-right"
-                    size={20}
-                    color={theme.colors.mutedForeground}
-                  />
-                </Box>
-              </TouchableOpacity>
-            ))}
-          </Box>
-        ) : products.length === 0 ? (
-          <Box flex={1} alignItems="center" justifyContent="center" paddingVertical="xl">
-            <MaterialIcons name="search-off" size={48} color={theme.colors.mutedForeground} />
-            <Text variant="bodyBold" marginTop="m">
-              No results found
-            </Text>
-            <Text variant="caption" color="mutedForeground" marginTop="s" textAlign="center">
-              Try different keywords
-            </Text>
-          </Box>
-        ) : (
-          <>
-            <BottomSheetScrollView
-              style={styles.scrollContainer}
-              contentContainerStyle={styles.scrollContent}
-            >
-              <View style={[styles.grid, { justifyContent: "space-between" }]}>
-                {products.map((item) => (
-                  <View
-                    key={item.id}
-                    style={{ width: "48%", marginBottom: 16, opacity: loading ? 0.5 : 1 }}
-                  >
-                    <ProductCard
-                      id={item.id.toString()}
-                      image={getImageUri(item)}
-                      title={item.title}
-                      price={item.price}
-                      currency={item.currency}
-                      onPress={() => onSelectProduct(item.id)}
-                    />
-                  </View>
-                ))}
-              </View>
-            </BottomSheetScrollView>
-            {type === "deep_search" && stage === "pick" && (
-              <Box
-                padding="m"
-                backgroundColor="background"
-                borderTopWidth={1}
-                borderTopColor="border"
-                style={styles.footer}
-              >
-                <Button
-                  label="Skip"
-                  variant="outline"
-                  onPress={onSelectSkip}
-                  disabled={loading}
-                  block
-                />
-              </Box>
-            )}
-          </>
-        )}
-      </View>
-    </BottomSheetModal>
-  );
-}
-
 export default function Spotlight() {
   const { user } = useAuth();
   const theme = useTheme<Theme>();
@@ -582,15 +219,9 @@ export default function Spotlight() {
     imageUri: null as string | null,
     height: 48 as number | undefined,
   });
-  const dsMode = useDisclosure();
+  const [activeWorkflow, setActiveWorkflow] = useState<string | null>(null);
+  const [activeModal, setActiveModal] = useState<{ msgId: string; blockType: string } | null>(null);
 
-  const [dsSheet, setDsSheet] = useState<{
-    runId: string;
-    msgId: string;
-    historical: boolean;
-  } | null>(null);
-
-  const dsSheetRef = useRef<BottomSheetModal>(null);
   const esRef = useRef<{ close: () => void } | null>(null);
   const flashListRef = useRef<FlashListRef<Message>>(null);
 
@@ -618,37 +249,6 @@ export default function Spotlight() {
     retry: false,
   });
 
-  const { mutateAsync: startDs, isPending: dsStarting } = useMutation({
-    mutationFn: async ({ userMsg, tid }: { userMsg: Message; tid: string }) => {
-      const res = await http.post(`${AGENT_URL}/api/workflow/deep-search`, {
-        threadId: tid,
-        inputData: {
-          userPrompt: userMsg.content.find((b) => b.type === "text")?.text ?? "",
-          currency: user?.Region,
-          gender: user?.Gender,
-        },
-      });
-      return res.data;
-    },
-  });
-
-  const { mutateAsync: resumeDs, isPending: dsResuming } = useMutation({
-    mutationFn: async ({
-      runId,
-      resumeData,
-    }: {
-      runId: string;
-      resumeData: Record<string, unknown>;
-    }) => {
-      const res = await http.post(`${AGENT_URL}/api/workflow/deep-search/resume`, {
-        runId,
-        threadId: threadId || "",
-        resumeData,
-      });
-      return res.data;
-    },
-  });
-
   useEffect(() => () => esRef.current?.close(), []);
 
   useEffect(() => {
@@ -658,6 +258,12 @@ export default function Spotlight() {
   useEffect(() => {
     sharedProductAnim.value = withSpring(sharedProduct ? 1 : 0);
   }, [sharedProduct, sharedProductAnim]);
+
+  const animatedSharedProductStyle = useAnimatedStyle(() => ({
+    opacity: sharedProductAnim.value,
+    transform: [{ translateY: (1 - sharedProductAnim.value) * 10 }],
+    marginBottom: sharedProductAnim.value > 0 ? 12 : 0,
+  }));
 
   const messages: Message[] = useMemo(() => history?.messages ?? [], [history?.messages]);
 
@@ -699,54 +305,37 @@ export default function Spotlight() {
 
     setDraft({ text: "", imageUri: null, height: 48 });
 
-    if (dsMode.isOpen) {
-      dsSheetRef.current?.present();
-
-      try {
-        const data = await startDs({ userMsg, tid });
-        const disc = data.suspendPayload?.["discovery"];
-        if (data.status !== "suspended" || disc?.phase !== "pick") {
-          toast.error("Failed to start deep search");
-          dsSheetRef.current?.dismiss();
-          return;
-        }
-
-        const dsId = `ds-${crypto.randomUUID()}`;
-
-        queryClient.setQueryData(
-          ["chat-history", tid],
-          (old: { messages: Message[]; title?: string } | undefined) => ({
-            ...old,
-            messages: [
-              ...(old?.messages || []),
-              {
-                id: dsId,
-                role: "assistant",
-                content: [
-                  {
-                    type: "deep_search",
-                    runId: data.runId,
-                    stage: "pick",
-                    round: disc.round ?? 1,
-                    products: disc.products ?? [],
-                  },
+    if (activeWorkflow) {
+      const workflow = workflowRegistry.get(activeWorkflow);
+      if (workflow) {
+        setIsTyping(true);
+        try {
+          const resultBlock = await workflow.onSend(userMsg, tid, user);
+          if (resultBlock) {
+            const dsId = `ds-${crypto.randomUUID()}`;
+            queryClient.setQueryData(
+              ["chat-history", tid],
+              (old: { messages: Message[]; title?: string } | undefined) => ({
+                ...old,
+                messages: [
+                  ...(old?.messages || []),
+                  { id: dsId, role: "assistant", content: [resultBlock] },
                 ],
-              },
-            ],
-          }),
-        );
-
-        setDsSheet({ runId: data.runId, msgId: dsId, historical: false });
-      } catch (err) {
-        if (err instanceof AxiosError) {
-          if (err.response?.status === 429) show(MSG.PAYWALL.DEEP_SEARCH);
-          else toast.error(err.response?.data?.error || "Something went wrong.");
-        } else {
-          toast.error(err instanceof Error ? err.message : "An unexpected error occurred.");
+              }),
+            );
+            setActiveModal({ msgId: dsId, blockType: resultBlock.type });
+          }
+        } catch (err) {
+          if (err instanceof AxiosError && err.response?.status === 429) {
+            show(MSG.PAYWALL.DEEP_SEARCH);
+          } else {
+            toast.error(err instanceof Error ? err.message : "Something went wrong.");
+          }
+        } finally {
+          setIsTyping(false);
         }
-        dsSheetRef.current?.dismiss();
+        return;
       }
-      return;
     }
     streamChat(userMsg, tid);
   };
@@ -881,174 +470,17 @@ export default function Spotlight() {
     }
   };
 
-  const applyResumeResult = (
-    data: {
-      status?: string;
-      suspendPayload?: Record<string, { phase?: string; round?: number; products?: Product[] }>;
-      result?: { recommendations?: Product[] };
-    },
-    msgId: string,
-  ) => {
-    const disc = data.suspendPayload?.["discovery"];
-    if (data.status === "suspended" && disc) {
-      const nextStage = disc.phase === "attribute" ? "attribute" : "pick";
-      const nextRound = disc.round ?? 1;
-      const nextProducts = disc.products ?? [];
-
-      queryClient.setQueryData(
-        ["chat-history", threadId],
-        (old: { messages: Message[]; title?: string } | undefined) => ({
-          ...old,
-          messages: (old?.messages || []).map((m: Message) =>
-            m.id === msgId
-              ? {
-                  ...m,
-                  content: m.content.map((b) =>
-                    b.type === "deep_search"
-                      ? { ...b, stage: nextStage, round: nextRound, products: nextProducts }
-                      : b,
-                  ),
-                }
-              : m,
-          ),
-        }),
-      );
-    } else if (data.status === "success") {
-      const recs: Product[] = data.result?.recommendations ?? [];
-
-      queryClient.setQueryData(
-        ["chat-history", threadId],
-        (old: { messages: Message[]; title?: string } | undefined) => ({
-          ...old,
-          messages: (old?.messages || []).map((m: Message) =>
-            m.id === msgId
-              ? {
-                  ...m,
-                  content: m.content.map((b) =>
-                    b.type === "deep_search" ? { ...b, stage: "similar", products: recs } : b,
-                  ),
-                }
-              : m,
-          ),
-        }),
-      );
-      dsSheetRef.current?.dismiss();
-      setDsSheet(null);
-    } else {
-      dsSheetRef.current?.dismiss();
-      setDsSheet(null);
-    }
-  };
-
-  const skip = async () => {
-    if (!dsSheet || dsSheet.historical) return;
-    try {
-      const data = await resumeDs({
-        runId: dsSheet.runId,
-        resumeData: { action: "skip" },
-      });
-      applyResumeResult(data, dsSheet.msgId);
-    } catch (err) {
-      if (err instanceof AxiosError) {
-        if (err.response?.status === 429) show(MSG.PAYWALL.DEEP_SEARCH);
-        else toast.error(err.response?.data?.error || "Something went wrong.");
-      } else {
-        toast.error(err instanceof Error ? err.message : "An unexpected error occurred.");
-      }
-    }
-  };
-
-  const selectAttribute = async (attr: string) => {
-    if (!dsSheet || dsSheet.historical) return;
-    try {
-      const data = await resumeDs({
-        runId: dsSheet.runId,
-        resumeData: { action: "attribute", attribute: attr },
-      });
-      applyResumeResult(data, dsSheet.msgId);
-    } catch (err) {
-      if (err instanceof AxiosError) {
-        if (err.response?.status === 429) show(MSG.PAYWALL.DEEP_SEARCH);
-        else toast.error(err.response?.data?.error || "Something went wrong.");
-      } else {
-        toast.error(err instanceof Error ? err.message : "An unexpected error occurred.");
-      }
-    }
-  };
-
   const openArtifact = useCallback(
     (id: string) => {
       const msg = messages.find((m) => m.id === id);
-      const block = msg?.content.find((b) => b.type === "deep_search" || b.type === "product_list");
+      const block = msg?.content.find((b) => widgetRegistry.get(b.type) !== undefined);
       if (!block) return;
-
-      setDsSheet((prev) => ({
-        runId: prev?.runId ?? "",
-        msgId: id,
-        historical: !(prev && !prev.historical && prev.msgId === id),
-      }));
-      dsSheetRef.current?.present();
+      setActiveModal({ msgId: id, blockType: block.type });
     },
     [messages],
   );
 
-  const dsBlock = useMemo(() => {
-    const msgId = dsSheet?.msgId;
-    if (!msgId) return null;
-
-    const msg = messages.find((m) => m.id === msgId);
-    const block = msg?.content.find(
-      (b) => b.type === "deep_search" || b.type === "product_list",
-    ) as Extract<ContentBlock, { type: "deep_search" | "product_list" }> | undefined;
-
-    if (block) {
-      return {
-        type: block.type,
-        stage: block.type === "deep_search" ? block.stage : "pick",
-        round: block.type === "deep_search" ? block.round : 1,
-        products: block.products,
-      };
-    }
-    return null;
-  }, [dsSheet?.msgId, messages]);
-
-  const dsStage: "pick" | "attribute" | "similar" =
-    dsBlock?.type === "deep_search" ? dsBlock.stage : "pick";
-
-  const animatedSharedProductStyle = useAnimatedStyle(() => ({
-    opacity: sharedProductAnim.value,
-    transform: [{ translateY: (1 - sharedProductAnim.value) * 10 }],
-    marginBottom: sharedProductAnim.value > 0 ? 12 : 0,
-  }));
-
   const suggestPrompts = ["Find me casual summer outfits", `Show me formal wear`];
-
-  const handleSelectProduct = async (productId: number) => {
-    if (!dsSheet || dsSheet.historical) {
-      router.push(`/product/${productId}`);
-      return;
-    }
-
-    if (dsBlock?.stage === "similar") {
-      router.push(`/product/${productId}`);
-      return;
-    }
-
-    try {
-      const data = await resumeDs({
-        runId: dsSheet.runId,
-        resumeData: { action: "select", productId: String(productId) },
-      });
-      applyResumeResult(data, dsSheet.msgId);
-    } catch (err) {
-      if (err instanceof AxiosError) {
-        if (err.response?.status === 429) show(MSG.PAYWALL.DEEP_SEARCH);
-        else toast.error(err.response?.data?.error || "Something went wrong.");
-      } else {
-        toast.error(err instanceof Error ? err.message : "An unexpected error occurred.");
-      }
-    }
-  };
 
   if (loading && !messages.length) return <Skeleton />;
 
@@ -1165,35 +597,41 @@ export default function Spotlight() {
             )}
 
             <Box marginBottom="s" flexDirection="row" alignItems="center" gap="s">
-              <TouchableOpacity
-                onPress={() => dsMode.toggle()}
-                activeOpacity={0.8}
-                disabled={isTyping}
-              >
-                <Box
-                  flexDirection="row"
-                  alignItems="center"
-                  gap="xs"
-                  backgroundColor={dsMode.isOpen ? "primary" : "muted"}
-                  paddingHorizontal="m"
-                  paddingVertical="xs"
-                  borderRadius="full"
-                >
-                  <MaterialIcons
-                    name="auto-awesome"
-                    size={14}
-                    color={dsMode.isOpen ? theme.colors.primaryForeground : theme.colors.foreground}
-                  />
-                  <Text
-                    variant="captionBold"
-                    color={dsMode.isOpen ? "primaryForeground" : "foreground"}
-                    fontSize={11}
-                    style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
+              {workflowRegistry.getAll().map((wf) => {
+                const isActive = activeWorkflow === wf.id;
+                return (
+                  <TouchableOpacity
+                    key={wf.id}
+                    onPress={() => setActiveWorkflow(isActive ? null : wf.id)}
+                    activeOpacity={0.8}
+                    disabled={isTyping}
                   >
-                    Deep Search {dsMode.isOpen ? "ON" : "OFF"}
-                  </Text>
-                </Box>
-              </TouchableOpacity>
+                    <Box
+                      flexDirection="row"
+                      alignItems="center"
+                      gap="xs"
+                      backgroundColor={isActive ? "primary" : "muted"}
+                      paddingHorizontal="m"
+                      paddingVertical="xs"
+                      borderRadius="full"
+                    >
+                      <MaterialIcons
+                        name={wf.icon}
+                        size={14}
+                        color={isActive ? theme.colors.primaryForeground : theme.colors.foreground}
+                      />
+                      <Text
+                        variant="captionBold"
+                        color={isActive ? "primaryForeground" : "foreground"}
+                        fontSize={11}
+                        style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
+                      >
+                        {wf.label} {isActive ? "ON" : "OFF"}
+                      </Text>
+                    </Box>
+                  </TouchableOpacity>
+                );
+              })}
             </Box>
 
             <Box flexDirection="row" alignItems="flex-end" gap="s">
@@ -1278,18 +716,23 @@ export default function Spotlight() {
         </DesktopContainer>
       </KeyboardStickyView>
 
-      <SearchSheet
-        sheetRef={dsSheetRef}
-        type={dsBlock?.type ?? "product_list"}
-        products={dsBlock?.products ?? []}
-        loading={dsStarting || dsResuming}
-        stage={dsStage}
-        round={dsBlock?.type === "deep_search" ? dsBlock.round : 1}
-        onSelectProduct={handleSelectProduct}
-        onSelectSkip={skip}
-        onSelectAttribute={selectAttribute}
-        onClose={() => {}}
-      />
+      {activeModal &&
+        (() => {
+          const msg = messages.find((m) => m.id === activeModal.msgId);
+          const block = msg?.content.find((b) => b.type === activeModal.blockType);
+          const def = widgetRegistry.get(activeModal.blockType);
+          if (msg && block && def && def.renderModal) {
+            return def.renderModal({
+              threadId,
+              onOpen: () => {},
+              onClose: () => setActiveModal(null),
+              isActive: true,
+              message: msg,
+              block: block,
+            });
+          }
+          return null;
+        })()}
     </SafeAreaView>
   );
 }
@@ -1322,23 +765,6 @@ const styles = StyleSheet.create({
     zIndex: 10,
     elevation: 2,
   },
-  scrollContainer: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 40,
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  attributeButton: {
-    width: "100%",
-  },
-  footer: {
-    paddingBottom: 40,
-  },
 });
 
 function Skeleton() {
@@ -1350,7 +776,6 @@ function Skeleton() {
       >
         {[1, 2, 3].map((i) => (
           <Box key={i} marginBottom="l" paddingHorizontal="m">
-            {/* User message skeleton */}
             <Box alignSelf="flex-end" maxWidth="80%" marginBottom="m">
               <Box
                 backgroundColor="primary"
@@ -1362,8 +787,6 @@ function Skeleton() {
                 <Shimmer height={16} width={120} borderRadius={4} />
               </Box>
             </Box>
-
-            {/* Assistant message skeleton */}
             <Box alignSelf="flex-start" maxWidth="85%">
               <Box
                 backgroundColor="card"

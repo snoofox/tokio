@@ -454,10 +454,22 @@ export default function Spotlight() {
           }),
         );
 
-        const status = (e as ErrorEvent).xhrStatus;
+        const errEvent = e as ErrorEvent;
+        const status = errEvent.xhrStatus;
         if (status === 429) show(MSG.PAYWALL.CHAT);
         else if (status === 401) toast.error("Session expired. Please log in again.");
-        else toast.error("Connection failed. Please check your internet and try again.");
+        else {
+          let errorMessage = "Connection failed. Please check your internet and try again.";
+          if (errEvent.message) {
+            try {
+              const parsed = JSON.parse(errEvent.message);
+              if (parsed.error) errorMessage = parsed.error;
+            } catch {
+              // Not JSON
+            }
+          }
+          toast.error(errorMessage);
+        }
       });
     } catch (err) {
       if (err instanceof AxiosError) {

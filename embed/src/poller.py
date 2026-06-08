@@ -12,7 +12,13 @@ import httpx
 import msgpack
 import psycopg2
 import zmq
-from config import DATABASE_URL, IMAGE_PROXIES, INFERENCE_ZMQ_ADDR, PRODUCT_COLL, setup_logger
+from config import (
+    DATABASE_URL,
+    IMAGE_PROXIES,
+    INFERENCE_ZMQ_ADDR,
+    PRODUCT_COLL,
+    setup_logger,
+)
 from PIL import Image
 from qdrant_client.models import PointStruct
 from utils import ensure_collections, qd
@@ -78,7 +84,7 @@ def process_product(pid: str, conn: Any, zmq_sock: zmq.Socket) -> None:
                 return
 
             title, imgs_json, category, gender, currency, deleted_at = row
-            
+
             if deleted_at is not None:
                 qid = str(uuid.uuid5(uuid.NAMESPACE_DNS, pid))
                 qd.delete(collection_name=PRODUCT_COLL, points_selector=[qid])
@@ -107,16 +113,33 @@ def process_product(pid: str, conn: Any, zmq_sock: zmq.Socket) -> None:
             img_b64 = _fetch_image(url)
 
             req_payload = {"text": title, "base64_image": img_b64}
-            zmq_sock.send(msgpack.packb(req_payload))
+            req_id = pid.encode("utf-8")
+            zmq_sock.send_multipart([req_id, msgpack.packb(req_payload)])
 
             # Use poller for short recv timeout
             poller = zmq.Poller()
             poller.register(zmq_sock, zmq.POLLIN)
-            socks = dict(poller.poll(15000))  # 15s timeout
-            if zmq_sock not in socks:
+
+            res_bytes = None
+            start_time = time.time()
+            # Loop to discard stale responses from previous timeouts
+            while True:
+                remaining_ms = int((15.0 - (time.time() - start_time)) * 1000)
+                if remaining_ms <= 0:
+                    break
+
+                socks = dict(poller.poll(remaining_ms))
+                if zmq_sock in socks:
+                    parts = zmq_sock.recv_multipart()
+                    if len(parts) == 2 and parts[0] == req_id:
+                        res_bytes = parts[1]
+                        break
+                else:
+                    break
+
+            if res_bytes is None:
                 raise Exception("Timeout waiting for inference")
 
-            res_bytes = zmq_sock.recv()
             res = msgpack.unpackb(res_bytes)
 
             if res.get("error"):

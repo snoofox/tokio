@@ -43,7 +43,7 @@ def ensure_collections() -> None:
             log.info(f"collection exists: {name}")
         except Exception as e:
             msg = str(e).lower()
-            if not ("not found" in msg and "doesn't exist" in msg):
+            if not ("not found" in msg or "doesn't exist" in msg):
                 raise
             qd.create_collection(collection_name=name, **cfg)
             log.info(f"created collection: {name}")
@@ -58,4 +58,7 @@ def ensure_collections() -> None:
 
 
 def _norm(v: np.ndarray) -> list[float]:
-    return (v / np.linalg.norm(v)).tolist()
+    norm = np.linalg.norm(v)
+    if norm == 0:
+        return v.tolist()
+    return (v / norm).tolist()

@@ -118,14 +118,20 @@ const discoveryStep = createStep({
 
     const avoidText =
       triedKeywords.length > 0 ? ` Avoid: ${triedKeywords.join(", ")}.` : "";
-    const prompt = `Generate 4 short, distinct search queries (2–5 words max) for: "${inputData.userPrompt}".${avoidText} Focus on color, material, garment type only. Return a JSON object with a "queries" key containing an array of up to 4 strings.`;
+    const systemPrompt = `You are a shopping assistant. Generate 4 short, distinct search queries (2–5 words max) based on the user's input.${avoidText} Focus on color, material, garment type only. Return a JSON object with a "queries" key containing an array of up to 4 strings.`;
 
-    const response = await tokioAgent.generate(prompt, {
-      activeTools: [],
-      structuredOutput: {
-        schema: z.object({ queries: z.array(z.string()).max(4) }),
+    const response = await tokioAgent.generate(
+      [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: inputData.userPrompt },
+      ],
+      {
+        activeTools: [],
+        structuredOutput: {
+          schema: z.object({ queries: z.array(z.string()).max(4) }),
+        },
       },
-    });
+    );
 
     const queries = response.object?.queries || [inputData.userPrompt];
     const newTriedKeywords = [...triedKeywords, ...queries];
@@ -193,12 +199,14 @@ const deepSearchStep = createStep({
 
     const attrValues: Record<string, Set<string>> = {};
     for (let i = 0; i < picks.length; i++) {
-      const { attribute } = picks[i];
+      const { attribute, productId } = picks[i];
       if (attribute === "Something else") continue;
+
+      const qdrantId = getQdrantId(productId);
+      const vector = productVectors.find((v) => v.id === qdrantId);
+
       const fieldName = attribute.toLowerCase();
-      const payload = productVectors[i]?.payload as
-        | Record<string, string>
-        | undefined;
+      const payload = vector?.payload as Record<string, string> | undefined;
       const val = payload?.[fieldName];
       if (val) {
         if (!attrValues[fieldName]) attrValues[fieldName] = new Set();

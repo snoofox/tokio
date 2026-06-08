@@ -335,7 +335,7 @@ app.post(
 
     const uiMessage: UIMessageWithMetadata = {
       id: memory.generateId(),
-      role: lastMsg.role,
+      role: "user",
       parts,
       content: parts.find((p) => p.type === "text")?.text ?? "",
       ...(attachments.length > 0
@@ -604,54 +604,23 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
     if (!runId) return c.json({ error: "runId required" }, 400);
     if (!threadId) return c.json({ error: "threadId required" }, 400);
 
-  const validActions = ["select", "skip", "attribute"];
-  if (resumeData?.action && !validActions.includes(resumeData.action)) {
-    return c.json({ error: "invalid action" }, 400);
-  }
+    const validActions = ["select", "skip", "attribute"];
+    if (resumeData?.action && !validActions.includes(resumeData.action)) {
+      return c.json({ error: "invalid action" }, 400);
+    }
 
-  const thread = await memory.getThreadById({ threadId });
-  if (!thread || thread.resourceId !== resourceId)
-    return c.json({ error: "forbidden" }, 403);
+    const thread = await memory.getThreadById({ threadId });
+    if (!thread || thread.resourceId !== resourceId)
+      return c.json({ error: "forbidden" }, 403);
 
-  const wf = mastra.getWorkflow("dsWorkflow");
-  const run = await wf.createRun({ runId });
-  const result = await run.resume({ resumeData });
+    const wf = mastra.getWorkflow("dsWorkflow");
+    const run = await wf.createRun({ runId });
+    const result = await run.resume({ resumeData });
 
-  if (result.status === "success") {
-    const recs =
-      (result.result as { recommendations?: unknown[] }).recommendations ?? [];
-    await memory.saveMessages({
-      messages: [
-        {
-          id: memory.generateId(),
-          role: "assistant",
-          content: {
-            format: 2,
-            parts: [
-              {
-                type: "text",
-                text: `I found ${recs.length} similar items for you:`,
-              },
-            ],
-            metadata: { recommendations: recs, deepSearchId: runId },
-          },
-          createdAt: new Date(),
-          threadId,
-          resourceId,
-        } satisfies MastraDBMessage,
-      ],
-    });
-  } else if (result.status === "suspended") {
-    const disc = (
-      result.suspendPayload as {
-        discovery?: {
-          phase: "pick" | "attribute";
-          round: number;
-          products?: unknown[];
-        };
-      }
-    ).discovery;
-    if (disc?.phase === "pick") {
+    if (result.status === "success") {
+      const recs =
+        (result.result as { recommendations?: unknown[] }).recommendations ??
+        [];
       await memory.saveMessages({
         messages: [
           {
@@ -662,15 +631,10 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
               parts: [
                 {
                   type: "text",
-                  text: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
+                  text: `I found ${recs.length} similar items for you:`,
                 },
               ],
-              metadata: {
-                products: disc.products ?? [],
-                round: disc.round,
-                phase: "pick",
-                deepSearchId: runId,
-              },
+              metadata: { recommendations: recs, deepSearchId: runId },
             },
             createdAt: new Date(),
             threadId,
@@ -678,7 +642,71 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
           } satisfies MastraDBMessage,
         ],
       });
-    } else if (disc?.phase === "attribute") {
+    } else if (result.status === "suspended") {
+      const disc = (
+        result.suspendPayload as {
+          discovery?: {
+            phase: "pick" | "attribute";
+            round: number;
+            products?: unknown[];
+          };
+        }
+      ).discovery;
+      if (disc?.phase === "pick") {
+        await memory.saveMessages({
+          messages: [
+            {
+              id: memory.generateId(),
+              role: "assistant",
+              content: {
+                format: 2,
+                parts: [
+                  {
+                    type: "text",
+                    text: `Round ${disc.round} of 3: Here are some new options. Pick one or tap Skip.`,
+                  },
+                ],
+                metadata: {
+                  products: disc.products ?? [],
+                  round: disc.round,
+                  phase: "pick",
+                  deepSearchId: runId,
+                },
+              },
+              createdAt: new Date(),
+              threadId,
+              resourceId,
+            } satisfies MastraDBMessage,
+          ],
+        });
+      } else if (disc?.phase === "attribute") {
+        await memory.saveMessages({
+          messages: [
+            {
+              id: memory.generateId(),
+              role: "assistant",
+              content: {
+                format: 2,
+                parts: [
+                  {
+                    type: "text",
+                    text: `What do you like about this product?`,
+                  },
+                ],
+                metadata: {
+                  round: disc.round,
+                  phase: "attribute",
+                  deepSearchId: runId,
+                },
+              },
+              createdAt: new Date(),
+              threadId,
+              resourceId,
+            } satisfies MastraDBMessage,
+          ],
+        });
+      }
+    } else {
       await memory.saveMessages({
         messages: [
           {
@@ -687,13 +715,12 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
             content: {
               format: 2,
               parts: [
-                { type: "text", text: `What do you like about this product?` },
+                {
+                  type: "text",
+                  text: `Sorry, I couldn't find the perfect match this time.`,
+                },
               ],
-              metadata: {
-                round: disc.round,
-                phase: "attribute",
-                deepSearchId: runId,
-              },
+              metadata: { deepSearchId: runId },
             },
             createdAt: new Date(),
             threadId,
@@ -702,29 +729,6 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
         ],
       });
     }
-  } else {
-    await memory.saveMessages({
-      messages: [
-        {
-          id: memory.generateId(),
-          role: "assistant",
-          content: {
-            format: 2,
-            parts: [
-              {
-                type: "text",
-                text: `Sorry, I couldn't find the perfect match this time.`,
-              },
-            ],
-            metadata: { deepSearchId: runId },
-          },
-          createdAt: new Date(),
-          threadId,
-          resourceId,
-        } satisfies MastraDBMessage,
-      ],
-    });
-  }
 
     return c.json({ ...result, runId, threadId });
   } catch (err) {

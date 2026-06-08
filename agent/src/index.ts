@@ -350,6 +350,7 @@ app.post(
 
     const ctx = new RequestContext();
     ctx.set("userId", String(uid));
+    ctx.set("threadId", threadId);
     ctx.set("userName", user?.name);
     ctx.set(
       "userGender",

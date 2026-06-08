@@ -5,6 +5,7 @@ import (
 	"api/models"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"time"
 
 	"github.com/golang-jwt/jwt/v4"
@@ -62,6 +63,9 @@ func GetJwt(uid string, role string) (access, refresh string, err error) {
 func ParseJwt(tok string) (*Claims, error) {
 	claims := &Claims{}
 	t, err := jwt.ParseWithClaims(tok, claims, func(t *jwt.Token) (any, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
+		}
 		return getSecret(), nil
 	})
 	if err != nil || !t.Valid {

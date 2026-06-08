@@ -60,13 +60,15 @@ async function checkAndIncrement(
 
   return sql.begin(async (tx): Promise<number> => {
     const [usage] = await tx`
-      SELECT count, reset_at FROM user_usages
-      WHERE user_id = ${uid} AND feature_id = ${featureId}
-      FOR UPDATE
+      INSERT INTO user_usages (user_id, feature_id, count, reset_at)
+      VALUES (${uid}, ${featureId}, 0, NOW() - INTERVAL '1 day')
+      ON CONFLICT (user_id, feature_id) DO UPDATE 
+      SET user_id = EXCLUDED.user_id
+      RETURNING count, reset_at
     `;
 
-    const expired = usage && new Date() > new Date(usage.reset_at);
-    const count = !usage || expired ? 0 : Number(usage.count);
+    const expired = new Date() > new Date(usage.reset_at);
+    const count = expired ? 0 : Number(usage.count);
 
     if (count >= numLimit) return -1;
 
@@ -74,18 +76,11 @@ async function checkAndIncrement(
     const resetAt =
       count === 0 || expired ? nextReset(interval) : usage.reset_at;
 
-    if (!usage) {
-      await tx`
-        INSERT INTO user_usages (user_id, feature_id, count, reset_at)
-        VALUES (${uid}, ${featureId}, ${newCount}, ${resetAt})
-      `;
-    } else {
-      await tx`
-        UPDATE user_usages
-        SET count = ${newCount}, reset_at = ${resetAt}
-        WHERE user_id = ${uid} AND feature_id = ${featureId}
-      `;
-    }
+    await tx`
+      UPDATE user_usages
+      SET count = ${newCount}, reset_at = ${resetAt}
+      WHERE user_id = ${uid} AND feature_id = ${featureId}
+    `;
 
     return numLimit - newCount;
   });

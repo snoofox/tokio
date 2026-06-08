@@ -191,7 +191,7 @@ function PersonalForm({ user }: { user: User }) {
     });
     if (!result.canceled && result.assets[0]?.uri) {
       uploadImage(result.assets[0].uri, {
-        onSuccess: ({ path }) => setPics((prev) => [...prev, path]),
+        onSuccess: ({ path }) => setPics([path]),
       });
     }
   };
@@ -277,7 +277,7 @@ function PersonalForm({ user }: { user: User }) {
                   color="foreground"
                   style={{ letterSpacing: 1, textTransform: "uppercase" }}
                 >
-                  Reference Photos
+                  Reference Photo
                 </Text>
               </Box>
               <Box
@@ -292,53 +292,38 @@ function PersonalForm({ user }: { user: User }) {
                   elevation: 1,
                 }}
               >
-                <Box flexDirection="row" flexWrap="wrap" gap="m">
-                  {pics.map((pic) => (
-                    <Box
-                      key={pic}
-                      position="relative"
-                      width={80}
-                      height={80}
-                      marginBottom="s"
-                      marginRight="s"
-                    >
-                      <Box
-                        width={80}
-                        height={80}
-                        borderRadius="m"
-                        overflow="hidden"
-                        backgroundColor="card"
-                      >
-                        <Image
-                          source={{ uri: pic }}
-                          style={{ width: "100%", height: "100%" }}
-                          resizeMode="cover"
-                        />
-                      </Box>
+                <Box alignItems="center" marginTop="s">
+                  {pics.length > 0 ? (
+                    <Box position="relative" width={160} height={200}>
+                      <Image
+                        source={{ uri: pics[0] }}
+                        style={{ width: "100%", height: "100%", borderRadius: 12 }}
+                        resizeMode="cover"
+                      />
                       <TouchableOpacity
-                        onPress={() => setPics((prev) => prev.filter((p) => p !== pic))}
-                        style={styles.removeImageBadge}
+                        onPress={() => setPics([])}
+                        style={{
+                          position: "absolute",
+                          top: -10,
+                          right: -10,
+                          backgroundColor: theme.colors.destructive,
+                          width: 28,
+                          height: 28,
+                          borderRadius: 14,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
                       >
-                        <Box
-                          backgroundColor="destructive"
-                          width={24}
-                          height={24}
-                          borderRadius="full"
-                          alignItems="center"
-                          justifyContent="center"
-                        >
-                          <MaterialIcons name="close" size={14} color="white" />
-                        </Box>
+                        <MaterialIcons name="close" size={18} color="white" />
                       </TouchableOpacity>
                     </Box>
-                  ))}
-                  <TouchableOpacity onPress={pickImage}>
-                    <Box width={80} height={80} marginBottom="s" marginRight="s">
+                  ) : (
+                    <TouchableOpacity onPress={pickImage} style={{ width: 160, height: 200 }}>
                       <Box
-                        width={80}
-                        height={80}
-                        borderRadius="m"
-                        borderWidth={1}
+                        width="100%"
+                        height="100%"
+                        borderRadius="l"
+                        borderWidth={2}
                         borderColor="muted"
                         borderStyle="dashed"
                         backgroundColor="muted"
@@ -347,21 +332,23 @@ function PersonalForm({ user }: { user: User }) {
                       >
                         <MaterialIcons
                           name="add-a-photo"
-                          size={24}
+                          size={36}
                           color={theme.colors.mutedForeground}
                         />
+                        <Text variant="bodyMedium" color="mutedForeground" marginTop="m">
+                          Tap to add
+                        </Text>
                       </Box>
-                    </Box>
-                  </TouchableOpacity>
+                    </TouchableOpacity>
+                  )}
                 </Box>
                 <Text
                   variant="caption"
                   color="mutedForeground"
-                  marginTop="m"
-                  style={{ fontSize: 12 }}
+                  marginTop="l"
+                  style={{ fontSize: 12, textAlign: "center" }}
                 >
-                  These photos help Tokio understand your style and body type for better
-                  recommendations.
+                  This helps us understand your unique style, and it's kept 100% private.
                 </Text>
               </Box>
             </Box>

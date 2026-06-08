@@ -99,7 +99,6 @@ export default function Register() {
   };
 
   const pickImage = async () => {
-    if (form.pics.length >= 5) return;
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") return;
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -107,7 +106,7 @@ export default function Register() {
       quality: 0.8,
     });
     if (!result.canceled && result.assets[0]) {
-      update("pics", [...form.pics, result.assets[0].uri]);
+      update("pics", [result.assets[0].uri]);
     }
   };
 
@@ -177,20 +176,25 @@ export default function Register() {
         };
 
         const uploadedPics: string[] = [];
-        for (const uri of form.pics) {
-          const fd = new FormData();
-          if (Platform.OS === "web") {
-            const blob = await fetch(uri).then((r) => r.blob());
-            fd.append("image", blob, blob.type === "image/png" ? "photo.png" : "photo.jpg");
-          } else {
-            fd.append("image", {
-              uri,
-              name: uri.split("/").pop() ?? "photo.jpg",
-              type: "image/jpeg",
-            } as unknown as Blob);
+        try {
+          for (const uri of form.pics) {
+            const fd = new FormData();
+            if (Platform.OS === "web") {
+              const blob = await fetch(uri).then((r) => r.blob());
+              fd.append("image", blob, blob.type === "image/png" ? "photo.png" : "photo.jpg");
+            } else {
+              fd.append("image", {
+                uri,
+                name: uri.split("/").pop() ?? "photo.jpg",
+                type: "image/jpeg",
+              } as unknown as Blob);
+            }
+            const { data: uploadRes } = await http.post<UploadResponse>("/auth/upload", fd, options);
+            uploadedPics.push(uploadRes.path);
           }
-          const { data: uploadRes } = await http.post<UploadResponse>("/auth/upload", fd, options);
-          uploadedPics.push(uploadRes.path);
+        } catch (uploadError) {
+          console.error("Photo upload failed:", uploadError);
+          toast.error("Registration successful, but some photos failed to upload. You can add them later.");
         }
 
         const { data: user } =
@@ -441,59 +445,54 @@ export default function Register() {
                 <>
                   <Box marginBottom="xl">
                     <Text variant="header" marginBottom="s">
-                      Add your photos
+                      Add a photo
                     </Text>
                     <Text variant="body" color="mutedForeground">
-                      These photos help Tokio understand your style and body type for better
-                      recommendations.
+                      This helps us understand your unique style, and it's kept 100% private.
                     </Text>
                   </Box>
 
-                  <Box flexDirection="row" flexWrap="wrap" gap="m" marginBottom="xxl">
-                    {form.pics.map((pic, i) => (
-                      <Box key={i} width={100} height={130} position="relative">
+                  <Box alignItems="center" marginBottom="xxl">
+                    {form.pics.length > 0 ? (
+                      <Box position="relative" width={180} height={240}>
                         <Image
-                          source={{ uri: pic }}
-                          style={{ width: "100%", height: "100%", borderRadius: 4 }}
+                          source={{ uri: form.pics[0] }}
+                          style={{ width: "100%", height: "100%", borderRadius: 12 }}
                         />
                         <Pressable
-                          onPress={() =>
-                            update(
-                              "pics",
-                              form.pics.filter((_, j) => j !== i),
-                            )
-                          }
+                          onPress={() => update("pics", [])}
                           style={{
                             position: "absolute",
-                            top: -8,
-                            right: -8,
+                            top: -12,
+                            right: -12,
                             backgroundColor: theme.colors.destructive,
-                            borderRadius: 12,
-                            width: 24,
-                            height: 24,
+                            borderRadius: 16,
+                            width: 32,
+                            height: 32,
                             alignItems: "center",
                             justifyContent: "center",
                           }}
                         >
-                          <Ionicons name="close" size={16} color={theme.colors.background} />
+                          <Ionicons name="close" size={20} color={theme.colors.background} />
                         </Pressable>
                       </Box>
-                    ))}
-
-                    {form.pics.length < 5 && (
-                      <Pressable onPress={pickImage}>
+                    ) : (
+                      <Pressable onPress={pickImage} style={{ width: 180, height: 240 }}>
                         <Box
-                          width={100}
-                          height={130}
-                          borderWidth={1}
+                          width="100%"
+                          height="100%"
+                          borderWidth={2}
                           borderColor="muted"
-                          borderRadius="m"
+                          borderRadius="l"
                           borderStyle="dashed"
                           backgroundColor="muted"
                           alignItems="center"
                           justifyContent="center"
                         >
-                          <Ionicons name="add" size={28} color={theme.colors.mutedForeground} />
+                          <Ionicons name="camera-outline" size={48} color={theme.colors.mutedForeground} />
+                          <Text variant="bodyMedium" color="mutedForeground" marginTop="m">
+                            Tap to add
+                          </Text>
                         </Box>
                       </Pressable>
                     )}
@@ -577,7 +576,7 @@ export default function Register() {
           </ScrollView>
         </KeyboardAvoidingView>
 
-        <Dialog visible={skipDialog.isOpen} onClose={skipDialog.close} title="Missing Photos?">
+        <Dialog visible={skipDialog.isOpen} onClose={skipDialog.close} title="Missing Photo?">
           <Box alignItems="center" marginBottom="l">
             <Box
               width={60}
@@ -591,12 +590,12 @@ export default function Register() {
               <Ionicons name="camera-outline" size={32} color={theme.colors.primary} />
             </Box>
             <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
-              To get the best AI style and fit suggestions, we recommend uploading at least one
-              clear picture of your face.
+              To get the best AI style and fit suggestions, we recommend uploading a
+              clear picture of yourself.
             </Text>
           </Box>
           <Box gap="m">
-            <Button label="Add Photos" variant="primary" onPress={skipDialog.close} block />
+            <Button label="Add Photo" variant="primary" onPress={skipDialog.close} block />
             <Button
               label="Skip anyway"
               variant="outline"

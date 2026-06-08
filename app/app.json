@@ -45,8 +45,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./src/assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
-      },
-      "permissions": ["android.permission.RECORD_AUDIO"]
+      }
     },
     "ios": {
       "icon": "./src/assets/icon.png",

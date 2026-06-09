@@ -124,7 +124,7 @@ def process_product(pid: str, conn: Any, zmq_sock: zmq.Socket) -> None:
             start_time = time.time()
             # Loop to discard stale responses from previous timeouts
             while True:
-                remaining_ms = int((15.0 - (time.time() - start_time)) * 1000)
+                remaining_ms = int((300.0 - (time.time() - start_time)) * 1000)
                 if remaining_ms <= 0:
                     break
 

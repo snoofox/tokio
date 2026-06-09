@@ -4,11 +4,11 @@ import random
 import signal
 import threading
 import time
+import types
 import uuid
 from io import BytesIO
-from typing import cast
-import types
 from multiprocessing.synchronize import Event as MpEvent
+from typing import cast
 
 import httpx
 import msgpack
@@ -22,7 +22,7 @@ from config import (
     PRODUCT_COLL,
     setup_logger,
 )
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 from qdrant_client.models import PointStruct
 from utils import ensure_collections, qd
 
@@ -74,7 +74,9 @@ def _fetch_image(url: str) -> str:
     return base64.b64encode(buf.getvalue()).decode("utf-8")
 
 
-def process_product(pid: str, conn: psycopg2.extensions.connection, zmq_sock: zmq.Socket) -> None:
+def process_product(
+    pid: str, conn: psycopg2.extensions.connection, zmq_sock: zmq.Socket
+) -> None:
     try:
         with conn.cursor() as cur:
             cur.execute(
@@ -180,9 +182,21 @@ def process_product(pid: str, conn: psycopg2.extensions.connection, zmq_sock: zm
 
     except psycopg2.Error as e:
         raise e
+    except UnidentifiedImageError:
+        conn.rollback()
+        log.warning(f"Bad image data for product {pid} (UnidentifiedImageError)")
+        _mark_product_failed(pid, conn)
+        conn.commit()
+    except httpx.HTTPStatusError as e:
+        conn.rollback()
+        log.warning(f"HTTP error fetching image for product {pid}: {e}")
+        _mark_product_failed(pid, conn)
+        conn.commit()
     except Exception as e:
         log_fail(pid, str(e))
+        conn.rollback()
         _mark_product_failed(pid, conn)
+        conn.commit()
 
 
 def start_poller(shutdown_event: threading.Event | MpEvent | None = None) -> None:

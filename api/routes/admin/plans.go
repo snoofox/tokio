@@ -201,24 +201,10 @@ func DeletePlan(ctx *gin.Context) {
 		return
 	}
 
-	tx := db.Begin()
-	if tx.Error != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to start transaction"})
-		return
-	}
-
-	if err := tx.Where("plan_id = ?", pid).Delete(&models.PlanLimit{}).Error; err != nil {
-		tx.Rollback()
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete associated plan limits"})
-		return
-	}
-
-	if err := tx.Delete(&p).Error; err != nil {
-		tx.Rollback()
+	if err := db.Delete(&p).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete subscription plan"})
 		return
 	}
 
-	tx.Commit()
-	ctx.JSON(http.StatusOK, gin.H{"message": "subscription plan and associated limits deleted"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "subscription plan deleted"})
 }

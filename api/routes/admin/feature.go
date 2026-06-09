@@ -144,24 +144,10 @@ func DeleteFeature(ctx *gin.Context) {
 		return
 	}
 
-	tx := db.Begin()
-	if tx.Error != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to start transaction"})
-		return
-	}
-
-	if err := tx.Where("feature_id = ?", fid).Delete(&models.PlanLimit{}).Error; err != nil {
-		tx.Rollback()
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete associated plan limits"})
-		return
-	}
-
-	if err := tx.Delete(&f).Error; err != nil {
-		tx.Rollback()
+	if err := db.Delete(&f).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete feature"})
 		return
 	}
 
-	tx.Commit()
-	ctx.JSON(http.StatusOK, gin.H{"message": "feature and associated limits deleted"})
+	ctx.JSON(http.StatusOK, gin.H{"message": "feature deleted"})
 }

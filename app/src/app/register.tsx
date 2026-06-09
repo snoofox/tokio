@@ -23,6 +23,7 @@ import { queryClient } from "@/libs/query";
 import { SITE_URL } from "@/utils/cfg";
 import { toast } from "@/libs/toast";
 import http from "@/libs/http";
+import { GoogleButton } from "@/components/auth/GoogleButton";
 
 const accountSchema = z.object({
   name: z
@@ -152,6 +153,42 @@ export default function Register() {
     else if (step === "photos") setStep("profile");
   };
 
+  const googleMutate = useMutation<RegisterResponse, RegisterError, string>({
+    mutationFn: async (token: string) => {
+      try {
+        const { data: tokens } = await http.post<TokenPair>("/auth/oauth/google/login", { token }, {
+          skipAuth: true,
+        });
+        const { data: user } = await http.get<User>("/auth/me", {
+          headers: { Authorization: `Bearer ${tokens.access}` },
+          skipAuth: true,
+        });
+        return { tokens, user };
+      } catch (err: unknown) {
+        if (isAxiosError(err)) {
+          if (!err.response) throw { type: "network" } satisfies RegisterError;
+          if (err.response.status === 404) {
+            router.setParams({ googleToken: token });
+            setStep("profile");
+            throw { type: "server", message: "" };
+          }
+        }
+        const axiosErr = err as AxiosError<{ error: string }>;
+        const msg = axiosErr.response?.data?.error || "Google Sign-In failed";
+        throw { type: "server", message: msg } satisfies RegisterError;
+      }
+    },
+    onSuccess: ({ tokens, user }) => {
+      authenticate(tokens);
+      queryClient.setQueryData(["/auth/me"], user);
+      router.replace("/(tabs)/home");
+    },
+    onError: (err) => {
+      if (err.type === "network") toast.error("No internet connection.");
+      else if (err.type === "server" && err.message) toast.error(err.message);
+    },
+  });
+
   const {
     mutate,
     isPending,
@@ -169,7 +206,7 @@ export default function Register() {
           payload.password = form.password;
         }
 
-        if (ageNum) payload.age = ageNum;
+        if (!isNaN(ageNum)) payload.age = ageNum;
         if (form.gender) payload.gender = form.gender;
         if (form.region) payload.region = form.region;
 
@@ -231,6 +268,9 @@ export default function Register() {
     onError: (err) => {
       if (err.type === "network") {
         toast.error("No internet connection. Please try again.");
+      } else if (err.type === "server" && err.message === "invalid token") {
+        toast.error("Your Google session expired. Please sign in again.");
+        router.replace("/login");
       }
     },
   });
@@ -535,7 +575,20 @@ export default function Register() {
 
               {step === "account" && (
                 <>
-                  <Box marginTop="l" paddingHorizontal="m">
+                  <Box flexDirection="row" alignItems="center" marginVertical="xl">
+                    <Box flex={1} height={1} backgroundColor="muted" />
+                    <Text variant="caption" color="mutedForeground" marginHorizontal="m">
+                      OR CONTINUE WITH
+                    </Text>
+                    <Box flex={1} height={1} backgroundColor="muted" />
+                  </Box>
+
+                  <GoogleButton
+                    onSuccess={(token) => googleMutate.mutate(token)}
+                    isLoading={googleMutate.isPending}
+                  />
+
+                  <Box marginTop="xl" paddingHorizontal="m">
                     <Text
                       variant="caption"
                       color="mutedForeground"

@@ -16,11 +16,7 @@ import { toast } from "@/libs/toast";
 import { Theme } from "@/theme";
 import http from "@/libs/http";
 import { z } from "zod";
-import { GoogleSignin } from "@react-native-google-signin/google-signin";
-
-GoogleSignin.configure({
-  webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || "",
-});
+import { GoogleButton } from "@/components/auth/GoogleButton";
 
 const loginSchema = z.object({
   email: z.email("Invalid email address"),
@@ -74,18 +70,6 @@ export default function Login() {
       else if (err.type === "server" && err.message) toast.error(err.message);
     },
   });
-
-  const handleGoogleLogin = async () => {
-    try {
-      await GoogleSignin.hasPlayServices();
-      const userInfo = await GoogleSignin.signIn();
-      if (userInfo.data?.idToken) {
-        googleMutate.mutate(userInfo.data.idToken);
-      }
-    } catch (error) {
-      console.error(error);
-    }
-  };
 
   const { mutate, isPending, error } = useMutation<LoginResponse, LoginError>({
     mutationFn: async () => {
@@ -217,20 +201,23 @@ export default function Login() {
                   isLoading={isPending}
                   block
                   variant="primary"
-                  marginBottom="m"
                 />
 
-                <Button
-                  label="Continue with Google"
-                  onPress={handleGoogleLogin}
+                <Box flexDirection="row" alignItems="center" marginVertical="xl">
+                  <Box flex={1} height={1} backgroundColor="muted" />
+                  <Text variant="caption" color="mutedForeground" marginHorizontal="m">
+                    OR CONTINUE WITH
+                  </Text>
+                  <Box flex={1} height={1} backgroundColor="muted" />
+                </Box>
+
+                <GoogleButton
+                  onSuccess={(token) => googleMutate.mutate(token)}
                   isLoading={googleMutate.isPending}
-                  block
-                  variant="outline"
-                  marginBottom="m"
                 />
               </Box>
 
-              <Box marginTop="xxl" flexDirection="row" justifyContent="center" alignItems="center">
+              <Box marginTop="xl" flexDirection="row" justifyContent="center" alignItems="center">
                 <Text variant="body" color="mutedForeground">
                   Don&apos;t have an account?{" "}
                 </Text>

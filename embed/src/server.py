@@ -3,7 +3,6 @@ import base64
 import random
 import uuid
 from contextlib import asynccontextmanager
-from io import BytesIO
 from typing import TypedDict, cast
 
 import httpx
@@ -12,7 +11,6 @@ import zmq
 import zmq.asyncio
 from config import IMAGE_PROXIES, INFERENCE_ZMQ_ADDR, PORT, setup_logger
 from fastapi import FastAPI, HTTPException
-from PIL import Image
 from pydantic import BaseModel
 from utils import ensure_collections
 
@@ -91,7 +89,7 @@ app = FastAPI(lifespan=lifespan)
 
 
 async def _send_inference_req(
-    payload: dict[str, str],
+    payload: dict[str, str | bytes],
 ) -> InferenceRes:
     assert zmq_sock is not None
     req_id = uuid.uuid4().bytes
@@ -115,14 +113,7 @@ async def _send_inference_req(
         pending_requests.pop(req_id, None)
 
 
-def _process_image_bytes(content: bytes) -> str:
-    img = Image.open(BytesIO(content)).convert("RGB")
-    buf = BytesIO()
-    img.save(buf, format="JPEG")
-    return base64.b64encode(buf.getvalue()).decode("utf-8")
-
-
-async def _fetch_image_async(url: str) -> str:
+async def _fetch_image_async(url: str) -> bytes:
     assert axios is not None
     if IMAGE_PROXIES:
         url = f"{random.choice(IMAGE_PROXIES)}{url}"
@@ -138,8 +129,7 @@ async def _fetch_image_async(url: str) -> str:
     r = await axios.get(url, headers=hdrs, timeout=10.0)
     r.raise_for_status()
 
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, _process_image_bytes, r.content)
+    return r.content
 
 
 @app.post("/embed")
@@ -149,15 +139,14 @@ async def embed(req: EmbedReq) -> dict[str, list[float] | None]:
     if sum([bool(req.text), bool(req.image_url), bool(req.base64_image)]) > 1:
         raise HTTPException(400, "only one of text, image_url, or base64_image allowed")
 
-    payload: dict[str, str] = {}
+    payload: dict[str, str | bytes] = {}
     try:
         if req.text:
             payload["text"] = req.text
         elif req.base64_image:
-            payload["base64_image"] = req.base64_image
+            payload["image_bytes"] = base64.b64decode(req.base64_image)
         else:
-            # get_image_async is fully asynchronous, no threadpool needed!
-            payload["base64_image"] = await _fetch_image_async(cast(str, req.image_url))
+            payload["image_bytes"] = await _fetch_image_async(cast(str, req.image_url))
     except Exception as e:
         log.error(f"Failed to prepare payload: {e}")
         raise HTTPException(500, str(e))

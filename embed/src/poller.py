@@ -1,4 +1,3 @@
-import base64
 import json
 import random
 import signal
@@ -6,7 +5,6 @@ import threading
 import time
 import types
 import uuid
-from io import BytesIO
 from multiprocessing.synchronize import Event as MpEvent
 from typing import cast
 
@@ -22,11 +20,11 @@ from config import (
     PRODUCT_COLL,
     setup_logger,
 )
-from PIL import Image, UnidentifiedImageError
 from qdrant_client.models import PointStruct
 from utils import ensure_collections, qd
 
 log = setup_logger(__name__)
+axios = httpx.Client(timeout=10.0)
 
 
 def log_fail(id_val: str, reason: str, typ: str = "product") -> None:
@@ -52,7 +50,7 @@ def _mark_product_failed(pid: str, conn: psycopg2.extensions.connection) -> None
         log.error(f"failed to update retry state for {pid}: {e}")
 
 
-def _fetch_image(url: str) -> str:
+def _fetch_image(url: str) -> bytes:
     if IMAGE_PROXIES:
         url = f"{random.choice(IMAGE_PROXIES)}{url}"
 
@@ -61,17 +59,12 @@ def _fetch_image(url: str) -> str:
         "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
         "Accept-Encoding": "gzip, deflate, br",
-        "Connection": "keep-alive",
     }
 
-    r = httpx.get(url, headers=hdrs, timeout=10.0)
+    r = axios.get(url, headers=hdrs)
     r.raise_for_status()
-    img = Image.open(BytesIO(r.content)).convert("RGB")
-    time.sleep(random.uniform(0.5, 1.5))
 
-    buf = BytesIO()
-    img.save(buf, format="JPEG")
-    return base64.b64encode(buf.getvalue()).decode("utf-8")
+    return r.content
 
 
 def process_product(
@@ -115,9 +108,9 @@ def process_product(
                 return
 
             url: str = imgs[0]
-            img_b64 = _fetch_image(url)
+            img_bytes = _fetch_image(url)
 
-            req_payload = {"text": title, "base64_image": img_b64}
+            req_payload = {"text": title, "image_bytes": img_bytes}
             req_id = pid.encode("utf-8")
             zmq_sock.send_multipart([req_id, msgpack.packb(req_payload)])
 
@@ -182,11 +175,6 @@ def process_product(
 
     except psycopg2.Error as e:
         raise e
-    except UnidentifiedImageError:
-        conn.rollback()
-        log.warning(f"Bad image data for product {pid} (UnidentifiedImageError)")
-        _mark_product_failed(pid, conn)
-        conn.commit()
     except httpx.HTTPStatusError as e:
         conn.rollback()
         log.warning(f"HTTP error fetching image for product {pid}: {e}")

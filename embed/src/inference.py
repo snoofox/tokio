@@ -1,4 +1,3 @@
-import base64
 import signal
 import threading
 import types
@@ -113,15 +112,13 @@ def main(
                     if "text" in payload and payload["text"]:
                         res["text"] = vectorize_text(payload["text"])
 
-                    if "base64_image" in payload and payload["base64_image"]:
-                        img = Image.open(
-                            BytesIO(base64.b64decode(payload["base64_image"]))
-                        ).convert("RGB")
+                    if "image_bytes" in payload and payload["image_bytes"]:
+                        img = Image.open(BytesIO(payload["image_bytes"])).convert("RGB")
                         res["image"] = vectorize_image(img)
 
                     if not res["text"] and not res["image"]:
                         res["error"] = (
-                            "Invalid payload: must provide text or base64_image"
+                            "Invalid payload: must provide text or image_bytes"
                         )
                 except Exception as e:
                     res["error"] = str(e)

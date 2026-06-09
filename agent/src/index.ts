@@ -1,4 +1,5 @@
 import { cfg } from "./config.js";
+import { parseGender } from "./utils.js";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -352,17 +353,7 @@ app.post(
     ctx.set("userId", String(uid));
     ctx.set("threadId", threadId);
     ctx.set("userName", user?.name);
-    ctx.set(
-      "userGender",
-      ((_g) => {
-        const s = String(_g || "").toLowerCase();
-        return s.startsWith("m") || s.includes("boy")
-          ? "men"
-          : s.startsWith("w") || s.startsWith("f") || s.includes("girl")
-            ? "women"
-            : "unisex";
-      })(user?.gender),
-    );
+    ctx.set("userGender", parseGender(user?.gender));
     ctx.set("userCurrency", user?.region);
     ctx.set("userAge", user?.age);
     ctx.set("userCaption", user?.caption);
@@ -446,14 +437,7 @@ app.post(
 
       const inputData = {
         ...body.inputData,
-        gender: ((_g): "men" | "women" | "unisex" => {
-          const s = String(_g || "").toLowerCase();
-          return s.startsWith("m") || s.includes("boy")
-            ? "men"
-            : s.startsWith("w") || s.startsWith("f") || s.includes("girl")
-              ? "women"
-              : "unisex";
-        })(body.inputData.gender),
+        gender: parseGender(body.inputData.gender),
       };
 
       const existing = await memory.getThreadById({ threadId });

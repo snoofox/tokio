@@ -1,5 +1,6 @@
 import { Agent } from "@mastra/core/agent";
-import { searchTool, getWardrobeTool } from "../tools/tokio-tools";
+import { search, wardrobe, bookmark, like } from "../tools/tokio-tools";
+import { parseJSON } from "../../utils.js";
 import { memory } from "../memory";
 
 export const tokioAgent = new Agent({
@@ -27,7 +28,8 @@ export const tokioAgent = new Agent({
     const sharedProduct =
       prod &&
       (() => {
-        const p = typeof prod === "string" ? JSON.parse(prod) : prod;
+        const p = typeof prod === "string" ? parseJSON<any>(prod) : prod;
+        if (!p || !p.title) return "";
         return `\nCURRENT PRODUCT:\n- ${p.title} by ${p.brand ?? "Unknown"} — ${p.price ?? "N/A"} — ${p.category ?? ""} — ${p.fabric ?? ""}${p.caption ? `\n- Caption: ${p.caption}` : ""}`;
       })();
 
@@ -46,8 +48,10 @@ export const tokioAgent = new Agent({
     - If something doesn't work for them, say it straight.
 
     TOOLS:
-    - searchTool — find products. Always pass currency and gender. One focused search, broaden if sparse
-    - getWardrobeTool — fetch saved items
+    - search — find products. Always pass currency and gender. One focused search, broaden if sparse
+    - wardrobe — fetch saved wardrobe
+    - bookmark — save items for the user
+    - like — record user interaction
 
     MEMORY:
     - Update working memory only when the user explicitly states something worth remembering long-term
@@ -63,6 +67,6 @@ export const tokioAgent = new Agent({
     `;
   },
   model: "manifest/manifest/auto",
-  tools: { searchTool, getWardrobeTool },
+  tools: { search, wardrobe, bookmark, like },
   memory,
 });

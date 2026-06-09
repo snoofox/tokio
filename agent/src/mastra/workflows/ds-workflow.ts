@@ -1,6 +1,7 @@
 import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
-import { searchTool } from "../tools/tokio-tools";
+import { search } from "../tools/tokio-tools";
+import { parseJSON } from "../../utils.js";
 import { sql } from "../../db/postgres";
 import { qd } from "../../db/qdrant";
 import { tokioAgent } from "../agents/tokio-agent";
@@ -141,8 +142,8 @@ const discoveryStep = createStep({
     const results: Product[] = [];
 
     for (const q of queries) {
-      if (!searchTool.execute) continue;
-      const products = await searchTool.execute(
+      if (!search.execute) continue;
+      const products = await search.execute(
         { keyword: q, currency, gender, minPrice, maxPrice },
         { requestContext },
       );
@@ -278,11 +279,7 @@ const deepSearchStep = createStep({
       fit: r.fit || undefined,
       gender: r.gender || undefined,
       category: r.category || undefined,
-      images: r.images
-        ? typeof r.images === "string"
-          ? JSON.parse(r.images)
-          : r.images
-        : undefined,
+      images: typeof r.images === "string" ? parseJSON<any>(r.images) : r.images,
     }));
 
     return { recommendations: products };

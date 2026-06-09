@@ -2,6 +2,7 @@ import { createTool } from "@mastra/core/tools";
 import { sql } from "../../db/postgres";
 import { qd } from "../../db/qdrant";
 import { z } from "zod";
+import { parseJSON } from "../../utils.js";
 
 const fashionCategories = [
   "Tops",
@@ -18,7 +19,7 @@ const fashionCategories = [
   "Accessories",
 ] as const;
 
-export const searchTool = createTool({
+export const search = createTool({
   id: "search",
   description:
     "Search products using keywords and optional filters like gender and price range.",
@@ -143,11 +144,7 @@ export const searchTool = createTool({
         gender: r.gender || undefined,
         category: r.category || undefined,
         caption: r.caption || undefined,
-        images: r.images
-          ? typeof r.images === "string"
-            ? JSON.parse(r.images)
-            : r.images
-          : undefined,
+        images: typeof r.images === "string" ? parseJSON<any>(r.images) : r.images,
       }));
     } catch (err) {
       console.error("[searchTool] postgres query failed:", err);
@@ -156,7 +153,7 @@ export const searchTool = createTool({
   },
 });
 
-export const bookmarkProductTool = createTool({
+export const bookmark = createTool({
   id: "bookmarkProduct",
   description:
     "Bookmark a product for the current user or remove if already bookmarked.",
@@ -205,7 +202,7 @@ export const bookmarkProductTool = createTool({
   },
 });
 
-export const likeProductTool = createTool({
+export const like = createTool({
   id: "likeProduct",
   description:
     "Record a user interaction with a product (like, view, etc.). Default is 'like'.",
@@ -246,7 +243,7 @@ export const likeProductTool = createTool({
   },
 });
 
-export const getWardrobeTool = createTool({
+export const wardrobe = createTool({
   id: "getWardrobe",
   description:
     "Get the current user's wardrobe items to see what they already own.",

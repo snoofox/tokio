@@ -5,7 +5,6 @@ import (
 	"api/libs"
 	"api/models"
 	"api/utils"
-	"context"
 	"crypto/rand"
 	"log/slog"
 	"net/http"
@@ -156,7 +155,10 @@ func OAuthRegister(ctx *gin.Context) {
 		Verified: true,
 	}
 
-	if err := db.Create(&user).Error; err != nil {
+	tx := db.Begin()
+	defer tx.Rollback()
+
+	if err := tx.Create(&user).Error; err != nil {
 		slog.Error("oauth_create_user_err", "err", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "db failed"})
 		return
@@ -169,8 +171,13 @@ func OAuthRegister(ctx *gin.Context) {
 	}
 
 	ua := ctx.Request.UserAgent()
-	if err := libs.CreateSession(db, user.ID, refresh, ua); err != nil {
+	if err := libs.CreateSession(tx, user.ID, refresh, ua); err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "session failed"})
+		return
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "transaction failed"})
 		return
 	}
 

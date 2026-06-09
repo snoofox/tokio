@@ -4,8 +4,15 @@ import { search } from "../tools/tokio-tools";
 import { parseJSON } from "../../utils.js";
 import { sql } from "../../db/postgres";
 import { qd } from "../../db/qdrant";
-import { tokioAgent } from "../agents/tokio-agent";
+import { Agent } from "@mastra/core/agent";
 import { v5 as uuidv5 } from "uuid";
+
+const queryExtractorAgent = new Agent({
+  id: "query-extractor",
+  name: "Query Extractor",
+  model: "manifest/manifest/auto",
+  instructions: `You are a shopping assistant. Generate 4 short, distinct search queries (2–5 words max) based on the user's input. Focus on color, material, garment type only. Return a JSON object with a "queries" key containing an array of up to 4 strings.`,
+});
 
 const NAMESPACE_DNS = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
 
@@ -118,14 +125,10 @@ const discoveryStep = createStep({
     }
 
     const avoidText =
-      triedKeywords.length > 0 ? ` Avoid: ${triedKeywords.join(", ")}.` : "";
-    const systemPrompt = `You are a shopping assistant. Generate 4 short, distinct search queries (2–5 words max) based on the user's input.${avoidText} Focus on color, material, garment type only. Return a JSON object with a "queries" key containing an array of up to 4 strings.`;
+      triedKeywords.length > 0 ? ` Avoid these terms: ${triedKeywords.join(", ")}.` : "";
 
-    const response = await tokioAgent.generate(
-      [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: inputData.userPrompt },
-      ],
+    const response = await queryExtractorAgent.generate(
+      inputData.userPrompt + avoidText,
       {
         activeTools: [],
         structuredOutput: {
@@ -279,7 +282,8 @@ const deepSearchStep = createStep({
       fit: r.fit || undefined,
       gender: r.gender || undefined,
       category: r.category || undefined,
-      images: typeof r.images === "string" ? parseJSON<any>(r.images) : r.images,
+      images:
+        typeof r.images === "string" ? parseJSON<any>(r.images) : r.images,
     }));
 
     return { recommendations: products };

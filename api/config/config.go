@@ -76,26 +76,26 @@ func Get() *Config {
 
 func (c *Config) Validate() error {
 	required := map[string]string{
-		c.DatabaseURL:            "DATABASE_URL",
-		c.JWTSecret:              "JWT_SECRET",
-		c.S3Endpoint:             "S3_ENDPOINT",
-		c.S3AccessKey:            "S3_ACCESS_KEY",
-		c.S3SecretKey:            "S3_SECRET_KEY",
-		c.S3Bucket:               "S3_BUCKET",
-		c.S3PublicURL:            "S3_PUBLIC_URL",
-		c.QdrantURL:              "QDRANT_URL",
-		c.QdrantAPIKey:           "QDRANT_API_KEY",
-		c.FirebaseServiceAccount: "FIREBASE_SERVICE_ACCOUNT",
-		c.CFAccountID:            "CF_ACC_ID",
-		c.CFToken:                "CF_TOKEN",
-		c.ResendAPIKey:           "RESEND_API_KEY",
-		c.BackendURL:             "BACKEND_URL",
-		c.NatsURL:                "NATS_URL",
-		c.NatsKey:                "NATS_KEY",
+		"DATABASE_URL":             c.DatabaseURL,
+		"JWT_SECRET":               c.JWTSecret,
+		"S3_ENDPOINT":              c.S3Endpoint,
+		"S3_ACCESS_KEY":            c.S3AccessKey,
+		"S3_SECRET_KEY":            c.S3SecretKey,
+		"S3_BUCKET":                c.S3Bucket,
+		"S3_PUBLIC_URL":            c.S3PublicURL,
+		"QDRANT_URL":               c.QdrantURL,
+		"QDRANT_API_KEY":           c.QdrantAPIKey,
+		"FIREBASE_SERVICE_ACCOUNT": c.FirebaseServiceAccount,
+		"CF_ACC_ID":                c.CFAccountID,
+		"CF_TOKEN":                 c.CFToken,
+		"RESEND_API_KEY":           c.ResendAPIKey,
+		"BACKEND_URL":              c.BackendURL,
+		"NATS_URL":                 c.NatsURL,
+		"NATS_KEY":                 c.NatsKey,
 	}
 
 	var missing []string
-	for val, name := range required {
+	for name, val := range required {
 		if val == "" {
 			missing = append(missing, name)
 		}

@@ -206,7 +206,7 @@ def start_poller(shutdown_event: threading.Event | MpEvent | None = None) -> Non
     zmq_sock.connect(INFERENCE_ZMQ_ADDR)
 
     conn = psycopg2.connect(cast(str, DATABASE_URL))
-    conn.autocommit = True
+    conn.autocommit = False
 
     while not event_to_check.is_set():
         try:
@@ -216,15 +216,18 @@ def start_poller(shutdown_event: threading.Event | MpEvent | None = None) -> Non
                     FROM products
                     WHERE embedded_at IS NULL
                       AND (retry_after IS NULL OR retry_after <= NOW())
-                    LIMIT 10
+                    ORDER BY id ASC
+                    LIMIT 1
+                    FOR UPDATE SKIP LOCKED
                 """)
-                products_to_process = cur.fetchall()
-                if products_to_process:
-                    for (pid,) in products_to_process:
-                        if event_to_check.is_set():
-                            break
-                        process_product(pid, conn, zmq_sock)
+                row = cur.fetchone()
+                if row:
+                    pid = row[0]
+                    process_product(pid, conn, zmq_sock)
+                    conn.commit()
                     continue
+                else:
+                    conn.rollback()
 
         except psycopg2.Error as e:
             log.error("DB Error, reconnecting", extra={"extra_data": {"error": str(e)}})
@@ -236,7 +239,7 @@ def start_poller(shutdown_event: threading.Event | MpEvent | None = None) -> Non
                 pass
             try:
                 conn = psycopg2.connect(cast(str, DATABASE_URL))
-                conn.autocommit = True
+                conn.autocommit = False
             except Exception as conn_err:
                 log.error(
                     "Reconnection failed",
@@ -245,7 +248,7 @@ def start_poller(shutdown_event: threading.Event | MpEvent | None = None) -> Non
         except Exception as e:
             log.error(f"Unexpected loop error: {e}")
 
-        if event_to_check.wait(10):  # poll every 10s if no work
+        if event_to_check.wait(60):  # poll every 60s if no work
             break
 
     zmq_sock.close()

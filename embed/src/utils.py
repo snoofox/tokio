@@ -9,6 +9,7 @@ from config import (
     setup_logger,
 )
 from qdrant_client import QdrantClient
+from qdrant_client.http.exceptions import UnexpectedResponse
 from qdrant_client.models import Distance, PayloadSchemaType, VectorParams
 
 log = setup_logger(__name__)
@@ -38,19 +39,25 @@ def ensure_collections() -> None:
             {"vectors_config": VectorParams(size=512, distance=Distance.COSINE)},
         ),
     ]:
-        if qd.collection_exists(name):
-            log.info(f"collection exists: {name}")
-        else:
-            qd.create_collection(collection_name=name, **cfg)
-            log.info(f"created collection: {name}")
-            if name == PRODUCT_COLL:
-                for field, typ in [
-                    ("currency", PayloadSchemaType.KEYWORD),
-                    ("gender", PayloadSchemaType.KEYWORD),
-                    ("category", PayloadSchemaType.KEYWORD),
-                ]:
-                    qd.create_payload_index(name, field, typ)
-                log.info(f"created payload indexes: {name}")
+        try:
+            if qd.collection_exists(name):
+                log.info(f"collection exists: {name}")
+            else:
+                qd.create_collection(collection_name=name, **cfg)
+                log.info(f"created collection: {name}")
+                if name == PRODUCT_COLL:
+                    for field, typ in [
+                        ("currency", PayloadSchemaType.KEYWORD),
+                        ("gender", PayloadSchemaType.KEYWORD),
+                        ("category", PayloadSchemaType.KEYWORD),
+                    ]:
+                        qd.create_payload_index(name, field, typ)
+                    log.info(f"created payload indexes: {name}")
+        except UnexpectedResponse as e:
+            if qd.collection_exists(name):
+                log.info(f"collection already created by another process: {name}")
+            else:
+                raise e
 
 
 def _norm(v: np.ndarray) -> list[float]:

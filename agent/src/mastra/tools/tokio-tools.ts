@@ -144,7 +144,8 @@ export const search = createTool({
         gender: r.gender || undefined,
         category: r.category || undefined,
         caption: r.caption || undefined,
-        images: typeof r.images === "string" ? parseJSON<any>(r.images) : r.images,
+        images:
+          typeof r.images === "string" ? parseJSON<any>(r.images) : r.images,
       }));
     } catch (err) {
       console.error("[searchTool] postgres query failed:", err);
@@ -168,33 +169,20 @@ export const bookmark = createTool({
     const userId = Number(requestContext?.get("userId"));
     if (!userId) return { message: "unauthorized", isBookmarked: false };
     try {
-      const existing = await sql`
-        SELECT id, deleted_at FROM bookmarks
-        WHERE user_id = ${userId} AND product_id = ${productId}
+      const result = await sql`
+        INSERT INTO bookmarks (user_id, product_id, created_at, updated_at)
+        VALUES (${userId}, ${productId}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        ON CONFLICT (user_id, product_id)
+        DO UPDATE SET
+          deleted_at = CASE WHEN bookmarks.deleted_at IS NULL THEN CURRENT_TIMESTAMP ELSE NULL END,
+          updated_at = CURRENT_TIMESTAMP
+        RETURNING deleted_at
       `;
-
-      if (existing.length > 0) {
-        const isCurrentlyBookmarked = existing[0].deleted_at === null;
-        if (isCurrentlyBookmarked) {
-          await sql`
-            UPDATE bookmarks SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP 
-            WHERE id = ${Number(existing[0].id)}
-          `;
-          return { message: "bookmark removed", isBookmarked: false };
-        } else {
-          await sql`
-            UPDATE bookmarks SET deleted_at = NULL, updated_at = CURRENT_TIMESTAMP 
-            WHERE id = ${Number(existing[0].id)}
-          `;
-          return { message: "bookmarked", isBookmarked: true };
-        }
-      } else {
-        await sql`
-          INSERT INTO bookmarks (user_id, product_id, created_at, updated_at)
-          VALUES (${userId}, ${productId}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        `;
-        return { message: "bookmarked", isBookmarked: true };
-      }
+      const isBookmarked = result[0].deleted_at === null;
+      return {
+        message: isBookmarked ? "bookmarked" : "bookmark removed",
+        isBookmarked,
+      };
     } catch (err) {
       console.error("Bookmark failed:", err);
       throw err;
@@ -221,20 +209,15 @@ export const like = createTool({
     const userId = Number(requestContext?.get("userId"));
     if (!userId) return { message: "unauthorized", success: false };
     try {
-      const existing = await sql`
-        SELECT id FROM events WHERE user_id = ${userId} AND product_id = ${productId}
+      await sql`
+        INSERT INTO events (user_id, product_id, action, created_at, updated_at)
+        VALUES (${userId}, ${productId}, ${action}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        ON CONFLICT (user_id, product_id)
+        DO UPDATE SET
+          action = EXCLUDED.action,
+          updated_at = CURRENT_TIMESTAMP,
+          deleted_at = NULL
       `;
-
-      if (existing.length > 0) {
-        await sql`
-          UPDATE events SET action = ${action}, updated_at = CURRENT_TIMESTAMP WHERE id = ${Number(existing[0].id)}
-        `;
-      } else {
-        await sql`
-          INSERT INTO events (user_id, product_id, action, created_at, updated_at)
-          VALUES (${userId}, ${productId}, ${action}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        `;
-      }
       return { message: "recorded", success: true };
     } catch (err) {
       console.error("Like/Event failed:", err);
@@ -278,6 +261,41 @@ export const wardrobe = createTool({
     } catch (err) {
       console.error("Get wardrobe failed:", err);
       throw new Error("Database error: Could not fetch wardrobe items");
+    }
+  },
+});
+
+export const alert = createTool({
+  id: "createPriceAlert",
+  description: "Create a price drop alert for a product.",
+  inputSchema: z.object({
+    productId: z.string().describe("Product ID to alert on"),
+    targetPrice: z
+      .number()
+      .describe("The target price threshold to trigger the alert"),
+  }),
+  outputSchema: z.object({
+    message: z.string(),
+    success: z.boolean(),
+  }),
+  execute: async ({ productId, targetPrice }, { requestContext }) => {
+    const userId = Number(requestContext?.get("userId"));
+    if (!userId) return { message: "unauthorized", success: false };
+    try {
+      await sql`
+        INSERT INTO price_alerts (user_id, product_id, target_price, is_active, created_at, updated_at)
+        VALUES (${userId}, ${productId}, ${targetPrice}, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        ON CONFLICT (user_id, product_id)
+        DO UPDATE SET
+          target_price = EXCLUDED.target_price,
+          is_active = true,
+          updated_at = CURRENT_TIMESTAMP,
+          deleted_at = NULL
+      `;
+      return { message: "alert set", success: true };
+    } catch (err) {
+      console.error("Alert creation failed:", err);
+      throw err;
     }
   },
 });

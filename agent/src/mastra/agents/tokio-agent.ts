@@ -1,5 +1,5 @@
 import { Agent } from "@mastra/core/agent";
-import { search, wardrobe, bookmark, like } from "../tools/tokio-tools";
+import { search, wardrobe, bookmark, like, alert } from "../tools/tokio-tools";
 import { parseJSON } from "../../utils.js";
 import { memory } from "../memory";
 
@@ -49,9 +49,10 @@ export const tokioAgent = new Agent({
 
     TOOLS:
     - search — find products. Always pass currency and gender. One focused search, broaden if sparse
-    - wardrobe — fetch saved wardrobe
+    - wardrobe — fetch saved items
     - bookmark — save items for the user
     - like — record user interaction
+    - alert — create a price drop alert for a product
 
     MEMORY:
     - Update working memory only when the user explicitly states something worth remembering long-term
@@ -67,6 +68,6 @@ export const tokioAgent = new Agent({
     `;
   },
   model: "manifest/manifest/auto",
-  tools: { search, wardrobe, bookmark, like },
+  tools: { search, wardrobe, bookmark, like, alert },
   memory,
 });

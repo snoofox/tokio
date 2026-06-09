@@ -12,7 +12,6 @@ import zmq
 from config import CLIP_MODEL, INFERENCE_ZMQ_ADDR, ORT_THREADS, setup_logger
 from huggingface_hub import hf_hub_download
 from PIL import Image
-from utils import _norm
 
 log = setup_logger(__name__)
 
@@ -51,12 +50,12 @@ def main(
     def vectorize_text(txt: str) -> list[float]:
         tokens = tokenizer([txt]).numpy().astype(np.int64)
         vec = text_sess.run(None, {_text_inputs[0]: tokens})[0][0]  # type: ignore
-        return _norm(vec)
+        return vec.tolist()
 
     def vectorize_image(img: Image.Image) -> list[float]:
         tensor = preprocess_fn(img).unsqueeze(0).numpy().astype(np.float32)  # type: ignore
         vec = vision_sess.run(None, {_vision_inputs[0]: tensor})[0][0]  # type: ignore
-        return _norm(vec)
+        return vec.tolist()
 
     log.info(f"Binding ZMQ ROUTER to {INFERENCE_ZMQ_ADDR}...")
     ctx = zmq.Context()

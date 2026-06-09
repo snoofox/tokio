@@ -1,4 +1,3 @@
-import numpy as np
 from config import (
     PRODUCT_COLL,
     QD_API_KEY,
@@ -59,9 +58,3 @@ def ensure_collections() -> None:
             else:
                 raise e
 
-
-def _norm(v: np.ndarray) -> list[float]:
-    norm = np.linalg.norm(v)
-    if norm == 0:
-        return v.tolist()
-    return (v / norm).tolist()

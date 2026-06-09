@@ -175,10 +175,9 @@ def process_product(pid: str, conn: Any, zmq_sock: zmq.Socket) -> None:
                     [pid],
                 )
 
+    except psycopg2.Error as e:
+        raise e
     except Exception as e:
-        msg = str(e).lower()
-        if any(x in msg for x in ["connection", "http error", "closed"]):
-            raise e
         log_fail(pid, str(e))
         _mark_product_failed(pid, conn)
 
@@ -224,18 +223,24 @@ def start_poller(shutdown_event: threading.Event | Any = None) -> None:
                         process_product(pid, conn, zmq_sock)
                     continue
 
-        except Exception as e:
+        except psycopg2.Error as e:
             log.error("DB Error, reconnecting", extra={"extra_data": {"error": str(e)}})
             if event_to_check.wait(1):
                 break
             try:
-                conn = psycopg2.connect(DATABASE_URL)
+                conn.close()
+            except Exception:
+                pass
+            try:
+                conn = psycopg2.connect(cast(str, DATABASE_URL))
                 conn.autocommit = True
             except Exception as conn_err:
                 log.error(
                     "Reconnection failed",
                     extra={"extra_data": {"error": str(conn_err)}},
                 )
+        except Exception as e:
+            log.error(f"Unexpected loop error: {e}")
 
         if event_to_check.wait(10):  # poll every 10s if no work
             break

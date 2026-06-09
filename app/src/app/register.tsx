@@ -3,7 +3,7 @@ import { useDisclosure } from "@/hooks/use-disclosure";
 import { Platform, ScrollView, Pressable, Image, ActivityIndicator, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { z } from "zod";
 import { Box, Text } from "@/components/ui/primitives";
@@ -62,6 +62,7 @@ interface FormData {
 export default function Register() {
   const theme = useTheme<Theme>();
   const { authenticate } = useAuth();
+  const { googleToken } = useLocalSearchParams<{ googleToken?: string }>();
   const {
     data: regions = [],
     isLoading: regionsLoading,
@@ -72,7 +73,7 @@ export default function Register() {
     queryKey: ["/regions"],
     staleTime: 3600000,
   });
-  const [step, setStep] = useState<Step>("account");
+  const [step, setStep] = useState<Step>(googleToken ? "profile" : "account");
   const [secureTextEntry, setSecureTextEntry] = useState(true);
   const skipDialog = useDisclosure();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -144,7 +145,10 @@ export default function Register() {
   };
 
   const handleBack = () => {
-    if (step === "profile") setStep("account");
+    if (step === "profile") {
+      if (googleToken) router.replace("/login");
+      else setStep("account");
+    }
     else if (step === "photos") setStep("profile");
   };
 
@@ -156,17 +160,21 @@ export default function Register() {
     mutationFn: async () => {
       const ageNum = parseInt(form.age);
       try {
-        const payload: Record<string, unknown> = {
-          name: form.name,
-          email: form.email,
-          password: form.password,
-        };
+        const payload: Record<string, unknown> = {};
+        if (googleToken) {
+          payload.token = googleToken;
+        } else {
+          payload.name = form.name;
+          payload.email = form.email;
+          payload.password = form.password;
+        }
 
         if (ageNum) payload.age = ageNum;
         if (form.gender) payload.gender = form.gender;
         if (form.region) payload.region = form.region;
 
-        const { data: tokens } = await http.post<TokenPair>("/auth/register", payload, {
+        const endpoint = googleToken ? "/auth/oauth/google/register" : "/auth/register";
+        const { data: tokens } = await http.post<TokenPair>(endpoint, payload, {
           skipAuth: true,
         });
 

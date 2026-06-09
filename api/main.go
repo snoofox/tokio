@@ -103,6 +103,8 @@ func main() {
 		auth.POST("/register", routes.Register)
 		auth.POST("/refresh", routes.Refresh)
 		auth.POST("/logout", routes.Logout)
+		auth.POST("/oauth/:provider/login", routes.OAuthLogin)
+		auth.POST("/oauth/:provider/register", routes.OAuthRegister)
 		auth.POST("/upload", middleware.AuthMiddleware, routes.Upload)
 		auth.GET("/me", middleware.AuthMiddleware, routes.Me)
 		auth.PUT("/me", middleware.AuthMiddleware, routes.UpdateMe)

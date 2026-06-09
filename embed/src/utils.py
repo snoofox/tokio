@@ -38,13 +38,9 @@ def ensure_collections() -> None:
             {"vectors_config": VectorParams(size=512, distance=Distance.COSINE)},
         ),
     ]:
-        try:
-            qd.get_collection(name)
+        if qd.collection_exists(name):
             log.info(f"collection exists: {name}")
-        except Exception as e:
-            msg = str(e).lower()
-            if not ("not found" in msg or "doesn't exist" in msg):
-                raise
+        else:
             qd.create_collection(collection_name=name, **cfg)
             log.info(f"created collection: {name}")
             if name == PRODUCT_COLL:

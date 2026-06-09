@@ -2,7 +2,8 @@ import multiprocessing
 import signal
 import sys
 import time
-from typing import Any
+import types
+from multiprocessing.synchronize import Event as MpEvent
 
 from config import setup_logger
 from inference import main as inference_main
@@ -12,11 +13,13 @@ from server import start_server
 log = setup_logger(__name__)
 
 
-def run_inference(ready_event: Any, shutdown_event: Any) -> None:
+def run_inference(ready_event: MpEvent, shutdown_event: MpEvent) -> None:
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
     inference_main(ready_event, shutdown_event)
 
 
-def run_poller(shutdown_event: Any) -> None:
+def run_poller(shutdown_event: MpEvent) -> None:
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
     start_poller(shutdown_event)
 
 
@@ -34,7 +37,7 @@ def main() -> None:
     )
     api_proc = multiprocessing.Process(target=start_server, name="server")
 
-    def handle_sig(sig: int, frame: Any) -> None:
+    def handle_sig(sig: int, frame: types.FrameType | None) -> None:
         log.info(f"Received signal {sig}, shutting down...")
         shutdown_event.set()
 
@@ -74,7 +77,8 @@ def main() -> None:
 
     log.info("Terminating processes...")
 
-    # Uvicorn might block if we don't explicitly terminate it
+    # Sending SIGTERM via .terminate() to trigger Uvicorn's graceful shutdown.
+    # Otherwise, uvicorn.run() will block indefinitely and hang the join().
     if api_proc.is_alive():
         api_proc.terminate()
 

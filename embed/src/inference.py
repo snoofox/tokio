@@ -1,8 +1,9 @@
 import base64
 import signal
 import threading
+import types
 from io import BytesIO
-from typing import Any
+from multiprocessing.synchronize import Event as MpEvent
 
 import msgpack
 import numpy as np
@@ -18,10 +19,9 @@ log = setup_logger(__name__)
 
 
 def main(
-    ready_event: threading.Event | Any = None,
-    shutdown_event: threading.Event | Any = None,
+    ready_event: threading.Event | MpEvent | None = None,
+    shutdown_event: threading.Event | MpEvent | None = None,
 ) -> None:
-    log.info("Downloading ONNX models...")
     vision_model_path = hf_hub_download(
         repo_id="Marqo/marqo-fashionCLIP", filename="onnx/vision_model.onnx"
     )
@@ -46,7 +46,7 @@ def main(
     _text_inputs = [i.name for i in text_sess.get_inputs()]
 
     log.info("Loading tokenizer and preprocessor...")
-    tokenizer: Any = open_clip.get_tokenizer(CLIP_MODEL)
+    tokenizer = open_clip.get_tokenizer(CLIP_MODEL)
     _, _, preprocess_fn = open_clip.create_model_and_transforms(CLIP_MODEL)
 
     def vectorize_text(txt: str) -> list[float]:
@@ -76,7 +76,7 @@ def main(
     standalone_shutdown = False
     if shutdown_event is None:
 
-        def handle_sig(*args: Any) -> None:
+        def handle_sig(sig: int, frame: types.FrameType | None) -> None:
             nonlocal standalone_shutdown
             standalone_shutdown = True
 
@@ -103,11 +103,10 @@ def main(
                 envelope = parts[:-1]
                 payload_bytes = parts[-1]
 
-                payload = msgpack.unpackb(payload_bytes)
-
-                res: dict[str, Any] = {"error": None}
+                res: dict[str, str | list[float] | None] = {"error": None}
 
                 try:
+                    payload = msgpack.unpackb(payload_bytes)
                     res["text"] = None
                     res["image"] = None
 

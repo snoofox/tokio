@@ -4,7 +4,7 @@ import random
 import uuid
 from contextlib import asynccontextmanager
 from io import BytesIO
-from typing import Any, cast
+from typing import TypedDict, cast
 
 import httpx
 import msgpack
@@ -23,6 +23,12 @@ class EmbedReq(BaseModel):
     text: str | None = None
     image_url: str | None = None
     base64_image: str | None = None
+
+
+class InferenceRes(TypedDict):
+    text: list[float] | None
+    image: list[float] | None
+    error: str | None
 
 
 zmq_ctx: zmq.asyncio.Context | None = None
@@ -84,7 +90,9 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
-async def _send_inference_req(payload: dict[str, Any]) -> dict[str, Any]:
+async def _send_inference_req(
+    payload: dict[str, str],
+) -> InferenceRes:
     assert zmq_sock is not None
     req_id = uuid.uuid4().bytes
     fut = asyncio.get_running_loop().create_future()
@@ -93,7 +101,7 @@ async def _send_inference_req(payload: dict[str, Any]) -> dict[str, Any]:
     try:
         await zmq_sock.send_multipart([req_id, msgpack.packb(payload)])
         res = await asyncio.wait_for(fut, timeout=15.0)
-        return cast(dict[str, Any], res)
+        return cast(InferenceRes, res)
     except asyncio.TimeoutError:
         if not fut.done():
             fut.cancel()
@@ -105,6 +113,13 @@ async def _send_inference_req(payload: dict[str, Any]) -> dict[str, Any]:
     finally:
         # Always remove from dictionary to prevent memory leaks
         pending_requests.pop(req_id, None)
+
+
+def _process_image_bytes(content: bytes) -> str:
+    img = Image.open(BytesIO(content)).convert("RGB")
+    buf = BytesIO()
+    img.save(buf, format="JPEG")
+    return base64.b64encode(buf.getvalue()).decode("utf-8")
 
 
 async def _fetch_image_async(url: str) -> str:
@@ -122,11 +137,9 @@ async def _fetch_image_async(url: str) -> str:
 
     r = await axios.get(url, headers=hdrs, timeout=10.0)
     r.raise_for_status()
-    img = Image.open(BytesIO(r.content)).convert("RGB")
 
-    buf = BytesIO()
-    img.save(buf, format="JPEG")
-    return base64.b64encode(buf.getvalue()).decode("utf-8")
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, _process_image_bytes, r.content)
 
 
 @app.post("/embed")

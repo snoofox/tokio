@@ -6,11 +6,14 @@ import threading
 import time
 import uuid
 from io import BytesIO
-from typing import Any, cast
+from typing import cast
+import types
+from multiprocessing.synchronize import Event as MpEvent
 
 import httpx
 import msgpack
 import psycopg2
+import psycopg2.extensions
 import zmq
 from config import (
     DATABASE_URL,
@@ -26,14 +29,14 @@ from utils import ensure_collections, qd
 log = setup_logger(__name__)
 
 
-def log_fail(id_val: Any, reason: str, typ: str = "product") -> None:
+def log_fail(id_val: str, reason: str, typ: str = "product") -> None:
     log.error(
         f"{typ} failed",
         extra={"extra_data": {"type": typ, "id": id_val, "reason": reason}},
     )
 
 
-def _mark_product_failed(pid: str, conn: Any) -> None:
+def _mark_product_failed(pid: str, conn: psycopg2.extensions.connection) -> None:
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT retry_count FROM products WHERE id = %s", [pid])
@@ -42,8 +45,8 @@ def _mark_product_failed(pid: str, conn: Any) -> None:
                 rc = (row[0] or 0) + 1
                 delay_sec = min((2**rc) * 15, 86400)
                 cur.execute(
-                    f"UPDATE products SET retry_count = %s, retry_after = NOW() + INTERVAL '{delay_sec} seconds' WHERE id = %s",
-                    [rc, pid],
+                    "UPDATE products SET retry_count = %s, retry_after = NOW() + make_interval(secs => %s) WHERE id = %s",
+                    [rc, delay_sec, pid],
                 )
     except Exception as e:
         log.error(f"failed to update retry state for {pid}: {e}")
@@ -71,7 +74,7 @@ def _fetch_image(url: str) -> str:
     return base64.b64encode(buf.getvalue()).decode("utf-8")
 
 
-def process_product(pid: str, conn: Any, zmq_sock: zmq.Socket) -> None:
+def process_product(pid: str, conn: psycopg2.extensions.connection, zmq_sock: zmq.Socket) -> None:
     try:
         with conn.cursor() as cur:
             cur.execute(
@@ -182,14 +185,14 @@ def process_product(pid: str, conn: Any, zmq_sock: zmq.Socket) -> None:
         _mark_product_failed(pid, conn)
 
 
-def start_poller(shutdown_event: threading.Event | Any = None) -> None:
+def start_poller(shutdown_event: threading.Event | MpEvent | None = None) -> None:
     log.info("Poller starting")
     ensure_collections()
 
     standalone_shutdown = threading.Event()
     if shutdown_event is None:
 
-        def handle_sig(*args: Any) -> None:
+        def handle_sig(sig: int, frame: types.FrameType | None) -> None:
             standalone_shutdown.set()
 
         signal.signal(signal.SIGINT, handle_sig)

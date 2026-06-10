@@ -119,6 +119,8 @@ function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
             <Stack.Protected guard={status === "unauthenticated"}>
               <Stack.Screen name="login" options={{ headerShown: false }} />
               <Stack.Screen name="register" options={{ headerShown: false }} />
+              <Stack.Screen name="forgot" options={{ headerShown: false }} />
+              <Stack.Screen name="reset" options={{ headerShown: false }} />
             </Stack.Protected>
           </Stack>
           <Toaster />

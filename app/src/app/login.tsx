@@ -185,6 +185,14 @@ export default function Login() {
                   >
                     <Text variant="captionSemiBold">{secureTextEntry ? "Show" : "Hide"}</Text>
                   </Pressable>
+                  <Pressable
+                    onPress={() => router.push("/forgot")}
+                    style={{ alignSelf: "flex-end", marginTop: -8, marginBottom: 16 }}
+                  >
+                    <Text variant="caption" color="mutedForeground">
+                      Forgot password?
+                    </Text>
+                  </Pressable>
                 </Box>
 
                 {error?.type === "server" && (

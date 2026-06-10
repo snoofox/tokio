@@ -58,3 +58,10 @@ type VerificationToken struct {
 	Token     string    `gorm:"not null;uniqueIndex;size:64" json:"Token"`
 	ExpiresAt time.Time `gorm:"not null;index" json:"ExpiresAt"`
 }
+
+type PasswordResetToken struct {
+	gorm.Model
+	UserID    uint      `gorm:"not null;index;constraint:OnDelete:CASCADE"`
+	OTP       string    `gorm:"not null;index;size:6" json:"OTP"`
+	ExpiresAt time.Time `gorm:"not null;index" json:"ExpiresAt"`
+}

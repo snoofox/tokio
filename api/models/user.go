@@ -12,6 +12,7 @@ type User struct {
 	Name            string            `gorm:"not null" json:"Name"`
 	Email           string            `gorm:"uniqueIndex;not null" json:"Email"`
 	Password        string            `gorm:"not null" json:"-"`
+	Provider        string            `gorm:"default:'email'" json:"Provider"`
 	Role            string            `gorm:"default:'user'" json:"Role"`
 	Region          string            `gorm:"default:'USD'" json:"Region"`
 	Avatar          string            `gorm:"default:''" json:"Avatar"`

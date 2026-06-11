@@ -17,8 +17,6 @@ import (
 	"gorm.io/gorm"
 )
 
-
-
 func OAuthLogin(ctx *gin.Context) {
 	provider := ctx.Param("provider")
 	if provider != "google" {
@@ -57,6 +55,21 @@ func OAuthLogin(ctx *gin.Context) {
 	if err := db.Where("email = ?", email).First(&user).Error; err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found, please register", "email": email})
 		return
+	}
+
+	if !user.Verified {
+		b := make([]byte, 16)
+		rand.Read(b)
+		hash, _ := bcrypt.GenerateFromPassword(b, bcrypt.DefaultCost)
+		user.Verified = true
+		user.Password = string(hash)
+		if err := db.Model(&user).Updates(map[string]interface{}{
+			"verified": true,
+			"password": string(hash),
+		}).Error; err != nil {
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to secure account"})
+			return
+		}
 	}
 
 	access, refresh, err := libs.GetJwt(strconv.FormatInt(int64(user.ID), 10), user.Role)
@@ -130,7 +143,34 @@ func OAuthRegister(ctx *gin.Context) {
 
 	var existing models.User
 	if err := db.Where("email = ?", email).First(&existing).Error; err == nil {
-		ctx.JSON(http.StatusConflict, gin.H{"error": "email already registered"})
+		if !existing.Verified {
+			b := make([]byte, 16)
+			rand.Read(b)
+			hash, _ := bcrypt.GenerateFromPassword(b, bcrypt.DefaultCost)
+			existing.Verified = true
+			existing.Password = string(hash)
+			if err := db.Model(&existing).Updates(map[string]any{
+				"verified": true,
+				"password": string(hash),
+			}).Error; err != nil {
+				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to secure account"})
+				return
+			}
+		}
+
+		access, refresh, err := libs.GetJwt(strconv.FormatInt(int64(existing.ID), 10), existing.Role)
+		if err != nil {
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "token failed"})
+			return
+		}
+
+		ua := ctx.Request.UserAgent()
+		if err := libs.CreateSession(db, existing.ID, refresh, ua); err != nil {
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "session failed"})
+			return
+		}
+
+		ctx.JSON(http.StatusOK, gin.H{"access": access, "refresh": refresh})
 		return
 	}
 
@@ -149,6 +189,7 @@ func OAuthRegister(ctx *gin.Context) {
 		Name:     name,
 		Email:    email,
 		Password: string(hash),
+		Provider: provider,
 		Age:      in.Age,
 		Gender:   gender,
 		Region:   in.Region,

@@ -91,6 +91,7 @@ func Register(ctx *gin.Context) {
 		Name:     in.Name,
 		Email:    in.Email,
 		Password: string(hash),
+		Provider: "email",
 		Age:      in.Age,
 		Gender:   gender,
 		Region:   in.Region,

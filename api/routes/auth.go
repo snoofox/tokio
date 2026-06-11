@@ -166,9 +166,6 @@ func Refresh(ctx *gin.Context) {
 		}
 	}
 	if matched == nil {
-		// could be replay attack, kill all sessions for this user
-		// TODO: notify user of suspected replay attack (push/email)
-		db.Where("user_id = ?", userID).Delete(&models.Session{})
 		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
 		return
 	}

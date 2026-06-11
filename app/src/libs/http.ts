@@ -11,10 +11,8 @@ const http = axios.create({
   timeout: 15_000,
 });
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 export const getAuthHeaders = async (): Promise<Record<string, string>> => {
-  const tokens = await authStorage.getTokens();
+  let tokens = await authStorage.getTokens();
   if (!tokens?.refresh || !tokens?.access) {
     logoutEmitter?.emit();
     return {};
@@ -25,24 +23,15 @@ export const getAuthHeaders = async (): Promise<Record<string, string>> => {
     return { Authorization: `Bearer ${tokens.access}` };
   }
 
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      const { data } = await axios.post<TokenPair>(`${BASE_URL}/auth/refresh`, {
-        refresh: tokens.refresh,
-      });
-      await authStorage.setTokens(data);
-      return { Authorization: `Bearer ${data.access}` };
-    } catch (err) {
-      const status = (err as AxiosError).response?.status;
-      if (status === 400 || status === 401) {
-        logoutEmitter?.emit();
-        return {};
-      }
-      if (attempt < 3) await sleep(1000);
+  try {
+    await http.get("/auth/me");
+    tokens = await authStorage.getTokens();
+    if (tokens?.access) {
+      return { Authorization: `Bearer ${tokens.access}` };
     }
+  } catch {
   }
 
-  logoutEmitter?.emit();
   return {};
 };
 

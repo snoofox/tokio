@@ -3,6 +3,7 @@ package libs
 import (
 	"api/config"
 	"api/models"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -39,24 +40,18 @@ func GetJwt(uid string, role string) (access, refresh string, err error) {
 			Issuer:    issuer,
 		},
 	})
-	ref := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
-		UserID: uid,
-		Role:   role,
-		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(now.Add(refresh_exp)), // 90 days
-			IssuedAt:  jwt.NewNumericDate(now),
-			Issuer:    issuer,
-		},
-	})
 	secret := getSecret()
 	access, err = acc.SignedString(secret)
 	if err != nil {
 		return "", "", err
 	}
-	refresh, err = ref.SignedString(secret)
-	if err != nil {
+
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
 		return "", "", err
 	}
+	refresh = fmt.Sprintf("%s.%s", uid, hex.EncodeToString(b))
+
 	return access, refresh, nil
 }
 

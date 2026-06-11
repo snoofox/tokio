@@ -141,14 +141,16 @@ func Refresh(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
 	}
-	claims, err := libs.ParseJwt(in.Refresh)
-	if err != nil {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
+
+	parts := strings.Split(in.Refresh, ".")
+	if len(parts) != 2 {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token format"})
 		return
 	}
+	userID := parts[0]
 
 	var sessions []models.Session
-	if err := db.Where("user_id = ? AND expires_at > NOW()", claims.UserID).Find(&sessions).Error; err != nil {
+	if err := db.Where("user_id = ? AND expires_at > NOW()", userID).Find(&sessions).Error; err != nil {
 		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
 		return
 	}
@@ -166,12 +168,18 @@ func Refresh(ctx *gin.Context) {
 	if matched == nil {
 		// could be replay attack, kill all sessions for this user
 		// TODO: notify user of suspected replay attack (push/email)
-		db.Where("user_id = ?", claims.UserID).Delete(&models.Session{})
+		db.Where("user_id = ?", userID).Delete(&models.Session{})
 		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
 		return
 	}
 
-	access, refresh, err := libs.GetJwt(claims.UserID, claims.Role)
+	var user models.User
+	if err := db.First(&user, userID).Error; err != nil {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
+		return
+	}
+
+	access, refresh, err := libs.GetJwt(userID, user.Role)
 	if err != nil {
 		slog.Error("access_tok_err", "err", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "token failed"})

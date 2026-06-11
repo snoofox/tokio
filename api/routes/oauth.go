@@ -70,6 +70,9 @@ func OAuthCallback(ctx *gin.Context) {
 				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to secure account"})
 				return
 			}
+			
+			// Invalidate any active sessions the unverified attacker might hold
+			db.Where("user_id = ?", user.ID).Delete(&models.Session{})
 		}
 
 		access, refresh, err := libs.GetJwt(strconv.FormatInt(int64(user.ID), 10), user.Role)

@@ -8,7 +8,6 @@ import (
 	"crypto/rand"
 	"log/slog"
 	"net/http"
-	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
@@ -75,7 +74,7 @@ func OAuthCallback(ctx *gin.Context) {
 			db.Where("user_id = ?", user.ID).Delete(&models.Session{})
 		}
 
-		access, refresh, err := libs.GetJwt(strconv.FormatInt(int64(user.ID), 10), user.Role)
+		access, refresh, err := libs.GetJwt(&user)
 		if err != nil {
 			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "token failed"})
 			return
@@ -141,7 +140,7 @@ func OAuthCallback(ctx *gin.Context) {
 		return
 	}
 
-	access, refresh, err := libs.GetJwt(strconv.FormatInt(int64(user.ID), 10), user.Role)
+	access, refresh, err := libs.GetJwt(&user)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "token failed"})
 		return

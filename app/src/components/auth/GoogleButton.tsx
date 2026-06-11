@@ -1,21 +1,28 @@
-import React, { useEffect } from 'react';
+import React, { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import * as WebBrowser from 'expo-web-browser';
-import * as Google from 'expo-auth-session/providers/google';
-import { AntDesign } from '@expo/vector-icons';
-import { useTheme } from '@shopify/restyle';
-import { Theme } from '@/theme';
+import * as WebBrowser from "expo-web-browser";
+import * as Google from "expo-auth-session/providers/google";
+import { AntDesign } from "@expo/vector-icons";
+import { useTheme } from "@shopify/restyle";
+import { Theme } from "@/theme";
+import { EXPO_CLIENT_ID } from "@/utils/cfg";
 
 WebBrowser.maybeCompleteAuthSession();
 
-export function GoogleButton({ onSuccess, isLoading }: { onSuccess: (token: string) => void, isLoading?: boolean }) {
+export function GoogleButton({
+  onSuccess,
+  isLoading,
+}: {
+  onSuccess: (token: string) => void;
+  isLoading?: boolean;
+}) {
   const theme = useTheme<Theme>();
   const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
-    clientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || "",
+    clientId: EXPO_CLIENT_ID || "",
   });
 
   useEffect(() => {
-    if (response?.type === 'success') {
+    if (response?.type === "success") {
       const { id_token } = response.params;
       if (id_token) onSuccess(id_token);
     }

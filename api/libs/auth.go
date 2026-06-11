@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/golang-jwt/jwt/v4"
@@ -29,11 +30,13 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
-func GetJwt(uid string, role string) (access, refresh string, err error) {
+func GetJwt(u *models.User) (access, refresh string, err error) {
 	now := time.Now()
+	uid := strconv.FormatUint(uint64(u.ID), 10)
+
 	acc := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
 		UserID: uid,
-		Role:   role,
+		Role:   u.Role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(access_exp)),
 			IssuedAt:  jwt.NewNumericDate(now),

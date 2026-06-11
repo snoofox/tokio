@@ -96,13 +96,15 @@ func Register(ctx *gin.Context) {
 		Gender:   gender,
 		Region:   in.Region,
 	}
-	result := db.Create(user)
-	if result.Error != nil {
-		if strings.Contains(result.Error.Error(), "UNIQUE constraint") || strings.Contains(result.Error.Error(), "duplicate key value") {
+	tx := db.Begin()
+	defer tx.Rollback()
+
+	if err := tx.Create(user).Error; err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") || strings.Contains(err.Error(), "duplicate key value") {
 			ctx.JSON(http.StatusConflict, gin.H{"error": "email already registered"})
 			return
 		}
-		slog.Error("user_create_err", "err", result.Error)
+		slog.Error("user_create_err", "err", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "db failed"})
 		return
 	}
@@ -114,9 +116,15 @@ func Register(ctx *gin.Context) {
 	}
 
 	ua := ctx.Request.UserAgent()
-	if err := libs.CreateSession(db, user.ID, refresh, ua); err != nil {
+	if err := libs.CreateSession(tx, user.ID, refresh, ua); err != nil {
 		slog.Error("session_create_err", "err", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "session failed"})
+		return
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		slog.Error("tx_commit_err", "err", err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "transaction failed"})
 		return
 	}
 

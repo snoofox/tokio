@@ -156,7 +156,7 @@ export default function Register() {
   const googleMutate = useMutation<RegisterResponse, RegisterError, string>({
     mutationFn: async (token: string) => {
       try {
-        const { data: tokens } = await http.post<TokenPair>("/auth/oauth/google/login", { token }, {
+        const { data: tokens } = await http.post<TokenPair>("/auth/oauth/google/callback", { token }, {
           skipAuth: true,
         });
         const { data: user } = await http.get<User>("/auth/me", {
@@ -167,7 +167,7 @@ export default function Register() {
       } catch (err: unknown) {
         if (isAxiosError(err)) {
           if (!err.response) throw { type: "network" } satisfies RegisterError;
-          if (err.response.status === 404) {
+          if (err.response.status === 422 && err.response.data?.error === "registration_required") {
             router.setParams({ googleToken: token });
             setStep("profile");
             throw { type: "server", message: "" };
@@ -210,7 +210,7 @@ export default function Register() {
         if (form.gender) payload.gender = form.gender;
         if (form.region) payload.region = form.region;
 
-        const endpoint = googleToken ? "/auth/oauth/google/register" : "/auth/register";
+        const endpoint = googleToken ? "/auth/oauth/google/callback" : "/auth/register";
         const { data: tokens } = await http.post<TokenPair>(endpoint, payload, {
           skipAuth: true,
         });

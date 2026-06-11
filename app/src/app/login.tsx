@@ -39,7 +39,7 @@ export default function Login() {
   const googleMutate = useMutation<LoginResponse, LoginError, string>({
     mutationFn: async (token: string) => {
       try {
-        const { data: tokens } = await http.post<TokenPair>("/auth/oauth/google/login", { token }, {
+        const { data: tokens } = await http.post<TokenPair>("/auth/oauth/google/callback", { token }, {
           skipAuth: true,
         });
         const { data: user } = await http.get<User>("/auth/me", {
@@ -50,7 +50,7 @@ export default function Login() {
       } catch (err: unknown) {
         if (isAxiosError(err)) {
           if (!err.response) throw { type: "network" } satisfies LoginError;
-          if (err.response.status === 404) {
+          if (err.response.status === 422 && err.response.data?.error === "registration_required") {
             router.push({ pathname: "/register", params: { googleToken: token } });
             throw { type: "server", message: "" };
           }

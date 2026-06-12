@@ -40,6 +40,7 @@ interface ButtonProps extends RestyleProps {
   disabled?: boolean;
   block?: boolean;
   style?: StyleProp<ViewStyle>;
+  leftIcon?: React.ReactNode;
 }
 
 export const Button = ({
@@ -50,6 +51,7 @@ export const Button = ({
   disabled = false,
   block = false,
   style,
+  leftIcon,
   ...rest
 }: ButtonProps) => {
   const theme = useTheme<Theme>();
@@ -156,9 +158,12 @@ export const Button = ({
           {isLoading ? (
             <ActivityIndicator color={theme.colors[textColor]} />
           ) : (
-            <Text variant="buttonLabel" color={textColor}>
-              {label}
-            </Text>
+            <>
+              {leftIcon && <Box marginRight="s">{leftIcon}</Box>}
+              <Text variant="buttonLabel" color={textColor}>
+                {label}
+              </Text>
+            </>
           )}
         </Box>
       )}

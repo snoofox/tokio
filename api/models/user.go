@@ -12,6 +12,7 @@ type User struct {
 	Name            string            `gorm:"not null" json:"Name"`
 	Email           string            `gorm:"uniqueIndex;not null" json:"Email"`
 	Password        string            `gorm:"not null" json:"-"`
+	Provider        string            `gorm:"default:'email'" json:"Provider"`
 	Role            string            `gorm:"default:'user'" json:"Role"`
 	Region          string            `gorm:"default:'USD'" json:"Region"`
 	Avatar          string            `gorm:"default:''" json:"Avatar"`
@@ -56,5 +57,12 @@ type VerificationToken struct {
 	gorm.Model
 	UserID    uint      `gorm:"not null;index;constraint:OnDelete:CASCADE"`
 	Token     string    `gorm:"not null;uniqueIndex;size:64" json:"Token"`
+	ExpiresAt time.Time `gorm:"not null;index" json:"ExpiresAt"`
+}
+
+type PasswordResetToken struct {
+	gorm.Model
+	UserID    uint      `gorm:"not null;index;constraint:OnDelete:CASCADE"`
+	OTP       string    `gorm:"not null;index;size:6" json:"OTP"`
 	ExpiresAt time.Time `gorm:"not null;index" json:"ExpiresAt"`
 }

@@ -3,9 +3,11 @@ package libs
 import (
 	"api/config"
 	"api/models"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/golang-jwt/jwt/v4"
@@ -28,22 +30,15 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
-func GetJwt(uid string, role string) (access, refresh string, err error) {
+func GetJwt(u *models.User) (access, refresh string, err error) {
 	now := time.Now()
+	uid := strconv.FormatUint(uint64(u.ID), 10)
+
 	acc := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
 		UserID: uid,
-		Role:   role,
+		Role:   u.Role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(access_exp)),
-			IssuedAt:  jwt.NewNumericDate(now),
-			Issuer:    issuer,
-		},
-	})
-	ref := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
-		UserID: uid,
-		Role:   role,
-		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(now.Add(refresh_exp)), // 90 days
 			IssuedAt:  jwt.NewNumericDate(now),
 			Issuer:    issuer,
 		},
@@ -53,10 +48,13 @@ func GetJwt(uid string, role string) (access, refresh string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	refresh, err = ref.SignedString(secret)
-	if err != nil {
+
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
 		return "", "", err
 	}
+	refresh = fmt.Sprintf("%s.%s", uid, hex.EncodeToString(b))
+
 	return access, refresh, nil
 }
 

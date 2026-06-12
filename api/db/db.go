@@ -36,6 +36,7 @@ func InitDB() (*gorm.DB, error) {
 		&models.Comment{},
 		&models.VerificationToken{},
 		&models.Session{},
+		&models.PasswordResetToken{},
 	); err != nil {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}

@@ -16,6 +16,7 @@ import { toast } from "@/libs/toast";
 import { Theme } from "@/theme";
 import http from "@/libs/http";
 import { z } from "zod";
+import { GoogleButton } from "@/components/auth/GoogleButton";
 
 const loginSchema = z.object({
   email: z.email("Invalid email address"),
@@ -34,6 +35,41 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [secureTextEntry, setSecureTextEntry] = useState(true);
+
+  const googleMutate = useMutation<LoginResponse, LoginError, string>({
+    mutationFn: async (token: string) => {
+      try {
+        const { data: tokens } = await http.post<TokenPair>("/auth/oauth/google/callback", { token }, {
+          skipAuth: true,
+        });
+        const { data: user } = await http.get<User>("/auth/me", {
+          headers: { Authorization: `Bearer ${tokens.access}` },
+          skipAuth: true,
+        });
+        return { tokens, user };
+      } catch (err: unknown) {
+        if (isAxiosError(err)) {
+          if (!err.response) throw { type: "network" } satisfies LoginError;
+          if (err.response.status === 422 && err.response.data?.error === "registration_required") {
+            router.push({ pathname: "/register", params: { googleToken: token } });
+            throw { type: "server", message: "" };
+          }
+        }
+        const axiosErr = err as AxiosError<{ error: string }>;
+        const msg = axiosErr.response?.data?.error || "Google Sign-In failed";
+        throw { type: "server", message: msg } satisfies LoginError;
+      }
+    },
+    onSuccess: ({ tokens, user }) => {
+      authenticate(tokens);
+      queryClient.setQueryData(["/auth/me"], user);
+      router.replace("/(tabs)/home");
+    },
+    onError: (err) => {
+      if (err.type === "network") toast.error("No internet connection.");
+      else if (err.type === "server" && err.message) toast.error(err.message);
+    },
+  });
 
   const { mutate, isPending, error } = useMutation<LoginResponse, LoginError>({
     mutationFn: async () => {
@@ -149,6 +185,14 @@ export default function Login() {
                   >
                     <Text variant="captionSemiBold">{secureTextEntry ? "Show" : "Hide"}</Text>
                   </Pressable>
+                  <Pressable
+                    onPress={() => router.push("/forgot")}
+                    style={{ alignSelf: "flex-end", marginTop: -8, marginBottom: 16 }}
+                  >
+                    <Text variant="caption" color="mutedForeground">
+                      Forgot password?
+                    </Text>
+                  </Pressable>
                 </Box>
 
                 {error?.type === "server" && (
@@ -165,11 +209,23 @@ export default function Login() {
                   isLoading={isPending}
                   block
                   variant="primary"
-                  marginBottom="m"
+                />
+
+                <Box flexDirection="row" alignItems="center" marginVertical="xl">
+                  <Box flex={1} height={1} backgroundColor="muted" />
+                  <Text variant="caption" color="mutedForeground" marginHorizontal="m">
+                    OR CONTINUE WITH
+                  </Text>
+                  <Box flex={1} height={1} backgroundColor="muted" />
+                </Box>
+
+                <GoogleButton
+                  onSuccess={(token) => googleMutate.mutate(token)}
+                  isLoading={googleMutate.isPending}
                 />
               </Box>
 
-              <Box marginTop="xxl" flexDirection="row" justifyContent="center" alignItems="center">
+              <Box marginTop="xl" flexDirection="row" justifyContent="center" alignItems="center">
                 <Text variant="body" color="mutedForeground">
                   Don&apos;t have an account?{" "}
                 </Text>

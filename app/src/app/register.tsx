@@ -3,7 +3,7 @@ import { useDisclosure } from "@/hooks/use-disclosure";
 import { Platform, ScrollView, Pressable, Image, ActivityIndicator, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { z } from "zod";
 import { Box, Text } from "@/components/ui/primitives";
@@ -23,6 +23,7 @@ import { queryClient } from "@/libs/query";
 import { SITE_URL } from "@/utils/cfg";
 import { toast } from "@/libs/toast";
 import http from "@/libs/http";
+import { GoogleButton } from "@/components/auth/GoogleButton";
 
 const accountSchema = z.object({
   name: z
@@ -62,6 +63,7 @@ interface FormData {
 export default function Register() {
   const theme = useTheme<Theme>();
   const { authenticate } = useAuth();
+  const { googleToken } = useLocalSearchParams<{ googleToken?: string }>();
   const {
     data: regions = [],
     isLoading: regionsLoading,
@@ -72,7 +74,7 @@ export default function Register() {
     queryKey: ["/regions"],
     staleTime: 3600000,
   });
-  const [step, setStep] = useState<Step>("account");
+  const [step, setStep] = useState<Step>(googleToken ? "profile" : "account");
   const [secureTextEntry, setSecureTextEntry] = useState(true);
   const skipDialog = useDisclosure();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -144,9 +146,48 @@ export default function Register() {
   };
 
   const handleBack = () => {
-    if (step === "profile") setStep("account");
+    if (step === "profile") {
+      if (googleToken) router.replace("/login");
+      else setStep("account");
+    }
     else if (step === "photos") setStep("profile");
   };
+
+  const googleMutate = useMutation<RegisterResponse, RegisterError, string>({
+    mutationFn: async (token: string) => {
+      try {
+        const { data: tokens } = await http.post<TokenPair>("/auth/oauth/google/callback", { token }, {
+          skipAuth: true,
+        });
+        const { data: user } = await http.get<User>("/auth/me", {
+          headers: { Authorization: `Bearer ${tokens.access}` },
+          skipAuth: true,
+        });
+        return { tokens, user };
+      } catch (err: unknown) {
+        if (isAxiosError(err)) {
+          if (!err.response) throw { type: "network" } satisfies RegisterError;
+          if (err.response.status === 422 && err.response.data?.error === "registration_required") {
+            router.setParams({ googleToken: token });
+            setStep("profile");
+            throw { type: "server", message: "" };
+          }
+        }
+        const axiosErr = err as AxiosError<{ error: string }>;
+        const msg = axiosErr.response?.data?.error || "Google Sign-In failed";
+        throw { type: "server", message: msg } satisfies RegisterError;
+      }
+    },
+    onSuccess: ({ tokens, user }) => {
+      authenticate(tokens);
+      queryClient.setQueryData(["/auth/me"], user);
+      router.replace("/(tabs)/home");
+    },
+    onError: (err) => {
+      if (err.type === "network") toast.error("No internet connection.");
+      else if (err.type === "server" && err.message) toast.error(err.message);
+    },
+  });
 
   const {
     mutate,
@@ -156,17 +197,21 @@ export default function Register() {
     mutationFn: async () => {
       const ageNum = parseInt(form.age);
       try {
-        const payload: Record<string, unknown> = {
-          name: form.name,
-          email: form.email,
-          password: form.password,
-        };
+        const payload: Record<string, unknown> = {};
+        if (googleToken) {
+          payload.token = googleToken;
+        } else {
+          payload.name = form.name;
+          payload.email = form.email;
+          payload.password = form.password;
+        }
 
-        if (ageNum) payload.age = ageNum;
+        if (!isNaN(ageNum)) payload.age = ageNum;
         if (form.gender) payload.gender = form.gender;
         if (form.region) payload.region = form.region;
 
-        const { data: tokens } = await http.post<TokenPair>("/auth/register", payload, {
+        const endpoint = googleToken ? "/auth/oauth/google/callback" : "/auth/register";
+        const { data: tokens } = await http.post<TokenPair>(endpoint, payload, {
           skipAuth: true,
         });
 
@@ -223,6 +268,9 @@ export default function Register() {
     onError: (err) => {
       if (err.type === "network") {
         toast.error("No internet connection. Please try again.");
+      } else if (err.type === "server" && err.message === "invalid token") {
+        toast.error("Your Google session expired. Please sign in again.");
+        router.replace("/login");
       }
     },
   });
@@ -527,7 +575,20 @@ export default function Register() {
 
               {step === "account" && (
                 <>
-                  <Box marginTop="l" paddingHorizontal="m">
+                  <Box flexDirection="row" alignItems="center" marginVertical="xl">
+                    <Box flex={1} height={1} backgroundColor="muted" />
+                    <Text variant="caption" color="mutedForeground" marginHorizontal="m">
+                      OR CONTINUE WITH
+                    </Text>
+                    <Box flex={1} height={1} backgroundColor="muted" />
+                  </Box>
+
+                  <GoogleButton
+                    onSuccess={(token) => googleMutate.mutate(token)}
+                    isLoading={googleMutate.isPending}
+                  />
+
+                  <Box marginTop="xl" paddingHorizontal="m">
                     <Text
                       variant="caption"
                       color="mutedForeground"

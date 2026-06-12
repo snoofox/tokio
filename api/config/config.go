@@ -30,6 +30,7 @@ type Config struct {
 	ImageProxies           []string
 	NatsURL                string
 	NatsKey                string
+	GoogleClientID         string
 }
 
 var cfg *Config
@@ -58,6 +59,7 @@ func Load() (*Config, error) {
 		ImageProxies:           getEnvSlice("IMAGE_PROXIES", nil),
 		NatsURL:                os.Getenv("NATS_URL"),
 		NatsKey:                os.Getenv("NATS_KEY"),
+		GoogleClientID:         os.Getenv("GOOGLE_CLIENT_ID"),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -92,6 +94,7 @@ func (c *Config) Validate() error {
 		"BACKEND_URL":              c.BackendURL,
 		"NATS_URL":                 c.NatsURL,
 		"NATS_KEY":                 c.NatsKey,
+		"GOOGLE_CLIENT_ID":         c.GoogleClientID,
 	}
 
 	var missing []string

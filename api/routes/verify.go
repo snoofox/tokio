@@ -53,12 +53,6 @@ func SendVerificationEmail(ctx *gin.Context) {
 	}
 	rateLimits.Add(key, time.Now())
 
-	if err := db.Where("user_id = ?", user.ID).Delete(&models.VerificationToken{}).Error; err != nil {
-		slog.Error("Failed to delete old verification tokens", "error", err)
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to process request"})
-		return
-	}
-
 	tokenBytes := make([]byte, 32)
 	if _, err := rand.Read(tokenBytes); err != nil {
 		slog.Error("Token generation failed", "error", err)
@@ -72,9 +66,25 @@ func SendVerificationEmail(ctx *gin.Context) {
 		Token:     token,
 		ExpiresAt: time.Now().Add(24 * time.Hour),
 	}
-	if err := db.Create(&vt).Error; err != nil {
+
+	tx := db.Begin()
+	defer tx.Rollback()
+
+	if err := tx.Where("user_id = ?", user.ID).Delete(&models.VerificationToken{}).Error; err != nil {
+		slog.Error("Failed to delete old verification tokens", "error", err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to process request"})
+		return
+	}
+
+	if err := tx.Create(&vt).Error; err != nil {
 		slog.Error("Failed to save verification token", "error", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create verification"})
+		return
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		slog.Error("Failed to commit verification token", "error", err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to process request"})
 		return
 	}
 

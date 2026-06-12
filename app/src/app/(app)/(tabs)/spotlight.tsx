@@ -522,6 +522,7 @@ export default function Spotlight() {
             >
               {isHistoryError ? (
                 <Box alignItems="center" gap="m" width="100%">
+                  <MaterialIcons name="error-outline" size={48} color={theme.colors.destructive} />
                   <Text variant="body" color="destructive" textAlign="center" alignSelf="stretch">
                     Failed to load chat history.
                   </Text>

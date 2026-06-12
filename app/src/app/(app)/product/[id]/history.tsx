@@ -426,15 +426,17 @@ export default function PriceHistoryScreen() {
 
                 {isAlertsError && (
                   <Box
-                    padding="m"
-                    backgroundColor="card"
+                    backgroundColor="accent"
                     borderRadius="m"
+                    padding="m"
                     marginBottom="m"
                     flexDirection="row"
                     alignItems="center"
                     gap="s"
+                    style={{ borderWidth: 1, borderColor: theme.colors.destructive + "30" }}
                   >
-                    <Text variant="caption" color="destructive">
+                    <MaterialIcons name="error-outline" size={20} color={theme.colors.destructive} />
+                    <Text variant="body" fontSize={14} flex={1}>
                       Failed to load price alerts.
                     </Text>
                     <Button

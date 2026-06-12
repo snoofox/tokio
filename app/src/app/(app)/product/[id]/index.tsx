@@ -908,7 +908,8 @@ export default function ProductDetails() {
                         <Box alignItems="center" paddingVertical="xl">
                           {isCommentsError ? (
                             <Box alignItems="center" gap="s">
-                              <Text variant="body" color="destructive">
+                              <MaterialIcons name="error-outline" size={48} color={theme.colors.destructive} />
+                              <Text variant="body" color="destructive" marginTop="s">
                                 Failed to load comments.
                               </Text>
                               <Button

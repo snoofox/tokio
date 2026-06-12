@@ -89,7 +89,7 @@ export default function VerifyScreen() {
     },
   });
 
-  const { data: confirmed, isFetching: confirming, error: confirmErr } = useQuery({
+  const { data: confirmed, isFetching: confirming, error: confirmErr, refetch: refetchConfirm } = useQuery({
     queryKey: ["confirmEmail", token],
     queryFn: async () => {
       try {
@@ -159,6 +159,13 @@ export default function VerifyScreen() {
                   <Text variant="body" fontSize={14} flex={1}>
                     {confirmErr.message}
                   </Text>
+                  <Button
+                    label="Retry"
+                    variant="outline"
+                    onPress={() => refetchConfirm()}
+                    isLoading={confirming}
+                    style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 4, marginLeft: 8 }}
+                  />
                 </Box>
               )}
             </Box>
@@ -267,6 +274,13 @@ export default function VerifyScreen() {
                   <Text variant="body" fontSize={14} flex={1}>
                     {confirmErr.message}
                   </Text>
+                  <Button
+                    label="Retry"
+                    variant="outline"
+                    onPress={() => refetchConfirm()}
+                    isLoading={confirming}
+                    style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 4, marginLeft: 8 }}
+                  />
                 </Box>
               )}
 

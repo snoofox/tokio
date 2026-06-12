@@ -469,12 +469,26 @@ export default function Register() {
                     }}
                     options={regions.map((r) => ({ label: r.Name, value: r.Code }))}
                     placeholder="Choose your region"
-                    marginBottom="xxl"
+                    marginBottom={regionsError ? "s" : "xxl"}
                     error={fieldErrors.region ? [fieldErrors.region] : undefined}
                   />
                   {regionsError && (
-                    <Box flexDirection="row" alignItems="center" gap="s" marginTop="xs">
-                      <Text variant="caption" color="destructive">
+                    <Box 
+                      flexDirection="row" 
+                      alignItems="center" 
+                      gap="s" 
+                      marginBottom="xxl"
+                      backgroundColor="accent"
+                      padding="m"
+                      borderRadius="m"
+                      style={{ borderWidth: 1, borderColor: theme.colors.destructive + "30" }}
+                    >
+                      <Ionicons 
+                        name="alert-circle-outline" 
+                        size={20} 
+                        color={theme.colors.destructive} 
+                      />
+                      <Text variant="body" fontSize={14} color="foreground" flex={1}>
                         Failed to load regions.
                       </Text>
                       <Button

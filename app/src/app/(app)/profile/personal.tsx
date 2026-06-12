@@ -482,8 +482,18 @@ function PersonalForm({ user }: { user: User }) {
                   marginBottom="s"
                 />
                 {regionsError && (
-                  <Box flexDirection="row" alignItems="center" gap="s" marginBottom="s">
-                    <Text variant="caption" color="destructive">
+                  <Box
+                    flexDirection="row"
+                    alignItems="center"
+                    gap="s"
+                    marginBottom="s"
+                    padding="m"
+                    backgroundColor="accent"
+                    borderRadius="m"
+                    style={{ borderWidth: 1, borderColor: theme.colors.destructive + "30" }}
+                  >
+                    <MaterialIcons name="error-outline" size={20} color={theme.colors.destructive} />
+                    <Text variant="body" fontSize={14} flex={1}>
                       Failed to load regions.
                     </Text>
                     <Button

@@ -59,6 +59,12 @@ export default function VerifyScreen() {
     }, 1000);
   };
 
+  React.useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
+
   const {
     mutate: send,
     isPending: sending,
@@ -69,10 +75,10 @@ export default function VerifyScreen() {
       try {
         return await http.post("/auth/verify-email");
       } catch (err) {
-        if (isAxiosError(err)) {
-          err.message = err.response?.data?.error ?? err.message ?? "Failed to send verification email";
-        }
-        throw err;
+        const msg = isAxiosError(err)
+          ? (err.response?.data?.error ?? err.message ?? "Failed to send verification email")
+          : "Failed to send verification email";
+        throw new Error(msg);
       }
     },
     onSuccess: () => startCooldown(60),
@@ -109,6 +115,57 @@ export default function VerifyScreen() {
 
   if (!user && !token) {
     return <Redirect href="/login" />;
+  }
+
+  if (!user && token) {
+    return (
+      <Box flex={1} backgroundColor="background">
+        <SafeAreaView style={{ flex: 1 }}>
+          <DesktopContainer maxWidth={480}>
+            <Box flex={1} paddingHorizontal="xl" justifyContent="center" alignItems="center">
+              <Box
+                width={80}
+                height={80}
+                borderRadius="full"
+                alignItems="center"
+                justifyContent="center"
+                marginBottom="l"
+                style={{ backgroundColor: `${theme.colors.primary}15` }}
+              >
+                <MaterialIcons name="mark-email-read" size={40} color={theme.colors.primary} />
+              </Box>
+              <Text variant="header" fontSize={24} marginBottom="s" textAlign="center">
+                Verifying your email...
+              </Text>
+              <Text variant="body" color="mutedForeground" lineHeight={22} textAlign="center">
+                Please wait. Once verified, you can go back to your original device and tap "I've already verified".
+              </Text>
+              {confirmErr && (
+                <Box
+                  backgroundColor="accent"
+                  borderRadius="m"
+                  padding="m"
+                  marginTop="l"
+                  flexDirection="row"
+                  alignItems="center"
+                  style={{ borderWidth: 1, borderColor: theme.colors.destructive + "30" }}
+                >
+                  <MaterialIcons
+                    name="error-outline"
+                    size={20}
+                    color={theme.colors.destructive}
+                    style={{ marginRight: 12 }}
+                  />
+                  <Text variant="body" fontSize={14} flex={1}>
+                    {confirmErr.message}
+                  </Text>
+                </Box>
+              )}
+            </Box>
+          </DesktopContainer>
+        </SafeAreaView>
+      </Box>
+    );
   }
 
   return (

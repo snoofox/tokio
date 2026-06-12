@@ -116,7 +116,6 @@ func main() {
 	}
 
 	r.GET("/regions", routes.GetRegions)
-	r.GET("/auth/verify-email/confirm", routes.VerifyEmail)
 
 	protected := r.Group("/")
 	protected.Use(middleware.AuthMiddleware)

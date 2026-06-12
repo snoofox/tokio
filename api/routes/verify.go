@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"html"
 	"log/slog"
 	"net/http"
 	"time"
@@ -20,7 +21,7 @@ import (
 
 const verifyCooldown = 60 * time.Second
 
-var rateLimits = expirable.NewLRU[string, struct{}](1_000, nil, verifyCooldown)
+var rateLimits = expirable.NewLRU[string, time.Time](1_000, nil, verifyCooldown)
 
 func SendVerificationEmail(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
@@ -42,13 +43,21 @@ func SendVerificationEmail(ctx *gin.Context) {
 	}
 
 	key := fmt.Sprintf("verify:rate:%d", user.ID)
-	if rateLimits.Contains(key) {
-		ctx.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limited", "retry_after": int(verifyCooldown.Seconds())})
+	if lastReq, ok := rateLimits.Get(key); ok {
+		remaining := int(verifyCooldown.Seconds() - time.Since(lastReq).Seconds())
+		if remaining < 1 {
+			remaining = 1
+		}
+		ctx.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limited", "retry_after": remaining})
 		return
 	}
-	rateLimits.Add(key, struct{}{})
+	rateLimits.Add(key, time.Now())
 
-	db.Where("user_id = ?", user.ID).Delete(&models.VerificationToken{})
+	if err := db.Where("user_id = ?", user.ID).Delete(&models.VerificationToken{}).Error; err != nil {
+		slog.Error("Failed to delete old verification tokens", "error", err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to process request"})
+		return
+	}
 
 	tokenBytes := make([]byte, 32)
 	if _, err := rand.Read(tokenBytes); err != nil {
@@ -79,105 +88,6 @@ func SendVerificationEmail(ctx *gin.Context) {
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{"message": "verification email sent"})
-}
-
-func VerifyEmail(ctx *gin.Context) {
-	db := ctx.MustGet("db").(*gorm.DB)
-	token := ctx.Query("token")
-
-	if token == "" {
-		ctx.Data(http.StatusBadRequest, "text/html; charset=utf-8", []byte(verifyErrorPage("Missing Token", "The verification link is missing a token.")))
-		return
-	}
-
-	var vt models.VerificationToken
-	if err := db.Where("token = ?", token).First(&vt).Error; err != nil {
-		ctx.Data(http.StatusBadRequest, "text/html; charset=utf-8", []byte(verifyErrorPage("Invalid Link", "This verification link is no longer valid. It may have already been used.")))
-		return
-	}
-
-	if time.Now().After(vt.ExpiresAt) {
-		db.Delete(&vt)
-		ctx.Data(http.StatusBadRequest, "text/html; charset=utf-8", []byte(verifyErrorPage("Link Expired", "This verification link has expired. Request a new one from the app.")))
-		return
-	}
-
-	if err := db.Model(&models.User{}).Where("id = ?", vt.UserID).Update("verified", true).Error; err != nil {
-		slog.Error("Failed to verify user", "error", err)
-		ctx.Data(http.StatusInternalServerError, "text/html; charset=utf-8", []byte(verifyErrorPage("Server Error", "Something went wrong on our end. Please try again.")))
-		return
-	}
-
-	db.Delete(&vt)
-
-	ctx.Data(http.StatusOK, "text/html; charset=utf-8", []byte(`<!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Email Verified</title>
-</head>
-<body style="margin:0;padding:0;background-color:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f5f5f5;">
-    <tr>
-      <td align="center" style="padding:40px 16px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08);">
-
-          <tr>
-            <td style="background-color:#000000;padding:28px 32px;">
-              <table role="presentation" cellpadding="0" cellspacing="0">
-                <tr>
-                  <td style="font-size:28px;font-weight:900;color:#ffffff;letter-spacing:-0.5px;">
-                    tokio<span style="color:#FF006E;">.</span>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <tr>
-            <td style="padding:36px 32px 24px;text-align:center;">
-              <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 20px;">
-                <tr>
-                  <td style="width:80px;height:80px;border-radius:50%;background-color:#dcfce7;text-align:center;vertical-align:middle;">
-                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 auto;">
-                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-                      <polyline points="22 4 12 14.01 9 11.01"/>
-                    </svg>
-                  </td>
-                </tr>
-              </table>
-
-              <h1 style="margin:0 0 12px;font-size:24px;font-weight:700;color:#171717;line-height:1.3;">
-                Email Verified
-              </h1>
-              <p style="margin:0 0 24px;font-size:15px;color:#525252;line-height:1.6;">
-                Your email has been verified successfully. You can now return to the app and enjoy full access to all features.
-              </p>
-            </td>
-          </tr>
-
-          <tr>
-            <td style="padding:20px 32px 28px;background-color:#fafafa;">
-              <p style="margin:0 0 4px;font-size:12px;color:#a3a3a3;line-height:1.6;">
-                Tokio — Your AI Fashion Stylist.
-              </p>
-              <p style="margin:0;font-size:12px;color:#a3a3a3;line-height:1.6;">
-                <a href="https://trytokio.in" style="color:#a3a3a3;text-decoration:none;">trytokio.in</a>
-                &nbsp;&middot;&nbsp;
-                <a href="https://trytokio.in/privacy-policy" style="color:#a3a3a3;text-decoration:none;">Privacy</a>
-                &nbsp;&middot;&nbsp;
-                <a href="https://trytokio.in/tos" style="color:#a3a3a3;text-decoration:none;">Terms</a>
-              </p>
-            </td>
-          </tr>
-
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`))
 }
 
 func ConfirmEmail(ctx *gin.Context) {
@@ -241,74 +151,6 @@ func ConfirmEmail(ctx *gin.Context) {
 		"access":  access,
 		"refresh": refresh,
 	})
-}
-
-func verifyErrorPage(title, message string) string {
-	return fmt.Sprintf(`<!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>%s</title>
-</head>
-<body style="margin:0;padding:0;background-color:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-  <table role="presentation" width="100%%%%" cellpadding="0" cellspacing="0" style="background-color:#f5f5f5;">
-    <tr>
-      <td align="center" style="padding:40px 16px;">
-        <table role="presentation" width="100%%%%" cellpadding="0" cellspacing="0" style="max-width:480px;background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08);">
-
-          <tr>
-            <td style="background-color:#000000;padding:28px 32px;">
-              <table role="presentation" cellpadding="0" cellspacing="0">
-                <tr>
-                  <td style="font-size:28px;font-weight:900;color:#ffffff;letter-spacing:-0.5px;">
-                    tokio<span style="color:#FF006E;">.</span>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <tr>
-            <td style="padding:36px 32px 24px;text-align:center;">
-              <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 20px;">
-                <tr>
-                  <td style="width:80px;height:80px;border-radius:50%%;background-color:#fee2e2;text-align:center;vertical-align:middle;">
-                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 auto;">
-                      <circle cx="12" cy="12" r="10"/>
-                      <line x1="15" y1="9" x2="9" y2="15"/>
-                      <line x1="9" y1="9" x2="15" y2="15"/>
-                    </svg>
-                  </td>
-                </tr>
-              </table>
-
-              <h1 style="margin:0 0 12px;font-size:24px;font-weight:700;color:#171717;line-height:1.3;">
-                %s
-              </h1>
-              <p style="margin:0;font-size:15px;color:#525252;line-height:1.6;">
-                %s
-              </p>
-            </td>
-          </tr>
-
-          <tr>
-            <td style="padding:20px 32px 28px;background-color:#fafafa;">
-              <p style="margin:0 0 4px;font-size:12px;color:#a3a3a3;line-height:1.6;">
-                Tokio — Your AI Fashion Stylist.
-              </p>
-              <p style="margin:0;font-size:12px;color:#a3a3a3;line-height:1.6;">
-                <a href="https://trytokio.in" style="color:#a3a3a3;text-decoration:none;">trytokio.in</a>
-              </p>
-            </td>
-          </tr>
-
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`, title, title, message)
 }
 
 func sendResendEmail(to, name, verifyURL, apiKey string) error {
@@ -408,7 +250,7 @@ func sendResendEmail(to, name, verifyURL, apiKey string) error {
     </tr>
   </table>
 </body>
-</html>`, name, verifyURL, verifyURL),
+</html>`, html.EscapeString(name), verifyURL, verifyURL),
 	}
 
 	body, err := json.Marshal(payload)

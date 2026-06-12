@@ -2,6 +2,7 @@ package routes
 
 import (
 	"api/config"
+	"api/libs"
 	"api/models"
 	"bytes"
 	"crypto/rand"
@@ -20,7 +21,6 @@ import (
 const verifyCooldown = 60 * time.Second
 
 var rateLimits = expirable.NewLRU[string, struct{}](1_000, nil, verifyCooldown)
-
 
 func SendVerificationEmail(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
@@ -70,7 +70,7 @@ func SendVerificationEmail(ctx *gin.Context) {
 	}
 
 	cfg := config.Get()
-	verifyURL := fmt.Sprintf("%s/auth/verify-email/confirm?token=%s", cfg.BackendURL, token)
+	verifyURL := fmt.Sprintf("%s/verify?token=%s", cfg.FrontendURL, token)
 
 	if err := sendResendEmail(user.Email, user.Name, verifyURL, cfg.ResendAPIKey); err != nil {
 		slog.Error("Failed to send verification email", "error", err)
@@ -178,6 +178,69 @@ func VerifyEmail(ctx *gin.Context) {
   </table>
 </body>
 </html>`))
+}
+
+func ConfirmEmail(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	var in struct {
+		Token string `json:"token" binding:"required"`
+	}
+	if err := ctx.ShouldBindJSON(&in); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
+		return
+	}
+
+	var vt models.VerificationToken
+	if err := db.Where("token = ?", in.Token).First(&vt).Error; err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid or expired token"})
+		return
+	}
+
+	if time.Now().After(vt.ExpiresAt) {
+		db.Delete(&vt)
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Token expired"})
+		return
+	}
+
+	var user models.User
+	if err := db.Where("id = ?", vt.UserID).First(&user).Error; err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "User not found"})
+		return
+	}
+
+	tx := db.Begin()
+	defer tx.Rollback()
+
+	user.Verified = true
+	if err := tx.Save(&user).Error; err != nil {
+		slog.Error("Failed to verify user", "error", err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+		return
+	}
+
+	if err := tx.Delete(&vt).Error; err != nil {
+		slog.Error("Failed to delete token", "error", err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+		return
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		slog.Error("Failed to commit verification", "error", err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+		return
+	}
+
+	access, refresh, err := libs.GetJwt(&user)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate tokens"})
+		return
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{
+		"message": "Email verified successfully",
+		"access":  access,
+		"refresh": refresh,
+	})
 }
 
 func verifyErrorPage(title, message string) string {

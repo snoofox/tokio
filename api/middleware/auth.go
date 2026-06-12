@@ -30,7 +30,20 @@ func AuthMiddleware(ctx *gin.Context) {
 	}
 	ctx.Set("uid", claims.UserID)
 	ctx.Set("role", claims.Role)
+	ctx.Set("verified", claims.Verified)
 	ctx.Next()
 }
 
-
+func RequireVerify(ctx *gin.Context) {
+	v, ok := ctx.Get("verified")
+	if !ok {
+		ctx.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "email not verified"})
+		return
+	}
+	verified, ok := v.(bool)
+	if !ok || !verified {
+		ctx.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "email not verified"})
+		return
+	}
+	ctx.Next()
+}

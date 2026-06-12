@@ -116,6 +116,7 @@ function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
             <Stack.Protected guard={status === "authenticated"}>
               <Stack.Screen name="(app)" options={{ headerShown: false }} />
             </Stack.Protected>
+            <Stack.Screen name="verify/index" options={{ headerShown: false }} />
             <Stack.Protected guard={status === "unauthenticated"}>
               <Stack.Screen name="login" options={{ headerShown: false }} />
               <Stack.Screen name="register" options={{ headerShown: false }} />

@@ -31,7 +31,8 @@ export default function Index() {
       if (status === "unauthenticated") {
         router.replace("/login");
       } else if (status === "authenticated") {
-        router.replace("/(tabs)/home");
+        // We use router.replace so they can't go back
+        router.replace(user?.Verified ? "/(tabs)/home" : "/verify");
       }
     }, 2500);
 

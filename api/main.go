@@ -111,6 +111,7 @@ func main() {
 		auth.PUT("/me", middleware.AuthMiddleware, routes.UpdateMe)
 		auth.PUT("/push-token", middleware.AuthMiddleware, routes.UpdatePushToken)
 		auth.POST("/verify-email", middleware.AuthMiddleware, routes.SendVerificationEmail)
+		auth.POST("/verify-email/confirm", routes.ConfirmEmail)
 		auth.DELETE("/me", middleware.AuthMiddleware, routes.DeleteMe(qd))
 	}
 
@@ -119,6 +120,7 @@ func main() {
 
 	protected := r.Group("/")
 	protected.Use(middleware.AuthMiddleware)
+	protected.Use(middleware.RequireVerify)
 	{
 		protected.GET("/", routes.Ping)
 		protected.GET("/feed", routes.Feed(qd))
@@ -146,6 +148,7 @@ func main() {
 
 	adminAPI := r.Group("/admin")
 	adminAPI.Use(middleware.AuthMiddleware)
+	adminAPI.Use(middleware.RequireVerify)
 	adminAPI.Use(func(ctx *gin.Context) {
 		if role, _ := ctx.Get("role"); role != "admin" {
 			ctx.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "admin access required"})

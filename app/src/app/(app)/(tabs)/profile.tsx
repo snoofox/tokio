@@ -302,36 +302,6 @@ export default function ProfileScreen() {
                     paddingVertical="xs"
                     backgroundColor="card"
                   >
-                    {user?.Verified ? (
-                      <>
-                        <Box
-                          flexDirection="row"
-                          alignItems="center"
-                          justifyContent="space-between"
-                          paddingVertical="m"
-                        >
-                          <Box flexDirection="row" alignItems="center">
-                            <Box width={32} alignItems="center" marginRight="m">
-                              <MaterialIcons name="verified" size={20} color={theme.colors.green} />
-                            </Box>
-                            <Text variant="bodyMedium" color="foreground">
-                              Verified
-                            </Text>
-                          </Box>
-                          <MaterialIcons name="check-circle" size={20} color={theme.colors.green} />
-                        </Box>
-                        <Separator />
-                      </>
-                    ) : (
-                      <>
-                        <MenuItem
-                          icon="mark-email-read"
-                          label="Verify Email"
-                          onPress={() => router.push("/(app)/verify")}
-                        />
-                        <Separator />
-                      </>
-                    )}
                     <MenuItem
                       icon="notifications"
                       label="Notifications"

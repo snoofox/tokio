@@ -1,9 +1,15 @@
-import { Stack } from "expo-router";
+import { Stack, Redirect } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
+import { useAuth } from "@/ctx/auth";
 
 export default function AppLayout() {
   const theme = useTheme<Theme>();
+  const { user } = useAuth();
+
+  if (user && user.Verified === false) {
+    return <Redirect href="/verify" />;
+  }
 
   return (
     <Stack
@@ -28,7 +34,6 @@ export default function AppLayout() {
       <Stack.Screen name="spotlight/wardrobe" options={{ headerShown: false }} />
       <Stack.Screen name="spotlight/history" options={{ headerShown: false }} />
       <Stack.Screen name="profile/personal-info" options={{ headerShown: false }} />
-      <Stack.Screen name="verify/index" options={{ headerShown: false }} />
     </Stack>
   );
 }

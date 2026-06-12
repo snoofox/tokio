@@ -27,6 +27,7 @@ type Config struct {
 	CFToken                string
 	ResendAPIKey           string
 	BackendURL             string
+	FrontendURL            string
 	ImageProxies           []string
 	NatsURL                string
 	NatsKey                string
@@ -56,6 +57,7 @@ func Load() (*Config, error) {
 		CFToken:                os.Getenv("CF_TOKEN"),
 		ResendAPIKey:           os.Getenv("RESEND_API_KEY"),
 		BackendURL:             os.Getenv("BACKEND_URL"),
+		FrontendURL:            getEnv("FRONTEND_URL", "https://trytokio.in"),
 		ImageProxies:           getEnvSlice("IMAGE_PROXIES", nil),
 		NatsURL:                os.Getenv("NATS_URL"),
 		NatsKey:                os.Getenv("NATS_KEY"),
@@ -110,8 +112,6 @@ func (c *Config) Validate() error {
 
 	return nil
 }
-
-
 
 func IsDevEnv() bool {
 	return os.Getenv("APP_ENV") == "dev"

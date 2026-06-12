@@ -25,8 +25,9 @@ func getSecret() []byte {
 }
 
 type Claims struct {
-	UserID string `json:"uid"`
-	Role   string `json:"role,omitempty"`
+	UserID   string `json:"uid"`
+	Role     string `json:"role,omitempty"`
+	Verified bool   `json:"verified"`
 	jwt.RegisteredClaims
 }
 
@@ -35,8 +36,9 @@ func GetJwt(u *models.User) (access, refresh string, err error) {
 	uid := strconv.FormatUint(uint64(u.ID), 10)
 
 	acc := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
-		UserID: uid,
-		Role:   u.Role,
+		UserID:   uid,
+		Role:     u.Role,
+		Verified: u.Verified,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(access_exp)),
 			IssuedAt:  jwt.NewNumericDate(now),

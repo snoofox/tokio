@@ -3,8 +3,8 @@ import { TouchableOpacity } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useMutation } from "@tanstack/react-query";
+import {  useLocalSearchParams, Redirect } from "expo-router";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Theme } from "@/theme";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -13,9 +13,12 @@ import { DesktopContainer } from "@/components/ui/container";
 import { isAxiosError } from "axios";
 import http from "@/libs/http";
 
+import { logoutEmitter } from "@/utils/logout";
+
 export default function VerifyScreen() {
-  const { user } = useAuth();
+  const { user, authenticate } = useAuth();
   const theme = useTheme<Theme>();
+  const { token } = useLocalSearchParams<{ token?: string }>();
 
   const [cooldown, setCooldown] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -50,58 +53,43 @@ export default function VerifyScreen() {
     },
   });
 
+  const { data: confirmData, isFetching: isConfirming, error: confirmErrorRaw } = useQuery({
+    queryKey: ["confirmEmail", token],
+    queryFn: async () => {
+      const res = await http.post("/auth/verify-email/confirm", { token }, { skipAuth: true });
+      if (res.data?.access) {
+        authenticate(res.data);
+      }
+      return res.data;
+    },
+    enabled: !!token && !user?.Verified,
+    retry: false,
+  });
+
+  if (confirmData || user?.Verified) {
+    return <Redirect href="/(tabs)/home" />;
+  }
+
+  if (!user && !token) {
+    return <Redirect href="/login" />;
+  }
+
   const sendError = isAxiosError(error)
     ? (error.response?.data?.error ?? error.message ?? "Failed to send verification email")
     : null;
 
-  if (user?.Verified) {
-    return (
-      <Box flex={1} backgroundColor="background">
-        <SafeAreaView style={{ flex: 1 }}>
-          <DesktopContainer maxWidth={480}>
-            <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
-              <Box
-                width={80}
-                height={80}
-                borderRadius="full"
-                alignItems="center"
-                justifyContent="center"
-                marginBottom="l"
-                style={{ backgroundColor: `${theme.colors.green}20` }}
-              >
-                <MaterialIcons name="verified" size={40} color={theme.colors.green} />
-              </Box>
-              <Text variant="header" fontSize={24} marginBottom="s" textAlign="center">
-                {isSuccess ? "Email Verified" : "Already Verified"}
-              </Text>
-              <Text variant="body" color="mutedForeground" textAlign="center" marginBottom="xl">
-                {isSuccess
-                  ? "Your email has been verified. You now have full access to all features."
-                  : "Your email has already been verified. You have full access to all features."}
-              </Text>
-              <Box width="100%" maxWidth={320}>
-                <Button
-                  label="Go to Profile"
-                  variant="primary"
-                  block
-                  onPress={() => router.replace("/(tabs)/profile")}
-                />
-              </Box>
-            </Box>
-          </DesktopContainer>
-        </SafeAreaView>
-      </Box>
-    );
-  }
+  const confirmError = isAxiosError(confirmErrorRaw)
+    ? (confirmErrorRaw.response?.data?.error ?? confirmErrorRaw.message ?? "Failed to verify token")
+    : null;
 
   return (
     <Box flex={1} backgroundColor="background">
       <SafeAreaView style={{ flex: 1 }}>
         <DesktopContainer maxWidth={480}>
           <Box flex={1} paddingHorizontal="xl">
-            <Box paddingTop="l" marginBottom="s">
-              <TouchableOpacity onPress={() => router.back()} hitSlop={12}>
-                <MaterialIcons name="arrow-back" size={24} color={theme.colors.foreground} />
+            <Box paddingTop="l" marginBottom="s" flexDirection="row" justifyContent="space-between">
+              <TouchableOpacity onPress={() => logoutEmitter.emit()} hitSlop={12}>
+                <MaterialIcons name="logout" size={24} color={theme.colors.foreground} />
               </TouchableOpacity>
             </Box>
 
@@ -178,19 +166,43 @@ export default function VerifyScreen() {
                 </Box>
               )}
 
+              {confirmError && (
+                <Box
+                  backgroundColor="accent"
+                  borderRadius="m"
+                  padding="m"
+                  marginBottom="l"
+                  flexDirection="row"
+                  alignItems="center"
+                  style={{ borderWidth: 1, borderColor: theme.colors.destructive + "30" }}
+                >
+                  <MaterialIcons
+                    name="error-outline"
+                    size={20}
+                    color={theme.colors.destructive}
+                    style={{ marginRight: 12 }}
+                  />
+                  <Text variant="body" fontSize={14} flex={1}>
+                    {confirmError}
+                  </Text>
+                </Box>
+              )}
+
               <Button
                 label={
-                  cooldown > 0
-                    ? `Resend in ${cooldown}s`
-                    : isSuccess
-                      ? "Resend Email"
-                      : isPending
-                        ? "Sending..."
-                        : "Send Verification Email"
+                  isConfirming
+                    ? "Verifying..."
+                    : cooldown > 0
+                      ? `Resend in ${cooldown}s`
+                      : isSuccess
+                        ? "Resend Email"
+                        : isPending
+                          ? "Sending..."
+                          : "Send Verification Email"
                 }
                 variant="primary"
                 block
-                disabled={cooldown > 0 || isPending}
+                disabled={cooldown > 0 || isPending || isConfirming}
                 onPress={() => send()}
               />
 

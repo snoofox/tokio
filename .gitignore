@@ -38,7 +38,7 @@ test
 *.rdb
 
 .expo/
-
+tmp/
 # Node modules
 node_modules/
 

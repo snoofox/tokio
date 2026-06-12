@@ -1,14 +1,13 @@
 import React, { useState, useRef } from "react";
-import { TouchableOpacity } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import {  useLocalSearchParams, Redirect } from "expo-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Theme } from "@/theme";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/ctx/auth";
+import { useAuth, User } from "@/ctx/auth";
 import { DesktopContainer } from "@/components/ui/container";
 import { isAxiosError } from "axios";
 import http from "@/libs/http";
@@ -19,6 +18,28 @@ export default function VerifyScreen() {
   const { user, authenticate } = useAuth();
   const theme = useTheme<Theme>();
   const { token } = useLocalSearchParams<{ token?: string }>();
+  const queryClient = useQueryClient();
+
+  const {
+    mutate: handleRefreshStatus,
+    isPending: isManualRefreshing,
+    data: jokeText,
+  } = useMutation({
+    mutationFn: async () => {
+      const res = await queryClient.fetchQuery<User>({ queryKey: ["/auth/me"], staleTime: 0 });
+      if (!res?.Verified) {
+        const jokes = [
+          "No you haven't! 🤥",
+          "Liar liar pants on fire 🔥",
+          "I can see right through you!",
+          "Are you sure about that? 🤔",
+          "Stop capping 🧢",
+        ];
+        return jokes[Math.floor(Math.random() * jokes.length)];
+      }
+      return null;
+    },
+  });
 
   const [cooldown, setCooldown] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -40,11 +61,20 @@ export default function VerifyScreen() {
 
   const {
     mutate: send,
-    isPending,
-    isSuccess,
-    error,
+    isPending: sending,
+    isSuccess: sent,
+    error: sendErr,
   } = useMutation({
-    mutationFn: () => http.post("/auth/verify-email"),
+    mutationFn: async () => {
+      try {
+        return await http.post("/auth/verify-email");
+      } catch (err) {
+        if (isAxiosError(err)) {
+          err.message = err.response?.data?.error ?? err.message ?? "Failed to send verification email";
+        }
+        throw err;
+      }
+    },
     onSuccess: () => startCooldown(60),
     onError: (err: { response?: { status?: number; data?: { retry_after?: number } } }) => {
       if (err.response?.status === 429 && err.response.data?.retry_after) {
@@ -53,20 +83,27 @@ export default function VerifyScreen() {
     },
   });
 
-  const { data: confirmData, isFetching: isConfirming, error: confirmErrorRaw } = useQuery({
+  const { data: confirmed, isFetching: confirming, error: confirmErr } = useQuery({
     queryKey: ["confirmEmail", token],
     queryFn: async () => {
-      const res = await http.post("/auth/verify-email/confirm", { token }, { skipAuth: true });
-      if (res.data?.access) {
-        authenticate(res.data);
+      try {
+        const res = await http.post("/auth/verify-email/confirm", { token }, { skipAuth: true });
+        if (res.data?.access) {
+          authenticate(res.data);
+        }
+        return res.data;
+      } catch (err) {
+        const msg = isAxiosError(err)
+          ? (err.response?.data?.error ?? err.message ?? "Failed to verify token")
+          : "Failed to verify token";
+        throw new Error(msg);
       }
-      return res.data;
     },
     enabled: !!token && !user?.Verified,
     retry: false,
   });
 
-  if (confirmData || user?.Verified) {
+  if (confirmed || user?.Verified) {
     return <Redirect href="/(tabs)/home" />;
   }
 
@@ -74,24 +111,12 @@ export default function VerifyScreen() {
     return <Redirect href="/login" />;
   }
 
-  const sendError = isAxiosError(error)
-    ? (error.response?.data?.error ?? error.message ?? "Failed to send verification email")
-    : null;
-
-  const confirmError = isAxiosError(confirmErrorRaw)
-    ? (confirmErrorRaw.response?.data?.error ?? confirmErrorRaw.message ?? "Failed to verify token")
-    : null;
-
   return (
     <Box flex={1} backgroundColor="background">
       <SafeAreaView style={{ flex: 1 }}>
         <DesktopContainer maxWidth={480}>
           <Box flex={1} paddingHorizontal="xl">
-            <Box paddingTop="l" marginBottom="s" flexDirection="row" justifyContent="space-between">
-              <TouchableOpacity onPress={() => logoutEmitter.emit()} hitSlop={12}>
-                <MaterialIcons name="logout" size={24} color={theme.colors.foreground} />
-              </TouchableOpacity>
-            </Box>
+            <Box paddingTop="xl" />
 
             <Box flex={1} justifyContent="center">
               <Box
@@ -115,10 +140,10 @@ export default function VerifyScreen() {
                 <Text variant="bodyExtraBold" color="foreground">
                   {user?.Email}
                 </Text>
-                . Click the link to verify your account and unlock all features.
+                . Click the link to verify your email and access your account.
               </Text>
 
-              {isSuccess && (
+              {sent && (
                 <Box
                   backgroundColor="accent"
                   borderRadius="m"
@@ -144,7 +169,7 @@ export default function VerifyScreen() {
                 </Box>
               )}
 
-              {sendError && (
+              {sendErr && (
                 <Box
                   backgroundColor="accent"
                   borderRadius="m"
@@ -161,12 +186,12 @@ export default function VerifyScreen() {
                     style={{ marginRight: 12 }}
                   />
                   <Text variant="body" fontSize={14} flex={1}>
-                    {sendError}
+                    {sendErr.message}
                   </Text>
                 </Box>
               )}
 
-              {confirmError && (
+              {confirmErr && (
                 <Box
                   backgroundColor="accent"
                   borderRadius="m"
@@ -183,26 +208,26 @@ export default function VerifyScreen() {
                     style={{ marginRight: 12 }}
                   />
                   <Text variant="body" fontSize={14} flex={1}>
-                    {confirmError}
+                    {confirmErr.message}
                   </Text>
                 </Box>
               )}
 
               <Button
                 label={
-                  isConfirming
+                  confirming
                     ? "Verifying..."
                     : cooldown > 0
                       ? `Resend in ${cooldown}s`
-                      : isSuccess
+                      : sent
                         ? "Resend Email"
-                        : isPending
+                        : sending
                           ? "Sending..."
                           : "Send Verification Email"
                 }
                 variant="primary"
                 block
-                disabled={cooldown > 0 || isPending || isConfirming}
+                disabled={cooldown > 0 || sending || confirming}
                 onPress={() => send()}
               />
 
@@ -211,13 +236,33 @@ export default function VerifyScreen() {
                   You can request another email in {cooldown} second{cooldown !== 1 ? "s" : ""}
                 </Text>
               )}
+
+              <Box marginTop="m">
+                <Button
+                  label={
+                    isManualRefreshing
+                      ? "Checking status..."
+                      : jokeText
+                        ? jokeText
+                        : "I've already verified"
+                  }
+                  variant="ghost"
+                  block
+                  disabled={confirming || isManualRefreshing}
+                  onPress={handleRefreshStatus}
+                />
+              </Box>
             </Box>
 
-            <Box paddingBottom="xl">
-              <Text variant="caption" color="mutedForeground" textAlign="center" lineHeight={18}>
-                Didn&apos;t receive the email? Check your spam folder or wait for the cooldown to
-                resend.
+            <Box paddingBottom="xl" alignItems="center">
+              <Text variant="caption" color="mutedForeground" textAlign="center" lineHeight={18} marginBottom="l">
+                Didn&apos;t receive the email? Check your spam folder or wait for the cooldown to resend.
               </Text>
+              <Button
+                label="Log out instead"
+                variant="link"
+                onPress={() => logoutEmitter.emit()}
+              />
             </Box>
           </Box>
         </DesktopContainer>

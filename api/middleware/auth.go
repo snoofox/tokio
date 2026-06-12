@@ -37,11 +37,13 @@ func AuthMiddleware(ctx *gin.Context) {
 func RequireVerify(ctx *gin.Context) {
 	v, ok := ctx.Get("verified")
 	if !ok {
+		ctx.Header("WWW-Authenticate", `Bearer error="insufficient_scope"`)
 		ctx.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "email not verified"})
 		return
 	}
 	verified, ok := v.(bool)
 	if !ok || !verified {
+		ctx.Header("WWW-Authenticate", `Bearer error="insufficient_scope"`)
 		ctx.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "email not verified"})
 		return
 	}

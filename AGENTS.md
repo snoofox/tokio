@@ -103,3 +103,11 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 - Allocate on the stack when you can; note it briefly if the choice is non-obvious.
 - Measure before micro-optimizing. But don't pessimize by default — don't pick the obviously slower path.
+
+### React State & Effects ("You Might Not Need an Effect")
+
+- **Avoid `useEffect` whenever possible.** If you can calculate something during render, calculate it.
+- **Event Handlers vs. Effects:** Code that runs because a specific user action occurred (e.g. clicking a button, submitting a form) belongs in an event handler, not an effect.
+- **Do not use effects to sync state.** If state B depends on state A, calculate state B directly during render instead of using an effect to update it.
+- **Avoid `useEffect` for routing.** Trigger navigation imperatively inside event handlers or declaratively in render components, rather than using effects to watch state changes.
+- **Abstract data fetching & side effects.** Use dedicated async data libraries (like React Query or SWR) instead of manually tracking loading/error states in local `useState`. Rely on these libraries for polling, background syncing, and mutation lifecycles rather than writing custom `setInterval` loops in effects.

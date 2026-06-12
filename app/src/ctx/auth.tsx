@@ -1,5 +1,4 @@
-import React, { useEffect, useState, createContext, ReactNode, useContext, useRef } from "react";
-import { AppState } from "react-native";
+import React, { useEffect, useState, createContext, ReactNode, useContext } from "react";
 import { User, TokenPair } from "@/types/auth";
 import { useQuery } from "@tanstack/react-query";
 import { experimental_createQueryPersister } from "@tanstack/query-persist-client-core";
@@ -26,7 +25,6 @@ const { persisterFn } = experimental_createQueryPersister({ storage: authStorage
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [status, setStatus] = useState<AuthState>("loading");
-  const verifyingAt = useRef<number | null>(null);
 
   useEffect(() => {
     authStorage.getAuthenticated().then((val) => {
@@ -34,17 +32,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     });
   }, []);
 
-  const { data: user, refetch } = useQuery<User>({
+  const { data: user } = useQuery<User>({
     queryKey: ["/auth/me"],
     enabled: status === "authenticated",
     persister: persisterFn,
+    refetchOnWindowFocus: true,
   });
 
-  useEffect(() => {
-    if (user && !user.Verified && verifyingAt.current === null) {
-      verifyingAt.current = Date.now();
-    }
-  }, [user]);
 
   useEffect(() => {
     const unsub = logoutEmitter.subscribe(async () => {
@@ -55,30 +49,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           await http.post("/auth/logout", { refresh: tokens.refresh }, { skipAuth: true });
         }
       } catch {
-        console.error("failed to logout");
+        // ignore silently, the token is already invalid
       } finally {
         await authStorage.clear();
         setStatus("unauthenticated");
-        queryClient.clear();
+        queryClient.removeQueries();
         router.replace("/login");
       }
     });
     return unsub;
   }, []);
 
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state !== "active") return;
-      if (!user || user.Verified) {
-        verifyingAt.current = null;
-        return;
-      }
-      const t = verifyingAt.current;
-      if (!t || Date.now() - t > 24 * 60 * 60 * 1000) return;
-      refetch();
-    });
-    return () => sub.remove();
-  }, [user, refetch]);
 
   const authenticate = (tokens: TokenPair) => {
     authStorage.setTokens(tokens);

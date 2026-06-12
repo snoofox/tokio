@@ -69,9 +69,9 @@ const refreshAuthLogic = async (failedReq: AxiosError) => {
 
 createAuthRefreshInterceptor(http, refreshAuthLogic, {
   shouldRefresh: (err) => {
-    if (err.response?.status !== 401) return false;
+    if (err.response?.status !== 401 && err.response?.status !== 403) return false;
     const header = err.response.headers["www-authenticate"] ?? "";
-    return header.includes("invalid_token");
+    return header.includes("invalid_token") || header.includes("insufficient_scope");
   },
   deduplicateRefresh: true,
 });

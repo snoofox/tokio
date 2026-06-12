@@ -7,7 +7,6 @@ import (
 	"api/utils"
 	"crypto/rand"
 	"log/slog"
-	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"

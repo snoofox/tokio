@@ -1,0 +1,6 @@
+FROM node:22-slim
+RUN corepack enable && corepack prepare pnpm@8.15.8 --activate
+WORKDIR /app
+COPY package.json ./
+RUN pnpm install
+CMD ["pnpm", "run", "dev"]

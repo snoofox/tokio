@@ -82,9 +82,11 @@ services:
   api:
     build:
       context: ./api
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.dev
     ports:
       - "5002:5002"
+    volumes:
+      - ./api:/app
     env_file:
       - .env
     environment:
@@ -121,9 +123,12 @@ services:
   agent:
     build:
       context: ./agent
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.dev
     ports:
       - "5003:5003"
+    volumes:
+      - ./agent:/app
+      - /app/node_modules
     env_file:
       - .env
     environment:

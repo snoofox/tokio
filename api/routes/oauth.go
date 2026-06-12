@@ -7,6 +7,7 @@ import (
 	"api/utils"
 	"crypto/rand"
 	"log/slog"
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -69,7 +70,7 @@ func OAuthCallback(ctx *gin.Context) {
 				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to secure account"})
 				return
 			}
-			
+
 			// Invalidate any active sessions the unverified attacker might hold
 			db.Where("user_id = ?", user.ID).Delete(&models.Session{})
 		}
@@ -92,9 +93,9 @@ func OAuthCallback(ctx *gin.Context) {
 
 	if in.Age == nil || in.Gender == nil || in.Region == nil {
 		ctx.JSON(http.StatusUnprocessableEntity, gin.H{
-			"error": "registration_required",
+			"error":   "registration_required",
 			"message": "User does not exist, additional demographic information is required.",
-			"email": email,
+			"email":   email,
 		})
 		return
 	}

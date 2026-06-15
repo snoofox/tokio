@@ -1,17 +1,26 @@
-import React from "react";
-import { ActivityIndicator, RefreshControl } from "react-native";
+import React, { useRef, useState } from "react";
+import { ActivityIndicator, RefreshControl, TouchableOpacity, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useIsFocused } from "@react-navigation/native";
-import { Box } from "@/components/ui/primitives";
+import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { AnyError } from "@/types/api";
 import { Shimmer } from "@/components/ui/shimmer";
 import { DesktopContainer } from "@/components/ui/container";
 import { ProductCard } from "@/components/ui/card";
+import { useAuth } from "@/ctx/auth";
+import { Feather } from "@expo/vector-icons";
+import {
+  BottomSheetModal,
+  BottomSheetScrollView,
+  BottomSheetBackdrop,
+  BottomSheetFooter,
+  BottomSheetFooterProps,
+} from "@gorhom/bottom-sheet";
 
 import { useLayout } from "@/hooks/use-layout";
 import Await from "@/components/ui/await";
@@ -35,9 +44,38 @@ export default function Home() {
   const theme = useTheme<Theme>();
   const { cols } = useLayout();
   const isFocused = useIsFocused();
+  const { user } = useAuth();
+
+  const filterSheetRef = useRef<BottomSheetModal>(null);
+
+  const params = useLocalSearchParams();
+  const selectedGender = (params.gender as string) || user?.Gender || "All";
+  const selectedCategory = (params.category as string) || "All";
+
+  const categories = [
+    "All",
+    "Tops",
+    "Bottoms",
+    "Dresses",
+    "Outerwear",
+    "Footwear",
+    "Bags",
+    "Jewellery",
+    "Headwear",
+    "Activewear",
+    "Ethnicwear",
+    "Innerwear",
+    "Accessories",
+  ];
+  const genders = ["All", "male", "female"];
+
+  const queryParts = [];
+  if (selectedGender) queryParts.push(`gender=${encodeURIComponent(selectedGender)}`);
+  if (selectedCategory && selectedCategory !== "All") queryParts.push(`category=${encodeURIComponent(selectedCategory)}`);
+  const qs = queryParts.length > 0 ? `?${queryParts.join("&")}` : "";
 
   const query = useInfiniteQuery<FeedResponse, AnyError>({
-    queryKey: ["/feed"],
+    queryKey: [`/feed${qs}`],
     initialPageParam: 1,
     getNextPageParam: (lastPage, allPages) => (lastPage.next ? allPages.length + 1 : undefined),
   });
@@ -50,6 +88,39 @@ export default function Home() {
       edges={["top", "left", "right"]}
     >
       <DesktopContainer>
+        <Box flexDirection="row" alignItems="center" justifyContent="space-between" paddingHorizontal="m" paddingTop="m" paddingBottom="s" backgroundColor="background">
+          <Text
+            variant="header"
+            color="foreground"
+            style={{
+              fontSize: 32,
+              lineHeight: 36,
+              textTransform: "lowercase",
+              letterSpacing: -1.5,
+            }}
+          >
+            tokio
+            <Text color="primary" style={{ fontSize: 36, lineHeight: 36 }}>.</Text>
+          </Text>
+          <TouchableOpacity onPress={() => filterSheetRef.current?.present()}>
+            <Box padding="s" justifyContent="center" alignItems="center">
+              <Feather name="filter" size={20} color={theme.colors.foreground} />
+              {(selectedGender !== (user?.Gender || "All") || selectedCategory !== "All") && (
+                <Box
+                  position="absolute"
+                  top={6}
+                  right={6}
+                  width={10}
+                  height={10}
+                  borderRadius="full"
+                  backgroundColor="primary"
+                  borderWidth={2}
+                  borderColor="background"
+                />
+              )}
+            </Box>
+          </TouchableOpacity>
+        </Box>
         <Await state={query} fallback={<Skeleton />}>
           <Box flex={1} backgroundColor="background">
             <FlashList
@@ -106,6 +177,63 @@ export default function Home() {
             />
           </Box>
         </Await>
+        <BottomSheetModal
+          ref={filterSheetRef}
+          index={0}
+          enableDynamicSizing
+          enablePanDownToClose
+          backdropComponent={(props) => (
+            <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.5} />
+          )}
+          backgroundStyle={{ backgroundColor: theme.colors.background }}
+          handleIndicatorStyle={{ backgroundColor: theme.colors.muted }}
+          footerComponent={(props: BottomSheetFooterProps) => (
+            <BottomSheetFooter {...props}>
+              <Box flexDirection="row" gap="m" paddingHorizontal="l" paddingVertical="m" borderTopWidth={1} borderColor="muted" backgroundColor="background">
+                <TouchableOpacity
+                  onPress={() => {
+                    const defaultGender = user?.Gender || "All";
+                    router.setParams({ gender: defaultGender, category: "All" });
+                    filterSheetRef.current?.dismiss();
+                  }}
+                  style={{ flex: 1 }}
+                >
+                  <Box alignItems="center" padding="m" borderRadius="m" borderWidth={1} borderColor="muted">
+                    <Text variant="bodySemiBold" color="mutedForeground">Reset</Text>
+                  </Box>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => filterSheetRef.current?.dismiss()} style={{ flex: 1 }}>
+                  <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
+                    <Text variant="bodyBold" color="primaryForeground">Close</Text>
+                  </Box>
+                </TouchableOpacity>
+              </Box>
+            </BottomSheetFooter>
+          )}
+        >
+          <BottomSheetScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: theme.spacing.l, paddingBottom: 100 }}>
+            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">Gender</Text>
+            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
+              {genders.map((g) => (
+                <Pressable key={g} onPress={() => router.setParams({ gender: g })}>
+                  <Box paddingHorizontal="m" paddingVertical="s" borderRadius="full" backgroundColor={selectedGender === g ? "primary" : "transparent"} borderWidth={1} borderColor={selectedGender === g ? "primary" : "muted"}>
+                    <Text variant="captionSemiBold" fontSize={13} textTransform="capitalize" color={selectedGender === g ? "primaryForeground" : "mutedForeground"}>{g}</Text>
+                  </Box>
+                </Pressable>
+              ))}
+            </Box>
+            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">Category</Text>
+            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
+              {categories.map((c) => (
+                <Pressable key={c} onPress={() => router.setParams({ category: c === "All" ? "" : c })}>
+                  <Box paddingHorizontal="m" paddingVertical="s" borderRadius="full" backgroundColor={selectedCategory === c ? "primary" : "transparent"} borderWidth={1} borderColor={selectedCategory === c ? "primary" : "muted"}>
+                    <Text variant="captionSemiBold" fontSize={13} color={selectedCategory === c ? "primaryForeground" : "mutedForeground"}>{c}</Text>
+                  </Box>
+                </Pressable>
+              ))}
+            </Box>
+          </BottomSheetScrollView>
+        </BottomSheetModal>
       </DesktopContainer>
     </SafeAreaView>
   );

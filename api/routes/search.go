@@ -72,7 +72,7 @@ func Search(ctx *gin.Context) {
 		qry = qry.Where("category ILIKE ?", cat)
 	}
 
-	if gen != "" && gen != "unisex" {
+	if gen != "" && gen != "unisex" && gen != "All" {
 		qry = qry.Where("gender IN (?, 'unisex')", gen)
 	}
 

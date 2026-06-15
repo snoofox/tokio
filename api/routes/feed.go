@@ -105,10 +105,23 @@ func Feed(qd *qdrant.Client) gin.HandlerFunc {
 	off := uint64((page - 1) * 10)
 	reqCtx := ctx.Request.Context()
 
+	gen := utils.NormalizeGender(ctx.DefaultQuery("gender", ctx.PostForm("gender")))
+	if gen == "" {
+		gen = user.Gender
+	}
+
+	cat := ctx.DefaultQuery("category", ctx.PostForm("category"))
+
+	var must []*qdrant.Condition
+	if gen != "All" {
+		must = append(must, qdrant.NewMatchKeywords("gender", gen))
+	}
+	if cat != "" && cat != "All" {
+		must = append(must, qdrant.NewMatchKeywords("category", cat))
+	}
+
 	filter := &qdrant.Filter{
-		Must: []*qdrant.Condition{
-			qdrant.NewMatchKeywords("gender", user.Gender, "unisex"),
-		},
+		Must: must,
 		Should: []*qdrant.Condition{
 			qdrant.NewMatchKeyword("currency", user.Region),
 		},

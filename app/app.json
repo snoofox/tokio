@@ -26,7 +26,8 @@
           }
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-font"
     ],
     "name": "Tokio",
     "slug": "tokio",

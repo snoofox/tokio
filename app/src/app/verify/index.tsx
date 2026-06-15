@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import { Platform, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -82,7 +83,7 @@ export default function VerifyScreen() {
       }
     },
     onSuccess: () => startCooldown(60),
-    onError: (err: { response?: { status?: number; data?: { retry_after?: number } } }) => {
+    onError: (err: Error & { response?: { status?: number; data?: { retry_after?: number } } }) => {
       if (err.response?.status === 429 && err.response.data?.retry_after) {
         startCooldown(err.response.data.retry_after);
       }
@@ -110,7 +111,47 @@ export default function VerifyScreen() {
   });
 
   if (confirmed || user?.Verified) {
-    return <Redirect href="/(tabs)/home" />;
+    if (user) {
+      return <Redirect href="/(tabs)/home" />;
+    }
+
+    return (
+      <Box flex={1} backgroundColor="background">
+        <SafeAreaView style={{ flex: 1 }}>
+          <DesktopContainer maxWidth={480}>
+            <Box flex={1} paddingHorizontal="xl" justifyContent="center" alignItems="center">
+              <Box
+                width={80}
+                height={80}
+                borderRadius="full"
+                alignItems="center"
+                justifyContent="center"
+                marginBottom="l"
+                style={{ backgroundColor: `${theme.colors.primary}15` }}
+              >
+                <MaterialIcons name="check-circle" size={40} color={theme.colors.green} />
+              </Box>
+              <Text variant="header" fontSize={24} marginBottom="s" textAlign="center">
+                Email Verified!
+              </Text>
+              <Text variant="body" color="mutedForeground" lineHeight={22} textAlign="center" marginBottom="xl">
+                Your email has been successfully verified. {Platform.OS === 'web' ? 'Please return to your original device to continue.' : 'You can now log in or continue to use the app.'}
+              </Text>
+              {Platform.OS !== 'web' && (
+                <Button
+                  label="Log In"
+                  variant="primary"
+                  block
+                  onPress={() => {
+                    logoutEmitter.emit();
+                  }}
+                />
+              )}
+            </Box>
+          </DesktopContainer>
+        </SafeAreaView>
+      </Box>
+    );
   }
 
   if (!user && !token) {

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "scheme": "acme",
+    "scheme": "tokio",
     "plugins": [
       "expo-router",
       "expo-secure-store",
@@ -46,11 +46,31 @@
       "adaptiveIcon": {
         "foregroundImage": "./src/assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
-      }
+      },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "trytokio.in",
+              "pathPrefix": "/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "ios": {
       "icon": "./src/assets/icon.png",
-      "bundleIdentifier": "com.shoto-dx.tokio"
+      "bundleIdentifier": "com.shoto-dx.tokio",
+      "associatedDomains": [
+        "applinks:trytokio.in"
+      ]
     },
     "web": {
       "favicon": "./public/favicon/android-chrome-512x512.png"

@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.shoto_dx.tokio",
+      "sha256_cert_fingerprints": [
+        "42:BC:9D:8F:35:48:41:05:49:2B:DF:6C:11:85:BA:15:DF:25:8B:45:C7:B2:A7:20:AD:9F:0C:16:9A:10:25:26"
+      ]
+    }
+  }
+]

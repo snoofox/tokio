@@ -114,7 +114,11 @@ export default function ProductDetails() {
           return {
             ...old,
             pages: [
-              { ...first, comments: [optimistic, ...(first?.comments ?? [])], total: (first?.total ?? 0) + 1 },
+              {
+                ...first,
+                comments: [optimistic, ...(first?.comments ?? [])],
+                total: (first?.total ?? 0) + 1,
+              },
               ...rest,
             ],
           };
@@ -934,7 +938,11 @@ export default function ProductDetails() {
                         <Box alignItems="center" paddingVertical="xl">
                           {isCommentsError ? (
                             <Box alignItems="center" gap="s">
-                              <MaterialIcons name="error-outline" size={48} color={theme.colors.destructive} />
+                              <MaterialIcons
+                                name="error-outline"
+                                size={48}
+                                color={theme.colors.destructive}
+                              />
                               <Text variant="body" color="destructive" marginTop="s">
                                 Failed to load comments.
                               </Text>

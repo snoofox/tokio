@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { TouchableOpacity, StyleSheet, Platform, Animated, ScrollView, View } from "react-native";
 import { useLayout } from "@/hooks/use-layout";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -11,8 +11,10 @@ import * as Haptics from "expo-haptics";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import * as MediaLibrary from "expo-media-library";
-import { useSafeAreaInsets, SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
+import { ScreenHeader } from "@/components/ui/header";
 import { isAxiosError, AxiosError } from "axios";
 import { Theme } from "@/theme";
 import { usePaywall } from "@/ctx/paywall";
@@ -143,41 +145,21 @@ type GenerateButtonProps = {
   primary: string;
 };
 
-function GenerateButton({
-  generate,
-  isGenerating,
-  selected,
-  result,
-  muted,
-  primary,
-}: GenerateButtonProps) {
+function GenerateButton({ generate, isGenerating, selected, result }: GenerateButtonProps) {
   return (
     <Box gap="s">
-      <TouchableOpacity
+      <Button
         onPress={generate}
-        disabled={isGenerating || !selected}
-        activeOpacity={0.8}
-        style={[
-          styles.genBtn,
-          {
-            backgroundColor: !selected || isGenerating ? muted : primary,
-            opacity: !selected || isGenerating ? 0.5 : 1,
-            shadowColor: primary,
-            shadowOpacity: !selected || isGenerating ? 0 : 0.3,
-          },
-        ]}
-      >
-        <Box flexDirection="row" alignItems="center" gap="s">
-          <MaterialIcons
-            name={isGenerating ? "hourglass-empty" : result ? "refresh" : "auto-fix-high"}
-            size={18}
-            color="white"
-          />
-          <Text variant="buttonLabel" letterSpacing={1.5} fontSize={13}>
-            {isGenerating ? "GENERATING…" : result ? "REGENERATE LOOK" : "GENERATE LOOK"}
-          </Text>
-        </Box>
-      </TouchableOpacity>
+        disabled={!selected || isGenerating}
+        isLoading={isGenerating}
+        block
+        label={result ? "REGENERATE LOOK" : "GENERATE LOOK"}
+        leftIcon={
+          !isGenerating && (
+            <MaterialIcons name={result ? "refresh" : "auto-fix-high"} size={18} color="white" />
+          )
+        }
+      />
       <Text
         variant="caption"
         color="mutedForeground"
@@ -185,7 +167,7 @@ function GenerateButton({
         textAlign="center"
         style={{ opacity: 0.6 }}
       >
-        AI generated · results may vary
+        AI generated · results may be inaccurate to some degree
       </Text>
     </Box>
   );
@@ -193,9 +175,8 @@ function GenerateButton({
 
 export default function VisualTryOn() {
   const theme = useTheme<Theme>();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { height, isDesktop } = useLayout();
+  const { isDesktop } = useLayout();
   const params = useLocalSearchParams<{
     productImage?: string;
     fit?: string;
@@ -404,43 +385,12 @@ export default function VisualTryOn() {
 
   if (!isDesktop) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={["top"]}>
+      <Box flex={1} backgroundColor="background">
         {/* Nav */}
-        <Box
-          flexDirection="row"
-          alignItems="center"
-          justifyContent="space-between"
-          paddingHorizontal="m"
-          paddingVertical="s"
-        >
-          <TouchableOpacity
-            onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
-            hitSlop={12}
-            style={[styles.navBtn, { backgroundColor: c.card, borderColor: c.muted }]}
-          >
-            <MaterialIcons name="arrow-back" size={20} color={c.foreground} />
-          </TouchableOpacity>
-
-          <Box flexDirection="row" alignItems="center" gap="xs">
-            <MaterialIcons name="auto-awesome" size={14} color={c.primary} />
-            <Text variant="bodyBold" letterSpacing={2} fontSize={12} textTransform="uppercase">
-              Try-On Studio
-            </Text>
-          </Box>
-
-          <Box width={36} />
-        </Box>
+        <ScreenHeader showBackButton title="Try-On Studio" />
 
         {/* Preview */}
-        <Box
-          style={{ height: height * 0.46 }}
-          marginHorizontal="m"
-          borderRadius="m"
-          overflow="hidden"
-          backgroundColor="card"
-          borderWidth={1}
-          borderColor="muted"
-        >
+        <Box flex={1} overflow="hidden" backgroundColor="card">
           {isGenerating ? (
             <GeneratingOverlay
               pulseAnim={pulseAnim}
@@ -484,17 +434,12 @@ export default function VisualTryOn() {
 
         {/* Controls drawer */}
         <Box
-          flex={1}
           backgroundColor="card"
-          marginTop="m"
           borderTopLeftRadius="xl"
           borderTopRightRadius="xl"
-          borderWidth={1}
-          borderColor="muted"
           padding="l"
           style={{ paddingBottom: insets.bottom + 16 }}
         >
-          <View style={[styles.handle, { backgroundColor: c.muted }]} />
           <Box marginBottom="l">
             <PhotoPicker
               selected={selected}
@@ -515,36 +460,15 @@ export default function VisualTryOn() {
             primary={c.primary}
           />
         </Box>
-      </SafeAreaView>
+      </Box>
     );
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={["top"]}>
+    <Box flex={1} backgroundColor="background">
       <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
         {/* Nav */}
-        <Box
-          flexDirection="row"
-          alignItems="center"
-          paddingHorizontal="l"
-          paddingVertical="m"
-          borderBottomWidth={1}
-          borderColor="muted"
-          gap="m"
-        >
-          <TouchableOpacity
-            onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
-            style={[styles.navBtn, { backgroundColor: c.card, borderColor: c.muted }]}
-          >
-            <MaterialIcons name="arrow-back" size={18} color={c.foreground} />
-          </TouchableOpacity>
-          <Box flexDirection="row" alignItems="center" gap="xs" flex={1}>
-            <MaterialIcons name="auto-awesome" size={14} color={c.primary} />
-            <Text variant="bodyBold" letterSpacing={2} fontSize={12} textTransform="uppercase">
-              Try-On Studio
-            </Text>
-          </Box>
-        </Box>
+        <ScreenHeader showBackButton title="Try-On Studio" />
 
         <Box flex={1} flexDirection="row">
           {/* Studio pane */}
@@ -675,8 +599,6 @@ export default function VisualTryOn() {
                   />
                 </Box>
 
-                <View style={[styles.divider, { backgroundColor: c.muted }]} />
-
                 <Box gap="m">
                   <Box flexDirection="row" alignItems="center" gap="xs">
                     <View style={[styles.sectionDot, { backgroundColor: c.primary }]} />
@@ -749,7 +671,7 @@ export default function VisualTryOn() {
           </Box>
         </Box>
       </Animated.View>
-    </SafeAreaView>
+    </Box>
   );
 }
 

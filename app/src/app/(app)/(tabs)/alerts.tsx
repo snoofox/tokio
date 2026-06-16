@@ -1,11 +1,5 @@
 import React, { useState, useRef, useCallback, useDeferredValue } from "react";
-import {
-  RefreshControl,
-  TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-  StyleSheet,
-} from "react-native";
+import { RefreshControl, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
@@ -16,7 +10,6 @@ import { Image } from "expo-image";
 import { AxiosError } from "axios";
 import {
   BottomSheetModal,
-  BottomSheetView,
   BottomSheetBackdrop,
   BottomSheetTextInput,
   BottomSheetScrollView,

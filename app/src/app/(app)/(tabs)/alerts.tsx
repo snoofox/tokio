@@ -19,6 +19,7 @@ import {
   BottomSheetView,
   BottomSheetBackdrop,
   BottomSheetTextInput,
+  BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
 
 import { Box, Text } from "@/components/ui/primitives";
@@ -340,7 +341,7 @@ export default function AlertsScreen() {
                 backgroundStyle={{ backgroundColor: c.background }}
                 handleIndicatorStyle={{ backgroundColor: c.muted }}
               >
-                <BottomSheetView style={{ flex: 1 }}>
+                <Box flex={1}>
                   <Box
                     paddingHorizontal="m"
                     paddingBottom="m"
@@ -398,7 +399,7 @@ export default function AlertsScreen() {
                           {isLoadingSearch && <ActivityIndicator size="small" color={c.primary} />}
                         </Box>
 
-                        <ScrollView showsVerticalScrollIndicator={false}>
+                        <BottomSheetScrollView showsVerticalScrollIndicator={false}>
                           {searchQuery.length > 2 ? (
                             <Box>
                               <Text
@@ -526,7 +527,7 @@ export default function AlertsScreen() {
                               )}
                             </Box>
                           )}
-                        </ScrollView>
+                        </BottomSheetScrollView>
                       </Box>
                     ) : (
                       <Box flex={1} padding="l">
@@ -631,7 +632,7 @@ export default function AlertsScreen() {
                       </Box>
                     )}
                   </Box>
-                </BottomSheetView>
+                </Box>
               </BottomSheetModal>
             </>
           )}
@@ -681,36 +682,11 @@ function Skeleton() {
             borderColor="muted"
           >
             <Box flexDirection="row" alignItems="center">
-              <Box
-                width={64}
-                height={64}
-                borderRadius="m"
-                backgroundColor="muted"
-                overflow="hidden"
-              >
-                <Shimmer width="100%" height="100%" borderRadius={0} />
+              <Shimmer width={64} height={64} borderRadius={8} />
+              <Box flex={1} marginLeft="m" gap="s">
+                <Shimmer width="80%" height={16} borderRadius={4} />
+                <Shimmer width="50%" height={14} borderRadius={4} />
               </Box>
-              <Box flex={1} marginLeft="m">
-                <Box marginBottom="xs">
-                  <Shimmer width="90%" height={14} style={{ marginBottom: 4 }} />
-                  <Shimmer width="60%" height={14} />
-                </Box>
-                <Box flexDirection="row" alignItems="center" gap="s" marginTop="xs">
-                  <Shimmer width={60} height={14} />
-                  <Box width={3} height={3} borderRadius="full" backgroundColor="mutedForeground" />
-                  <Shimmer width={80} height={14} />
-                </Box>
-              </Box>
-              <Box marginLeft="s">
-                <Shimmer width={32} height={32} borderRadius={16} />
-              </Box>
-            </Box>
-            <Box marginTop="m">
-              <Box flexDirection="row" justifyContent="space-between" marginBottom="xs">
-                <Shimmer width={80} height={10} />
-                <Shimmer width={40} height={10} />
-              </Box>
-              <Shimmer width="100%" height={3} borderRadius={2} />
             </Box>
           </Box>
         ))}

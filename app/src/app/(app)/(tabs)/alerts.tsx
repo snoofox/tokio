@@ -382,6 +382,8 @@ export default function AlertsScreen() {
                               flex: 1,
                               paddingVertical: 12,
                               marginLeft: 8,
+                              includeFontPadding: false,
+                              textAlignVertical: "center",
                               color: c.foreground,
                               fontSize: 15,
                               fontFamily: "Poppins_400Regular",
@@ -595,6 +597,8 @@ export default function AlertsScreen() {
                               flex: 1,
                               fontSize: 20,
                               fontFamily: "Poppins_700Bold",
+                              includeFontPadding: false,
+                              textAlignVertical: "center",
                               color: c.foreground,
                             }}
                             keyboardType="numeric"

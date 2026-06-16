@@ -146,6 +146,9 @@ export default function Search() {
                         fontFamily: "Poppins_400Regular",
                         color: theme.colors.foreground,
                         height: "100%",
+                        paddingVertical: 0,
+                        includeFontPadding: false,
+                        textAlignVertical: "center",
                       }}
                       placeholder="What are you looking for?"
                       placeholderTextColor={theme.colors.mutedForeground}

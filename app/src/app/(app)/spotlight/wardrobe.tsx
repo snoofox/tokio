@@ -346,6 +346,8 @@ export default function Wardrobe() {
                               flex: 1,
                               fontSize: 16,
                               paddingVertical: 0,
+                              includeFontPadding: false,
+                              textAlignVertical: "center",
                               color: theme.colors.foreground,
                               fontFamily: "Poppins_500Medium",
                             }}

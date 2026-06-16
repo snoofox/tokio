@@ -15,7 +15,7 @@ import http from "@/libs/http";
 import { z } from "zod";
 
 const resetPasswordSchema = z.object({
-  otp: z.string().length(6, "OTP must be exactly 6 digits"),
+  otp: z.string().length(6, "Code must be exactly 6 digits"),
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
@@ -44,9 +44,13 @@ export default function ResetPassword() {
       }
 
       try {
-        await http.post("/auth/reset-password", { email, otp, password }, {
-          skipAuth: true,
-        });
+        await http.post(
+          "/auth/reset-password",
+          { email, otp, password },
+          {
+            skipAuth: true,
+          },
+        );
       } catch (err: unknown) {
         if (isAxiosError(err) && !err.response) {
           throw { type: "network" } satisfies ResetPasswordError;
@@ -96,13 +100,13 @@ export default function ResetPassword() {
                   Reset Password
                 </Text>
                 <Text variant="body" color="mutedForeground">
-                  Enter the 6-digit OTP sent to {email} and your new password.
+                  Enter the 6-digit code we sent to {email}, then choose a new password.
                 </Text>
               </Box>
 
               <Box>
                 <Input
-                  label="OTP"
+                  label="Verification Code"
                   value={otp}
                   onChangeText={(text) => setOtp(text)}
                   placeholder="123456"

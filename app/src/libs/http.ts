@@ -30,6 +30,7 @@ export const getAuthHeaders = async (): Promise<Record<string, string>> => {
       return { Authorization: `Bearer ${tokens.access}` };
     }
   } catch {
+    console.error("some error occured");
   }
 
   return {};

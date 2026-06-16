@@ -44,7 +44,7 @@ function GeneratingOverlay({ pulseAnim, muted, accent, primary }: GeneratingOver
           Styling your look
         </Text>
         <Text variant="caption" color="mutedForeground" textAlign="center" fontSize={12}>
-          Fitting the garment to your body shape…
+          Fitting the item to you…
         </Text>
       </Box>
     </Box>
@@ -96,7 +96,7 @@ function PhotoPicker({
             </Text>
           </Box>
           <Text variant="caption" color="mutedForeground" fontSize={11}>
-            {result ? "Your AI generation is complete." : "Tap the edit icon to swap your photo."}
+            {result ? "Your result is ready." : "Tap the pencil to change your photo."}
           </Text>
         </Box>
       </Box>
@@ -106,31 +106,34 @@ function PhotoPicker({
   return (
     <TouchableOpacity onPress={pick} activeOpacity={0.75}>
       <Box
+        flexDirection="row"
+        alignItems="center"
+        gap="m"
         backgroundColor="accent"
         borderRadius="m"
         borderWidth={1}
         borderColor="muted"
         borderStyle="dashed"
-        paddingVertical="l"
-        alignItems="center"
-        gap="s"
+        padding="m"
       >
         <Box
-          width={44}
-          height={44}
-          borderRadius="full"
+          width={64}
+          height={84}
+          borderRadius="s"
           backgroundColor="card"
           alignItems="center"
           justifyContent="center"
         >
           <MaterialIcons name="add-a-photo" size={22} color={primary} />
         </Box>
-        <Text variant="captionBold" color="primary" fontSize={12} letterSpacing={0.5}>
-          Upload your photo
-        </Text>
-        <Text variant="caption" color="mutedForeground" fontSize={11}>
-          Front-facing, good lighting works best
-        </Text>
+        <Box flex={1} gap="xs">
+          <Text variant="captionBold" color="primary" fontSize={12} letterSpacing={0.5}>
+            Upload your photo
+          </Text>
+          <Text variant="caption" color="mutedForeground" fontSize={11}>
+            Front-facing, good lighting works best
+          </Text>
+        </Box>
       </Box>
     </TouchableOpacity>
   );
@@ -167,7 +170,7 @@ function GenerateButton({ generate, isGenerating, selected, result }: GenerateBu
         textAlign="center"
         style={{ opacity: 0.6 }}
       >
-        AI generated · results may be inaccurate to some degree
+        AI-generated · for inspiration only
       </Text>
     </Box>
   );
@@ -285,7 +288,7 @@ export default function VisualTryOn() {
       }
       const { status } = await MediaLibrary.requestPermissionsAsync();
       if (status !== "granted") {
-        toast.error("Allow storage access to save the image.");
+        toast.error("Please allow storage access to save your image.");
         return;
       }
       const base64 = result.replace(/^data:image\/\w+;base64,/, "");
@@ -305,7 +308,7 @@ export default function VisualTryOn() {
     try {
       if (Platform.OS === "web") {
         if (!navigator.share) {
-          toast.error("Your browser does not support sharing.");
+          toast.error("Sharing isn't available on this device.");
           return;
         }
         const blob = await fetch(result).then((r) => r.blob());
@@ -364,7 +367,7 @@ export default function VisualTryOn() {
   const pick = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      toast.error("Allow photo access to select your image.");
+      toast.error("Please allow photo access to continue.");
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -390,7 +393,7 @@ export default function VisualTryOn() {
         <ScreenHeader showBackButton title="Try-On Studio" />
 
         {/* Preview */}
-        <Box flex={1} overflow="hidden" backgroundColor="card">
+        <Box flex={1} marginHorizontal="m" marginTop="xs" overflow="hidden" backgroundColor="card">
           {isGenerating ? (
             <GeneratingOverlay
               pulseAnim={pulseAnim}
@@ -434,11 +437,12 @@ export default function VisualTryOn() {
 
         {/* Controls drawer */}
         <Box
+          style={{ paddingBottom: insets.bottom + 16 }}
           backgroundColor="card"
           borderTopLeftRadius="xl"
           borderTopRightRadius="xl"
-          padding="l"
-          style={{ paddingBottom: insets.bottom + 16 }}
+          paddingHorizontal="m"
+          paddingTop="l"
         >
           <Box marginBottom="l">
             <PhotoPicker

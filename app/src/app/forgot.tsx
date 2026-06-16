@@ -52,7 +52,7 @@ export default function ForgotPassword() {
       }
     },
     onSuccess: () => {
-      toast.success("OTP sent to your email!");
+      toast.success("Reset code sent! Check your email.");
       router.push({ pathname: "/reset", params: { email } });
     },
     onError: (err) => {
@@ -90,7 +90,7 @@ export default function ForgotPassword() {
                   Forgot Password
                 </Text>
                 <Text variant="body" color="mutedForeground">
-                  Enter your email address and we'll send you an OTP to reset your password.
+                  Enter your email address and we&apos;ll send you a reset code.
                 </Text>
               </Box>
 
@@ -119,7 +119,7 @@ export default function ForgotPassword() {
                 )}
 
                 <Button
-                  label="Send OTP"
+                  label="Send Reset Code"
                   onPress={mutate}
                   isLoading={isPending}
                   block

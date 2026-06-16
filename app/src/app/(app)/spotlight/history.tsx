@@ -78,7 +78,7 @@ export default function HistoryScreen() {
 
         <Box flex={1}>
           <Text variant="bodyBold" fontSize={15} numberOfLines={1}>
-            {item.title || `Session #${item.id.slice(0, 8)}`}
+            {item.title || `Untitled conversation`}
           </Text>
           <Text variant="caption" color="mutedForeground" fontSize={11} style={{ marginTop: 2 }}>
             {new Date(item.createdAt).toLocaleDateString(undefined, {
@@ -120,7 +120,7 @@ export default function HistoryScreen() {
         <Await state={query} fallback={<Skeleton />}>
           {(conversations) => (
             <>
-              <ScreenHeader title="History" showBackButton />
+              <ScreenHeader title="Chat History" showBackButton />
               <Box flex={1} backgroundColor="background">
                 <FlatList
                   data={conversations}
@@ -154,7 +154,7 @@ export default function HistoryScreen() {
                           />
                         </Box>
                         <Text variant="bodyBold" color="mutedForeground">
-                          No sessions yet
+                          No chats yet
                         </Text>
                       </Box>
                     ) : null

@@ -161,7 +161,7 @@ export default function AlertsScreen() {
                 </Text>
                 <Box width={3} height={3} borderRadius="full" backgroundColor="mutedForeground" />
                 <Text variant="caption" color="mutedForeground" fontSize={12}>
-                  {`Target ${p.Currency} ${item.TargetPrice.toFixed(0)}`}
+                  {`Your target: ${p.Currency} ${item.TargetPrice.toFixed(0)}`}
                 </Text>
               </Box>
             </Box>
@@ -175,7 +175,7 @@ export default function AlertsScreen() {
                     fontSize={10}
                     letterSpacing={0.5}
                   >
-                    DROP!
+                    PRICE DROP
                   </Text>
                 </Box>
               ) : (
@@ -245,7 +245,7 @@ export default function AlertsScreen() {
                   <Box>
                     <Box flexDirection="row" alignItems="center" gap="s">
                       <Text variant="header" fontSize={26}>
-                        Price Alerts
+                        Price Tracker
                       </Text>
                     </Box>
                     <Text variant="caption" color="mutedForeground">
@@ -290,7 +290,7 @@ export default function AlertsScreen() {
                     >
                       <EmptyAlertsSvg width={220} height={160} />
                       <Text variant="subheader" marginTop="l" textAlign="center">
-                        No active alerts
+                        Nothing tracked yet
                       </Text>
                       <Text
                         variant="body"
@@ -299,7 +299,8 @@ export default function AlertsScreen() {
                         marginTop="s"
                         paddingHorizontal="xl"
                       >
-                        Set alerts on product pages or tap + to track a specific item.
+                        Add a product and we&apos;ll notify you when it drops below your target
+                        price.
                       </Text>
                       <Box marginTop="xl">
                         <Button
@@ -346,10 +347,12 @@ export default function AlertsScreen() {
                   >
                     <Box>
                       <Text variant="subheader" fontSize={20}>
-                        {selectedProduct ? "Set Target Price" : "Track Product"}
+                        {selectedProduct ? "Set Your Target Price" : "Track a Product"}
                       </Text>
                       <Text variant="caption" color="mutedForeground" fontSize={12}>
-                        {selectedProduct ? selectedProduct.Title : "Search or pick from bookmarks"}
+                        {selectedProduct
+                          ? selectedProduct.Title
+                          : "Search or pick from your saved items"}
                       </Text>
                     </Box>
                     <TouchableOpacity onPress={closeBottomSheet} hitSlop={10}>
@@ -465,7 +468,7 @@ export default function AlertsScreen() {
                                 textTransform="uppercase"
                                 marginBottom="s"
                               >
-                                From Bookmarks
+                                From Your Saved Items
                               </Text>
                               {isLoadingBookmarks ? (
                                 <ActivityIndicator style={{ marginTop: 20 }} color={c.primary} />
@@ -476,7 +479,7 @@ export default function AlertsScreen() {
                                   textAlign="center"
                                   marginTop="xl"
                                 >
-                                  Failed to load bookmarks
+                                  Couldn&apos;t load your saved items
                                 </Text>
                               ) : bookmarks && bookmarks.length > 0 ? (
                                 bookmarks.map((p) => (
@@ -504,7 +507,8 @@ export default function AlertsScreen() {
                                     textAlign="center"
                                     marginTop="m"
                                   >
-                                    No bookmarks yet. Save products you like to track them here.
+                                    No saved items yet. Like or save products to find them here
+                                    quickly.
                                   </Text>
                                 </Box>
                               )}
@@ -570,7 +574,7 @@ export default function AlertsScreen() {
                           textTransform="uppercase"
                           marginBottom="s"
                         >
-                          Target Price ({selectedProduct.Currency})
+                          Notify me when price drops below
                         </Text>
                         <Box
                           flexDirection="row"
@@ -644,7 +648,7 @@ function Skeleton() {
       <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="l">
         <Box>
           <Text variant="header" fontSize={26}>
-            Price Alerts
+            Price Tracker
           </Text>
           <Text variant="caption" color="mutedForeground">
             Items you&apos;re tracking

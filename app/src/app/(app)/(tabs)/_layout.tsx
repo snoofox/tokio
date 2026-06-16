@@ -111,7 +111,7 @@ const routes: Route[] = [
     icon: "auto-awesome",
     children: [
       { name: "Wardrobe", path: "/spotlight/wardrobe", icon: "checkroom" },
-      { name: "History", path: "/spotlight/history", icon: "history" },
+      { name: "Chat History", path: "/spotlight/history", icon: "history" },
     ],
   },
   { name: "Alerts", path: "/alerts", icon: "notifications-active" },
@@ -281,7 +281,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="alerts"
         options={{
-          title: "Alerts",
+          title: "Tracker",
           headerShown: false,
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="notifications" size={size} color={color} />

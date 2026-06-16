@@ -187,7 +187,7 @@ export default function PriceHistoryScreen() {
     { label: "Lowest", val: fmtPrice(currency, stats.lowest), highlight: true },
     { label: "Highest", val: fmtPrice(currency, stats.highest), highlight: false },
     { label: "Average", val: fmtPrice(currency, stats.average), highlight: false },
-    { label: "Volatility", val: volatility, highlight: false },
+    { label: "Price Swing", val: volatility, highlight: false },
   ];
 
   return (
@@ -225,7 +225,7 @@ export default function PriceHistoryScreen() {
                     fontSize={11}
                     marginBottom="xs"
                   >
-                    Price Analytics
+                    Price History
                   </Text>
                   <Text
                     variant="subheader"
@@ -431,10 +431,10 @@ export default function PriceHistoryScreen() {
                     {!query.data || query.data.length < 2
                       ? "We've just started tracking this product. Check back soon for price drop insights."
                       : stats.highest === stats.lowest
-                        ? "The price has remained steady since we started tracking it. Consider setting an alert for price drops."
+                        ? "The price has remained steady since we started tracking it. Consider setting a tracker for price drops."
                         : isNearLow
                           ? "The price is near its all-time low. This is the optimal time to buy."
-                          : "Prices have been lower previously. Consider setting an alert for your target price."}
+                          : "Prices have been lower previously. Consider setting a tracker for your target price."}
                   </Text>
                 </Box>
 
@@ -449,9 +449,13 @@ export default function PriceHistoryScreen() {
                     gap="s"
                     style={{ borderWidth: 1, borderColor: theme.colors.destructive + "30" }}
                   >
-                    <MaterialIcons name="error-outline" size={20} color={theme.colors.destructive} />
+                    <MaterialIcons
+                      name="error-outline"
+                      size={20}
+                      color={theme.colors.destructive}
+                    />
                     <Text variant="body" fontSize={14} flex={1}>
-                      Failed to load price alerts.
+                      Couldn&apos;t load your price trackers.
                     </Text>
                     <Button
                       label="Retry"
@@ -497,7 +501,7 @@ export default function PriceHistoryScreen() {
                     </View>
                     <Box flex={1}>
                       <Text variant="bodySemiBold" fontSize={14}>
-                        {alerts ? "Price Alert Active" : "Set Price Alert"}
+                        {alerts ? "Price Tracker Active" : "Track This Price"}
                       </Text>
                       <Text variant="caption" color="mutedForeground" fontSize={12}>
                         {alerts
@@ -539,7 +543,7 @@ export default function PriceHistoryScreen() {
               <Dialog
                 visible={alertDialog.isOpen}
                 onClose={alertDialog.close}
-                title="Set Price Alert"
+                title="Track This Price"
               >
                 <Text variant="body" color="mutedForeground" marginBottom="l" fontSize={14}>
                   We&apos;ll notify you when the price drops below your target.
@@ -577,7 +581,7 @@ export default function PriceHistoryScreen() {
 
                 <Box gap="s">
                   <Button
-                    label={alerts ? "Update Alert" : "Set Alert"}
+                    label={alerts ? "Update Tracker" : "Start Tracking"}
                     onPress={() => createAlert.mutate(Number(targetPrice))}
                     isLoading={createAlert.isPending}
                     block

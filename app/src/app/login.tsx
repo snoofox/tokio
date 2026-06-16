@@ -39,9 +39,13 @@ export default function Login() {
   const googleMutate = useMutation<LoginResponse, LoginError, string>({
     mutationFn: async (token: string) => {
       try {
-        const { data: tokens } = await http.post<TokenPair>("/auth/oauth/google/callback", { token }, {
-          skipAuth: true,
-        });
+        const { data: tokens } = await http.post<TokenPair>(
+          "/auth/oauth/google/callback",
+          { token },
+          {
+            skipAuth: true,
+          },
+        );
         const { data: user } = await http.get<User>("/auth/me", {
           headers: { Authorization: `Bearer ${tokens.access}` },
           skipAuth: true,

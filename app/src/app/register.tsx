@@ -149,16 +149,19 @@ export default function Register() {
     if (step === "profile") {
       if (googleToken) router.replace("/login");
       else setStep("account");
-    }
-    else if (step === "photos") setStep("profile");
+    } else if (step === "photos") setStep("profile");
   };
 
   const googleMutate = useMutation<RegisterResponse, RegisterError, string>({
     mutationFn: async (token: string) => {
       try {
-        const { data: tokens } = await http.post<TokenPair>("/auth/oauth/google/callback", { token }, {
-          skipAuth: true,
-        });
+        const { data: tokens } = await http.post<TokenPair>(
+          "/auth/oauth/google/callback",
+          { token },
+          {
+            skipAuth: true,
+          },
+        );
         const { data: user } = await http.get<User>("/auth/me", {
           headers: { Authorization: `Bearer ${tokens.access}` },
           skipAuth: true,
@@ -234,12 +237,18 @@ export default function Register() {
                 type: "image/jpeg",
               } as unknown as Blob);
             }
-            const { data: uploadRes } = await http.post<UploadResponse>("/auth/upload", fd, options);
+            const { data: uploadRes } = await http.post<UploadResponse>(
+              "/auth/upload",
+              fd,
+              options,
+            );
             uploadedPics.push(uploadRes.path);
           }
         } catch (uploadError) {
           console.error("Photo upload failed:", uploadError);
-          toast.error("Registration successful, but some photos failed to upload. You can add them later.");
+          toast.error(
+            "Registration successful, but some photos failed to upload. You can add them later.",
+          );
         }
 
         const { data: user } =
@@ -473,20 +482,20 @@ export default function Register() {
                     error={fieldErrors.region ? [fieldErrors.region] : undefined}
                   />
                   {regionsError && (
-                    <Box 
-                      flexDirection="row" 
-                      alignItems="center" 
-                      gap="s" 
+                    <Box
+                      flexDirection="row"
+                      alignItems="center"
+                      gap="s"
                       marginBottom="xxl"
                       backgroundColor="accent"
                       padding="m"
                       borderRadius="m"
                       style={{ borderWidth: 1, borderColor: theme.colors.destructive + "30" }}
                     >
-                      <Ionicons 
-                        name="alert-circle-outline" 
-                        size={20} 
-                        color={theme.colors.destructive} 
+                      <Ionicons
+                        name="alert-circle-outline"
+                        size={20}
+                        color={theme.colors.destructive}
                       />
                       <Text variant="body" fontSize={14} color="foreground" flex={1}>
                         Failed to load regions.
@@ -510,7 +519,7 @@ export default function Register() {
                       Add a photo
                     </Text>
                     <Text variant="body" color="mutedForeground">
-                      This helps us understand your unique style, and it's kept 100% private.
+                      This helps us understand your unique style, and it&apos;s kept 100% private.
                     </Text>
                   </Box>
 
@@ -551,7 +560,11 @@ export default function Register() {
                           alignItems="center"
                           justifyContent="center"
                         >
-                          <Ionicons name="camera-outline" size={48} color={theme.colors.mutedForeground} />
+                          <Ionicons
+                            name="camera-outline"
+                            size={48}
+                            color={theme.colors.mutedForeground}
+                          />
                           <Text variant="bodyMedium" color="mutedForeground" marginTop="m">
                             Tap to add
                           </Text>
@@ -665,8 +678,8 @@ export default function Register() {
               <Ionicons name="camera-outline" size={32} color={theme.colors.primary} />
             </Box>
             <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
-              To get the best AI style and fit suggestions, we recommend uploading a
-              clear picture of yourself.
+              To get the best AI style and fit suggestions, we recommend uploading a clear picture
+              of yourself.
             </Text>
           </Box>
           <Box gap="m">

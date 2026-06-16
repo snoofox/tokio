@@ -944,7 +944,7 @@ export default function ProductDetails() {
                                 color={theme.colors.destructive}
                               />
                               <Text variant="body" color="destructive" marginTop="s">
-                                Failed to load comments.
+                                Couldn&apos;t load comments. Pull down to retry.
                               </Text>
                               <Button
                                 label="Retry"

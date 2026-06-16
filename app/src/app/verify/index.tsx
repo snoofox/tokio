@@ -1,9 +1,9 @@
 import React, { useState, useRef } from "react";
-import { Platform, Linking } from "react-native";
+import { Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
-import {  useLocalSearchParams, Redirect } from "expo-router";
+import { useLocalSearchParams, Redirect } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Theme } from "@/theme";
 import { Box, Text } from "@/components/ui/primitives";
@@ -79,7 +79,7 @@ export default function VerifyScreen() {
         const msg = isAxiosError(err)
           ? (err.response?.data?.error ?? err.message ?? "Failed to send verification email")
           : "Failed to send verification email";
-        throw new Error(msg);
+        throw new Error(msg, { cause: err });
       }
     },
     onSuccess: () => startCooldown(60),
@@ -90,7 +90,12 @@ export default function VerifyScreen() {
     },
   });
 
-  const { data: confirmed, isFetching: confirming, error: confirmErr, refetch: refetchConfirm } = useQuery({
+  const {
+    data: confirmed,
+    isFetching: confirming,
+    error: confirmErr,
+    refetch: refetchConfirm,
+  } = useQuery({
     queryKey: ["confirmEmail", token],
     queryFn: async () => {
       try {
@@ -101,9 +106,11 @@ export default function VerifyScreen() {
         return res.data;
       } catch (err) {
         const msg = isAxiosError(err)
-          ? (err.response?.data?.error ?? err.message ?? "Failed to verify token")
-          : "Failed to verify token";
-        throw new Error(msg);
+          ? (err.response?.data?.error ??
+            err.message ??
+            "Verification failed. The link may have expired.")
+          : "Verification failed. The link may have expired.";
+        throw new Error(msg, { cause: err });
       }
     },
     enabled: !!token && !user?.Verified,
@@ -134,10 +141,19 @@ export default function VerifyScreen() {
               <Text variant="header" fontSize={24} marginBottom="s" textAlign="center">
                 Email Verified!
               </Text>
-              <Text variant="body" color="mutedForeground" lineHeight={22} textAlign="center" marginBottom="xl">
-                Your email has been successfully verified. {Platform.OS === 'web' ? 'Please return to your original device to continue.' : 'You can now log in or continue to use the app.'}
+              <Text
+                variant="body"
+                color="mutedForeground"
+                lineHeight={22}
+                textAlign="center"
+                marginBottom="xl"
+              >
+                Your email has been successfully verified.{" "}
+                {Platform.OS === "web"
+                  ? "Please return to your original device to continue."
+                  : "You can now log in or continue to use the app."}
               </Text>
-              {Platform.OS !== 'web' && (
+              {Platform.OS !== "web" && (
                 <Button
                   label="Log In"
                   variant="primary"
@@ -179,7 +195,8 @@ export default function VerifyScreen() {
                 Verifying your email...
               </Text>
               <Text variant="body" color="mutedForeground" lineHeight={22} textAlign="center">
-                Please wait. Once verified, you can go back to your original device and tap "I've already verified".
+                Please wait. Once verified, you can go back to your original device and tap
+                &quot;I&apos;ve already verified&quot;.
               </Text>
               {confirmErr && (
                 <Box
@@ -205,7 +222,12 @@ export default function VerifyScreen() {
                     variant="outline"
                     onPress={() => refetchConfirm()}
                     isLoading={confirming}
-                    style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 4, marginLeft: 8 }}
+                    style={{
+                      paddingVertical: 4,
+                      paddingHorizontal: 12,
+                      borderRadius: 4,
+                      marginLeft: 8,
+                    }}
                   />
                 </Box>
               )}
@@ -320,7 +342,12 @@ export default function VerifyScreen() {
                     variant="outline"
                     onPress={() => refetchConfirm()}
                     isLoading={confirming}
-                    style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 4, marginLeft: 8 }}
+                    style={{
+                      paddingVertical: 4,
+                      paddingHorizontal: 12,
+                      borderRadius: 4,
+                      marginLeft: 8,
+                    }}
                   />
                 </Box>
               )}
@@ -330,7 +357,7 @@ export default function VerifyScreen() {
                   confirming
                     ? "Verifying..."
                     : cooldown > 0
-                      ? `Resend in ${cooldown}s`
+                      ? `Resend in ${cooldown}sec`
                       : sent
                         ? "Resend Email"
                         : sending
@@ -367,11 +394,17 @@ export default function VerifyScreen() {
             </Box>
 
             <Box paddingBottom="xl" alignItems="center">
-              <Text variant="caption" color="mutedForeground" textAlign="center" lineHeight={18} marginBottom="l">
-                Didn&apos;t receive the email? Check your spam folder or wait for the cooldown to resend.
+              <Text
+                variant="caption"
+                color="mutedForeground"
+                textAlign="center"
+                lineHeight={18}
+                marginBottom="l"
+              >
+                Didn&apos;t receive the email? Check your spam folder or wait a moment to resend.
               </Text>
               <Button
-                label="Log out instead"
+                label="Use a different account"
                 variant="link"
                 onPress={() => logoutEmitter.emit()}
               />

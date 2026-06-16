@@ -1,5 +1,5 @@
 import React, { useState, useRef } from "react";
-import { TextInput, TouchableOpacity, Pressable, RefreshControl, ScrollView } from "react-native";
+import { TextInput, TouchableOpacity, Pressable, RefreshControl } from "react-native";
 import {
   BottomSheetModal,
   BottomSheetScrollView,
@@ -44,16 +44,14 @@ const SORT_OPTIONS = [
   { label: "Newest Arrivals", value: "newest" },
 ] as const;
 
-
 const getPriceRanges = (symbol: string) =>
   [
     { label: "Any Price", min: 0, max: 0 },
     { label: `Under ${symbol}1,000`, min: 0, max: 1000 },
     { label: `${symbol}1,000 - ${symbol}3,000`, min: 1000, max: 3000 },
     { label: `${symbol}3,000 - ${symbol}10,000`, min: 3000, max: 10000 },
-    { label: `Luxury (${symbol}10,000+)`, min: 10000, max: 0 },
+    { label: `${symbol}10,000+`, min: 10000, max: 0 },
   ] as const;
-
 
 export default function Search() {
   const { user } = useAuth();
@@ -63,7 +61,7 @@ export default function Search() {
   const inputRef = useRef<TextInput>(null);
 
   const params = useLocalSearchParams();
-  
+
   const currencySymbol = React.useMemo(
     () => getCurrencySymbol(user?.Region || "INR"),
     [user?.Region],
@@ -101,14 +99,13 @@ export default function Search() {
 
   const [focused, setFocused] = useState(false);
 
-  const queryParts = [
-    `sort=${encodeURIComponent(selectedSort)}`,
-  ];
+  const queryParts = [`sort=${encodeURIComponent(selectedSort)}`];
   if (activeQuery.trim()) queryParts.push(`q=${encodeURIComponent(activeQuery.trim())}`);
   if (selectedMinPrice > 0) queryParts.push(`min_price=${selectedMinPrice}`);
   if (selectedMaxPrice > 0) queryParts.push(`max_price=${selectedMaxPrice}`);
   if (selectedGender) queryParts.push(`gender=${encodeURIComponent(selectedGender)}`);
-  if (selectedCategory && selectedCategory !== "All") queryParts.push(`category=${encodeURIComponent(selectedCategory)}`);
+  if (selectedCategory && selectedCategory !== "All")
+    queryParts.push(`category=${encodeURIComponent(selectedCategory)}`);
 
   const query = useQuery<{ products: SearchProduct[] }, AnyError>({
     queryKey: [`/search?${queryParts.join("&")}`],
@@ -150,7 +147,7 @@ export default function Search() {
                         includeFontPadding: false,
                         textAlignVertical: "center",
                       }}
-                      placeholder="What are you looking for?"
+                      placeholder="Search by name, brand, or category"
                       placeholderTextColor={theme.colors.mutedForeground}
                       key={activeQuery}
                       defaultValue={activeQuery}
@@ -197,7 +194,10 @@ export default function Search() {
                     justifyContent="center"
                   >
                     <MaterialIcons name="tune" size={22} color={theme.colors.foreground} />
-                    {(selectedMinPrice > 0 || selectedSort !== "relevance" || selectedGender !== (user?.Gender || "All") || selectedCategory !== "All") && (
+                    {(selectedMinPrice > 0 ||
+                      selectedSort !== "relevance" ||
+                      selectedGender !== (user?.Gender || "All") ||
+                      selectedCategory !== "All") && (
                       <Box
                         position="absolute"
                         top={8}
@@ -242,7 +242,7 @@ export default function Search() {
                       <VoidSvg width={200} height={150} style={{ marginBottom: 24 }} />
                     </Box>
                     <Text variant="header" textAlign="center" marginBottom="s">
-                      No matches found
+                      No results found
                     </Text>
                     <Text
                       variant="body"
@@ -251,7 +251,7 @@ export default function Search() {
                       lineHeight={22}
                       marginBottom="l"
                     >
-                      Try changing your keywords or removing some filters to see more results.
+                      Try changing your words or removing some filters to see more items.
                     </Text>
                   </Box>
                 }
@@ -273,10 +273,10 @@ export default function Search() {
                 <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
                   <WindowShoppingSvg width={220} height={160} style={{ marginBottom: 32 }} />
                   <Text variant="header" textAlign="center" marginBottom="s">
-                    Search
+                    Find your next look
                   </Text>
                   <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
-                    Find your favorite items by title or brand
+                    Search by name, brand, or category
                   </Text>
                 </Box>
               }
@@ -333,7 +333,7 @@ export default function Search() {
                     borderColor="muted"
                   >
                     <Text variant="bodySemiBold" color="mutedForeground">
-                      Reset
+                      Clear Filters
                     </Text>
                   </Box>
                 </TouchableOpacity>
@@ -343,7 +343,7 @@ export default function Search() {
                 >
                   <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
                     <Text variant="bodyBold" color="primaryForeground">
-                      Close
+                      Apply
                     </Text>
                   </Box>
                 </TouchableOpacity>
@@ -373,9 +373,7 @@ export default function Search() {
                       variant="captionSemiBold"
                       fontSize={13}
                       textTransform="capitalize"
-                      color={
-                        selectedGender === g ? "primaryForeground" : "mutedForeground"
-                      }
+                      color={selectedGender === g ? "primaryForeground" : "mutedForeground"}
                     >
                       {g}
                     </Text>
@@ -389,7 +387,10 @@ export default function Search() {
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {categories.map((c) => (
-                <Pressable key={c} onPress={() => router.setParams({ category: c === "All" ? "" : c })}>
+                <Pressable
+                  key={c}
+                  onPress={() => router.setParams({ category: c === "All" ? "" : c })}
+                >
                   <Box
                     paddingHorizontal="m"
                     paddingVertical="s"
@@ -401,9 +402,7 @@ export default function Search() {
                     <Text
                       variant="captionSemiBold"
                       fontSize={13}
-                      color={
-                        selectedCategory === c ? "primaryForeground" : "mutedForeground"
-                      }
+                      color={selectedCategory === c ? "primaryForeground" : "mutedForeground"}
                     >
                       {c}
                     </Text>
@@ -429,9 +428,7 @@ export default function Search() {
                     <Text
                       variant="captionSemiBold"
                       fontSize={13}
-                      color={
-                        selectedSort === opt.value ? "primaryForeground" : "mutedForeground"
-                      }
+                      color={selectedSort === opt.value ? "primaryForeground" : "mutedForeground"}
                     >
                       {opt.label}
                     </Text>
@@ -445,16 +442,28 @@ export default function Search() {
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {PRICE_RANGES.map((r) => (
-                <Pressable key={r.label} onPress={() => router.setParams({ min_price: r.min > 0 ? r.min.toString() : "", max_price: r.max > 0 ? r.max.toString() : "" })}>
+                <Pressable
+                  key={r.label}
+                  onPress={() =>
+                    router.setParams({
+                      min_price: r.min > 0 ? r.min.toString() : "",
+                      max_price: r.max > 0 ? r.max.toString() : "",
+                    })
+                  }
+                >
                   <Box
                     paddingHorizontal="m"
                     paddingVertical="s"
                     borderRadius="full"
                     backgroundColor={
-                      selectedMinPrice === r.min && selectedMaxPrice === r.max ? "primary" : "transparent"
+                      selectedMinPrice === r.min && selectedMaxPrice === r.max
+                        ? "primary"
+                        : "transparent"
                     }
                     borderWidth={1}
-                    borderColor={selectedMinPrice === r.min && selectedMaxPrice === r.max ? "primary" : "muted"}
+                    borderColor={
+                      selectedMinPrice === r.min && selectedMaxPrice === r.max ? "primary" : "muted"
+                    }
                   >
                     <Text
                       variant="captionSemiBold"

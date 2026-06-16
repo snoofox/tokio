@@ -160,7 +160,9 @@ function PersonalForm({ user }: { user: User }) {
       }
     },
     onError: (err) => {
-      toast.error(err.type === "network" ? "Network error" : err.message);
+      toast.error(
+        err.type === "network" ? "No internet connection. Please try again." : err.message,
+      );
     },
   });
 
@@ -348,7 +350,7 @@ function PersonalForm({ user }: { user: User }) {
                   marginTop="l"
                   style={{ fontSize: 12, textAlign: "center" }}
                 >
-                  This helps us understand your unique style, and it's kept 100% private.
+                  This helps us understand your unique style, and it&apos;s kept 100% private.
                 </Text>
               </Box>
             </Box>
@@ -492,7 +494,11 @@ function PersonalForm({ user }: { user: User }) {
                     borderRadius="m"
                     style={{ borderWidth: 1, borderColor: theme.colors.destructive + "30" }}
                   >
-                    <MaterialIcons name="error-outline" size={20} color={theme.colors.destructive} />
+                    <MaterialIcons
+                      name="error-outline"
+                      size={20}
+                      color={theme.colors.destructive}
+                    />
                     <Text variant="body" fontSize={14} flex={1}>
                       Failed to load regions.
                     </Text>
@@ -570,7 +576,7 @@ function PersonalForm({ user }: { user: User }) {
                     marginTop="s"
                     style={{ fontSize: 12 }}
                   >
-                    Email is linked to your login provider and cannot be changed.
+                    Your email is tied to the account you signed up with and can&apos;t be changed.
                   </Text>
                 </Box>
               </Box>

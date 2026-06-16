@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useRef } from "react";
 import { ActivityIndicator, RefreshControl, TouchableOpacity, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
@@ -71,7 +71,8 @@ export default function Home() {
 
   const queryParts = [];
   if (selectedGender) queryParts.push(`gender=${encodeURIComponent(selectedGender)}`);
-  if (selectedCategory && selectedCategory !== "All") queryParts.push(`category=${encodeURIComponent(selectedCategory)}`);
+  if (selectedCategory && selectedCategory !== "All")
+    queryParts.push(`category=${encodeURIComponent(selectedCategory)}`);
   const qs = queryParts.length > 0 ? `?${queryParts.join("&")}` : "";
 
   const query = useInfiniteQuery<FeedResponse, AnyError>({
@@ -88,7 +89,15 @@ export default function Home() {
       edges={["top", "left", "right"]}
     >
       <DesktopContainer>
-        <Box flexDirection="row" alignItems="center" justifyContent="space-between" paddingHorizontal="m" paddingTop="m" paddingBottom="s" backgroundColor="background">
+        <Box
+          flexDirection="row"
+          alignItems="center"
+          justifyContent="space-between"
+          paddingHorizontal="m"
+          paddingTop="m"
+          paddingBottom="s"
+          backgroundColor="background"
+        >
           <Text
             variant="header"
             color="foreground"
@@ -100,7 +109,9 @@ export default function Home() {
             }}
           >
             tokio
-            <Text color="primary" style={{ fontSize: 36, lineHeight: 36 }}>.</Text>
+            <Text color="primary" style={{ fontSize: 36, lineHeight: 36 }}>
+              .
+            </Text>
           </Text>
           <TouchableOpacity onPress={() => filterSheetRef.current?.present()}>
             <Box padding="s" justifyContent="center" alignItems="center">
@@ -183,13 +194,26 @@ export default function Home() {
           enableDynamicSizing
           enablePanDownToClose
           backdropComponent={(props) => (
-            <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.5} />
+            <BottomSheetBackdrop
+              {...props}
+              disappearsOnIndex={-1}
+              appearsOnIndex={0}
+              opacity={0.5}
+            />
           )}
           backgroundStyle={{ backgroundColor: theme.colors.background }}
           handleIndicatorStyle={{ backgroundColor: theme.colors.muted }}
           footerComponent={(props: BottomSheetFooterProps) => (
             <BottomSheetFooter {...props}>
-              <Box flexDirection="row" gap="m" paddingHorizontal="l" paddingVertical="m" borderTopWidth={1} borderColor="muted" backgroundColor="background">
+              <Box
+                flexDirection="row"
+                gap="m"
+                paddingHorizontal="l"
+                paddingVertical="m"
+                borderTopWidth={1}
+                borderColor="muted"
+                backgroundColor="background"
+              >
                 <TouchableOpacity
                   onPress={() => {
                     const defaultGender = user?.Gender || "All";
@@ -198,36 +222,86 @@ export default function Home() {
                   }}
                   style={{ flex: 1 }}
                 >
-                  <Box alignItems="center" padding="m" borderRadius="m" borderWidth={1} borderColor="muted">
-                    <Text variant="bodySemiBold" color="mutedForeground">Reset</Text>
+                  <Box
+                    alignItems="center"
+                    padding="m"
+                    borderRadius="m"
+                    borderWidth={1}
+                    borderColor="muted"
+                  >
+                    <Text variant="bodySemiBold" color="mutedForeground">
+                      Clear Filters
+                    </Text>
                   </Box>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => filterSheetRef.current?.dismiss()} style={{ flex: 1 }}>
+                <TouchableOpacity
+                  onPress={() => filterSheetRef.current?.dismiss()}
+                  style={{ flex: 1 }}
+                >
                   <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
-                    <Text variant="bodyBold" color="primaryForeground">Close</Text>
+                    <Text variant="bodyBold" color="primaryForeground">
+                      Apply
+                    </Text>
                   </Box>
                 </TouchableOpacity>
               </Box>
             </BottomSheetFooter>
           )}
         >
-          <BottomSheetScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: theme.spacing.l, paddingBottom: 100 }}>
-            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">Gender</Text>
+          <BottomSheetScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ padding: theme.spacing.l, paddingBottom: 100 }}
+          >
+            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
+              Gender
+            </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {genders.map((g) => (
                 <Pressable key={g} onPress={() => router.setParams({ gender: g })}>
-                  <Box paddingHorizontal="m" paddingVertical="s" borderRadius="full" backgroundColor={selectedGender === g ? "primary" : "transparent"} borderWidth={1} borderColor={selectedGender === g ? "primary" : "muted"}>
-                    <Text variant="captionSemiBold" fontSize={13} textTransform="capitalize" color={selectedGender === g ? "primaryForeground" : "mutedForeground"}>{g}</Text>
+                  <Box
+                    paddingHorizontal="m"
+                    paddingVertical="s"
+                    borderRadius="full"
+                    backgroundColor={selectedGender === g ? "primary" : "transparent"}
+                    borderWidth={1}
+                    borderColor={selectedGender === g ? "primary" : "muted"}
+                  >
+                    <Text
+                      variant="captionSemiBold"
+                      fontSize={13}
+                      textTransform="capitalize"
+                      color={selectedGender === g ? "primaryForeground" : "mutedForeground"}
+                    >
+                      {g}
+                    </Text>
                   </Box>
                 </Pressable>
               ))}
             </Box>
-            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">Category</Text>
+            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
+              Category
+            </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {categories.map((c) => (
-                <Pressable key={c} onPress={() => router.setParams({ category: c === "All" ? "" : c })}>
-                  <Box paddingHorizontal="m" paddingVertical="s" borderRadius="full" backgroundColor={selectedCategory === c ? "primary" : "transparent"} borderWidth={1} borderColor={selectedCategory === c ? "primary" : "muted"}>
-                    <Text variant="captionSemiBold" fontSize={13} color={selectedCategory === c ? "primaryForeground" : "mutedForeground"}>{c}</Text>
+                <Pressable
+                  key={c}
+                  onPress={() => router.setParams({ category: c === "All" ? "" : c })}
+                >
+                  <Box
+                    paddingHorizontal="m"
+                    paddingVertical="s"
+                    borderRadius="full"
+                    backgroundColor={selectedCategory === c ? "primary" : "transparent"}
+                    borderWidth={1}
+                    borderColor={selectedCategory === c ? "primary" : "muted"}
+                  >
+                    <Text
+                      variant="captionSemiBold"
+                      fontSize={13}
+                      color={selectedCategory === c ? "primaryForeground" : "mutedForeground"}
+                    >
+                      {c}
+                    </Text>
                   </Box>
                 </Pressable>
               ))}

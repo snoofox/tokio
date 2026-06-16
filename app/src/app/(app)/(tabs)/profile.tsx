@@ -144,7 +144,8 @@ export default function ProfileScreen() {
     },
     onError: (err: unknown) => {
       const axiosErr = err as AxiosError<{ error: string }>;
-      const msg = axiosErr.response?.data?.error || "Delete account failed";
+      const msg =
+        axiosErr.response?.data?.error || "Couldn't delete your account. Please try again.";
       toast.error(msg);
     },
   });
@@ -161,7 +162,9 @@ export default function ProfileScreen() {
     onError: (err: unknown, _, ctx) => {
       if (ctx?.prev) queryClient.setQueryData(["/auth/me"], ctx.prev);
       const axiosErr = err as AxiosError<{ error: string }>;
-      toast.error(axiosErr.response?.data?.error || "Update failed");
+      toast.error(
+        axiosErr.response?.data?.error || "Couldn't save your changes. Please try again.",
+      );
     },
   });
 
@@ -172,7 +175,7 @@ export default function ProfileScreen() {
       try {
         await navigator.share({
           title: "Tokio - AI Stylist",
-          text: "Check out Tokio - Your AI Stylist!",
+          text: "I'm using Tokio for fashion inspiration. Check it out!",
           url: shareUrl,
         });
       } catch (err) {
@@ -282,7 +285,7 @@ export default function ProfileScreen() {
                 <Box paddingHorizontal="m" marginBottom="l">
                   <Box borderRadius="m" padding="m" backgroundColor="card">
                     <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-                      <StatItem label="Likes" value={user?.Stats?.likes?.toString() || "0"} />
+                      <StatItem label="Liked" value={user?.Stats?.likes?.toString() || "0"} />
                       <Separator orientation="vertical" thickness={1} height={24} />
                       <StatItem label="Comments" value={user?.Stats?.comments?.toString() || "0"} />
                       <Separator orientation="vertical" thickness={1} height={24} />
@@ -415,8 +418,8 @@ export default function ProfileScreen() {
               >
                 <Box>
                   <Text variant="body" marginBottom="m">
-                    This action is permanent and cannot be undone. You will also lose access to all
-                    premium features if you have purchased any.
+                    This is permanent and cannot be undone. You&apos;ll lose all your data,
+                    including any active premium features.
                   </Text>
                   <Text variant="body" marginBottom="m">
                     Please type{" "}

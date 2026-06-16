@@ -6,9 +6,6 @@ import { useFonts } from "expo-font";
 import { AuthProvider, useAuth } from "@/ctx/auth";
 import SplashScreenController from "./splash";
 import {
-  Poppins_100Thin,
-  Poppins_200ExtraLight,
-  Poppins_300Light,
   Poppins_400Regular,
   Poppins_500Medium,
   Poppins_600SemiBold,
@@ -44,9 +41,6 @@ function onAppStateChange(status: AppStateStatus) {
 
 export default function Layout() {
   const [fontsLoaded] = useFonts({
-    Poppins_100Thin,
-    Poppins_200ExtraLight,
-    Poppins_300Light,
     Poppins_400Regular,
     Poppins_500Medium,
     Poppins_600SemiBold,

@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
-import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import Animated, { useDerivedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { Box, Text } from "./primitives";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
@@ -22,12 +22,8 @@ export const DropdownMenu = ({ trigger, items }: DropdownMenuProps) => {
   const theme = useTheme<Theme>();
   const [visible, setVisible] = useState(false);
   const [layout, setLayout] = useState({ x: 0, y: 0, w: 0, h: 0 });
-  const scale = useSharedValue(0);
+  const scale = useDerivedValue(() => withTiming(visible ? 1 : 0, { duration: 200 }));
   const triggerRef = useRef<View>(null);
-
-  useEffect(() => {
-    scale.value = withTiming(visible ? 1 : 0, { duration: 200 });
-  }, [visible, scale]);
 
   const open = () => {
     triggerRef.current?.measure(

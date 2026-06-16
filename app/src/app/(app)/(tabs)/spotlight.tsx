@@ -24,6 +24,7 @@ import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
+import * as Crypto from "expo-crypto";
 import { useLocalSearchParams, router, useNavigation } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Box, Text } from "@/components/ui/primitives";
@@ -280,7 +281,7 @@ export default function Spotlight() {
 
     let tid = threadId;
     if (!tid) {
-      tid = crypto.randomUUID();
+      tid = Crypto.randomUUID();
       router.replace(`/spotlight?threadId=${tid}`);
     }
 
@@ -290,7 +291,7 @@ export default function Spotlight() {
     if (sharedProduct) userContent.push({ type: "shared_product", product: sharedProduct });
 
     const userMsg: Message = {
-      id: crypto.randomUUID(),
+      id: Crypto.randomUUID(),
       role: "user",
       content: userContent,
     };
@@ -312,7 +313,7 @@ export default function Spotlight() {
         try {
           const resultBlock = await workflow.onSend(userMsg, tid, user);
           if (resultBlock) {
-            const dsId = `ds-${crypto.randomUUID()}`;
+            const dsId = `ds-${Crypto.randomUUID()}`;
             queryClient.setQueryData(
               ["chat-history", tid],
               (old: { messages: Message[]; title?: string } | undefined) => ({
@@ -342,7 +343,7 @@ export default function Spotlight() {
 
   const streamChat = async (userMsg: Message, tid: string) => {
     setIsTyping(true);
-    const assistantId = crypto.randomUUID();
+    const assistantId = Crypto.randomUUID();
 
     queryClient.setQueryData(
       ["chat-history", tid],

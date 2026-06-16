@@ -1,5 +1,6 @@
 {
   "expo": {
+    "newArchEnabled": true,
     "scheme": "tokio",
     "plugins": [
       "expo-router",

@@ -2,7 +2,7 @@ import React, { useEffect, useState, createContext, ReactNode, useContext } from
 import { User, TokenPair } from "@/types/auth";
 import { useQuery } from "@tanstack/react-query";
 import { experimental_createQueryPersister } from "@tanstack/query-persist-client-core";
-import { authStorage } from "@/libs/storage";
+import { authStorage, appStorage } from "@/libs/storage";
 import { queryClient } from "@/libs/query";
 import { router } from "expo-router";
 import http from "@/libs/http";
@@ -21,7 +21,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const { persisterFn } = experimental_createQueryPersister({ storage: authStorage });
+const { persisterFn } = experimental_createQueryPersister({ storage: appStorage });
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [status, setStatus] = useState<AuthState>("loading");
@@ -38,7 +38,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     persister: persisterFn,
     refetchOnWindowFocus: true,
   });
-
 
   useEffect(() => {
     const unsub = logoutEmitter.subscribe(async () => {
@@ -59,7 +58,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     });
     return unsub;
   }, []);
-
 
   const authenticate = (tokens: TokenPair) => {
     authStorage.setTokens(tokens);

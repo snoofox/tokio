@@ -4,12 +4,36 @@ import { TokenPair } from "@/types/auth";
 import { Platform } from "react-native";
 
 export const authStorage = {
+  async getItem(key: string) {
+    const safeKey = key.replace(/[^a-zA-Z0-9._-]/g, "_");
+    if (Platform.OS === "web") {
+      return await AsyncStorage.getItem(safeKey);
+    } else {
+      return await SecureStore.getItemAsync(safeKey);
+    }
+  },
+
+  async setItem(key: string, value: string) {
+    const safeKey = key.replace(/[^a-zA-Z0-9._-]/g, "_");
+    if (Platform.OS === "web") {
+      await AsyncStorage.setItem(safeKey, value);
+    } else {
+      await SecureStore.setItemAsync(safeKey, value);
+    }
+  },
+
+  async removeItem(key: string) {
+    const safeKey = key.replace(/[^a-zA-Z0-9._-]/g, "_");
+    if (Platform.OS === "web") {
+      await AsyncStorage.removeItem(safeKey);
+    } else {
+      await SecureStore.deleteItemAsync(safeKey);
+    }
+  },
+
   async getTokens(): Promise<TokenPair | null> {
     try {
-      const raw =
-        Platform.OS === "web"
-          ? await AsyncStorage.getItem("token")
-          : await SecureStore.getItemAsync("token");
+      const raw = await this.getItem("token");
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
@@ -17,20 +41,12 @@ export const authStorage = {
   },
 
   async setTokens(tokens: TokenPair): Promise<void> {
-    const val = JSON.stringify(tokens);
-    if (Platform.OS === "web") {
-      await AsyncStorage.setItem("token", val);
-    } else {
-      await SecureStore.setItemAsync("token", val);
-    }
+    await this.setItem("token", JSON.stringify(tokens));
   },
 
   async getAuthenticated(): Promise<boolean> {
     try {
-      const raw =
-        Platform.OS === "web"
-          ? await AsyncStorage.getItem("authenticated")
-          : await SecureStore.getItemAsync("authenticated");
+      const raw = await this.getItem("authenticated");
       return raw === "true";
     } catch {
       return false;
@@ -38,21 +54,23 @@ export const authStorage = {
   },
 
   async setAuthenticated(val: boolean): Promise<void> {
-    const str = val ? "true" : "false";
-    if (Platform.OS === "web") {
-      await AsyncStorage.setItem("authenticated", str);
-    } else {
-      await SecureStore.setItemAsync("authenticated", str);
-    }
+    await this.setItem("authenticated", val ? "true" : "false");
   },
 
   async clear(): Promise<void> {
-    if (Platform.OS === "web") {
-      await AsyncStorage.removeItem("token");
-      await AsyncStorage.removeItem("authenticated");
-    } else {
-      await SecureStore.deleteItemAsync("token");
-      await SecureStore.deleteItemAsync("authenticated");
-    }
+    await this.removeItem("token");
+    await this.removeItem("authenticated");
+  },
+};
+
+export const appStorage = {
+  async getItem(key: string) {
+    return await AsyncStorage.getItem(key);
+  },
+  async setItem(key: string, value: string) {
+    await AsyncStorage.setItem(key, value);
+  },
+  async removeItem(key: string) {
+    await AsyncStorage.removeItem(key);
   },
 };

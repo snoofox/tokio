@@ -428,7 +428,7 @@ export default function PriceHistoryScreen() {
                     </Text>
                   </Box>
                   <Text variant="body" fontSize={14} lineHeight={22} color="mutedForeground">
-                    {!history || history.length < 2
+                    {!query.data || query.data.length < 2
                       ? "We've just started tracking this product. Check back soon for price drop insights."
                       : stats.highest === stats.lowest
                         ? "The price has remained steady since we started tracking it. Consider setting an alert for price drops."

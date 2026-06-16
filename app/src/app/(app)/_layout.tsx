@@ -33,7 +33,7 @@ export default function AppLayout() {
       <Stack.Screen name="product/[id]/try-on" options={{ headerShown: false }} />
       <Stack.Screen name="spotlight/wardrobe" options={{ headerShown: false }} />
       <Stack.Screen name="spotlight/history" options={{ headerShown: false }} />
-      <Stack.Screen name="profile/personal-info" options={{ headerShown: false }} />
+      <Stack.Screen name="profile/personal" options={{ headerShown: false }} />
     </Stack>
   );
 }

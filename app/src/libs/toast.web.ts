@@ -1,1 +1,1 @@
-export { toast, Toaster } from "sonner";
+export * from "sonner";

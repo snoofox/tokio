@@ -1,8 +1,7 @@
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useDeferredValue } from "react";
 import {
   RefreshControl,
   TouchableOpacity,
-  TextInput,
   ScrollView,
   ActivityIndicator,
   StyleSheet,
@@ -15,7 +14,12 @@ import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tansta
 import { router } from "expo-router";
 import { Image } from "expo-image";
 import { AxiosError } from "axios";
-import { BottomSheetModal, BottomSheetView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
+import {
+  BottomSheetModal,
+  BottomSheetView,
+  BottomSheetBackdrop,
+  BottomSheetTextInput,
+} from "@gorhom/bottom-sheet";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { PriceAlert, Product, SearchProduct } from "@/types/api";
@@ -46,6 +50,8 @@ export default function AlertsScreen() {
   const bottomSheetRef = useRef<BottomSheetModal>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredQuery = useDeferredValue(searchQuery);
+
   const { show } = usePaywall();
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [targetPrice, setTargetPrice] = useState("");
@@ -71,7 +77,7 @@ export default function AlertsScreen() {
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.next ? lastPage.page + 1 : undefined),
   });
-  
+
   const bookmarks = bookmarksData?.pages.flatMap((p) => p.products) || [];
 
   const {
@@ -79,31 +85,29 @@ export default function AlertsScreen() {
     isFetching: isSearching,
     isError: isSearchError,
   } = useQuery<{ products: SearchProduct[] }, Error, SearchProduct[]>({
-    queryKey: [`/search?q=${searchQuery}`],
+    queryKey: [`/search?q=${deferredQuery}`],
     select: (data) => data.products || [],
-    enabled: searchQuery.length > 2,
+    enabled: deferredQuery.length > 2,
   });
+
+  const isLoadingSearch = isSearching || searchQuery !== deferredQuery;
 
   const createAlert = useMutation({
     mutationFn: async (payload: { pid: string; price: number }) => {
       const res = await http.post(`/product/${payload.pid}/alert`, { target_price: payload.price });
       return res.data;
     },
-    onMutate: async () => {
-      const prev = queryClient.getQueryData<AlertsData>(["/alerts"]);
-      return { prev };
-    },
     onSuccess: (data) => {
       if (data?.alert) {
         queryClient.setQueryData<AlertsData>(["/alerts"], (old) => {
           if (!old) return old;
           const already = old.alerts.some((a) => a.ID === data.alert.ID);
-          return { alerts: already ? old.alerts : [data.alert, ...old.alerts] };
+          const newAlert = { ...data.alert, Product: selectedProduct || data.alert.Product };
+          return { alerts: already ? old.alerts : [newAlert, ...old.alerts] };
         });
       }
     },
-    onError: (err, _, ctx) => {
-      if (ctx?.prev) queryClient.setQueryData(["/alerts"], ctx.prev);
+    onError: (err) => {
       const axiosErr = err as AxiosError<{ error: string }>;
       if (axiosErr.response?.status === 429) {
         show(MSG.PAYWALL.ALERTS);
@@ -111,10 +115,7 @@ export default function AlertsScreen() {
         toast.error(axiosErr.response?.data?.error || "Something went wrong");
       }
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["/alerts"] });
-      closeBottomSheet();
-    },
+    onSettled: () => closeBottomSheet(),
   });
 
   const renderItem = ({ item }: { item: AlertResponse }) => {
@@ -326,6 +327,8 @@ export default function AlertsScreen() {
                 enableDynamicSizing={false}
                 snapPoints={["90%"]}
                 enablePanDownToClose
+                keyboardBehavior="interactive"
+                android_keyboardInputMode="adjustResize"
                 backdropComponent={(props) => (
                   <BottomSheetBackdrop
                     {...props}
@@ -374,7 +377,7 @@ export default function AlertsScreen() {
                           marginBottom="l"
                         >
                           <MaterialIcons name="search" size={18} color={c.mutedForeground} />
-                          <TextInput
+                          <BottomSheetTextInput
                             style={{
                               flex: 1,
                               paddingVertical: 12,
@@ -385,10 +388,12 @@ export default function AlertsScreen() {
                             }}
                             placeholder="Search products to track…"
                             placeholderTextColor={c.mutedForeground}
+                            autoCapitalize="none"
+                            autoCorrect={false}
                             value={searchQuery}
                             onChangeText={setSearchQuery}
                           />
-                          {isSearching && <ActivityIndicator size="small" color={c.primary} />}
+                          {isLoadingSearch && <ActivityIndicator size="small" color={c.primary} />}
                         </Box>
 
                         <ScrollView showsVerticalScrollIndicator={false}>
@@ -404,7 +409,9 @@ export default function AlertsScreen() {
                               >
                                 Search Results
                               </Text>
-                              {isSearchError ? (
+                              {isLoadingSearch ? (
+                                <ActivityIndicator style={{ marginTop: 20 }} color={c.primary} />
+                              ) : isSearchError ? (
                                 <Text
                                   variant="body"
                                   color="destructive"
@@ -504,16 +511,18 @@ export default function AlertsScreen() {
                                     No bookmarks yet. Save products you like to track them here.
                                   </Text>
                                 </Box>
-                                )}
-                                {hasNextBookmarks && (
-                                  <TouchableOpacity
-                                    onPress={() => fetchNextBookmarks()}
-                                    style={{ paddingVertical: 16, alignItems: "center" }}
-                                  >
-                                    <Text variant="captionBold" color="primary">Load More</Text>
-                                  </TouchableOpacity>
-                                )}
-                              </Box>
+                              )}
+                              {hasNextBookmarks && (
+                                <TouchableOpacity
+                                  onPress={() => fetchNextBookmarks()}
+                                  style={{ paddingVertical: 16, alignItems: "center" }}
+                                >
+                                  <Text variant="captionBold" color="primary">
+                                    Load More
+                                  </Text>
+                                </TouchableOpacity>
+                              )}
+                            </Box>
                           )}
                         </ScrollView>
                       </Box>
@@ -581,7 +590,7 @@ export default function AlertsScreen() {
                           <Text variant="bodySemiBold" color="mutedForeground" marginRight="s">
                             {selectedProduct.Currency}
                           </Text>
-                          <TextInput
+                          <BottomSheetTextInput
                             style={{
                               flex: 1,
                               fontSize: 20,
@@ -589,6 +598,7 @@ export default function AlertsScreen() {
                               color: c.foreground,
                             }}
                             keyboardType="numeric"
+                            autoCorrect={false}
                             value={targetPrice}
                             onChangeText={setTargetPrice}
                             autoFocus

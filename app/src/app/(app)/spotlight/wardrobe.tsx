@@ -1,6 +1,11 @@
 import React, { useState, useRef } from "react";
 import { TouchableOpacity, Platform, RefreshControl } from "react-native";
-import { BottomSheetModal, BottomSheetScrollView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
+import {
+  BottomSheetModal,
+  BottomSheetScrollView,
+  BottomSheetBackdrop,
+  BottomSheetTextInput,
+} from "@gorhom/bottom-sheet";
 import { useLayout } from "@/hooks/use-layout";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
@@ -13,7 +18,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AxiosError, isAxiosError } from "axios";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Theme } from "@/theme";
 import { AnyError, WardrobeItem } from "@/types/api";
 import { Shimmer } from "@/components/ui/shimmer";
@@ -136,7 +140,10 @@ export default function Wardrobe() {
     mutationFn: (id: number) => http.delete(`/wardrobe/${id}`),
     onMutate: async (id) => {
       const prev = qc.getQueryData<WardrobeItem[]>(["/wardrobe"]);
-      qc.setQueryData<WardrobeItem[]>(["/wardrobe"], (old) => old?.filter((i) => i.ID !== id) ?? []);
+      qc.setQueryData<WardrobeItem[]>(
+        ["/wardrobe"],
+        (old) => old?.filter((i) => i.ID !== id) ?? [],
+      );
       return { prev };
     },
     onError: (_, __, ctx) => {
@@ -256,8 +263,9 @@ export default function Wardrobe() {
                   index={0}
                   enableDynamicSizing={false}
                   snapPoints={["95%"]}
+                  keyboardBehavior="interactive"
+                  android_keyboardInputMode="adjustResize"
                   enablePanDownToClose
-                  keyboardBehavior="extend"
                   backdropComponent={(props) => (
                     <BottomSheetBackdrop
                       {...props}
@@ -314,13 +322,36 @@ export default function Wardrobe() {
                         </Box>
                       </TouchableOpacity>
 
-                      <Input
-                        label="Title"
-                        placeholder="e.g. Vintage Denim Jacket"
-                        value={title}
-                        onChangeText={setTitle}
-                        marginBottom="m"
-                      />
+                      <Box marginBottom="m">
+                        <Text variant="bodySemiBold" marginBottom="s" fontSize={13}>
+                          Title
+                        </Text>
+                        <Box
+                          borderWidth={1}
+                          borderColor="muted"
+                          borderRadius="m"
+                          backgroundColor="input"
+                          paddingHorizontal="m"
+                          height={48}
+                          justifyContent="center"
+                        >
+                          <BottomSheetTextInput
+                            placeholder="e.g. Vintage Denim Jacket"
+                            placeholderTextColor={theme.colors.mutedForeground}
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            value={title}
+                            onChangeText={setTitle}
+                            style={{
+                              flex: 1,
+                              fontSize: 16,
+                              paddingVertical: 0,
+                              color: theme.colors.foreground,
+                              fontFamily: "Poppins_500Medium",
+                            }}
+                          />
+                        </Box>
+                      </Box>
 
                       <Box width="100%" marginBottom="xl">
                         <Text variant="bodyBold" marginBottom="s">

@@ -134,11 +134,17 @@ export default function Wardrobe() {
 
   const deleteItemMutation = useMutation({
     mutationFn: (id: number) => http.delete(`/wardrobe/${id}`),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["/wardrobe"] });
+    onMutate: async (id) => {
+      const prev = qc.getQueryData<WardrobeItem[]>(["/wardrobe"]);
+      qc.setQueryData<WardrobeItem[]>(["/wardrobe"], (old) => old?.filter((i) => i.ID !== id) ?? []);
+      return { prev };
     },
-    onError: () => {
+    onError: (_, __, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["/wardrobe"], ctx.prev);
       toast.error("Failed to delete item.");
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["/wardrobe"] });
     },
   });
 

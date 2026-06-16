@@ -83,8 +83,13 @@ export default function PriceHistoryScreen() {
   const createAlert = useMutation({
     mutationFn: async (price: number) =>
       (await http.post(`/product/${id}/alert`, { target_price: price })).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: [`/product/${id}/alert`] }),
-    onError: (err: AxiosError<{ message?: string }>) => {
+    onMutate: async (price) => {
+      const prev = qc.getQueryData([`/product/${id}/alert`]);
+      qc.setQueryData([`/product/${id}/alert`], { alert: { TargetPrice: price, IsActive: true } });
+      return { prev };
+    },
+    onError: (err: AxiosError<{ message?: string }>, _, ctx) => {
+      if (ctx?.prev) qc.setQueryData([`/product/${id}/alert`], ctx.prev);
       if (err.response?.status === 429) {
         show(MSG.PAYWALL.PRICE_HISTORY);
       } else {
@@ -93,7 +98,10 @@ export default function PriceHistoryScreen() {
         toast.error(msg);
       }
     },
-    onSettled: () => alertDialog.close(),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: [`/product/${id}/alert`] });
+      alertDialog.close();
+    },
   });
 
   const deleteAlert = useMutation({
@@ -101,14 +109,20 @@ export default function PriceHistoryScreen() {
       if (!alerts?.ID) return;
       await http.delete(`/alerts/${alerts.ID}`);
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [`/product/${id}/alert`] });
-      qc.invalidateQueries({ queryKey: ["/alerts"] });
+    onMutate: async () => {
+      const prev = qc.getQueryData([`/product/${id}/alert`]);
+      qc.setQueryData([`/product/${id}/alert`], { alert: null });
+      return { prev };
     },
-    onError: (err) => {
+    onError: (err, _, ctx) => {
+      if (ctx?.prev) qc.setQueryData([`/product/${id}/alert`], ctx.prev);
       const axiosErr = err as AxiosError<{ error: string }>;
       const msg = axiosErr.response?.data?.error || "Something went wrong.";
       toast.error(msg);
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: [`/product/${id}/alert`] });
+      qc.invalidateQueries({ queryKey: ["/alerts"] });
     },
   });
 

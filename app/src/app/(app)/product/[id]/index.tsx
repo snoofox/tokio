@@ -96,14 +96,41 @@ export default function ProductDetails() {
   const { mutate: addComment, isPending: commenting } = useMutation({
     mutationFn: async (productId: string) =>
       await http.post("/comment", { product_id: productId, text: text.trim() }),
-    onSuccess: () => {
-      refetchComments();
+    onMutate: async () => {
+      const prev = qc.getQueryData([`/product/${id}/comments`]);
+      const optimistic: Comment = {
+        ID: -Date.now(),
+        UserID: user?.ID ?? 0,
+        ProductID: id,
+        Text: text.trim(),
+        CreatedAt: new Date().toISOString(),
+        User: { ID: user?.ID ?? 0, Name: user?.Name ?? "", Avatar: user?.Avatar },
+      };
+      qc.setQueryData<InfiniteData<{ comments: Comment[]; total: number; next: boolean }>>(
+        [`/product/${id}/comments`],
+        (old) => {
+          if (!old) return old;
+          const [first, ...rest] = old.pages;
+          return {
+            ...old,
+            pages: [
+              { ...first, comments: [optimistic, ...(first?.comments ?? [])], total: (first?.total ?? 0) + 1 },
+              ...rest,
+            ],
+          };
+        },
+      );
       setText("");
+      return { prev };
     },
-    onError: (error) => {
+    onError: (error, _, ctx) => {
+      if (ctx?.prev) qc.setQueryData([`/product/${id}/comments`], ctx.prev);
       const axiosErr = error as AxiosError<{ error: string }>;
       const msg = axiosErr.response?.data?.error || "Something went wrong";
       toast.error(msg);
+    },
+    onSettled: () => {
+      refetchComments();
     },
   });
 
@@ -114,7 +141,6 @@ export default function ProductDetails() {
   } = useMutation({
     mutationFn: async (commentId: number) => await http.delete(`/comment/${commentId}`),
     onMutate: async (commentId) => {
-      await qc.cancelQueries({ queryKey: [`/product/${id}/comments`] });
       const prev = qc.getQueryData([`/product/${id}/comments`]);
       qc.setQueryData<InfiniteData<{ comments: Comment[]; total: number; next: boolean }>>(
         [`/product/${id}/comments`],

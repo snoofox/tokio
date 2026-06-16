@@ -37,7 +37,6 @@ interface AlertResponse extends PriceAlert {
 
 interface AlertsData {
   alerts: AlertResponse[];
-  remaining: number;
 }
 
 export default function AlertsScreen() {
@@ -90,24 +89,32 @@ export default function AlertsScreen() {
       const res = await http.post(`/product/${payload.pid}/alert`, { target_price: payload.price });
       return res.data;
     },
-    onSuccess: (alerts) => {
-      if (typeof alerts.remaining === "number") {
-        queryClient.setQueryData<AlertsData>(["/alerts"], (old) =>
-          old ? { ...old, remaining: alerts.remaining } : old,
-        );
-      }
-      queryClient.invalidateQueries({ queryKey: ["/alerts"] });
+    onMutate: async () => {
+      const prev = queryClient.getQueryData<AlertsData>(["/alerts"]);
+      return { prev };
     },
-    onError: (err) => {
+    onSuccess: (data) => {
+      if (data?.alert) {
+        queryClient.setQueryData<AlertsData>(["/alerts"], (old) => {
+          if (!old) return old;
+          const already = old.alerts.some((a) => a.ID === data.alert.ID);
+          return { alerts: already ? old.alerts : [data.alert, ...old.alerts] };
+        });
+      }
+    },
+    onError: (err, _, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(["/alerts"], ctx.prev);
       const axiosErr = err as AxiosError<{ error: string }>;
-
       if (axiosErr.response?.status === 429) {
         show(MSG.PAYWALL.ALERTS);
       } else {
         toast.error(axiosErr.response?.data?.error || "Something went wrong");
       }
     },
-    onSettled: () => closeBottomSheet(),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["/alerts"] });
+      closeBottomSheet();
+    },
   });
 
   const renderItem = ({ item }: { item: AlertResponse }) => {

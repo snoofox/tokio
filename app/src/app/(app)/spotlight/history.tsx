@@ -33,7 +33,6 @@ export default function HistoryScreen() {
   const { mutate } = useMutation({
     mutationFn: (id: string) => http.delete(`${AGENT_URL}/api/chat/threads/${id}`),
     onMutate: async (id) => {
-      await qc.cancelQueries({ queryKey: [`${AGENT_URL}/api/chat/threads`] });
       const prev = qc.getQueryData<Thread[]>([`${AGENT_URL}/api/chat/threads`]);
       qc.setQueryData<Thread[]>([`${AGENT_URL}/api/chat/threads`], (old) =>
         old?.filter((c) => c.id !== id),

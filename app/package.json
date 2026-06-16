@@ -62,6 +62,7 @@
     "react-native-gesture-handler": "~2.28.0",
     "react-native-keyboard-controller": "1.18.5",
     "react-native-markdown-display": "~7.0.2",
+    "react-native-mmkv": "^4.3.1",
     "react-native-pager-view": "~6.9.1",
     "react-native-reanimated": "~4.1.1",
     "react-native-render-html": "^6.3.4",

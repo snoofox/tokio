@@ -1,33 +1,31 @@
 import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { createMMKV } from "react-native-mmkv";
 import { TokenPair } from "@/types/auth";
 import { Platform } from "react-native";
 
 export const authStorage = {
   async getItem(key: string) {
-    const safeKey = key.replace(/[^a-zA-Z0-9._-]/g, "_");
     if (Platform.OS === "web") {
-      return await AsyncStorage.getItem(safeKey);
+      return await AsyncStorage.getItem(key);
     } else {
-      return await SecureStore.getItemAsync(safeKey);
+      return await SecureStore.getItemAsync(key);
     }
   },
 
   async setItem(key: string, value: string) {
-    const safeKey = key.replace(/[^a-zA-Z0-9._-]/g, "_");
     if (Platform.OS === "web") {
-      await AsyncStorage.setItem(safeKey, value);
+      await AsyncStorage.setItem(key, value);
     } else {
-      await SecureStore.setItemAsync(safeKey, value);
+      await SecureStore.setItemAsync(key, value);
     }
   },
 
   async removeItem(key: string) {
-    const safeKey = key.replace(/[^a-zA-Z0-9._-]/g, "_");
     if (Platform.OS === "web") {
-      await AsyncStorage.removeItem(safeKey);
+      await AsyncStorage.removeItem(key);
     } else {
-      await SecureStore.deleteItemAsync(safeKey);
+      await SecureStore.deleteItemAsync(key);
     }
   },
 
@@ -63,14 +61,19 @@ export const authStorage = {
   },
 };
 
+const storage = Platform.OS === "web" ? undefined : createMMKV();
+
 export const appStorage = {
   async getItem(key: string) {
-    return await AsyncStorage.getItem(key);
+    if (Platform.OS === "web") return await AsyncStorage.getItem(key);
+    return storage!.getString(key) || null;
   },
   async setItem(key: string, value: string) {
-    await AsyncStorage.setItem(key, value);
+    if (Platform.OS === "web") await AsyncStorage.setItem(key, value);
+    else storage!.set(key, value);
   },
   async removeItem(key: string) {
-    await AsyncStorage.removeItem(key);
+    if (Platform.OS === "web") await AsyncStorage.removeItem(key);
+    else storage!.remove(key);
   },
 };

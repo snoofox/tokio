@@ -390,7 +390,7 @@ export default function ProductDetails() {
                                         fontSize={13}
                                         letterSpacing={0.5}
                                       >
-                                        TRY-ON
+                                        Try On
                                       </Text>
                                     </Box>
                                   </Box>
@@ -435,7 +435,7 @@ export default function ProductDetails() {
                                         fontSize={13}
                                         letterSpacing={0.5}
                                       >
-                                        ASK AI
+                                        Ask AI
                                       </Text>
                                     </Box>
                                   </Box>
@@ -834,7 +834,7 @@ export default function ProductDetails() {
                                       fontSize={14}
                                       letterSpacing={0.5}
                                     >
-                                      SHOP AT STORE
+                                      Shop Now
                                     </Text>
                                   </Box>
                                 </TouchableOpacity>

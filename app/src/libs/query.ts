@@ -25,6 +25,7 @@ export const queryClient = new QueryClient({
           if (axErr.response?.status === 401) throw { type: "unauthorized" } satisfies AnyError;
           if (axErr.response?.status === 403) throw { type: "forbidden" } satisfies AnyError;
           if (axErr.response?.status === 404) throw { type: "not_found" } satisfies AnyError;
+          if (axErr.response?.status === 504) throw { type: "timeout" } satisfies AnyError;
 
           const msg = axErr.response?.data?.error || "Something went wrong";
           throw { type: "server", message: msg } satisfies AnyError;

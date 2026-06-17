@@ -93,6 +93,7 @@ export type AnyError =
   | { type: "forbidden" }
   | { type: "not_found" }
   | { type: "network" }
+  | { type: "timeout" }
   | { type: "server"; message: string };
 
 export type UploadResponse = { path: string };

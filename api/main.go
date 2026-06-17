@@ -15,6 +15,7 @@ import (
 
 	firebase "firebase.google.com/go/v4"
 	"github.com/gin-contrib/cors"
+	"github.com/gin-contrib/timeout"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 	"github.com/qdrant/go-client/qdrant"
@@ -87,6 +88,12 @@ func main() {
 	}))
 
 	r.Use(middleware.RateLimitMiddleware())
+	r.Use(timeout.New(
+		timeout.WithTimeout(30*time.Second),
+		timeout.WithResponse(func(ctx *gin.Context) {
+			ctx.JSON(http.StatusGatewayTimeout, gin.H{"error": "Request timeout"})
+		}),
+	))
 	r.Use(func(ctx *gin.Context) {
 		ctx.Set("db", db)
 		ctx.Next()
@@ -199,7 +206,15 @@ func main() {
 		adminAPI.POST("/notify", admin.SendNotification(fcm))
 	}
 
-	if err := r.Run(":" + cfg.Port); err != nil {
+	srv := &http.Server{
+		Addr:         ":" + cfg.Port,
+		Handler:      r,
+		ReadTimeout:  60 * time.Second,
+		WriteTimeout: 60 * time.Second,
+		IdleTimeout:  120 * time.Second,
+	}
+
+	if err := srv.ListenAndServe(); err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
 	}
 }

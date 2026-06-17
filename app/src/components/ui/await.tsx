@@ -105,6 +105,15 @@ export default function Await<T>({
         action={{ label: "Try again", onPress: refetch }}
       />
     );
+  if (error?.type === "timeout")
+    return (
+      <Error
+        svg={<ServerDownSvg width={200} height={200} />}
+        title="Request Timeout"
+        message="The server took too long to respond. Please try again."
+        action={{ label: "Try again", onPress: refetch }}
+      />
+    );
   if (error?.type === "server")
     return (
       <Error

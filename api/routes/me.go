@@ -1,8 +1,10 @@
 package routes
 
 import (
+	"api/libs"
 	"api/models"
 	"api/utils"
+	"time"
 
 	"encoding/json"
 	"log/slog"
@@ -11,10 +13,21 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/qdrant/go-client/qdrant"
+	"github.com/ulule/limiter/v3"
+	"github.com/ulule/limiter/v3/drivers/store/memory"
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
+
+var picsUpdateLimiter *limiter.Limiter
+
+func init() {
+	picsUpdateLimiter = limiter.New(memory.NewStore(), limiter.Rate{
+		Period: 24 * time.Hour,
+		Limit:  1,
+	})
+}
 
 func getUserStats(db *gorm.DB, uid uint) *models.UserStats {
 	var stats models.UserStats
@@ -113,9 +126,19 @@ func UpdateMe(ctx *gin.Context) {
 	if in.Avatar != "" {
 		user.Avatar = in.Avatar
 	}
+	changed := false
 	if len(in.Pics) > 0 {
-		picsJSON, _ := json.Marshal(in.Pics)
-		user.Pics = datatypes.JSON(picsJSON)
+		b, _ := json.Marshal(in.Pics)
+		if string(user.Pics) != string(b) {
+			key := "pics_update_" + strconv.FormatUint(uint64(user.ID), 10)
+			limitCtx, err := picsUpdateLimiter.Get(ctx, key)
+			if err == nil && limitCtx.Reached {
+				ctx.JSON(http.StatusTooManyRequests, gin.H{"error": "reference photo can only be updated once per 24 hours"})
+				return
+			}
+			user.Pics = datatypes.JSON(b)
+			changed = true
+		}
 	} else if in.Pics != nil && len(in.Pics) == 0 {
 		user.Pics = datatypes.JSON("[]")
 	}
@@ -123,6 +146,10 @@ func UpdateMe(ctx *gin.Context) {
 	if err := db.Save(&user).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update profile"})
 		return
+	}
+
+	if changed {
+		go libs.GenCaption(db, user.ID, in.Pics)
 	}
 
 	user.Stats = getUserStats(db, user.ID)

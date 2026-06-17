@@ -129,6 +129,10 @@ function PersonalForm({ user }: { user: User }) {
         action: { label: "OK", onClick: () => router.back() },
       });
     },
+    onError: (err) => {
+      if (err.type === "network") toast.error("No internet connection. Please try again.");
+      else if (err.type === "server" && err.message) toast.error(err.message);
+    },
   });
 
   const { mutate: uploadImage, isPending: isUploading } = useMutation<

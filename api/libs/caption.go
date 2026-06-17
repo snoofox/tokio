@@ -1,9 +1,13 @@
 package libs
 
 import (
-	"api/models"
+	"bytes"
+	"encoding/json"
+	"net/http"
 	"log/slog"
-	"time"
+
+	"api/config"
+	"api/models"
 
 	"gorm.io/gorm"
 )
@@ -13,11 +17,46 @@ func GenCaption(db *gorm.DB, uid uint, pics []string) {
 		return
 	}
 
-	time.Sleep(3 * time.Second)
+	cfg := config.Get()
+	if cfg.ModalCaptionURL == "" {
+		slog.Error("caption_skip", "err", "MODAL_CAPTION_URL not set")
+		return
+	}
 
-	cap := "A stylish individual ready for virtual try-on."
+	payload := map[string]string{"image_url": pics[0]}
+	body, _ := json.Marshal(payload)
 
-	if err := db.Model(&models.User{}).Where("id = ?", uid).Update("caption", cap).Error; err != nil {
+	resp, err := http.Post(cfg.ModalCaptionURL, "application/json", bytes.NewBuffer(body))
+	if err != nil {
+		slog.Error("caption_req_err", "uid", uid, "err", err)
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		slog.Error("caption_status_err", "uid", uid, "status", resp.StatusCode)
+		return
+	}
+
+	var res struct {
+		Caption string `json:"caption"`
+		Error   string `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+		slog.Error("caption_decode_err", "uid", uid, "err", err)
+		return
+	}
+	
+	if res.Error != "" {
+		slog.Error("caption_model_err", "uid", uid, "err", res.Error)
+		return
+	}
+	if res.Caption == "" {
+		slog.Error("caption_empty", "uid", uid)
+		return
+	}
+
+	if err := db.Model(&models.User{}).Where("id = ?", uid).Update("caption", res.Caption).Error; err != nil {
 		slog.Error("caption_update_err", "uid", uid, "err", err)
 		return
 	}

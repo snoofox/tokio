@@ -32,6 +32,7 @@ type Config struct {
 	NatsURL                string
 	NatsKey                string
 	GoogleClientID         string
+	ModalCaptionURL        string
 }
 
 var cfg *Config
@@ -62,6 +63,7 @@ func Load() (*Config, error) {
 		NatsURL:                os.Getenv("NATS_URL"),
 		NatsKey:                os.Getenv("NATS_KEY"),
 		GoogleClientID:         os.Getenv("GOOGLE_CLIENT_ID"),
+		ModalCaptionURL:        os.Getenv("MODAL_CAPTION_URL"),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -97,6 +99,7 @@ func (c *Config) Validate() error {
 		"NATS_URL":                 c.NatsURL,
 		"NATS_KEY":                 c.NatsKey,
 		"GOOGLE_CLIENT_ID":         c.GoogleClientID,
+		"MODAL_CAPTION_URL":        c.ModalCaptionURL,
 	}
 
 	var missing []string

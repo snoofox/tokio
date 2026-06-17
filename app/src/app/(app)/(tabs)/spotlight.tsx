@@ -695,7 +695,7 @@ export default function Spotlight() {
                   multiline
                   onKeyPress={(e) => {
                     const event = e.nativeEvent as unknown as { key: string; shiftKey?: boolean };
-                    if (Platform.OS === "web" && event.key === "Enter" && event.shiftKey) {
+                    if (Platform.OS === "web" && event.key === "Enter" && !event.shiftKey) {
                       e.preventDefault();
                       if (draft.text.trim() || draft.imageUri || isTyping) {
                         send();

@@ -7,6 +7,8 @@ import {
   Image,
   Linking,
   ActivityIndicator,
+  Share,
+  Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
@@ -185,11 +187,19 @@ export default function ProfileScreen() {
     }
 
     try {
-      await Linking.openURL(
-        `https://twitter.com/intent/tweet?text=Check%20out%20Tokio%20-%20Your%20AI%20Stylist!&url=${shareUrl}`,
-      );
+      if (Platform.OS !== "web") {
+        await Share.share({
+          message: `Check out Tokio - Your Personal AI Stylist! ${shareUrl}`,
+          url: shareUrl,
+          title: "Tokio - AI Stylist",
+        });
+      } else {
+        await Linking.openURL(
+          `https://twitter.com/intent/tweet?text=Check%20out%20Tokio%20-%20Your%20AI%20Stylist!&url=${shareUrl}`,
+        );
+      }
     } catch (err) {
-      console.error("Failed to open URL:", err);
+      console.error("Share failed:", err);
     }
   };
 

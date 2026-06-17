@@ -3,7 +3,6 @@ import {
   TouchableOpacity,
   Share,
   Platform,
-  Linking,
   RefreshControl,
   ScrollView,
   TextInput,
@@ -15,6 +14,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams, router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { useIsFocused } from "@react-navigation/native";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -812,32 +812,58 @@ export default function ProductDetails() {
                               )}
 
                               {product.URL && (
-                                <TouchableOpacity onPress={() => Linking.openURL(product.URL)}>
-                                  <Box
-                                    flexDirection="row"
-                                    alignItems="center"
-                                    justifyContent="center"
-                                    padding="m"
-                                    backgroundColor="muted"
-                                    borderRadius="m"
-                                    marginBottom="xl"
-                                  >
-                                    <MaterialIcons
-                                      name="shopping-bag"
-                                      size={18}
-                                      color={theme.colors.primary}
-                                    />
-                                    <Text
-                                      variant="buttonLabel"
-                                      color="primary"
-                                      marginLeft="s"
-                                      fontSize={14}
-                                      letterSpacing={0.5}
+                                <Box marginBottom="xl">
+                                  {!product.Available && (
+                                    <Box
+                                      flexDirection="row"
+                                      alignItems="center"
+                                      backgroundColor="muted"
+                                      padding="s"
+                                      borderRadius="s"
+                                      marginBottom="m"
                                     >
-                                      Shop Now
-                                    </Text>
-                                  </Box>
-                                </TouchableOpacity>
+                                      <MaterialIcons
+                                        name="warning"
+                                        size={16}
+                                        color={theme.colors.mutedForeground}
+                                      />
+                                      <Text
+                                        variant="captionBold"
+                                        color="mutedForeground"
+                                        marginLeft="s"
+                                      >
+                                        This product might not be available right now.
+                                      </Text>
+                                    </Box>
+                                  )}
+                                  <TouchableOpacity
+                                    onPress={() => WebBrowser.openBrowserAsync(product.URL)}
+                                  >
+                                    <Box
+                                      flexDirection="row"
+                                      alignItems="center"
+                                      justifyContent="center"
+                                      padding="m"
+                                      backgroundColor="muted"
+                                      borderRadius="m"
+                                    >
+                                      <MaterialIcons
+                                        name="shopping-bag"
+                                        size={18}
+                                        color={theme.colors.primary}
+                                      />
+                                      <Text
+                                        variant="buttonLabel"
+                                        color="primary"
+                                        marginLeft="s"
+                                        fontSize={14}
+                                        letterSpacing={0.5}
+                                      >
+                                        Shop Now
+                                      </Text>
+                                    </Box>
+                                  </TouchableOpacity>
+                                </Box>
                               )}
                             </Box>
 
@@ -894,7 +920,7 @@ export default function ProductDetails() {
                                     if (
                                       Platform.OS === "web" &&
                                       event.key === "Enter" &&
-                                      event.shiftKey
+                                      !event.shiftKey
                                     ) {
                                       e.preventDefault();
                                       if (text.trim() && !commenting) {

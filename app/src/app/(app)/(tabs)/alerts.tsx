@@ -97,7 +97,11 @@ export default function AlertsScreen() {
           if (!old) return old;
           const already = old.alerts.some((a) => a.ID === data.alert.ID);
           const newAlert = { ...data.alert, Product: selectedProduct || data.alert.Product };
-          return { alerts: already ? old.alerts : [newAlert, ...old.alerts] };
+          return {
+            alerts: already
+              ? old.alerts.map((a) => (a.ID === newAlert.ID ? newAlert : a))
+              : [newAlert, ...old.alerts],
+          };
         });
       }
     },
@@ -112,35 +116,51 @@ export default function AlertsScreen() {
     onSettled: () => closeBottomSheet(),
   });
 
+  const deleteAlert = useMutation({
+    mutationFn: async (id: number) => {
+      await http.delete(`/alerts/${id}`);
+    },
+    onSuccess: (_, id) => {
+      queryClient.setQueryData<AlertsData>(["/alerts"], (old) => {
+        if (!old) return old;
+        return { alerts: old.alerts.filter((a) => a.ID !== id) };
+      });
+    },
+    onError: (err) => {
+      const axiosErr = err as AxiosError<{ error: string }>;
+      toast.error(axiosErr.response?.data?.error || "Couldn't remove tracker");
+    },
+  });
+
   const renderItem = ({ item }: { item: AlertResponse }) => {
     const p = item.Product;
     if (!p) return null;
     const isTriggered = p.Price <= item.TargetPrice;
 
     return (
-      <TouchableOpacity
-        onPress={() =>
-          router.push({
-            pathname: "/product/[id]/history",
-            params: {
-              id: p.ID,
-              title: p.Title,
-              currentPrice: p.Price.toString(),
-              currency: p.Currency,
-            },
-          })
-        }
-        activeOpacity={0.75}
+      <Box
+        backgroundColor="card"
+        marginBottom="m"
+        borderRadius="m"
+        borderWidth={1}
+        borderColor={isTriggered ? "primary" : "muted"}
+        overflow="hidden"
       >
-        <Box
-          backgroundColor="card"
-          marginBottom="m"
-          borderRadius="m"
-          padding="m"
-          borderWidth={1}
-          borderColor={isTriggered ? "primary" : "muted"}
+        <TouchableOpacity
+          onPress={() =>
+            router.push({
+              pathname: "/product/[id]/history",
+              params: {
+                id: p.ID,
+                title: p.Title,
+                currentPrice: p.Price.toString(),
+                currency: p.Currency,
+              },
+            })
+          }
+          activeOpacity={0.75}
         >
-          <Box flexDirection="row" alignItems="center">
+          <Box flexDirection="row" alignItems="center" padding="m">
             <Box width={64} height={64} borderRadius="m" backgroundColor="muted" overflow="hidden">
               {p.Images?.[0] && (
                 <Image
@@ -192,8 +212,46 @@ export default function AlertsScreen() {
               )}
             </Box>
           </Box>
+        </TouchableOpacity>
+        <Box
+          flexDirection="row"
+          justifyContent="flex-end"
+          gap="m"
+          paddingHorizontal="m"
+          paddingBottom="m"
+        >
+          <TouchableOpacity
+            onPress={() => {
+              setSelectedProduct(p);
+              setTargetPrice(item.TargetPrice.toString());
+              bottomSheetRef.current?.present();
+            }}
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              backgroundColor: c.muted,
+              borderRadius: 6,
+            }}
+          >
+            <Text variant="captionBold" color="foreground">
+              Edit
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => deleteAlert.mutate(item.ID)}
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              backgroundColor: c.destructive + "20",
+              borderRadius: 6,
+            }}
+          >
+            <Text variant="captionBold" color="destructive">
+              Delete
+            </Text>
+          </TouchableOpacity>
         </Box>
-      </TouchableOpacity>
+      </Box>
     );
   };
 
@@ -610,13 +668,21 @@ export default function AlertsScreen() {
                         <Box gap="s">
                           <Button
                             label="Start Tracking"
-                            onPress={() =>
-                              createAlert.mutate({
-                                pid: selectedProduct.ID,
-                                price: Number(targetPrice),
-                              })
-                            }
+                            onPress={() => {
+                              const price = parseFloat(targetPrice);
+                              if (!isNaN(price) && price > 0) {
+                                createAlert.mutate({
+                                  pid: selectedProduct.ID,
+                                  price,
+                                });
+                              }
+                            }}
                             isLoading={createAlert.isPending}
+                            disabled={
+                              isNaN(parseFloat(targetPrice)) ||
+                              parseFloat(targetPrice) <= 0 ||
+                              createAlert.isPending
+                            }
                             block
                           />
                           <Button

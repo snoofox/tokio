@@ -145,6 +145,7 @@ export default function Home() {
               contentContainerStyle={{
                 paddingHorizontal: theme.spacing.s,
                 paddingBottom: theme.spacing.xl,
+                flexGrow: 1,
               }}
               keyExtractor={(item) => item.ID.toString()}
               refreshControl={
@@ -155,6 +156,41 @@ export default function Home() {
                   colors={[theme.colors.primary]}
                 />
               }
+              ListEmptyComponent={() => {
+                if (query.isLoading || query.isRefetching) return null;
+                return (
+                  <Box flex={1} padding="xl" alignItems="center" justifyContent="center">
+                    <Feather name="search" size={48} color={theme.colors.mutedForeground} />
+                    <Text variant="subheader" marginTop="m" marginBottom="s">
+                      No products found
+                    </Text>
+                    <Text
+                      variant="body"
+                      color="mutedForeground"
+                      textAlign="center"
+                      marginBottom="l"
+                    >
+                      Try adjusting your filters to see more results.
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => {
+                        router.setParams({ gender: user?.Gender || "All", category: "All" });
+                      }}
+                    >
+                      <Box
+                        backgroundColor="primary"
+                        paddingHorizontal="xl"
+                        paddingVertical="m"
+                        borderRadius="m"
+                      >
+                        <Text variant="buttonLabel" color="primaryForeground">
+                          Clear Filters
+                        </Text>
+                      </Box>
+                    </TouchableOpacity>
+                  </Box>
+                );
+              }}
               ListFooterComponent={() => {
                 return query.isFetchingNextPage ? (
                   <Box padding="m" alignItems="center">
@@ -240,7 +276,7 @@ export default function Home() {
                 >
                   <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
                     <Text variant="bodyBold" color="primaryForeground">
-                      Apply
+                      Close
                     </Text>
                   </Box>
                 </TouchableOpacity>

@@ -107,9 +107,18 @@ export default function Search() {
   if (selectedCategory && selectedCategory !== "All")
     queryParts.push(`category=${encodeURIComponent(selectedCategory)}`);
 
+  const hasActiveFilters =
+    selectedMinPrice > 0 ||
+    selectedMaxPrice > 0 ||
+    selectedCategory !== "All" ||
+    selectedGender !== (user?.Gender || "All") ||
+    selectedSort !== "relevance";
+
+  const shouldSearch = !!activeQuery.trim() || hasActiveFilters;
+
   const query = useQuery<{ products: SearchProduct[] }, AnyError>({
     queryKey: [`/search?${queryParts.join("&")}`],
-    enabled: !!activeQuery.trim(),
+    enabled: shouldSearch,
   });
 
   return (
@@ -147,7 +156,7 @@ export default function Search() {
                         includeFontPadding: false,
                         textAlignVertical: "center",
                       }}
-                      placeholder="Search by name, brand, or category"
+                      placeholder="Search products..."
                       placeholderTextColor={theme.colors.mutedForeground}
                       key={activeQuery}
                       defaultValue={activeQuery}
@@ -213,7 +222,7 @@ export default function Search() {
               </Box>
             </Box>
           </Box>
-          {activeQuery.trim() ? (
+          {shouldSearch ? (
             <Await state={query} fallback={<Skeleton />}>
               <FlashList
                 data={query.data?.products ?? []}
@@ -276,7 +285,7 @@ export default function Search() {
                     Find your next look
                   </Text>
                   <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
-                    Search by name, brand, or category
+                    Search for specific items or brands.
                   </Text>
                 </Box>
               }
@@ -343,7 +352,7 @@ export default function Search() {
                 >
                   <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
                     <Text variant="bodyBold" color="primaryForeground">
-                      Apply
+                      Close
                     </Text>
                   </Box>
                 </TouchableOpacity>

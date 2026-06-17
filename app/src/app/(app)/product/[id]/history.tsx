@@ -582,8 +582,18 @@ export default function PriceHistoryScreen() {
                 <Box gap="s">
                   <Button
                     label={alerts ? "Update Tracker" : "Start Tracking"}
-                    onPress={() => createAlert.mutate(Number(targetPrice))}
+                    onPress={() => {
+                      const price = parseFloat(targetPrice);
+                      if (!isNaN(price) && price > 0) {
+                        createAlert.mutate(price);
+                      }
+                    }}
                     isLoading={createAlert.isPending}
+                    disabled={
+                      isNaN(parseFloat(targetPrice)) ||
+                      parseFloat(targetPrice) <= 0 ||
+                      createAlert.isPending
+                    }
                     block
                   />
                   <Button variant="ghost" label="Cancel" onPress={alertDialog.close} block />

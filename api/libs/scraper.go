@@ -3,6 +3,7 @@ package libs
 import (
 	"api/config"
 	"api/models"
+	"api/utils"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -117,11 +118,12 @@ func ScraperConsumer(db *gorm.DB, qd *qdrant.Client) {
 				continue
 			}
 			cutoff := time.Unix(e.CrawlStart, 0)
-			if err := db.Where("store_id = ? AND fetch_at < ?", e.StoreID, cutoff).Delete(&models.Product{}).Error; err != nil {
-				slog.Error("scraper_soft_delete_failed", "err", err)
+			if err := db.Model(&models.Product{}).Where("store_id = ? AND fetch_at < ?", e.StoreID, cutoff).Update("available", false).Error; err != nil {
+				slog.Error("scraper_bulk_unavailable_failed", "err", err)
 				msg.Nak()
 				continue
 			}
+			slog.Info("crawl_finished_received", "store_id", e.StoreID, "cutoff", cutoff)
 			msg.Ack()
 			continue
 		}
@@ -147,6 +149,8 @@ func ScraperConsumer(db *gorm.DB, qd *qdrant.Client) {
 }
 
 func upsert(db *gorm.DB, qd *qdrant.Client, item product) error {
+	item.Gender = utils.NormalizeGender(item.Gender)
+
 	var domain string
 	if u, err := url.Parse(item.URL); err == nil {
 		domain = strings.ToLower(u.Hostname())
@@ -201,7 +205,7 @@ func upsert(db *gorm.DB, qd *qdrant.Client, item product) error {
 		DoUpdates: clause.AssignmentColumns([]string{
 			"url", "title", "brand", "price", "compare_at_price", "currency",
 			"color", "fabric", "fit", "gender", "category", "desc", "tags",
-			"images", "available", "fetch_at", "updated_at", "store_id",
+			"images", "available", "fetch_at", "updated_at", "store_id", "deleted_at",
 		}),
 	}).Create(&p)
 	if res.Error != nil {

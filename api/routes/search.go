@@ -61,7 +61,8 @@ func Search(ctx *gin.Context) {
 	var results []SearchResult
 
 	qry := db.Table("products").
-		Select("id, title, brand, price, currency, category, fabric, COALESCE(images->>0, '') as image")
+		Select("id, title, brand, price, currency, category, fabric, COALESCE(images->>0, '') as image").
+		Where("deleted_at IS NULL")
 
 	if q != "" {
 		s := "%" + q + "%"

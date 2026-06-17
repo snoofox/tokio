@@ -94,7 +94,9 @@ func GetPriceAlerts(ctx *gin.Context) {
 	}
 
 	var as []models.PriceAlert
-	if err := db.Preload("Product").Where("user_id = ?", uid).Find(&as).Error; err != nil {
+	if err := db.Preload("Product", func(db *gorm.DB) *gorm.DB {
+		return db.Unscoped()
+	}).Where("user_id = ?", uid).Find(&as).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch"})
 		return
 	}

@@ -37,7 +37,7 @@ func ProductDetails(ctx *gin.Context) {
 	}
 
 	var p models.Product
-	if err := db.Preload("Store").First(&p, "id = ?", pid).Error; err != nil {
+	if err := db.Unscoped().Preload("Store").First(&p, "id = ?", pid).Error; err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
@@ -81,150 +81,150 @@ func ProductPriceHistory(ctx *gin.Context) {
 
 func Feed(qd *qdrant.Client) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-	page, err := strconv.Atoi(ctx.DefaultQuery("page", "1"))
-	if err != nil || page < 1 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "page must be >=1"})
-		return
-	}
-
-	db := ctx.MustGet("db").(*gorm.DB)
-
-	uid, ok := utils.GetUID(ctx)
-	if !ok {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
-		return
-	}
-
-	var user models.User
-	if err := db.First(&user, uid).Error; err != nil {
-		ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
-		return
-	}
-
-	lim := uint64(10)
-	off := uint64((page - 1) * 10)
-	reqCtx := ctx.Request.Context()
-
-	gen := utils.NormalizeGender(ctx.DefaultQuery("gender", ctx.PostForm("gender")))
-	if gen == "" {
-		gen = user.Gender
-	}
-
-	cat := ctx.DefaultQuery("category", ctx.PostForm("category"))
-
-	var must []*qdrant.Condition
-	if gen != "All" {
-		must = append(must, qdrant.NewMatchKeywords("gender", gen))
-	}
-	if cat != "" && cat != "All" {
-		must = append(must, qdrant.NewMatchKeywords("category", cat))
-	}
-
-	filter := &qdrant.Filter{
-		Must: must,
-		Should: []*qdrant.Condition{
-			qdrant.NewMatchKeyword("currency", user.Region),
-		},
-	}
-
-	var pts []*qdrant.ScoredPoint
-
-	userPt, err := qd.Get(reqCtx, &qdrant.GetPoints{
-		CollectionName: "users",
-		Ids:            []*qdrant.PointId{qdrant.NewIDNum(uint64(uid))},
-		WithVectors:    qdrant.NewWithVectors(true),
-	})
-
-	if err != nil {
-		slog.Error("user_vec_get_err", "uid", uid, "err", err)
-	} else if len(userPt) == 0 {
-		slog.Warn("user_vec_not_found", "uid", uid)
-	} else {
-		vec := userPt[0].Vectors.GetVector()
-		if vec == nil {
-			slog.Warn("user_vec_empty", "uid", uid)
-		} else {
-			dense := vec.GetDenseVector()
-			if dense == nil || len(dense.Data) == 0 {
-				slog.Warn("dense_vec_miss", "uid", uid)
-			} else {
-				pts, err = qd.Query(reqCtx, &qdrant.QueryPoints{
-					CollectionName: "products",
-					Query: qdrant.NewQueryNearest(
-						qdrant.NewVectorInputDense(dense.Data),
-					),
-					Using:       qdrant.PtrOf("img"),
-					Filter:      filter,
-					Limit:       &lim,
-					Offset:      &off,
-					WithPayload: qdrant.NewWithPayload(true),
-				})
-
-				if err != nil {
-					slog.Warn("personalized_query_failed", "uid", uid, "err", err)
-				}
-			}
+		page, err := strconv.Atoi(ctx.DefaultQuery("page", "1"))
+		if err != nil || page < 1 {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "page must be >=1"})
+			return
 		}
-	}
 
-	if len(pts) == 0 {
-		pts, err = qd.Query(reqCtx, &qdrant.QueryPoints{
-			CollectionName: "products",
-			Query:          qdrant.NewQuerySample(qdrant.Sample_Random),
-			Filter:         filter,
-			Limit:          &lim,
-			Offset:         &off,
-			WithPayload:    qdrant.NewWithPayload(true),
+		db := ctx.MustGet("db").(*gorm.DB)
+
+		uid, ok := utils.GetUID(ctx)
+		if !ok {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+			return
+		}
+
+		var user models.User
+		if err := db.First(&user, uid).Error; err != nil {
+			ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+			return
+		}
+
+		lim := uint64(10)
+		off := uint64((page - 1) * 10)
+		reqCtx := ctx.Request.Context()
+
+		gen := utils.NormalizeGender(ctx.DefaultQuery("gender", ctx.PostForm("gender")))
+		if gen == "" {
+			gen = user.Gender
+		}
+
+		cat := ctx.DefaultQuery("category", ctx.PostForm("category"))
+
+		var must []*qdrant.Condition
+		if gen != "All" {
+			must = append(must, qdrant.NewMatchKeywords("gender", gen))
+		}
+		if cat != "" && cat != "All" {
+			must = append(must, qdrant.NewMatchKeywords("category", cat))
+		}
+
+		filter := &qdrant.Filter{
+			Must: must,
+			Should: []*qdrant.Condition{
+				qdrant.NewMatchKeyword("currency", user.Region),
+			},
+		}
+
+		var pts []*qdrant.ScoredPoint
+
+		userPt, err := qd.Get(reqCtx, &qdrant.GetPoints{
+			CollectionName: "users",
+			Ids:            []*qdrant.PointId{qdrant.NewIDNum(uint64(uid))},
+			WithVectors:    qdrant.NewWithVectors(true),
 		})
 
 		if err != nil {
-			slog.Error("random_feed_err", "err", err)
-			ctx.JSON(http.StatusOK, gin.H{
-				"page":     page,
-				"products": []FeedProduct{},
-				"next":     false,
-			})
-			return
-		}
-	}
+			slog.Error("user_vec_get_err", "uid", uid, "err", err)
+		} else if len(userPt) == 0 {
+			slog.Warn("user_vec_not_found", "uid", uid)
+		} else {
+			vec := userPt[0].Vectors.GetVector()
+			if vec == nil {
+				slog.Warn("user_vec_empty", "uid", uid)
+			} else {
+				dense := vec.GetDenseVector()
+				if dense == nil || len(dense.Data) == 0 {
+					slog.Warn("dense_vec_miss", "uid", uid)
+				} else {
+					pts, err = qd.Query(reqCtx, &qdrant.QueryPoints{
+						CollectionName: "products",
+						Query: qdrant.NewQueryNearest(
+							qdrant.NewVectorInputDense(dense.Data),
+						),
+						Using:       qdrant.PtrOf("img"),
+						Filter:      filter,
+						Limit:       &lim,
+						Offset:      &off,
+						WithPayload: qdrant.NewWithPayload(true),
+					})
 
-	ids := make([]string, 0, len(pts))
-	for _, pt := range pts {
-		if pt.Payload != nil {
-			if pid, ok := pt.Payload["pid"]; ok {
-				ids = append(ids, pid.GetStringValue())
+					if err != nil {
+						slog.Warn("personalized_query_failed", "uid", uid, "err", err)
+					}
+				}
 			}
 		}
-	}
 
-	var products []FeedProduct
-	if len(ids) > 0 {
-		query := `
+		if len(pts) == 0 {
+			pts, err = qd.Query(reqCtx, &qdrant.QueryPoints{
+				CollectionName: "products",
+				Query:          qdrant.NewQuerySample(qdrant.Sample_Random),
+				Filter:         filter,
+				Limit:          &lim,
+				Offset:         &off,
+				WithPayload:    qdrant.NewWithPayload(true),
+			})
+
+			if err != nil {
+				slog.Error("random_feed_err", "err", err)
+				ctx.JSON(http.StatusOK, gin.H{
+					"page":     page,
+					"products": []FeedProduct{},
+					"next":     false,
+				})
+				return
+			}
+		}
+
+		ids := make([]string, 0, len(pts))
+		for _, pt := range pts {
+			if pt.Payload != nil {
+				if pid, ok := pt.Payload["pid"]; ok {
+					ids = append(ids, pid.GetStringValue())
+				}
+			}
+		}
+
+		var products []FeedProduct
+		if len(ids) > 0 {
+			query := `
 		SELECT p.id, p.title, p.brand, p.currency, p.price, p.category, p.fabric,
 		       COALESCE(p.images->>0, '') AS image
 		FROM products p
 		JOIN unnest(?::text[]) WITH ORDINALITY AS t(id, ord) ON p.id = t.id
-		WHERE p.available = true AND p.deleted_at IS NULL
+		WHERE p.deleted_at IS NULL
 		ORDER BY t.ord
 		`
 
-		if err := db.Raw(query, pq.Array(ids)).Scan(&products).Error; err != nil {
-			slog.Error("product fetch failed", "err", err)
-			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "db query failed"})
-			return
+			if err := db.Raw(query, pq.Array(ids)).Scan(&products).Error; err != nil {
+				slog.Error("product fetch failed", "err", err)
+				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "db query failed"})
+				return
+			}
+		} else {
+			products = []FeedProduct{}
 		}
-	} else {
-		products = []FeedProduct{}
-	}
 
-	for i := range products {
-		products[i].Image = utils.ProxyImageURL(products[i].Image)
-	}
+		for i := range products {
+			products[i].Image = utils.ProxyImageURL(products[i].Image)
+		}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"page":     page,
-		"products": products,
-		"next":     len(pts) == int(lim),
-	})
+		ctx.JSON(http.StatusOK, gin.H{
+			"page":     page,
+			"products": products,
+			"next":     len(pts) == int(lim),
+		})
 	}
 }

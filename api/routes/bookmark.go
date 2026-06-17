@@ -79,7 +79,9 @@ func GetBookmarks(ctx *gin.Context) {
 	offset := (page - 1) * limit
 
 	var bs []models.Bookmark
-	if err := db.Preload("Product").Where("user_id = ?", uid).Offset(offset).Limit(limit).Find(&bs).Error; err != nil {
+	if err := db.Preload("Product", func(db *gorm.DB) *gorm.DB {
+		return db.Unscoped()
+	}).Where("user_id = ?", uid).Offset(offset).Limit(limit).Find(&bs).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch"})
 		return
 	}

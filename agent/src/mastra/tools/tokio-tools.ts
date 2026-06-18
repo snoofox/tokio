@@ -212,9 +212,8 @@ export const like = createTool({
       await sql`
         INSERT INTO events (user_id, product_id, action, created_at, updated_at)
         VALUES (${userId}, ${productId}, ${action}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        ON CONFLICT (user_id, product_id)
+        ON CONFLICT (user_id, product_id, action)
         DO UPDATE SET
-          action = EXCLUDED.action,
           updated_at = CURRENT_TIMESTAMP,
           deleted_at = NULL
       `;

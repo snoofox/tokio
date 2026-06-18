@@ -62,9 +62,9 @@ func (PriceHistory) TableName() string {
 
 type PriceAlert struct {
 	gorm.Model
-	UserID      uint    `gorm:"not null;index:idx_user_alert"`
+	UserID      uint    `gorm:"not null;uniqueIndex:idx_user_alert"`
 	User        User    `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	ProductID   string  `gorm:"not null;index:idx_user_alert"`
+	ProductID   string  `gorm:"not null;uniqueIndex:idx_user_alert"`
 	Product     Product `gorm:"foreignKey:ProductID"`
 	TargetPrice float64 `gorm:"type:real;not null"`
 	IsActive    bool    `gorm:"default:true"`

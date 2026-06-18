@@ -40,9 +40,9 @@ type PlanLimit struct {
 
 type UserUsage struct {
 	gorm.Model
-	UserID    uint      `gorm:"not null;index:idx_user_feature_usage"`
+	UserID    uint      `gorm:"not null;uniqueIndex:idx_user_feature_usage"`
 	User      User      `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	FeatureID uint      `gorm:"not null;index:idx_user_feature_usage"`
+	FeatureID uint      `gorm:"not null;uniqueIndex:idx_user_feature_usage"`
 	Feature   Feature   `gorm:"foreignKey:FeatureID"`
 	Count     int       `gorm:"not null;default:0"`
 	ResetAt   time.Time `gorm:"not null;index"`

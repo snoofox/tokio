@@ -26,7 +26,17 @@ func GenCaption(db *gorm.DB, uid uint, pics []string) {
 	payload := map[string]string{"image_url": pics[0]}
 	body, _ := json.Marshal(payload)
 
-	resp, err := http.Post(cfg.ModalCaptionURL, "application/json", bytes.NewBuffer(body))
+	req, err := http.NewRequest("POST", cfg.ModalCaptionURL, bytes.NewBuffer(body))
+	if err != nil {
+		slog.Error("caption_req_create_err", "uid", uid, "err", err)
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Modal-Key", cfg.ModalKey)
+	req.Header.Set("Modal-Secret", cfg.ModalSecret)
+
+	client := &http.Client{}
+	resp, err := client.Do(req)
 	if err != nil {
 		slog.Error("caption_req_err", "uid", uid, "err", err)
 		return

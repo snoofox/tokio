@@ -59,7 +59,7 @@ export const ProductCarousel = memo(
                 width={i === activeIndex ? 12 : 8}
                 height={8}
                 borderRadius="full"
-                backgroundColor={i === activeIndex ? "secondary" : "white"}
+                backgroundColor={i === activeIndex ? "secondary" : "muted"}
                 style={{
                   opacity: i === activeIndex ? 1 : 0.5,
                   borderWidth: 1,

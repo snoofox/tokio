@@ -201,6 +201,7 @@ export default function Wardrobe() {
                         id={item.ID.toString()}
                         image={item.Image}
                         title={item.Title}
+                        category={item.Category}
                         price=""
                         currency=""
                         onPress={() => {}}
@@ -216,7 +217,7 @@ export default function Wardrobe() {
                               borderWidth={1}
                               borderColor="muted"
                             >
-                              <MaterialIcons name="delete-outline" size={20} color="white" />
+                              <MaterialIcons name="delete-outline" size={20} color={theme.colors.destructiveForeground} />
                             </Box>
                           </TouchableOpacity>
                         }

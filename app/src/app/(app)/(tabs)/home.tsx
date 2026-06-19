@@ -219,6 +219,8 @@ export default function Home() {
                       title={item.Title}
                       price={item.Price}
                       currency={item.Currency}
+                      brand={item.Brand}
+                      category={item.Category}
                     />
                   </Link>
                 </Box>

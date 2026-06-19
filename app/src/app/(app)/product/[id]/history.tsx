@@ -415,7 +415,7 @@ export default function PriceHistoryScreen() {
                       alignItems="center"
                       justifyContent="center"
                     >
-                      <MaterialIcons name="lightbulb" size={16} color="black" />
+                      <MaterialIcons name="lightbulb" size={16} color={theme.colors.secondaryForeground} />
                     </Box>
                     <Text
                       variant="bodyBold"

@@ -91,7 +91,7 @@ function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
     }
 
     if (Platform.OS === "android") {
-      SystemUI.setBackgroundColorAsync(theme === "dark" ? "#0A0A0A" : "#FAFAFA");
+      SystemUI.setBackgroundColorAsync(theme === "dark" ? "#191724" : "#faf4ed");
       NavigationBar.setPositionAsync("absolute");
       NavigationBar.setBackgroundColorAsync("transparent");
       NavigationBar.setButtonStyleAsync(theme === "dark" ? "light" : "dark");

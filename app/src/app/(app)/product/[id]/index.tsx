@@ -363,45 +363,6 @@ export default function ProductDetails() {
                               <Box flexDirection="row" gap="m" marginBottom="l">
                                 <Link
                                   href={{
-                                    pathname: "/product/[id]/try-on",
-                                    params: {
-                                      productId: product.ID,
-                                      productImage: product.Images?.[0],
-                                      productTitle: product.Title,
-                                      fit: product.Fit,
-                                      fabric: product.Fabric,
-                                    },
-                                  }}
-                                  asChild
-                                >
-                                  <TouchableOpacity style={{ flex: 1 }}>
-                                    <Box backgroundColor="secondary" padding="m" borderRadius="m">
-                                      <Box
-                                        flexDirection="row"
-                                        alignItems="center"
-                                        justifyContent="center"
-                                        gap="s"
-                                      >
-                                        <MaterialIcons
-                                          name="auto-fix-high"
-                                          size={18}
-                                          color="black"
-                                        />
-                                        <Text
-                                          variant="buttonLabel"
-                                          color="black"
-                                          fontSize={13}
-                                          letterSpacing={0.5}
-                                        >
-                                          Try On
-                                        </Text>
-                                      </Box>
-                                    </Box>
-                                  </TouchableOpacity>
-                                </Link>
-
-                                <Link
-                                  href={{
                                     pathname: "/(tabs)/spotlight",
                                     params: {
                                       from: "product",
@@ -423,8 +384,13 @@ export default function ProductDetails() {
                                   }}
                                   asChild
                                 >
-                                  <TouchableOpacity style={{ flex: 1 }}>
-                                    <Box backgroundColor="primary" padding="m" borderRadius="m">
+                                  <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.7}>
+                                    <Box 
+                                      paddingVertical="m" 
+                                      paddingHorizontal="m" 
+                                      borderRadius="m"
+                                      style={{ backgroundColor: theme.colors.primary + "1A" }}
+                                    >
                                       <Box
                                         flexDirection="row"
                                         alignItems="center"
@@ -434,15 +400,59 @@ export default function ProductDetails() {
                                         <MaterialIcons
                                           name="auto-awesome"
                                           size={18}
-                                          color="white"
+                                          color={theme.colors.primary}
                                         />
                                         <Text
                                           variant="buttonLabel"
-                                          color="white"
+                                          color="primary"
                                           fontSize={13}
                                           letterSpacing={0.5}
                                         >
                                           Ask AI
+                                        </Text>
+                                      </Box>
+                                    </Box>
+                                  </TouchableOpacity>
+                                </Link>
+
+                                <Link
+                                  href={{
+                                    pathname: "/product/[id]/try-on",
+                                    params: {
+                                      productId: product.ID,
+                                      productImage: product.Images?.[0],
+                                      productTitle: product.Title,
+                                      fit: product.Fit,
+                                      fabric: product.Fabric,
+                                    },
+                                  }}
+                                  asChild
+                                >
+                                  <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.7}>
+                                    <Box 
+                                      paddingVertical="m" 
+                                      paddingHorizontal="m" 
+                                      borderRadius="m"
+                                      style={{ backgroundColor: theme.colors.secondary + "1A" }}
+                                    >
+                                      <Box
+                                        flexDirection="row"
+                                        alignItems="center"
+                                        justifyContent="center"
+                                        gap="s"
+                                      >
+                                        <MaterialIcons
+                                          name="auto-fix-high"
+                                          size={18}
+                                          color={theme.colors.secondary}
+                                        />
+                                        <Text
+                                          variant="buttonLabel"
+                                          color="secondary"
+                                          fontSize={13}
+                                          letterSpacing={0.5}
+                                        >
+                                          Try On
                                         </Text>
                                       </Box>
                                     </Box>
@@ -779,7 +789,7 @@ export default function ProductDetails() {
                                         <MaterialIcons
                                           name="store"
                                           size={20}
-                                          color={theme.colors.foreground}
+                                          color={theme.colors.secondaryForeground}
                                         />
                                       </Box>
                                     )}
@@ -825,29 +835,6 @@ export default function ProductDetails() {
 
                               {product.URL && (
                                 <Box marginBottom="xl">
-                                  {!product.Available && (
-                                    <Box
-                                      flexDirection="row"
-                                      alignItems="center"
-                                      backgroundColor="muted"
-                                      padding="s"
-                                      borderRadius="s"
-                                      marginBottom="m"
-                                    >
-                                      <MaterialIcons
-                                        name="warning"
-                                        size={16}
-                                        color={theme.colors.mutedForeground}
-                                      />
-                                      <Text
-                                        variant="captionBold"
-                                        color="mutedForeground"
-                                        marginLeft="s"
-                                      >
-                                        This product might not be available right now.
-                                      </Text>
-                                    </Box>
-                                  )}
                                   <TouchableOpacity
                                     onPress={() => WebBrowser.openBrowserAsync(product.URL)}
                                   >

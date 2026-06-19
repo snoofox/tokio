@@ -44,7 +44,7 @@ export default function Index() {
   }));
 
   return (
-    <Box flex={1} backgroundColor="black" justifyContent="center" alignItems="center">
+    <Box flex={1} backgroundColor="background" justifyContent="center" alignItems="center">
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar style="light" />
 
@@ -58,7 +58,7 @@ export default function Index() {
       >
         <Text
           variant="header"
-          color="white"
+          color="foreground"
           style={{
             fontSize: 72,
             lineHeight: 80,
@@ -75,7 +75,7 @@ export default function Index() {
         <Box marginTop="l" backgroundColor="secondary" paddingHorizontal="m" paddingVertical="xs">
           <Text
             variant="buttonLabel"
-            color="black"
+            color="secondaryForeground"
             style={{
               textTransform: "lowercase",
               fontSize: 14,

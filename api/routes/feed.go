@@ -15,14 +15,16 @@ import (
 )
 
 type FeedProduct struct {
-	ID       string `json:"ID"`
-	Title    string `json:"Title"`
-	Brand    string `json:"Brand"`
-	Price    string `json:"Price"`
-	Currency string `json:"Currency"`
-	Category string `json:"Category"`
-	Fabric   string `json:"Fabric"`
-	Image    string `json:"Image"`
+	ID          string `json:"ID"`
+	Title       string `json:"Title"`
+	Brand       string `json:"Brand"`
+	StoreName   string `json:"StoreName"`
+	StoreDomain string `json:"StoreDomain"`
+	Price       string `json:"Price"`
+	Currency    string `json:"Currency"`
+	Category    string `json:"Category"`
+	Fabric      string `json:"Fabric"`
+	Image       string `json:"Image"`
 }
 
 func ProductDetails(ctx *gin.Context) {
@@ -200,9 +202,10 @@ func Feed(qd *qdrant.Client) gin.HandlerFunc {
 		var products []FeedProduct
 		if len(ids) > 0 {
 			query := `
-		SELECT p.id, p.title, p.brand, p.currency, p.price, p.category, p.fabric,
+		SELECT p.id, p.title, p.brand, s.name as store_name, s.domain as store_domain, p.currency, p.price, p.category, p.fabric,
 		       COALESCE(p.images->>0, '') AS image
 		FROM products p
+		LEFT JOIN stores s ON p.store_id = s.id
 		JOIN unnest(?::text[]) WITH ORDINALITY AS t(id, ord) ON p.id = t.id
 		WHERE p.deleted_at IS NULL
 		ORDER BY t.ord

@@ -576,7 +576,7 @@ export default function ProductDetails() {
                                   justifyContent="space-between"
                                   marginBottom="xs"
                                 >
-                                  {product.Brand ? (
+                                  {product.Store?.Name || product.Brand || product.Store?.Domain ? (
                                     <Text
                                       variant="captionBold"
                                       color="primary"
@@ -584,7 +584,7 @@ export default function ProductDetails() {
                                       letterSpacing={1.5}
                                       fontSize={12}
                                     >
-                                      {product.Brand}
+                                      {product.Store?.Name || product.Brand || product.Store?.Domain}
                                     </Text>
                                   ) : (
                                     <Box />

@@ -12,25 +12,29 @@ import (
 )
 
 type SearchResult struct {
-	ID       string  `json:"ID"`
-	Title    string  `json:"Title"`
-	Brand    string  `json:"Brand"`
-	Price    float64 `json:"PriceRaw"`
-	Currency string  `json:"Currency"`
-	Category string  `json:"Category"`
-	Fabric   string  `json:"Fabric"`
-	Image    string  `json:"Image"`
+	ID          string  `json:"ID"`
+	Title       string  `json:"Title"`
+	Brand       string  `json:"Brand"`
+	StoreName   string  `json:"StoreName"`
+	StoreDomain string  `json:"StoreDomain"`
+	Price       float64 `json:"PriceRaw"`
+	Currency    string  `json:"Currency"`
+	Category    string  `json:"Category"`
+	Fabric      string  `json:"Fabric"`
+	Image       string  `json:"Image"`
 }
 
 type SearchResponse struct {
-	ID       string `json:"ID"`
-	Title    string `json:"Title"`
-	Brand    string `json:"Brand"`
-	Price    string `json:"Price"`
-	Currency string `json:"Currency"`
-	Category string `json:"Category"`
-	Fabric   string `json:"Fabric"`
-	Image    string `json:"Image"`
+	ID          string `json:"ID"`
+	Title       string `json:"Title"`
+	Brand       string `json:"Brand"`
+	StoreName   string `json:"StoreName"`
+	StoreDomain string `json:"StoreDomain"`
+	Price       string `json:"Price"`
+	Currency    string `json:"Currency"`
+	Category    string `json:"Category"`
+	Fabric      string `json:"Fabric"`
+	Image       string `json:"Image"`
 }
 
 func Search(ctx *gin.Context) {
@@ -60,43 +64,44 @@ func Search(ctx *gin.Context) {
 
 	var results []SearchResult
 
-	qry := db.Table("products").
-		Select("id, title, brand, price, currency, category, fabric, COALESCE(images->>0, '') as image").
-		Where("deleted_at IS NULL")
+	qry := db.Table("products as p").
+		Select("p.id, p.title, p.brand, s.name as store_name, s.domain as store_domain, p.price, p.currency, p.category, p.fabric, COALESCE(p.images->>0, '') as image").
+		Joins("LEFT JOIN stores s ON p.store_id = s.id").
+		Where("p.deleted_at IS NULL")
 
 	if q != "" {
-		s := "%" + q + "%"
-		qry = qry.Where("title ILIKE ? OR brand ILIKE ?", s, s)
+		sq := "%" + q + "%"
+		qry = qry.Where("p.title ILIKE ? OR p.brand ILIKE ? OR s.name ILIKE ?", sq, sq, sq)
 	}
 
 	if cat != "" && cat != "All" {
-		qry = qry.Where("category ILIKE ?", cat)
+		qry = qry.Where("p.category ILIKE ?", cat)
 	}
 
 	if gen != "" && gen != "unisex" && gen != "All" {
-		qry = qry.Where("gender IN (?, 'unisex')", gen)
+		qry = qry.Where("p.gender IN (?, 'unisex')", gen)
 	}
 
 	if minP != "" {
-		if p, err := strconv.ParseFloat(minP, 64); err == nil && p >= 0 {
-			qry = qry.Where("price >= ?", p)
+		if p_val, err := strconv.ParseFloat(minP, 64); err == nil && p_val >= 0 {
+			qry = qry.Where("p.price >= ?", p_val)
 		}
 	}
 	if maxP != "" {
-		if p, err := strconv.ParseFloat(maxP, 64); err == nil && p > 0 {
-			qry = qry.Where("price <= ?", p)
+		if p_val, err := strconv.ParseFloat(maxP, 64); err == nil && p_val > 0 {
+			qry = qry.Where("p.price <= ?", p_val)
 		}
 	}
 
 	switch srt {
 	case "price_asc":
-		qry = qry.Order("price asc")
+		qry = qry.Order("p.price asc")
 	case "price_desc":
-		qry = qry.Order("price desc")
+		qry = qry.Order("p.price desc")
 	case "newest":
-		qry = qry.Order("created_at desc")
+		qry = qry.Order("p.created_at desc")
 	default:
-		qry = qry.Order("created_at desc")
+		qry = qry.Order("p.created_at desc")
 	}
 
 	if err := qry.Limit(limit).Offset(off).Scan(&results).Error; err != nil {
@@ -107,14 +112,16 @@ func Search(ctx *gin.Context) {
 	res := make([]SearchResponse, len(results))
 	for i, r := range results {
 		res[i] = SearchResponse{
-			ID:       r.ID,
-			Title:    r.Title,
-			Brand:    r.Brand,
-			Price:    fmt.Sprintf("%.2f", r.Price),
-			Currency: r.Currency,
-			Category: r.Category,
-			Fabric:   r.Fabric,
-			Image:    utils.ProxyImageURL(r.Image),
+			ID:          r.ID,
+			Title:       r.Title,
+			Brand:       r.Brand,
+			StoreName:   r.StoreName,
+			StoreDomain: r.StoreDomain,
+			Price:       fmt.Sprintf("%.2f", r.Price),
+			Currency:    r.Currency,
+			Category:    r.Category,
+			Fabric:      r.Fabric,
+			Image:       utils.ProxyImageURL(r.Image),
 		}
 	}
 

@@ -30,6 +30,8 @@ interface SearchProduct {
   ID: number;
   Title: string;
   Brand: string;
+  StoreName?: string;
+  StoreDomain?: string;
   Price: string;
   Currency: string;
   Category: string;
@@ -241,7 +243,7 @@ export default function Search() {
                         title={item.Title}
                         price={item.Price}
                         currency={item.Currency}
-                        brand={item.Brand}
+                        brand={item.StoreName || item.Brand || item.StoreDomain}
                       />
                     </Link>
                   </Box>

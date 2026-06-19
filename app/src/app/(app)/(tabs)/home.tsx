@@ -32,6 +32,8 @@ interface FeedResponse {
     ID: string;
     Title: string;
     Brand: string;
+    StoreName?: string;
+    StoreDomain?: string;
     Currency: string;
     Price: string;
     Category: string;
@@ -219,7 +221,7 @@ export default function Home() {
                       title={item.Title}
                       price={item.Price}
                       currency={item.Currency}
-                      brand={item.Brand}
+                      brand={item.StoreName || item.Brand || item.StoreDomain}
                     />
                   </Link>
                 </Box>

@@ -7,10 +7,10 @@ import { qd } from "../../db/qdrant";
 import { Agent } from "@mastra/core/agent";
 import { v5 as uuidv5 } from "uuid";
 
-const queryExtractorAgent = new Agent({
+export const queryExtractorAgent = new Agent({
   id: "query-extractor",
   name: "Query Extractor",
-  model: "manifest/auto",
+  model: "manifest/manifest/auto",
   instructions: `You are a shopping assistant. Generate 4 short, distinct search queries (2–5 words max) based on the user's input. Focus on color, material, garment type only. Return a JSON object with a "queries" key containing an array of up to 4 strings.`,
 });
 
@@ -77,6 +77,7 @@ const discoveryStep = createStep({
     suspend,
     resumeData,
     suspendData,
+    mastra,
   }) => {
     const sd = suspendData as DiscoverySuspendData | undefined;
 
@@ -125,17 +126,18 @@ const discoveryStep = createStep({
     }
 
     const avoidText =
-      triedKeywords.length > 0 ? ` Avoid these terms: ${triedKeywords.join(", ")}.` : "";
+      triedKeywords.length > 0
+        ? ` Avoid these terms: ${triedKeywords.join(", ")}.`
+        : "";
 
-    const response = await queryExtractorAgent.generate(
-      inputData.userPrompt + avoidText,
-      {
+    const response = await mastra
+      .getAgent("query-extractor")
+      .generate(inputData.userPrompt + avoidText, {
         activeTools: [],
         structuredOutput: {
           schema: z.object({ queries: z.array(z.string()).max(4) }),
         },
-      },
-    );
+      });
 
     const queries = response.object?.queries || [inputData.userPrompt];
     const newTriedKeywords = [...triedKeywords, ...queries];

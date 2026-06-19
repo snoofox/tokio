@@ -67,7 +67,7 @@ export const tokioAgent = new Agent({
     - Product captions are AI-generated summaries and may not be fully accurate. Always prefer the raw product fields (title, price, fabric, category, etc.) as the source of truth. Use captions only as a general hint, not as fact.
     `;
   },
-  model: "manifest/auto",
+  model: "manifest/manifest/auto",
   tools: { search, wardrobe, bookmark, like, alert },
   memory,
 });

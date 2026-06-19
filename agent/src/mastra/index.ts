@@ -2,17 +2,16 @@ import { Mastra } from "@mastra/core/mastra";
 import { PinoLogger } from "@mastra/loggers";
 import {
   Observability,
-  DefaultExporter,
-  CloudExporter,
+  MastraStorageExporter,
   SensitiveDataFilter,
 } from "@mastra/observability";
 import { tokioAgent } from "./agents/tokio-agent";
-import { dsWorkflow } from "./workflows/ds-workflow";
+import { dsWorkflow, queryExtractorAgent } from "./workflows/ds-workflow";
 import { ManifestGateway } from "./gateway/manifest";
 import { store } from "./memory";
 
 export const mastra = new Mastra({
-  agents: { tokioAgent },
+  agents: { tokioAgent, "query-extractor": queryExtractorAgent },
   workflows: { dsWorkflow },
   storage: store,
   gateways: {
@@ -26,7 +25,7 @@ export const mastra = new Mastra({
     configs: {
       default: {
         serviceName: "mastra",
-        exporters: [new DefaultExporter(), new CloudExporter()],
+        exporters: [new MastraStorageExporter()],
         spanOutputProcessors: [new SensitiveDataFilter()],
       },
     },

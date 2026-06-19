@@ -191,12 +191,30 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
             toolInvocation: { toolName: string; result: unknown };
           }
         ).toolInvocation;
-        if (inv.toolName === "searchTool" && Array.isArray(inv.result)) {
-          blocks.push({
-            type: "product_list",
-            products: inv.result,
-            source: "search",
-          });
+        if (inv.toolName === "search" && Array.isArray(inv.result)) {
+          const existingIdx = blocks.findIndex(
+            (b) => b.type === "product_list",
+          );
+          if (existingIdx !== -1) {
+            const existingBlock = blocks[existingIdx] as any;
+            const mergedProducts = [
+              ...existingBlock.products,
+              ...inv.result,
+            ].filter(
+              (prod: any, idx: number, self: any[]) =>
+                self.findIndex((s) => s.id === prod.id) === idx,
+            );
+            blocks[existingIdx] = {
+              ...existingBlock,
+              products: mergedProducts,
+            };
+          } else {
+            blocks.push({
+              type: "product_list",
+              products: inv.result,
+              source: "search",
+            });
+          }
         }
       }
     }
@@ -380,7 +398,7 @@ app.post(
               });
             } else if (chunk.type === "tool-result") {
               if (
-                chunk.payload.toolName === "searchTool" &&
+                chunk.payload.toolName === "search" &&
                 Array.isArray(chunk.payload.result) &&
                 chunk.payload.result.length === 0
               ) {
@@ -492,7 +510,7 @@ app.post(
                   parts: [
                     {
                       type: "text",
-                      text: `Round 1 of 3: Here are some products. Pick one you like, or tap Skip.`,
+                      text: `Ooh, I found some great options! ✨ Tap the one that catches your eye, or hit Skip to see more.`,
                     },
                   ],
                   metadata: {
@@ -519,7 +537,7 @@ app.post(
                   parts: [
                     {
                       type: "text",
-                      text: `What do you like about this product?`,
+                      text: `Love that one! 😍 What is it about this piece that stands out to you?`,
                     },
                   ],
                   metadata: {
@@ -552,7 +570,7 @@ app.post(
               parts: [
                 {
                   type: "text",
-                  text: `I found ${recs.length} similar items for you:`,
+                  text: `Ta-da! 🎉 I dug up ${recs.length} pieces that I think you'll absolutely love:`,
                 },
               ],
               metadata: { recommendations: recs, deepSearchId: run.runId },

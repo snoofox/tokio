@@ -77,11 +77,21 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
             m.id === ctx.message.id
               ? {
                   ...m,
-                  content: m.content.map((b: ContentBlock) =>
-                    b.type === "deep_search"
-                      ? { ...b, stage: nextStage, round: nextRound, products: nextProducts }
-                      : b,
-                  ),
+                  content: m.content.map((b: ContentBlock) => {
+                    if (b.type === "deep_search") {
+                      return { ...b, stage: nextStage, round: nextRound, products: nextProducts };
+                    }
+                    if (b.type === "text") {
+                      return {
+                        ...b,
+                        text:
+                          nextStage === "pick"
+                            ? `Ooh, I found some great options! Tap the one that catches your eye, or hit Skip to see more.`
+                            : `Love that one! What is it about this piece that stands out to you?`,
+                      };
+                    }
+                    return b;
+                  }),
                 }
               : m,
           ),
@@ -97,9 +107,18 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
             m.id === ctx.message.id
               ? {
                   ...m,
-                  content: m.content.map((b: ContentBlock) =>
-                    b.type === "deep_search" ? { ...b, stage: "similar", products: recs } : b,
-                  ),
+                  content: m.content.map((b: ContentBlock) => {
+                    if (b.type === "deep_search") {
+                      return { ...b, stage: "similar", products: recs };
+                    }
+                    if (b.type === "text") {
+                      return {
+                        ...b,
+                        text: `Ta-da! 🎉 I dug up ${recs.length} pieces that I think you'll absolutely love:`,
+                      };
+                    }
+                    return b;
+                  }),
                 }
               : m,
           ),

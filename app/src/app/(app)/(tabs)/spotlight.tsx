@@ -320,7 +320,17 @@ export default function Spotlight() {
                 ...old,
                 messages: [
                   ...(old?.messages || []),
-                  { id: dsId, role: "assistant", content: [resultBlock] },
+                  {
+                    id: dsId,
+                    role: "assistant",
+                    content: [
+                      {
+                        type: "text",
+                        text: "Ooh, I found some great options! Tap the one that catches your eye, or hit Skip to see more.",
+                      },
+                      resultBlock,
+                    ],
+                  },
                 ],
               }),
             );
@@ -410,23 +420,47 @@ export default function Spotlight() {
                 }),
               }),
             );
-          } else if (choice?.type === "tool_result" && choice?.tool_name === "searchTool") {
-            const products: Product[] = choice.result || [];
+          } else if (choice?.type === "tool_result" && choice?.tool_name === "search") {
+            const newProducts: Product[] = choice.result || [];
             queryClient.setQueryData(
               ["chat-history", tid],
               (old: { messages: Message[]; title?: string } | undefined) => ({
                 ...old,
-                messages: (old?.messages || []).map((m: Message) =>
-                  m.id === assistantId
-                    ? {
-                        ...m,
-                        content: [
-                          ...m.content,
-                          { type: "product_list" as const, source: "search" as const, products },
-                        ],
-                      }
-                    : m,
-                ),
+                messages: (old?.messages || []).map((m: Message) => {
+                  if (m.id !== assistantId) return m;
+
+                  const hasProductList = m.content.some(
+                    (b: ContentBlock) => b.type === "product_list",
+                  );
+
+                  if (hasProductList) {
+                    return {
+                      ...m,
+                      content: m.content.map((b: ContentBlock) =>
+                        b.type === "product_list"
+                          ? {
+                              ...b,
+                              products: [...b.products, ...newProducts].filter(
+                                (p, index, self) => self.findIndex((s) => s.id === p.id) === index,
+                              ),
+                            }
+                          : b,
+                      ),
+                    };
+                  } else {
+                    return {
+                      ...m,
+                      content: [
+                        ...m.content,
+                        {
+                          type: "product_list" as const,
+                          source: "search" as const,
+                          products: newProducts,
+                        },
+                      ],
+                    };
+                  }
+                }),
               }),
             );
           }

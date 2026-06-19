@@ -50,7 +50,10 @@ export const search = createTool({
     }),
   ),
   toModelOutput: (output) => {
-    return output.map(({ images, ...rest }) => rest);
+    return {
+      type: "json",
+      value: output.map(({ images, ...rest }) => rest),
+    };
   },
   execute: async ({ keyword, currency, gender, minPrice, maxPrice }) => {
     const embedServiceUrl = process.env.EMBED_SERVICE_URL;
@@ -131,7 +134,7 @@ export const search = createTool({
           LIMIT 5
         `;
 
-      return res.map((r) => ({
+      return res.map((r: ProductRow) => ({
         id: r.id,
         url: r.url,
         title: r.title,
@@ -144,8 +147,10 @@ export const search = createTool({
         gender: r.gender || undefined,
         category: r.category || undefined,
         caption: r.caption || undefined,
-        images:
-          typeof r.images === "string" ? parseJSON<any>(r.images) : r.images,
+        images: (typeof r.images === "string"
+          ? parseJSON<any>(r.images)
+          : (r.images as any[]) || []
+        ).slice(0, 1),
       }));
     } catch (err) {
       console.error("[searchTool] postgres query failed:", err);

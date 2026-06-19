@@ -10,7 +10,7 @@ import { v5 as uuidv5 } from "uuid";
 const queryExtractorAgent = new Agent({
   id: "query-extractor",
   name: "Query Extractor",
-  model: "manifest/manifest/auto",
+  model: "manifest/auto",
   instructions: `You are a shopping assistant. Generate 4 short, distinct search queries (2–5 words max) based on the user's input. Focus on color, material, garment type only. Return a JSON object with a "queries" key containing an array of up to 4 strings.`,
 });
 

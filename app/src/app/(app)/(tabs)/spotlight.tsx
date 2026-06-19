@@ -8,7 +8,6 @@ import {
   View,
   ViewStyle,
   Platform,
-  InteractionManager,
 } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import Animated, {
@@ -216,14 +215,6 @@ export default function Spotlight() {
   const { show } = usePaywall();
 
   const [isTyping, setIsTyping] = useState(false);
-  const [isReady, setIsReady] = useState(false);
-
-  useEffect(() => {
-    const task = InteractionManager.runAfterInteractions(() => {
-      setIsReady(true);
-    });
-    return () => task.cancel();
-  }, [threadId]);
   const [draft, setDraft] = useState({
     text: "",
     imageUri: null as string | null,
@@ -504,7 +495,7 @@ export default function Spotlight() {
 
   const suggestPrompts = ["Find me casual summer outfits", `Show me formal wear`];
 
-  if (!isReady || (loading && !messages.length)) return <Skeleton />;
+  if (loading && !messages.length) return <Skeleton />;
 
   return (
     <SafeAreaView

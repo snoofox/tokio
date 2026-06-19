@@ -385,9 +385,9 @@ export default function ProductDetails() {
                                   asChild
                                 >
                                   <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.7}>
-                                    <Box 
-                                      paddingVertical="m" 
-                                      paddingHorizontal="m" 
+                                    <Box
+                                      paddingVertical="m"
+                                      paddingHorizontal="m"
                                       borderRadius="m"
                                       style={{ backgroundColor: theme.colors.primary + "1A" }}
                                     >
@@ -429,9 +429,9 @@ export default function ProductDetails() {
                                   asChild
                                 >
                                   <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.7}>
-                                    <Box 
-                                      paddingVertical="m" 
-                                      paddingHorizontal="m" 
+                                    <Box
+                                      paddingVertical="m"
+                                      paddingHorizontal="m"
                                       borderRadius="m"
                                       style={{ backgroundColor: theme.colors.secondary + "1A" }}
                                     >

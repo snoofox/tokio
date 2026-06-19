@@ -1,8 +1,5 @@
-import React, { memo, forwardRef, useState } from "react";
-import { TouchableOpacity, TouchableOpacityProps, Pressable } from "react-native";
-import { Feather } from "@expo/vector-icons";
-import { useTheme } from "@shopify/restyle";
-import { Theme } from "@/theme";
+import React, { memo, forwardRef } from "react";
+import { TouchableOpacity, TouchableOpacityProps } from "react-native";
 import { Image } from "expo-image";
 import { Box, Text } from "@/components/ui/primitives";
 import getCurrencySymbol from "@/utils/symbol";
@@ -14,15 +11,12 @@ interface ProductCardProps extends TouchableOpacityProps {
   price: string | number;
   currency: string;
   brand?: string;
-  category?: string;
   overlay?: React.ReactNode;
 }
 
 export const ProductCard = memo(
   forwardRef<React.ElementRef<typeof TouchableOpacity>, ProductCardProps>(
-    ({ id, image, title, price, currency, brand, category, overlay, ...props }, ref) => {
-      const theme = useTheme<Theme>();
-
+    ({ id, image, title, price, currency, brand, overlay, ...props }, ref) => {
       return (
         <TouchableOpacity ref={ref} activeOpacity={0.8} {...props}>
           <Box
@@ -48,7 +42,7 @@ export const ProductCard = memo(
                   recyclingKey={id}
                 />
               )}
-              
+
               {/* Price Bubble */}
               {price !== "" && price !== undefined && (
                 <Box
@@ -69,10 +63,16 @@ export const ProductCard = memo(
               )}
               {overlay}
             </Box>
-            
+
             <Box padding="m">
               {brand && (
-                <Text variant="captionSemiBold" color="mutedForeground" textTransform="uppercase" fontSize={11} marginBottom="xs">
+                <Text
+                  variant="captionSemiBold"
+                  color="mutedForeground"
+                  textTransform="uppercase"
+                  fontSize={11}
+                  marginBottom="xs"
+                >
                   {brand}
                 </Text>
               )}
@@ -83,7 +83,7 @@ export const ProductCard = memo(
           </Box>
         </TouchableOpacity>
       );
-    }
+    },
   ),
 );
 ProductCard.displayName = "ProductCard";

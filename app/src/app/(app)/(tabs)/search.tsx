@@ -242,7 +242,6 @@ export default function Search() {
                         price={item.Price}
                         currency={item.Currency}
                         brand={item.Brand}
-                        category={item.Category}
                       />
                     </Link>
                   </Box>

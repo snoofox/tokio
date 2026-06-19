@@ -58,8 +58,8 @@ export default function Layout() {
 
   return (
     <SafeAreaProvider>
-      <KeyboardProvider>
-        <GestureHandlerRootView>
+      <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
+        <GestureHandlerRootView style={{ flex: 1 }}>
           <QueryClientProvider client={queryClient}>
             <AuthProvider>
               <ThemeProvider>

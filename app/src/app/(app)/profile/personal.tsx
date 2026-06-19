@@ -256,7 +256,11 @@ function PersonalForm({ user }: { user: User }) {
                   alignItems="center"
                   justifyContent="center"
                 >
-                  <MaterialIcons name="camera-alt" size={20} color={theme.colors.secondaryForeground} />
+                  <MaterialIcons
+                    name="camera-alt"
+                    size={20}
+                    color={theme.colors.secondaryForeground}
+                  />
                 </Box>
               </TouchableOpacity>
             </Box>
@@ -320,7 +324,11 @@ function PersonalForm({ user }: { user: User }) {
                           justifyContent: "center",
                         }}
                       >
-                        <MaterialIcons name="close" size={18} color={theme.colors.destructiveForeground} />
+                        <MaterialIcons
+                          name="close"
+                          size={18}
+                          color={theme.colors.destructiveForeground}
+                        />
                       </TouchableOpacity>
                     </Box>
                   ) : (

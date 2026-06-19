@@ -160,7 +160,11 @@ function GenerateButton({ generate, isGenerating, selected, result }: GenerateBu
         label={result ? "REGENERATE LOOK" : "GENERATE LOOK"}
         leftIcon={
           !isGenerating && (
-            <MaterialIcons name={result ? "refresh" : "auto-fix-high"} size={18} color={theme.colors.primaryForeground} />
+            <MaterialIcons
+              name={result ? "refresh" : "auto-fix-high"}
+              size={18}
+              color={theme.colors.primaryForeground}
+            />
           )
         }
       />
@@ -645,7 +649,11 @@ export default function VisualTryOn() {
                       alignItems="center"
                       justifyContent="center"
                     >
-                      <MaterialIcons name="lightbulb" size={14} color={theme.colors.secondaryForeground} />
+                      <MaterialIcons
+                        name="lightbulb"
+                        size={14}
+                        color={theme.colors.secondaryForeground}
+                      />
                     </Box>
                     <Text
                       variant="captionBold"

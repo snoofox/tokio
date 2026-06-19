@@ -66,7 +66,7 @@ export function Artifact({
             marginBottom="xs"
           >
             <Box>
-              <Text variant="captionBold">{title}</Text>{" "}
+              <Text variant="captionBold">{title}</Text>
               <Text variant="caption" color="mutedForeground" fontSize={11}>
                 {products.length} {products.length === 1 ? "product" : "products"} • {subtitle}
               </Text>

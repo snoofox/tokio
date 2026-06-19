@@ -6,7 +6,7 @@ import { Platform, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenHeader } from "@/components/ui/header";
 import { Box, Text } from "@/components/ui/primitives";
-import { usePathname, useRouter, Href } from "expo-router";
+import { usePathname, Href, Link } from "expo-router";
 import { Theme } from "@/theme";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
@@ -23,50 +23,48 @@ function SpotlightHeader() {
       showBackButton={showBack}
       rightElement={
         <Box flexDirection="row" alignItems="center" gap={"m"}>
-          <TouchableOpacity
-            onPress={() => router.push("/spotlight/wardrobe")}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Box
-              width={40}
-              height={40}
-              borderRadius="full"
-              backgroundColor="card"
-              alignItems="center"
-              justifyContent="center"
-              style={{
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 1 },
-                shadowOpacity: 0.08,
-                shadowRadius: 4,
-                elevation: 2,
-              }}
-            >
-              <MaterialIcons name="checkroom" size={24} color={theme.colors.primary} />
-            </Box>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => router.push("/spotlight/history")}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Box
-              width={40}
-              height={40}
-              borderRadius="full"
-              backgroundColor="card"
-              alignItems="center"
-              justifyContent="center"
-              style={{
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 1 },
-                shadowOpacity: 0.08,
-                shadowRadius: 4,
-                elevation: 2,
-              }}
-            >
-              <MaterialIcons name="history" size={24} color={theme.colors.primary} />
-            </Box>
-          </TouchableOpacity>
+          <Link href="/spotlight/wardrobe" asChild>
+            <TouchableOpacity hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <Box
+                width={40}
+                height={40}
+                borderRadius="full"
+                backgroundColor="card"
+                alignItems="center"
+                justifyContent="center"
+                style={{
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.08,
+                  shadowRadius: 4,
+                  elevation: 2,
+                }}
+              >
+                <MaterialIcons name="checkroom" size={24} color={theme.colors.primary} />
+              </Box>
+            </TouchableOpacity>
+          </Link>
+          <Link href="/spotlight/history" asChild>
+            <TouchableOpacity hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <Box
+                width={40}
+                height={40}
+                borderRadius="full"
+                backgroundColor="card"
+                alignItems="center"
+                justifyContent="center"
+                style={{
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.08,
+                  shadowRadius: 4,
+                  elevation: 2,
+                }}
+              >
+                <MaterialIcons name="history" size={24} color={theme.colors.primary} />
+              </Box>
+            </TouchableOpacity>
+          </Link>
           <TouchableOpacity
             onPress={() => router.replace("/spotlight")}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -121,7 +119,6 @@ const btmRoutes: Route[] = [{ name: "Profile", path: "/profile", icon: "person" 
 
 export const Sidebar = () => {
   const theme = useTheme<Theme>();
-  const router = useRouter();
   const path = usePathname();
 
   const renderItem = (r: Route, isChild = false) => {
@@ -131,30 +128,31 @@ export const Sidebar = () => {
 
     return (
       <Box key={r.path.toString()}>
-        <Pressable
-          onPress={() => router.push(r.path)}
-          android_ripple={{ color: theme.colors.muted }}
-          style={({ pressed }) => [
-            s.item,
-            isChild && { paddingLeft: 40, paddingVertical: 8, marginBottom: 0 },
-            isExactActive && {
-              backgroundColor: theme.colors.accent,
-            },
-            pressed && s.pressed,
-          ]}
-        >
-          <Box width={24} alignItems="center">
-            <MaterialIcons name={r.icon} size={isChild ? 18 : 22} color={theme.colors[color]} />
-          </Box>
-          <Text
-            variant={isExactActive || isParentOfActive ? "bodyExtraBold" : "bodySemiBold"}
-            marginLeft="m"
-            color={color}
-            fontSize={isChild ? 14 : 16}
+        <Link href={r.path} asChild>
+          <Pressable
+            android_ripple={{ color: theme.colors.muted }}
+            style={({ pressed }) => [
+              s.item,
+              isChild && { paddingLeft: 40, paddingVertical: 8, marginBottom: 0 },
+              isExactActive && {
+                backgroundColor: theme.colors.accent,
+              },
+              pressed && s.pressed,
+            ]}
           >
-            {r.name}
-          </Text>
-        </Pressable>
+            <Box width={24} alignItems="center">
+              <MaterialIcons name={r.icon} size={isChild ? 18 : 22} color={theme.colors[color]} />
+            </Box>
+            <Text
+              variant={isExactActive || isParentOfActive ? "bodyExtraBold" : "bodySemiBold"}
+              marginLeft="m"
+              color={color}
+              fontSize={isChild ? 14 : 16}
+            >
+              {r.name}
+            </Text>
+          </Pressable>
+        </Link>
         {r.children && r.children.map((child) => renderItem(child, true))}
       </Box>
     );

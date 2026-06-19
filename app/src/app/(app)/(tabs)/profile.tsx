@@ -37,7 +37,7 @@ import Await from "@/components/ui/await";
 
 import http from "@/libs/http";
 
-import { router } from "expo-router";
+import { router, Link } from "expo-router";
 
 type SocialIcon = keyof typeof FontAwesome.glyphMap;
 
@@ -257,21 +257,20 @@ export default function ProfileScreen() {
                   </Text>
 
                   <Box flexDirection="row" alignItems="center">
-                    <TouchableOpacity
-                      activeOpacity={0.8}
-                      onPress={() => router.push("/profile/personal")}
-                    >
-                      <Box
-                        backgroundColor="primary"
-                        paddingVertical="s"
-                        paddingHorizontal="xl"
-                        borderRadius="m"
-                      >
-                        <Text variant="buttonLabel" color="primaryForeground">
-                          Edit Profile
-                        </Text>
-                      </Box>
-                    </TouchableOpacity>
+                    <Link href="/profile/personal" asChild>
+                      <TouchableOpacity activeOpacity={0.8}>
+                        <Box
+                          backgroundColor="primary"
+                          paddingVertical="s"
+                          paddingHorizontal="xl"
+                          borderRadius="m"
+                        >
+                          <Text variant="buttonLabel" color="primaryForeground">
+                            Edit Profile
+                          </Text>
+                        </Box>
+                      </TouchableOpacity>
+                    </Link>
 
                     <Box width={theme.spacing.m} />
 

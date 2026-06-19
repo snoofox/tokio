@@ -11,7 +11,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/ctx/auth";
 import { AxiosError, isAxiosError } from "axios";
 import { queryClient } from "@/libs/query";
-import { router } from "expo-router";
+import { router, Link } from "expo-router";
 import { toast } from "@/libs/toast";
 import { Theme } from "@/theme";
 import http from "@/libs/http";
@@ -189,14 +189,13 @@ export default function Login() {
                   >
                     <Text variant="captionSemiBold">{secureTextEntry ? "Show" : "Hide"}</Text>
                   </Pressable>
-                  <Pressable
-                    onPress={() => router.push("/forgot")}
-                    style={{ alignSelf: "flex-end", marginTop: -8, marginBottom: 16 }}
-                  >
-                    <Text variant="caption" color="mutedForeground">
-                      Forgot password?
-                    </Text>
-                  </Pressable>
+                  <Link href="/forgot" asChild>
+                    <Pressable style={{ alignSelf: "flex-end", marginTop: -8, marginBottom: 16 }}>
+                      <Text variant="caption" color="mutedForeground">
+                        Forgot password?
+                      </Text>
+                    </Pressable>
+                  </Link>
                 </Box>
 
                 {error?.type === "server" && (
@@ -233,13 +232,14 @@ export default function Login() {
                 <Text variant="body" color="mutedForeground">
                   Don&apos;t have an account?{" "}
                 </Text>
-                <Button
-                  label="Sign Up"
-                  variant="link"
-                  onPress={() => router.push("/register")}
-                  paddingHorizontal="none"
-                  paddingVertical="none"
-                />
+                <Link href="/register" asChild>
+                  <Button
+                    label="Sign Up"
+                    variant="link"
+                    paddingHorizontal="none"
+                    paddingVertical="none"
+                  />
+                </Link>
               </Box>
             </Box>
           </ScrollView>

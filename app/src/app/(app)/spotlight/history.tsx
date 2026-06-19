@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Box, Text } from "@/components/ui/primitives";
 import { AGENT_URL } from "@/utils/cfg";
-import { router } from "expo-router";
+import { Link } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -49,66 +49,65 @@ export default function HistoryScreen() {
   });
 
   const renderItem = ({ item }: { item: Thread }) => (
-    <TouchableOpacity
-      activeOpacity={0.7}
-      onPress={() => router.push(`/spotlight?threadId=${item.id}`)}
-    >
-      <Box
-        marginHorizontal="l"
-        marginVertical="xs"
-        backgroundColor="card"
-        padding="m"
-        flexDirection="row"
-        alignItems="center"
-        borderRadius="l"
-        borderWidth={1}
-        borderColor="muted"
-      >
+    <Link href={`/spotlight?threadId=${item.id}`} asChild>
+      <TouchableOpacity activeOpacity={0.7}>
         <Box
-          width={42}
-          height={42}
-          borderRadius="m"
-          backgroundColor="accent"
+          marginHorizontal="l"
+          marginVertical="xs"
+          backgroundColor="card"
+          padding="m"
+          flexDirection="row"
           alignItems="center"
-          justifyContent="center"
-          marginRight="m"
+          borderRadius="l"
+          borderWidth={1}
+          borderColor="muted"
         >
-          <MaterialIcons name="auto-awesome" size={18} color={theme.colors.primary} />
-        </Box>
-
-        <Box flex={1}>
-          <Text variant="bodyBold" fontSize={15} numberOfLines={1}>
-            {item.title || `Untitled conversation`}
-          </Text>
-          <Text variant="caption" color="mutedForeground" fontSize={11} style={{ marginTop: 2 }}>
-            {new Date(item.createdAt).toLocaleDateString(undefined, {
-              month: "short",
-              day: "numeric",
-            })}{" "}
-            •{" "}
-            {new Date(item.createdAt).toLocaleTimeString(undefined, {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </Text>
-        </Box>
-
-        <Box flexDirection="row" alignItems="center" gap="s">
-          <TouchableOpacity
-            onPress={() => mutate(item.id)}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          <Box
+            width={42}
+            height={42}
+            borderRadius="m"
+            backgroundColor="accent"
+            alignItems="center"
+            justifyContent="center"
+            marginRight="m"
           >
-            <MaterialIcons
-              name="close"
-              size={18}
-              color={theme.colors.mutedForeground}
-              opacity={0.5}
-            />
-          </TouchableOpacity>
-          <MaterialIcons name="chevron-right" size={20} color={theme.colors.mutedForeground} />
+            <MaterialIcons name="auto-awesome" size={18} color={theme.colors.primary} />
+          </Box>
+
+          <Box flex={1}>
+            <Text variant="bodyBold" fontSize={15} numberOfLines={1}>
+              {item.title || `Untitled conversation`}
+            </Text>
+            <Text variant="caption" color="mutedForeground" fontSize={11} style={{ marginTop: 2 }}>
+              {new Date(item.createdAt).toLocaleDateString(undefined, {
+                month: "short",
+                day: "numeric",
+              })}{" "}
+              •{" "}
+              {new Date(item.createdAt).toLocaleTimeString(undefined, {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </Text>
+          </Box>
+
+          <Box flexDirection="row" alignItems="center" gap="s">
+            <TouchableOpacity
+              onPress={() => mutate(item.id)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <MaterialIcons
+                name="close"
+                size={18}
+                color={theme.colors.mutedForeground}
+                opacity={0.5}
+              />
+            </TouchableOpacity>
+            <MaterialIcons name="chevron-right" size={20} color={theme.colors.mutedForeground} />
+          </Box>
         </Box>
-      </Box>
-    </TouchableOpacity>
+      </TouchableOpacity>
+    </Link>
   );
 
   return (

@@ -3,7 +3,7 @@ import { useDisclosure } from "@/hooks/use-disclosure";
 import { Platform, ScrollView, Pressable, Image, ActivityIndicator, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, Link } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { z } from "zod";
 import { Box, Text } from "@/components/ui/primitives";
@@ -650,13 +650,14 @@ export default function Register() {
                     <Text variant="body" color="mutedForeground">
                       Already have an account?{" "}
                     </Text>
-                    <Button
-                      label="Sign In"
-                      variant="link"
-                      onPress={() => router.push("/login")}
-                      paddingHorizontal="none"
-                      paddingVertical="none"
-                    />
+                    <Link href="/login" asChild>
+                      <Button
+                        label="Sign In"
+                        variant="link"
+                        paddingHorizontal="none"
+                        paddingVertical="none"
+                      />
+                    </Link>
                   </Box>
                 </>
               )}

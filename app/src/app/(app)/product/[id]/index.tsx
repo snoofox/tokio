@@ -13,7 +13,7 @@ import { useLayout } from "@/hooks/use-layout";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { FlashList } from "@shopify/flash-list";
-import { useLocalSearchParams, router } from "expo-router";
+import { useLocalSearchParams, router, Link } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useIsFocused } from "@react-navigation/native";
 import { useTheme } from "@shopify/restyle";
@@ -361,85 +361,93 @@ export default function ProductDetails() {
                             {/* Actions Header */}
                             <Box paddingHorizontal="l" paddingVertical="l" testID="action-buttons">
                               <Box flexDirection="row" gap="m" marginBottom="l">
-                                <TouchableOpacity
-                                  style={{ flex: 1 }}
-                                  onPress={() => {
-                                    router.push({
-                                      pathname: "/product/[id]/try-on",
-                                      params: {
-                                        productId: product.ID,
-                                        productImage: product.Images?.[0],
-                                        productTitle: product.Title,
-                                        fit: product.Fit,
-                                        fabric: product.Fabric,
-                                      },
-                                    });
+                                <Link
+                                  href={{
+                                    pathname: "/product/[id]/try-on",
+                                    params: {
+                                      productId: product.ID,
+                                      productImage: product.Images?.[0],
+                                      productTitle: product.Title,
+                                      fit: product.Fit,
+                                      fabric: product.Fabric,
+                                    },
                                   }}
+                                  asChild
                                 >
-                                  <Box backgroundColor="secondary" padding="m" borderRadius="m">
-                                    <Box
-                                      flexDirection="row"
-                                      alignItems="center"
-                                      justifyContent="center"
-                                      gap="s"
-                                    >
-                                      <MaterialIcons name="auto-fix-high" size={18} color="black" />
-                                      <Text
-                                        variant="buttonLabel"
-                                        color="black"
-                                        fontSize={13}
-                                        letterSpacing={0.5}
+                                  <TouchableOpacity style={{ flex: 1 }}>
+                                    <Box backgroundColor="secondary" padding="m" borderRadius="m">
+                                      <Box
+                                        flexDirection="row"
+                                        alignItems="center"
+                                        justifyContent="center"
+                                        gap="s"
                                       >
-                                        Try On
-                                      </Text>
+                                        <MaterialIcons
+                                          name="auto-fix-high"
+                                          size={18}
+                                          color="black"
+                                        />
+                                        <Text
+                                          variant="buttonLabel"
+                                          color="black"
+                                          fontSize={13}
+                                          letterSpacing={0.5}
+                                        >
+                                          Try On
+                                        </Text>
+                                      </Box>
                                     </Box>
-                                  </Box>
-                                </TouchableOpacity>
+                                  </TouchableOpacity>
+                                </Link>
 
-                                <TouchableOpacity
-                                  style={{ flex: 1 }}
-                                  onPress={() => {
-                                    router.push({
-                                      pathname: "/(tabs)/spotlight",
-                                      params: {
-                                        from: "product",
-                                        sharedProduct: JSON.stringify({
-                                          id: product.ID,
-                                          title: product.Title,
-                                          price: product.Price,
-                                          currency: product.Currency,
-                                          category: product.Category,
-                                          brand: product.Brand,
-                                          image: product.Images?.[0],
-                                          fabric: product.Fabric,
-                                          fit: product.Fit,
-                                          gender: product.Gender,
-                                          color: product.Color,
-                                          desc: product.Desc,
-                                        }),
-                                      },
-                                    });
+                                <Link
+                                  href={{
+                                    pathname: "/(tabs)/spotlight",
+                                    params: {
+                                      from: "product",
+                                      sharedProduct: JSON.stringify({
+                                        id: product.ID,
+                                        title: product.Title,
+                                        price: product.Price,
+                                        currency: product.Currency,
+                                        category: product.Category,
+                                        brand: product.Brand,
+                                        image: product.Images?.[0],
+                                        fabric: product.Fabric,
+                                        fit: product.Fit,
+                                        gender: product.Gender,
+                                        color: product.Color,
+                                        desc: product.Desc,
+                                      }),
+                                    },
                                   }}
+                                  asChild
                                 >
-                                  <Box backgroundColor="primary" padding="m" borderRadius="m">
-                                    <Box
-                                      flexDirection="row"
-                                      alignItems="center"
-                                      justifyContent="center"
-                                      gap="s"
-                                    >
-                                      <MaterialIcons name="auto-awesome" size={18} color="white" />
-                                      <Text
-                                        variant="buttonLabel"
-                                        color="white"
-                                        fontSize={13}
-                                        letterSpacing={0.5}
+                                  <TouchableOpacity style={{ flex: 1 }}>
+                                    <Box backgroundColor="primary" padding="m" borderRadius="m">
+                                      <Box
+                                        flexDirection="row"
+                                        alignItems="center"
+                                        justifyContent="center"
+                                        gap="s"
                                       >
-                                        Ask AI
-                                      </Text>
+                                        <MaterialIcons
+                                          name="auto-awesome"
+                                          size={18}
+                                          color="white"
+                                        />
+                                        <Text
+                                          variant="buttonLabel"
+                                          color="white"
+                                          fontSize={13}
+                                          letterSpacing={0.5}
+                                        >
+                                          Ask AI
+                                        </Text>
+                                      </Box>
                                     </Box>
-                                  </Box>
-                                </TouchableOpacity>
+                                  </TouchableOpacity>
+                                </Link>
                               </Box>
 
                               <Box
@@ -585,65 +593,69 @@ export default function ProductDetails() {
                                 </Text>
                               </Box>
 
-                              <TouchableOpacity
-                                onPress={() =>
-                                  router.push({
-                                    pathname: "/product/[id]/history",
-                                    params: {
-                                      id: product.ID,
-                                      title: product.Title,
-                                      currentPrice: product.Price,
-                                      currency: product.Currency,
-                                    },
-                                  })
-                                }
-                                activeOpacity={0.7}
+                              <Link
+                                href={{
+                                  pathname: "/product/[id]/history",
+                                  params: {
+                                    id: product.ID,
+                                    title: product.Title,
+                                    currentPrice: product.Price,
+                                    currency: product.Currency,
+                                  },
+                                }}
+                                asChild
                               >
-                                <Box
-                                  backgroundColor="card"
-                                  borderRadius="m"
-                                  padding="m"
-                                  marginBottom="l"
-                                  style={{
-                                    shadowColor: "#000",
-                                    shadowOffset: { width: 0, height: 1 },
-                                    shadowOpacity: 0.05,
-                                    shadowRadius: 4,
-                                    elevation: 1,
-                                  }}
-                                >
-                                  <Box flexDirection="row" alignItems="center">
-                                    <Box
-                                      width={40}
-                                      height={40}
-                                      borderRadius="full"
-                                      backgroundColor="accent"
-                                      justifyContent="center"
-                                      alignItems="center"
-                                      marginRight="m"
-                                    >
+                                <TouchableOpacity activeOpacity={0.7}>
+                                  <Box
+                                    backgroundColor="card"
+                                    borderRadius="m"
+                                    padding="m"
+                                    marginBottom="l"
+                                    style={{
+                                      shadowColor: "#000",
+                                      shadowOffset: { width: 0, height: 1 },
+                                      shadowOpacity: 0.05,
+                                      shadowRadius: 4,
+                                      elevation: 1,
+                                    }}
+                                  >
+                                    <Box flexDirection="row" alignItems="center">
+                                      <Box
+                                        width={40}
+                                        height={40}
+                                        borderRadius="full"
+                                        backgroundColor="accent"
+                                        justifyContent="center"
+                                        alignItems="center"
+                                        marginRight="m"
+                                      >
+                                        <MaterialIcons
+                                          name="trending-down"
+                                          size={20}
+                                          color={theme.colors.primary}
+                                        />
+                                      </Box>
+                                      <Box flex={1}>
+                                        <Text variant="bodySemiBold" fontSize={15}>
+                                          Price Insights
+                                        </Text>
+                                        <Text
+                                          variant="caption"
+                                          color="mutedForeground"
+                                          fontSize={13}
+                                        >
+                                          History & Trends
+                                        </Text>
+                                      </Box>
                                       <MaterialIcons
-                                        name="trending-down"
+                                        name="chevron-right"
                                         size={20}
-                                        color={theme.colors.primary}
+                                        color={theme.colors.mutedForeground}
                                       />
                                     </Box>
-                                    <Box flex={1}>
-                                      <Text variant="bodySemiBold" fontSize={15}>
-                                        Price Insights
-                                      </Text>
-                                      <Text variant="caption" color="mutedForeground" fontSize={13}>
-                                        History & Trends
-                                      </Text>
-                                    </Box>
-                                    <MaterialIcons
-                                      name="chevron-right"
-                                      size={20}
-                                      color={theme.colors.mutedForeground}
-                                    />
                                   </Box>
-                                </Box>
-                              </TouchableOpacity>
+                                </TouchableOpacity>
+                              </Link>
 
                               <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
                                 {[

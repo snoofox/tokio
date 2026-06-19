@@ -33,7 +33,7 @@ const restyleFunctions = composeRestyleFunctions<Theme, RestyleProps>([
 type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "link" | "unstyled";
 
 interface ButtonProps extends RestyleProps {
-  onPress: () => void;
+  onPress?: () => void;
   label: string;
   variant?: ButtonVariant;
   isLoading?: boolean;
@@ -43,130 +43,137 @@ interface ButtonProps extends RestyleProps {
   leftIcon?: React.ReactNode;
 }
 
-export const Button = ({
-  onPress,
-  label,
-  variant = "primary",
-  isLoading = false,
-  disabled = false,
-  block = false,
-  style,
-  leftIcon,
-  ...rest
-}: ButtonProps) => {
-  const theme = useTheme<Theme>();
+export const Button = React.forwardRef<React.ElementRef<typeof Pressable>, ButtonProps>(
+  (
+    {
+      onPress,
+      label,
+      variant = "primary",
+      isLoading = false,
+      disabled = false,
+      block = false,
+      style,
+      leftIcon,
+      ...rest
+    },
+    ref,
+  ) => {
+    const theme = useTheme<Theme>();
 
-  const props = useRestyle(restyleFunctions, rest);
+    const props = useRestyle(restyleFunctions, rest);
 
-  const getVariantStyles = (): {
-    backgroundColor: ThemeColor;
-    borderColor: ThemeColor;
-    textColor: ThemeColor;
-  } => {
-    switch (variant) {
-      case "outline":
-        return {
-          backgroundColor: "transparent",
-          borderColor: "muted",
-          textColor: "foreground",
-        };
-      case "secondary":
-        return {
-          backgroundColor: "secondary",
-          borderColor: "secondary",
-          textColor: "secondaryForeground",
-        };
-      case "ghost":
-        return {
-          backgroundColor: "transparent",
-          borderColor: "transparent",
-          textColor: "foreground",
-        };
-      case "link":
-        return {
-          backgroundColor: "transparent",
-          borderColor: "transparent",
-          textColor: "primary",
-        };
-      case "unstyled":
-        return {
-          backgroundColor: "transparent",
-          borderColor: "transparent",
-          textColor: "foreground",
-        };
-      case "primary":
-      default:
-        return {
-          backgroundColor: "primary",
-          borderColor: "primary",
-          textColor: "primaryForeground",
-        };
-    }
-  };
-
-  const { backgroundColor: bg, borderColor, textColor } = getVariantStyles();
-
-  if (variant === "link") {
-    return (
-      <Pressable onPress={onPress} disabled={disabled || isLoading}>
-        {isLoading ? (
-          <ActivityIndicator color={theme.colors[textColor]} />
-        ) : (
-          <Text variant="buttonLabel" color={textColor}>
-            {label}
-          </Text>
-        )}
-      </Pressable>
-    );
-  }
-
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled || isLoading}
-      android_ripple={
-        variant === "unstyled"
-          ? null
-          : {
-              color: theme.colors.muted,
-              borderless: false,
-            }
+    const getVariantStyles = (): {
+      backgroundColor: ThemeColor;
+      borderColor: ThemeColor;
+      textColor: ThemeColor;
+    } => {
+      switch (variant) {
+        case "outline":
+          return {
+            backgroundColor: "transparent",
+            borderColor: "muted",
+            textColor: "foreground",
+          };
+        case "secondary":
+          return {
+            backgroundColor: "secondary",
+            borderColor: "secondary",
+            textColor: "secondaryForeground",
+          };
+        case "ghost":
+          return {
+            backgroundColor: "transparent",
+            borderColor: "transparent",
+            textColor: "foreground",
+          };
+        case "link":
+          return {
+            backgroundColor: "transparent",
+            borderColor: "transparent",
+            textColor: "primary",
+          };
+        case "unstyled":
+          return {
+            backgroundColor: "transparent",
+            borderColor: "transparent",
+            textColor: "foreground",
+          };
+        case "primary":
+        default:
+          return {
+            backgroundColor: "primary",
+            borderColor: "primary",
+            textColor: "primaryForeground",
+          };
       }
-      style={() => [
-        {
-          alignSelf: block ? "stretch" : "flex-start",
-        },
-        style,
-      ]}
-    >
-      {({ pressed }) => (
-        <Box
-          {...props}
-          backgroundColor={bg}
-          borderWidth={variant === "outline" ? 1 : 0}
-          borderColor={variant === "outline" ? borderColor : "transparent"}
-          borderRadius="m"
-          paddingVertical="m"
-          paddingHorizontal="xl"
-          justifyContent="center"
-          alignItems="center"
-          flexDirection="row"
-          style={{
-            opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
-          }}
-        >
+    };
+
+    const { backgroundColor: bg, borderColor, textColor } = getVariantStyles();
+
+    if (variant === "link") {
+      return (
+        <Pressable onPress={onPress} disabled={disabled || isLoading}>
           {isLoading ? (
             <ActivityIndicator color={theme.colors[textColor]} />
           ) : (
-            <>
-              {leftIcon && <Box marginRight="s">{leftIcon}</Box>}
-              <Text variant="buttonLabel" color={textColor}>
-                {label}
-              </Text>
-            </>
+            <Text variant="buttonLabel" color={textColor}>
+              {label}
+            </Text>
           )}
-        </Box>
-      )}
-    </Pressable>
-  );
-};
+        </Pressable>
+      );
+    }
+
+    return (
+      <Pressable
+        ref={ref}
+        onPress={onPress}
+        disabled={disabled || isLoading}
+        android_ripple={
+          variant === "unstyled"
+            ? null
+            : {
+                color: theme.colors.muted,
+                borderless: false,
+              }
+        }
+        style={() => [
+          {
+            alignSelf: block ? "stretch" : "flex-start",
+          },
+          style,
+        ]}
+      >
+        {({ pressed }) => (
+          <Box
+            {...props}
+            backgroundColor={bg}
+            borderWidth={variant === "outline" ? 1 : 0}
+            borderColor={variant === "outline" ? borderColor : "transparent"}
+            borderRadius="m"
+            paddingVertical="m"
+            paddingHorizontal="xl"
+            justifyContent="center"
+            alignItems="center"
+            flexDirection="row"
+            style={{
+              opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
+            }}
+          >
+            {isLoading ? (
+              <ActivityIndicator color={theme.colors[textColor]} />
+            ) : (
+              <>
+                {leftIcon && <Box marginRight="s">{leftIcon}</Box>}
+                <Text variant="buttonLabel" color={textColor}>
+                  {label}
+                </Text>
+              </>
+            )}
+          </Box>
+        )}
+      </Pressable>
+    );
+  },
+);
+Button.displayName = "Button";

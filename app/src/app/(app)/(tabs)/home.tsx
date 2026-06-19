@@ -3,7 +3,7 @@ import { ActivityIndicator, RefreshControl, TouchableOpacity, Pressable } from "
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, Link } from "expo-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useIsFocused } from "@react-navigation/native";
 import { Box, Text } from "@/components/ui/primitives";
@@ -206,19 +206,21 @@ export default function Home() {
               onEndReachedThreshold={0.5}
               renderItem={({ item }) => (
                 <Box padding="s">
-                  <ProductCard
-                    id={item.ID.toString()}
-                    image={item.Image}
-                    title={item.Title}
-                    price={item.Price}
-                    currency={item.Currency}
-                    onPress={() =>
-                      router.push({
-                        pathname: `/product/[id]`,
-                        params: { id: item.ID.toString() },
-                      })
-                    }
-                  />
+                  <Link
+                    href={{
+                      pathname: `/product/[id]`,
+                      params: { id: item.ID.toString() },
+                    }}
+                    asChild
+                  >
+                    <ProductCard
+                      id={item.ID.toString()}
+                      image={item.Image}
+                      title={item.Title}
+                      price={item.Price}
+                      currency={item.Currency}
+                    />
+                  </Link>
                 </Box>
               )}
             />

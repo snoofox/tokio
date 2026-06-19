@@ -687,9 +687,12 @@ export default function Spotlight() {
                   ]}
                   value={draft.text}
                   onChangeText={(t) => setDraft((prev) => ({ ...prev, text: t }))}
-                  onContentSizeChange={(e) =>
-                    setDraft((prev) => ({ ...prev, height: e.nativeEvent.contentSize.height }))
-                  }
+                  onContentSizeChange={(e) => {
+                    const height = e?.nativeEvent?.contentSize?.height;
+                    if (height !== undefined) {
+                      setDraft((prev) => ({ ...prev, height }));
+                    }
+                  }}
                   placeholder="Message Tokio..."
                   placeholderTextColor={theme.colors.mutedForeground}
                   multiline

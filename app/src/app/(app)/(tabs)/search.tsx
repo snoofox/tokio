@@ -12,7 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, Link } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
@@ -228,19 +228,21 @@ export default function Search() {
                 data={query.data?.products ?? []}
                 renderItem={({ item }: { item: SearchProduct }) => (
                   <Box padding="s" flex={1}>
-                    <ProductCard
-                      id={item.ID.toString()}
-                      image={item.Image}
-                      title={item.Title}
-                      price={item.Price}
-                      currency={item.Currency}
-                      onPress={() =>
-                        router.push({
-                          pathname: `/product/[id]`,
-                          params: { id: item.ID.toString() },
-                        })
-                      }
-                    />
+                    <Link
+                      href={{
+                        pathname: `/product/[id]`,
+                        params: { id: item.ID.toString() },
+                      }}
+                      asChild
+                    >
+                      <ProductCard
+                        id={item.ID.toString()}
+                        image={item.Image}
+                        title={item.Title}
+                        price={item.Price}
+                        currency={item.Currency}
+                      />
+                    </Link>
                   </Box>
                 )}
                 numColumns={cols}

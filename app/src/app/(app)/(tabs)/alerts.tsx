@@ -5,7 +5,7 @@ import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { Link } from "expo-router";
 import { Image } from "expo-image";
 import { AxiosError } from "axios";
 import {
@@ -146,73 +146,79 @@ export default function AlertsScreen() {
         borderColor={isTriggered ? "primary" : "muted"}
         overflow="hidden"
       >
-        <TouchableOpacity
-          onPress={() =>
-            router.push({
-              pathname: "/product/[id]/history",
-              params: {
-                id: p.ID,
-                title: p.Title,
-                currentPrice: p.Price.toString(),
-                currency: p.Currency,
-              },
-            })
-          }
-          activeOpacity={0.75}
+        <Link
+          href={{
+            pathname: "/product/[id]/history",
+            params: {
+              id: p.ID,
+              title: p.Title,
+              currentPrice: p.Price.toString(),
+              currency: p.Currency,
+            },
+          }}
+          asChild
         >
-          <Box flexDirection="row" alignItems="center" padding="m">
-            <Box width={64} height={64} borderRadius="m" backgroundColor="muted" overflow="hidden">
-              {p.Images?.[0] && (
-                <Image
-                  source={{ uri: p.Images[0] }}
-                  style={{ width: "100%", height: "100%" }}
-                  contentFit="cover"
-                />
-              )}
-            </Box>
-
-            <Box flex={1} marginLeft="m">
-              <Text variant="bodySemiBold" fontSize={13} numberOfLines={2} lineHeight={18}>
-                {p.Title}
-              </Text>
-              <Box flexDirection="row" alignItems="center" gap="s" marginTop="xs">
-                <Text variant="captionExtraBold" color="primary" fontSize={13}>
-                  {`${p.Currency} ${p.Price.toFixed(0)}`}
-                </Text>
-                <Box width={3} height={3} borderRadius="full" backgroundColor="mutedForeground" />
-                <Text variant="caption" color="mutedForeground" fontSize={12}>
-                  {`Your target: ${p.Currency} ${item.TargetPrice.toFixed(0)}`}
-                </Text>
+          <TouchableOpacity activeOpacity={0.75}>
+            <Box flexDirection="row" alignItems="center" padding="m">
+              <Box
+                width={64}
+                height={64}
+                borderRadius="m"
+                backgroundColor="muted"
+                overflow="hidden"
+              >
+                {p.Images?.[0] && (
+                  <Image
+                    source={{ uri: p.Images[0] }}
+                    style={{ width: "100%", height: "100%" }}
+                    contentFit="cover"
+                  />
+                )}
               </Box>
-            </Box>
 
-            <Box marginLeft="s" alignItems="center">
-              {isTriggered ? (
-                <Box backgroundColor="primary" px="s" py="xs" borderRadius="s">
-                  <Text
-                    variant="captionExtraBold"
-                    color="primaryForeground"
-                    fontSize={10}
-                    letterSpacing={0.5}
-                  >
-                    PRICE DROP
+              <Box flex={1} marginLeft="m">
+                <Text variant="bodySemiBold" fontSize={13} numberOfLines={2} lineHeight={18}>
+                  {p.Title}
+                </Text>
+                <Box flexDirection="row" alignItems="center" gap="s" marginTop="xs">
+                  <Text variant="captionExtraBold" color="primary" fontSize={13}>
+                    {`${p.Currency} ${p.Price.toFixed(0)}`}
+                  </Text>
+                  <Box width={3} height={3} borderRadius="full" backgroundColor="mutedForeground" />
+                  <Text variant="caption" color="mutedForeground" fontSize={12}>
+                    {`Your target: ${p.Currency} ${item.TargetPrice.toFixed(0)}`}
                   </Text>
                 </Box>
-              ) : (
-                <Box
-                  backgroundColor="accent"
-                  width={32}
-                  height={32}
-                  borderRadius="full"
-                  alignItems="center"
-                  justifyContent="center"
-                >
-                  <MaterialIcons name="notifications-active" size={16} color={c.primary} />
-                </Box>
-              )}
+              </Box>
+
+              <Box marginLeft="s" alignItems="center">
+                {isTriggered ? (
+                  <Box backgroundColor="primary" px="s" py="xs" borderRadius="s">
+                    <Text
+                      variant="captionExtraBold"
+                      color="primaryForeground"
+                      fontSize={10}
+                      letterSpacing={0.5}
+                    >
+                      PRICE DROP
+                    </Text>
+                  </Box>
+                ) : (
+                  <Box
+                    backgroundColor="accent"
+                    width={32}
+                    height={32}
+                    borderRadius="full"
+                    alignItems="center"
+                    justifyContent="center"
+                  >
+                    <MaterialIcons name="notifications-active" size={16} color={c.primary} />
+                  </Box>
+                )}
+              </Box>
             </Box>
-          </Box>
-        </TouchableOpacity>
+          </TouchableOpacity>
+        </Link>
         <Box
           flexDirection="row"
           justifyContent="flex-end"

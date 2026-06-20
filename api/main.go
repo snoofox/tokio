@@ -137,6 +137,7 @@ func main() {
 		protected.GET("/bookmarks", routes.GetBookmarks)
 		protected.POST("/comment", routes.AddComment(qd))
 		protected.GET("/product/:id/comments", routes.GetComments)
+		protected.GET("/product/:id/similar", routes.SimilarProducts(qd))
 		protected.DELETE("/comment/:id", routes.DeleteComment)
 		protected.GET("/product/:id/price-history", routes.ProductPriceHistory)
 		protected.POST("/product/:id/alert", routes.CreatePriceAlert)

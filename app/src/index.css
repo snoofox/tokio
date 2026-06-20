@@ -9,22 +9,22 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c4a7e7;
+  background: #D23669;
   border-radius: 10px;
   /* Glow effect */
-  box-shadow: 0 0 10px #c4a7e7, 0 0 5px #c4a7e7 inset;
+  box-shadow: 0 0 10px #D23669, 0 0 5px #D23669 inset;
   border: 1px solid rgba(255, 255, 255, 0.3);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #907aa9;
-  box-shadow: 0 0 15px #907aa9, 0 0 8px #907aa9 inset;
+  background: #B82857;
+  box-shadow: 0 0 15px #B82857, 0 0 8px #B82857 inset;
 }
 
 /* Firefox */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #c4a7e7 transparent;
+  scrollbar-color: #D23669 transparent;
 }
 
 /* Remove default focus outline on inputs */

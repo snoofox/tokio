@@ -1,6 +1,5 @@
 import React, { useState, useRef } from "react";
 import { TextInput, TouchableOpacity, Pressable, RefreshControl } from "react-native";
-import * as Haptics from "expo-haptics";
 import {
   BottomSheetModal,
   BottomSheetScrollView,
@@ -47,8 +46,6 @@ const SORT_OPTIONS = [
   { label: "Newest Arrivals", value: "newest" },
 ] as const;
 
-
-
 export default function Search() {
   const { user } = useAuth();
   const { cols } = useLayout();
@@ -62,7 +59,6 @@ export default function Search() {
     () => getCurrencySymbol(user?.Region || "INR"),
     [user?.Region],
   );
-
 
   const activeQuery = (params.q as string) || "";
   const selectedSort = (params.sort as string) || SORT_OPTIONS[0].value;
@@ -371,10 +367,7 @@ export default function Search() {
                     </Text>
                   </Box>
                 </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={handleApplyFilters}
-                  style={{ flex: 1 }}
-                >
+                <TouchableOpacity onPress={handleApplyFilters} style={{ flex: 1 }}>
                   <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
                     <Text variant="bodyBold" color="primaryForeground">
                       Apply
@@ -394,7 +387,10 @@ export default function Search() {
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {genders.map((g) => (
-                <Pressable key={g} onPress={() => setDraftFilters((prev) => ({ ...prev, gender: g }))}>
+                <Pressable
+                  key={g}
+                  onPress={() => setDraftFilters((prev) => ({ ...prev, gender: g }))}
+                >
                   <Box
                     paddingHorizontal="m"
                     paddingVertical="s"
@@ -423,7 +419,9 @@ export default function Search() {
               {categories.map((c) => (
                 <Pressable
                   key={c}
-                  onPress={() => setDraftFilters((prev) => ({ ...prev, category: c === "All" ? "All" : c }))}
+                  onPress={() =>
+                    setDraftFilters((prev) => ({ ...prev, category: c === "All" ? "All" : c }))
+                  }
                 >
                   <Box
                     paddingHorizontal="m"
@@ -450,7 +448,10 @@ export default function Search() {
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {SORT_OPTIONS.map((opt) => (
-                <Pressable key={opt.value} onPress={() => setDraftFilters((prev) => ({ ...prev, sort: opt.value }))}>
+                <Pressable
+                  key={opt.value}
+                  onPress={() => setDraftFilters((prev) => ({ ...prev, sort: opt.value }))}
+                >
                   <Box
                     paddingHorizontal="m"
                     paddingVertical="s"
@@ -462,7 +463,9 @@ export default function Search() {
                     <Text
                       variant="captionSemiBold"
                       fontSize={13}
-                      color={draftFilters.sort === opt.value ? "primaryForeground" : "mutedForeground"}
+                      color={
+                        draftFilters.sort === opt.value ? "primaryForeground" : "mutedForeground"
+                      }
                     >
                       {opt.label}
                     </Text>

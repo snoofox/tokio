@@ -31,7 +31,8 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Theme } from "@/theme";
 import { APP_URL } from "@/utils/cfg";
-import { Comment, Product, AnyError } from "@/types/api";
+import { Comment, Product, SearchProduct, AnyError } from "@/types/api";
+import { ProductCard } from "@/components/ui/card";
 import { Shimmer } from "@/components/ui/shimmer";
 import { ProductCarousel } from "@/components/carousel/product-carousel";
 import { DesktopContainer } from "@/components/ui/container";
@@ -73,6 +74,10 @@ export default function ProductDetails() {
     queryKey: [`/product/${id}`],
   });
 
+  const similarQuery = useQuery<{ products: SearchProduct[] }, AnyError>({
+    queryKey: [`/product/${id}/similar`],
+  });
+
   const {
     data: commentPages,
     fetchNextPage,
@@ -81,12 +86,9 @@ export default function ProductDetails() {
     isRefetching: isRefetchingComments,
     refetch: refetchComments,
     isError: isCommentsError,
+    error: commentsError,
   } = useInfiniteQuery<CommentsResponse, AnyError>({
     queryKey: [`/product/${id}/comments`],
-    queryFn: async ({ pageParam = 1 }) => {
-      const res = await http.get(`/product/${id}/comments?page=${pageParam}`);
-      return res.data;
-    },
     initialPageParam: 1,
     getNextPageParam: (lastPage, allPages) => {
       return lastPage.next ? allPages.length + 1 : undefined;
@@ -584,7 +586,9 @@ export default function ProductDetails() {
                                       letterSpacing={1.5}
                                       fontSize={12}
                                     >
-                                      {product.Store?.Name || product.Brand || product.Store?.Domain}
+                                      {product.Store?.Name ||
+                                        product.Brand ||
+                                        product.Store?.Domain}
                                     </Text>
                                   ) : (
                                     <Box />
@@ -866,6 +870,101 @@ export default function ProductDetails() {
                               )}
                             </Box>
 
+                            {/* More Like This Preview */}
+                            <Box marginBottom="xl">
+                              <Box
+                                flexDirection="row"
+                                justifyContent="space-between"
+                                alignItems="center"
+                                paddingHorizontal="l"
+                                marginBottom="m"
+                              >
+                                <Text variant="subheader" fontSize={20}>
+                                  More Like This
+                                </Text>
+                                <Link
+                                  href={{
+                                    pathname: "/product/[id]/similar",
+                                    params: { id: product.ID },
+                                  }}
+                                  asChild
+                                >
+                                  <TouchableOpacity>
+                                    <Text variant="bodySemiBold" color="primary" fontSize={14}>
+                                      See All
+                                    </Text>
+                                  </TouchableOpacity>
+                                </Link>
+                              </Box>
+
+                              {similarQuery.isPending ? (
+                                <ScrollView
+                                  horizontal
+                                  showsHorizontalScrollIndicator={false}
+                                  contentContainerStyle={{ paddingHorizontal: theme.spacing.m }}
+                                >
+                                  {[1, 2, 3].map((i) => (
+                                    <Box key={i} width={160} paddingHorizontal="s">
+                                      <Shimmer
+                                        width="100%"
+                                        height={240}
+                                        borderRadius={theme.borderRadii.m}
+                                      />
+                                    </Box>
+                                  ))}
+                                </ScrollView>
+                              ) : similarQuery.isError ? (
+                                <Box paddingHorizontal="l" paddingVertical="m" alignItems="center">
+                                  <Text variant="body" color="mutedForeground" marginBottom="s">
+                                    {similarQuery.error?.type === "server"
+                                      ? similarQuery.error.message
+                                      : similarQuery.error?.type === "network"
+                                        ? "No internet connection."
+                                        : "Couldn't load similar products."}
+                                  </Text>
+                                  <TouchableOpacity onPress={() => similarQuery.refetch()}>
+                                    <Text variant="bodySemiBold" color="primary">
+                                      Try Again
+                                    </Text>
+                                  </TouchableOpacity>
+                                </Box>
+                              ) : similarQuery.data?.products &&
+                                similarQuery.data.products.length > 0 ? (
+                                <ScrollView
+                                  horizontal
+                                  showsHorizontalScrollIndicator={false}
+                                  contentContainerStyle={{ paddingHorizontal: theme.spacing.m }}
+                                >
+                                  {similarQuery.data.products.map((item) => (
+                                    <Box key={item.ID.toString()} width={160} paddingHorizontal="s">
+                                      <Link
+                                        href={{
+                                          pathname: `/product/[id]`,
+                                          params: { id: item.ID.toString() },
+                                        }}
+                                        asChild
+                                      >
+                                        <ProductCard
+                                          id={item.ID.toString()}
+                                          image={item.Image}
+                                          title={item.Title}
+                                          price={item.Price}
+                                          currency={item.Currency}
+                                          brand={item.StoreName || item.Brand || item.StoreDomain}
+                                        />
+                                      </Link>
+                                    </Box>
+                                  ))}
+                                </ScrollView>
+                              ) : (
+                                <Box paddingHorizontal="l" paddingVertical="m" alignItems="center">
+                                  <Text variant="body" color="mutedForeground">
+                                    No similar products found.
+                                  </Text>
+                                </Box>
+                              )}
+                            </Box>
+
                             <Box
                               flexDirection="row"
                               justifyContent="space-between"
@@ -969,7 +1068,11 @@ export default function ProductDetails() {
                                 color={theme.colors.destructive}
                               />
                               <Text variant="body" color="destructive" marginTop="s">
-                                Couldn&apos;t load comments. Pull down to retry.
+                                {commentsError?.type === "server"
+                                  ? commentsError.message
+                                  : commentsError?.type === "network"
+                                    ? "No internet connection."
+                                    : "Couldn't load comments. Pull down to retry."}
                               </Text>
                               <Button
                                 label="Retry"

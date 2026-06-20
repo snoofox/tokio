@@ -1,5 +1,11 @@
 import React, { useRef, useState } from "react";
-import { ActivityIndicator, RefreshControl, TouchableOpacity, Pressable, TextInput } from "react-native";
+import {
+  ActivityIndicator,
+  RefreshControl,
+  TouchableOpacity,
+  Pressable,
+  TextInput,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
@@ -26,7 +32,6 @@ import { useLayout } from "@/hooks/use-layout";
 import Await from "@/components/ui/await";
 import getCurrencySymbol from "@/utils/symbol";
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
-
 
 interface FeedResponse {
   next: boolean;
@@ -85,7 +90,6 @@ export default function Home() {
     () => getCurrencySymbol(user?.Region || "INR"),
     [user?.Region],
   );
-
 
   const categories = [
     "All",
@@ -150,14 +154,12 @@ export default function Home() {
               .
             </Text>
           </Text>
-              <TouchableOpacity onPress={handleOpenFilters}>
-                <Box
-                  width={40}
-                  height={40} justifyContent="center" alignItems="center">
+          <TouchableOpacity onPress={handleOpenFilters}>
+            <Box width={40} height={40} justifyContent="center" alignItems="center">
               <Feather name="filter" size={20} color={theme.colors.foreground} />
-              {(selectedGender !== (user?.Gender || "All") || 
-                selectedCategory !== "All" || 
-                selectedMinPrice > 0 || 
+              {(selectedGender !== (user?.Gender || "All") ||
+                selectedCategory !== "All" ||
+                selectedMinPrice > 0 ||
                 selectedMaxPrice > 0) && (
                 <Box
                   position="absolute"
@@ -219,11 +221,11 @@ export default function Home() {
                     </Text>
                     <TouchableOpacity
                       onPress={() => {
-                        router.setParams({ 
-                          gender: user?.Gender || "All", 
+                        router.setParams({
+                          gender: user?.Gender || "All",
                           category: "All",
                           min_price: "",
-                          max_price: ""
+                          max_price: "",
                         });
                       }}
                     >
@@ -330,10 +332,7 @@ export default function Home() {
                     </Text>
                   </Box>
                 </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={handleApplyFilters}
-                  style={{ flex: 1 }}
-                >
+                <TouchableOpacity onPress={handleApplyFilters} style={{ flex: 1 }}>
                   <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
                     <Text variant="bodyBold" color="primaryForeground">
                       Apply
@@ -353,7 +352,10 @@ export default function Home() {
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {genders.map((g) => (
-                <Pressable key={g} onPress={() => setDraftFilters((prev) => ({ ...prev, gender: g }))}>
+                <Pressable
+                  key={g}
+                  onPress={() => setDraftFilters((prev) => ({ ...prev, gender: g }))}
+                >
                   <Box
                     paddingHorizontal="m"
                     paddingVertical="s"
@@ -381,7 +383,9 @@ export default function Home() {
               {categories.map((c) => (
                 <Pressable
                   key={c}
-                  onPress={() => setDraftFilters((prev) => ({ ...prev, category: c === "All" ? "All" : c }))}
+                  onPress={() =>
+                    setDraftFilters((prev) => ({ ...prev, category: c === "All" ? "All" : c }))
+                  }
                 >
                   <Box
                     paddingHorizontal="m"

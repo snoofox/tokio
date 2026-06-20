@@ -40,6 +40,8 @@ export interface SearchProduct {
   Currency: string;
   Category: string;
   Image: string;
+  StoreName?: string;
+  StoreDomain?: string;
 }
 
 export interface Comment {

@@ -16,7 +16,7 @@ import (
 
 var (
 	issuer      = "tokio"
-	access_exp  = 30 * time.Second
+	access_exp  = 15 * time.Minute
 	refresh_exp = 90 * 24 * time.Hour
 )
 

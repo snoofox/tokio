@@ -1,5 +1,6 @@
 import React, { useState, useRef } from "react";
 import { TextInput, TouchableOpacity, Pressable, RefreshControl } from "react-native";
+import * as Haptics from "expo-haptics";
 import {
   BottomSheetModal,
   BottomSheetScrollView,
@@ -46,14 +47,7 @@ const SORT_OPTIONS = [
   { label: "Newest Arrivals", value: "newest" },
 ] as const;
 
-const getPriceRanges = (symbol: string) =>
-  [
-    { label: "Any Price", min: 0, max: 0 },
-    { label: `Under ${symbol}1,000`, min: 0, max: 1000 },
-    { label: `${symbol}1,000 - ${symbol}3,000`, min: 1000, max: 3000 },
-    { label: `${symbol}3,000 - ${symbol}10,000`, min: 3000, max: 10000 },
-    { label: `${symbol}10,000+`, min: 10000, max: 0 },
-  ] as const;
+
 
 export default function Search() {
   const { user } = useAuth();
@@ -68,7 +62,7 @@ export default function Search() {
     () => getCurrencySymbol(user?.Region || "INR"),
     [user?.Region],
   );
-  const PRICE_RANGES = React.useMemo(() => getPriceRanges(currencySymbol), [currencySymbol]);
+
 
   const activeQuery = (params.q as string) || "";
   const selectedSort = (params.sort as string) || SORT_OPTIONS[0].value;
@@ -76,6 +70,30 @@ export default function Search() {
   const selectedMaxPrice = parseInt(params.max_price as string) || 0;
   const selectedGender = (params.gender as string) || user?.Gender || "All";
   const selectedCategory = (params.category as string) || "All";
+
+  const [draftFilters, setDraftFilters] = useState({
+    sort: selectedSort,
+    gender: selectedGender,
+    category: selectedCategory,
+    min_price: (params.min_price as string) || "",
+    max_price: (params.max_price as string) || "",
+  });
+
+  const handleOpenFilters = () => {
+    setDraftFilters({
+      sort: selectedSort,
+      gender: selectedGender,
+      category: selectedCategory,
+      min_price: (params.min_price as string) || "",
+      max_price: (params.max_price as string) || "",
+    });
+    filterSheetRef.current?.present();
+  };
+
+  const handleApplyFilters = () => {
+    router.setParams(draftFilters);
+    filterSheetRef.current?.dismiss();
+  };
 
   const [inputText, setInputText] = useState("");
   const [hasDraft, setHasDraft] = useState(false);
@@ -193,7 +211,7 @@ export default function Search() {
                   </Box>
                 </Box>
 
-                <TouchableOpacity onPress={() => filterSheetRef.current?.present()}>
+                <TouchableOpacity onPress={handleOpenFilters}>
                   <Box
                     width={48}
                     height={48}
@@ -328,13 +346,15 @@ export default function Search() {
                 <TouchableOpacity
                   onPress={() => {
                     const defaultGender = user?.Gender || "All";
-                    router.setParams({
+                    const cleared = {
                       sort: SORT_OPTIONS[0].value,
                       min_price: "",
                       max_price: "",
                       gender: defaultGender,
-                      category: "",
-                    });
+                      category: "All",
+                    };
+                    setDraftFilters(cleared);
+                    router.setParams(cleared);
                     filterSheetRef.current?.dismiss();
                   }}
                   style={{ flex: 1 }}
@@ -347,17 +367,17 @@ export default function Search() {
                     borderColor="muted"
                   >
                     <Text variant="bodySemiBold" color="mutedForeground">
-                      Clear Filters
+                      Clear
                     </Text>
                   </Box>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  onPress={() => filterSheetRef.current?.dismiss()}
+                  onPress={handleApplyFilters}
                   style={{ flex: 1 }}
                 >
                   <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
                     <Text variant="bodyBold" color="primaryForeground">
-                      Close
+                      Apply
                     </Text>
                   </Box>
                 </TouchableOpacity>
@@ -374,20 +394,20 @@ export default function Search() {
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {genders.map((g) => (
-                <Pressable key={g} onPress={() => router.setParams({ gender: g })}>
+                <Pressable key={g} onPress={() => setDraftFilters((prev) => ({ ...prev, gender: g }))}>
                   <Box
                     paddingHorizontal="m"
                     paddingVertical="s"
                     borderRadius="full"
-                    backgroundColor={selectedGender === g ? "primary" : "transparent"}
+                    backgroundColor={draftFilters.gender === g ? "primary" : "transparent"}
                     borderWidth={1}
-                    borderColor={selectedGender === g ? "primary" : "muted"}
+                    borderColor={draftFilters.gender === g ? "primary" : "muted"}
                   >
                     <Text
                       variant="captionSemiBold"
                       fontSize={13}
                       textTransform="capitalize"
-                      color={selectedGender === g ? "primaryForeground" : "mutedForeground"}
+                      color={draftFilters.gender === g ? "primaryForeground" : "mutedForeground"}
                     >
                       {g}
                     </Text>
@@ -403,20 +423,20 @@ export default function Search() {
               {categories.map((c) => (
                 <Pressable
                   key={c}
-                  onPress={() => router.setParams({ category: c === "All" ? "" : c })}
+                  onPress={() => setDraftFilters((prev) => ({ ...prev, category: c === "All" ? "All" : c }))}
                 >
                   <Box
                     paddingHorizontal="m"
                     paddingVertical="s"
                     borderRadius="full"
-                    backgroundColor={selectedCategory === c ? "primary" : "transparent"}
+                    backgroundColor={draftFilters.category === c ? "primary" : "transparent"}
                     borderWidth={1}
-                    borderColor={selectedCategory === c ? "primary" : "muted"}
+                    borderColor={draftFilters.category === c ? "primary" : "muted"}
                   >
                     <Text
                       variant="captionSemiBold"
                       fontSize={13}
-                      color={selectedCategory === c ? "primaryForeground" : "mutedForeground"}
+                      color={draftFilters.category === c ? "primaryForeground" : "mutedForeground"}
                     >
                       {c}
                     </Text>
@@ -430,19 +450,19 @@ export default function Search() {
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {SORT_OPTIONS.map((opt) => (
-                <Pressable key={opt.value} onPress={() => router.setParams({ sort: opt.value })}>
+                <Pressable key={opt.value} onPress={() => setDraftFilters((prev) => ({ ...prev, sort: opt.value }))}>
                   <Box
                     paddingHorizontal="m"
                     paddingVertical="s"
                     borderRadius="full"
-                    backgroundColor={selectedSort === opt.value ? "primary" : "transparent"}
+                    backgroundColor={draftFilters.sort === opt.value ? "primary" : "transparent"}
                     borderWidth={1}
-                    borderColor={selectedSort === opt.value ? "primary" : "muted"}
+                    borderColor={draftFilters.sort === opt.value ? "primary" : "muted"}
                   >
                     <Text
                       variant="captionSemiBold"
                       fontSize={13}
-                      color={selectedSort === opt.value ? "primaryForeground" : "mutedForeground"}
+                      color={draftFilters.sort === opt.value ? "primaryForeground" : "mutedForeground"}
                     >
                       {opt.label}
                     </Text>
@@ -452,47 +472,45 @@ export default function Search() {
             </Box>
 
             <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
-              Price Range
+              Price Range ({currencySymbol})
             </Text>
-            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
-              {PRICE_RANGES.map((r) => (
-                <Pressable
-                  key={r.label}
-                  onPress={() =>
-                    router.setParams({
-                      min_price: r.min > 0 ? r.min.toString() : "",
-                      max_price: r.max > 0 ? r.max.toString() : "",
-                    })
-                  }
-                >
-                  <Box
-                    paddingHorizontal="m"
-                    paddingVertical="s"
-                    borderRadius="full"
-                    backgroundColor={
-                      selectedMinPrice === r.min && selectedMaxPrice === r.max
-                        ? "primary"
-                        : "transparent"
-                    }
-                    borderWidth={1}
-                    borderColor={
-                      selectedMinPrice === r.min && selectedMaxPrice === r.max ? "primary" : "muted"
-                    }
-                  >
-                    <Text
-                      variant="captionSemiBold"
-                      fontSize={13}
-                      color={
-                        selectedMinPrice === r.min && selectedMaxPrice === r.max
-                          ? "primaryForeground"
-                          : "mutedForeground"
-                      }
-                    >
-                      {r.label}
-                    </Text>
-                  </Box>
-                </Pressable>
-              ))}
+            <Box flexDirection="row" gap="s" marginBottom="l">
+              <Box flex={1}>
+                <TextInput
+                  placeholder="Min"
+                  keyboardType="numeric"
+                  placeholderTextColor={theme.colors.mutedForeground}
+                  value={draftFilters.min_price}
+                  onChangeText={(val) => setDraftFilters((prev) => ({ ...prev, min_price: val }))}
+                  style={{
+                    backgroundColor: theme.colors.card,
+                    borderWidth: 1,
+                    borderColor: theme.colors.muted,
+                    borderRadius: theme.borderRadii.m,
+                    padding: theme.spacing.m,
+                    color: theme.colors.foreground,
+                    fontFamily: "Poppins_400Regular",
+                  }}
+                />
+              </Box>
+              <Box flex={1}>
+                <TextInput
+                  placeholder="Max"
+                  keyboardType="numeric"
+                  placeholderTextColor={theme.colors.mutedForeground}
+                  value={draftFilters.max_price}
+                  onChangeText={(val) => setDraftFilters((prev) => ({ ...prev, max_price: val }))}
+                  style={{
+                    backgroundColor: theme.colors.card,
+                    borderWidth: 1,
+                    borderColor: theme.colors.muted,
+                    borderRadius: theme.borderRadii.m,
+                    padding: theme.spacing.m,
+                    color: theme.colors.foreground,
+                    fontFamily: "Poppins_400Regular",
+                  }}
+                />
+              </Box>
             </Box>
           </BottomSheetScrollView>
         </BottomSheetModal>

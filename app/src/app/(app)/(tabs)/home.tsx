@@ -1,5 +1,5 @@
-import React, { useRef } from "react";
-import { ActivityIndicator, RefreshControl, TouchableOpacity, Pressable } from "react-native";
+import React, { useRef, useState } from "react";
+import { ActivityIndicator, RefreshControl, TouchableOpacity, Pressable, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
@@ -25,15 +25,8 @@ import {
 import { useLayout } from "@/hooks/use-layout";
 import Await from "@/components/ui/await";
 import getCurrencySymbol from "@/utils/symbol";
+import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 
-const getPriceRanges = (symbol: string) =>
-  [
-    { label: "Any Price", min: 0, max: 0 },
-    { label: `Under ${symbol}1,000`, min: 0, max: 1000 },
-    { label: `${symbol}1,000 - ${symbol}3,000`, min: 1000, max: 3000 },
-    { label: `${symbol}3,000 - ${symbol}10,000`, min: 3000, max: 10000 },
-    { label: `${symbol}10,000+`, min: 10000, max: 0 },
-  ] as const;
 
 interface FeedResponse {
   next: boolean;
@@ -66,11 +59,33 @@ export default function Home() {
   const selectedMinPrice = parseInt(params.min_price as string) || 0;
   const selectedMaxPrice = parseInt(params.max_price as string) || 0;
 
+  const [draftFilters, setDraftFilters] = useState({
+    gender: selectedGender,
+    category: selectedCategory,
+    min_price: (params.min_price as string) || "",
+    max_price: (params.max_price as string) || "",
+  });
+
+  const handleOpenFilters = () => {
+    setDraftFilters({
+      gender: selectedGender,
+      category: selectedCategory,
+      min_price: (params.min_price as string) || "",
+      max_price: (params.max_price as string) || "",
+    });
+    filterSheetRef.current?.present();
+  };
+
+  const handleApplyFilters = () => {
+    router.setParams(draftFilters);
+    filterSheetRef.current?.dismiss();
+  };
+
   const currencySymbol = React.useMemo(
     () => getCurrencySymbol(user?.Region || "INR"),
     [user?.Region],
   );
-  const PRICE_RANGES = React.useMemo(() => getPriceRanges(currencySymbol), [currencySymbol]);
+
 
   const categories = [
     "All",
@@ -135,8 +150,10 @@ export default function Home() {
               .
             </Text>
           </Text>
-          <TouchableOpacity onPress={() => filterSheetRef.current?.present()}>
-            <Box padding="s" justifyContent="center" alignItems="center">
+              <TouchableOpacity onPress={handleOpenFilters}>
+                <Box
+                  width={40}
+                  height={40} justifyContent="center" alignItems="center">
               <Feather name="filter" size={20} color={theme.colors.foreground} />
               {(selectedGender !== (user?.Gender || "All") || 
                 selectedCategory !== "All" || 
@@ -184,22 +201,30 @@ export default function Home() {
               ListEmptyComponent={() => {
                 if (query.isLoading || query.isRefetching) return null;
                 return (
-                  <Box flex={1} padding="xl" alignItems="center" justifyContent="center">
-                    <Feather name="search" size={48} color={theme.colors.mutedForeground} />
-                    <Text variant="subheader" marginTop="m" marginBottom="s">
-                      No products found
+                  <Box flex={1} alignItems="center" justifyContent="center" paddingHorizontal="xl">
+                    <Box alignItems="center" marginBottom="xl">
+                      <VoidSvg width={200} height={150} style={{ marginBottom: 24 }} />
+                    </Box>
+                    <Text variant="header" textAlign="center" marginBottom="s">
+                      No results found
                     </Text>
                     <Text
                       variant="body"
                       color="mutedForeground"
                       textAlign="center"
+                      lineHeight={22}
                       marginBottom="l"
                     >
-                      Try adjusting your filters to see more results.
+                      Try removing some filters to see more items.
                     </Text>
                     <TouchableOpacity
                       onPress={() => {
-                        router.setParams({ gender: user?.Gender || "All", category: "All" });
+                        router.setParams({ 
+                          gender: user?.Gender || "All", 
+                          category: "All",
+                          min_price: "",
+                          max_price: ""
+                        });
                       }}
                     >
                       <Box
@@ -209,7 +234,7 @@ export default function Home() {
                         borderRadius="m"
                       >
                         <Text variant="buttonLabel" color="primaryForeground">
-                          Clear Filters
+                          Clear Filter
                         </Text>
                       </Box>
                     </TouchableOpacity>
@@ -281,12 +306,14 @@ export default function Home() {
                 <TouchableOpacity
                   onPress={() => {
                     const defaultGender = user?.Gender || "All";
-                    router.setParams({ 
-                      gender: defaultGender, 
+                    const cleared = {
+                      gender: defaultGender,
                       category: "All",
                       min_price: "",
-                      max_price: ""
-                    });
+                      max_price: "",
+                    };
+                    setDraftFilters(cleared);
+                    router.setParams(cleared);
                     filterSheetRef.current?.dismiss();
                   }}
                   style={{ flex: 1 }}
@@ -299,17 +326,17 @@ export default function Home() {
                     borderColor="muted"
                   >
                     <Text variant="bodySemiBold" color="mutedForeground">
-                      Clear Filters
+                      Clear
                     </Text>
                   </Box>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  onPress={() => filterSheetRef.current?.dismiss()}
+                  onPress={handleApplyFilters}
                   style={{ flex: 1 }}
                 >
                   <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
                     <Text variant="bodyBold" color="primaryForeground">
-                      Close
+                      Apply
                     </Text>
                   </Box>
                 </TouchableOpacity>
@@ -326,20 +353,20 @@ export default function Home() {
             </Text>
             <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
               {genders.map((g) => (
-                <Pressable key={g} onPress={() => router.setParams({ gender: g })}>
+                <Pressable key={g} onPress={() => setDraftFilters((prev) => ({ ...prev, gender: g }))}>
                   <Box
                     paddingHorizontal="m"
                     paddingVertical="s"
                     borderRadius="full"
-                    backgroundColor={selectedGender === g ? "primary" : "transparent"}
+                    backgroundColor={draftFilters.gender === g ? "primary" : "transparent"}
                     borderWidth={1}
-                    borderColor={selectedGender === g ? "primary" : "muted"}
+                    borderColor={draftFilters.gender === g ? "primary" : "muted"}
                   >
                     <Text
                       variant="captionSemiBold"
                       fontSize={13}
                       textTransform="capitalize"
-                      color={selectedGender === g ? "primaryForeground" : "mutedForeground"}
+                      color={draftFilters.gender === g ? "primaryForeground" : "mutedForeground"}
                     >
                       {g}
                     </Text>
@@ -354,20 +381,20 @@ export default function Home() {
               {categories.map((c) => (
                 <Pressable
                   key={c}
-                  onPress={() => router.setParams({ category: c === "All" ? "" : c })}
+                  onPress={() => setDraftFilters((prev) => ({ ...prev, category: c === "All" ? "All" : c }))}
                 >
                   <Box
                     paddingHorizontal="m"
                     paddingVertical="s"
                     borderRadius="full"
-                    backgroundColor={selectedCategory === c ? "primary" : "transparent"}
+                    backgroundColor={draftFilters.category === c ? "primary" : "transparent"}
                     borderWidth={1}
-                    borderColor={selectedCategory === c ? "primary" : "muted"}
+                    borderColor={draftFilters.category === c ? "primary" : "muted"}
                   >
                     <Text
                       variant="captionSemiBold"
                       fontSize={13}
-                      color={selectedCategory === c ? "primaryForeground" : "mutedForeground"}
+                      color={draftFilters.category === c ? "primaryForeground" : "mutedForeground"}
                     >
                       {c}
                     </Text>
@@ -377,47 +404,45 @@ export default function Home() {
             </Box>
 
             <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
-              Price Range
+              Price Range ({currencySymbol})
             </Text>
-            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
-              {PRICE_RANGES.map((r) => (
-                <Pressable
-                  key={r.label}
-                  onPress={() =>
-                    router.setParams({
-                      min_price: r.min > 0 ? r.min.toString() : "",
-                      max_price: r.max > 0 ? r.max.toString() : "",
-                    })
-                  }
-                >
-                  <Box
-                    paddingHorizontal="m"
-                    paddingVertical="s"
-                    borderRadius="full"
-                    backgroundColor={
-                      selectedMinPrice === r.min && selectedMaxPrice === r.max
-                        ? "primary"
-                        : "transparent"
-                    }
-                    borderWidth={1}
-                    borderColor={
-                      selectedMinPrice === r.min && selectedMaxPrice === r.max ? "primary" : "muted"
-                    }
-                  >
-                    <Text
-                      variant="captionSemiBold"
-                      fontSize={13}
-                      color={
-                        selectedMinPrice === r.min && selectedMaxPrice === r.max
-                          ? "primaryForeground"
-                          : "mutedForeground"
-                      }
-                    >
-                      {r.label}
-                    </Text>
-                  </Box>
-                </Pressable>
-              ))}
+            <Box flexDirection="row" gap="s" marginBottom="l">
+              <Box flex={1}>
+                <TextInput
+                  placeholder="Min"
+                  keyboardType="numeric"
+                  placeholderTextColor={theme.colors.mutedForeground}
+                  value={draftFilters.min_price}
+                  onChangeText={(val) => setDraftFilters((prev) => ({ ...prev, min_price: val }))}
+                  style={{
+                    backgroundColor: theme.colors.card,
+                    borderWidth: 1,
+                    borderColor: theme.colors.muted,
+                    borderRadius: theme.borderRadii.m,
+                    padding: theme.spacing.m,
+                    color: theme.colors.foreground,
+                    fontFamily: "Poppins_400Regular",
+                  }}
+                />
+              </Box>
+              <Box flex={1}>
+                <TextInput
+                  placeholder="Max"
+                  keyboardType="numeric"
+                  placeholderTextColor={theme.colors.mutedForeground}
+                  value={draftFilters.max_price}
+                  onChangeText={(val) => setDraftFilters((prev) => ({ ...prev, max_price: val }))}
+                  style={{
+                    backgroundColor: theme.colors.card,
+                    borderWidth: 1,
+                    borderColor: theme.colors.muted,
+                    borderRadius: theme.borderRadii.m,
+                    padding: theme.spacing.m,
+                    color: theme.colors.foreground,
+                    fontFamily: "Poppins_400Regular",
+                  }}
+                />
+              </Box>
             </Box>
           </BottomSheetScrollView>
         </BottomSheetModal>

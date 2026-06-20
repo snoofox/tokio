@@ -226,7 +226,7 @@ func upsert(db *gorm.DB, qd *qdrant.Client, item product) error {
 		db.Model(&models.Product{}).Where("id = ?", item.ID).Update("embedded_at", nil)
 	}
 
-	if metaChanged && qd != nil {
+	if (metaChanged || priceChanged) && qd != nil {
 		qid := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(item.ID)).String()
 		_, err := qd.SetPayload(context.Background(), &qdrant.SetPayloadPoints{
 			CollectionName: "products",
@@ -235,6 +235,7 @@ func upsert(db *gorm.DB, qd *qdrant.Client, item product) error {
 				"gender":   qdrant.NewValueString(item.Gender),
 				"category": qdrant.NewValueString(item.Category),
 				"currency": qdrant.NewValueString(item.Currency),
+				"price":    qdrant.NewValueDouble(item.Price),
 			},
 		})
 		if err != nil {

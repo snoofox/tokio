@@ -73,7 +73,7 @@ def process_product(
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT title, images, category, gender, currency, deleted_at FROM products WHERE id = %s",
+                "SELECT title, images, category, gender, currency, deleted_at, price FROM products WHERE id = %s",
                 [pid],
             )
             row = cur.fetchone()
@@ -81,7 +81,7 @@ def process_product(
                 log_fail(pid, "not found in db")
                 return
 
-            title, imgs_json, category, gender, currency, deleted_at = row
+            title, imgs_json, category, gender, currency, deleted_at, price = row
 
             if deleted_at is not None:
                 qid = str(uuid.uuid5(uuid.NAMESPACE_DNS, pid))
@@ -161,6 +161,7 @@ def process_product(
                             "category": category,
                             "gender": gender,
                             "currency": currency,
+                            "price": price,
                         },
                     )
                 ],

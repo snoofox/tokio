@@ -49,6 +49,7 @@ def ensure_collections() -> None:
                         ("currency", PayloadSchemaType.KEYWORD),
                         ("gender", PayloadSchemaType.KEYWORD),
                         ("category", PayloadSchemaType.KEYWORD),
+                        ("price", PayloadSchemaType.FLOAT),
                     ]:
                         qd.create_payload_index(name, field, typ)
                     log.info(f"created payload indexes: {name}")

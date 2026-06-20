@@ -74,8 +74,12 @@ export default function ProductDetails() {
     queryKey: [`/product/${id}`],
   });
 
-  const similarQuery = useQuery<{ products: SearchProduct[] }, AnyError>({
+  const similarQuery = useInfiniteQuery<{ products: SearchProduct[]; next: boolean }, AnyError>({
     queryKey: [`/product/${id}/similar`],
+    initialPageParam: 1,
+    getNextPageParam: (lastPage, allPages) => {
+      return lastPage.next ? allPages.length + 1 : undefined;
+    },
   });
 
   const {
@@ -231,13 +235,16 @@ export default function ProductDetails() {
                           backgroundColor="card"
                           alignItems="center"
                           justifyContent="center"
-                          style={{
-                            shadowColor: "#000",
-                            shadowOffset: { width: 0, height: 1 },
-                            shadowOpacity: 0.1,
-                            shadowRadius: 4,
-                            elevation: 2,
-                          }}
+                            style={Platform.select({
+                              web: { boxShadow: "0px 2px 4px rgba(0,0,0,0.1)" },
+                              default: {
+                                shadowColor: "#000",
+                                shadowOffset: { width: 0, height: 2 },
+                                shadowOpacity: 0.1,
+                                shadowRadius: 4,
+                                elevation: 2,
+                              },
+                            })}
                         >
                           <MaterialIcons
                             name="arrow-back"
@@ -625,13 +632,16 @@ export default function ProductDetails() {
                                     borderRadius="m"
                                     padding="m"
                                     marginBottom="l"
-                                    style={{
-                                      shadowColor: "#000",
-                                      shadowOffset: { width: 0, height: 1 },
-                                      shadowOpacity: 0.05,
-                                      shadowRadius: 4,
-                                      elevation: 1,
-                                    }}
+                                    style={Platform.select({
+                                      web: { boxShadow: "0px 2px 4px rgba(0,0,0,0.05)" },
+                                      default: {
+                                        shadowColor: "#000",
+                                        shadowOffset: { width: 0, height: 2 },
+                                        shadowOpacity: 0.05,
+                                        shadowRadius: 8,
+                                        elevation: 1,
+                                      },
+                                    })}
                                   >
                                     <Box flexDirection="row" alignItems="center">
                                       <Box
@@ -928,14 +938,14 @@ export default function ProductDetails() {
                                     </Text>
                                   </TouchableOpacity>
                                 </Box>
-                              ) : similarQuery.data?.products &&
-                                similarQuery.data.products.length > 0 ? (
+                              ) : similarQuery.data?.pages?.[0]?.products &&
+                                similarQuery.data.pages[0].products.length > 0 ? (
                                 <ScrollView
                                   horizontal
                                   showsHorizontalScrollIndicator={false}
                                   contentContainerStyle={{ paddingHorizontal: theme.spacing.m }}
                                 >
-                                  {similarQuery.data.products.map((item) => (
+                                  {similarQuery.data.pages[0].products.map((item) => (
                                     <Box key={item.ID.toString()} width={160} paddingHorizontal="s">
                                       <Link
                                         href={{

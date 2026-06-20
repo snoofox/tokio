@@ -66,9 +66,9 @@ export default function Index() {
             letterSpacing: -2,
           }}
         >
-          tokio
+          {"tokio"}
           <Text color="primary" style={{ fontSize: 80, lineHeight: 80 }}>
-            .
+            {"."}
           </Text>
         </Text>
 

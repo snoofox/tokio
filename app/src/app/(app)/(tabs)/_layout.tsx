@@ -170,7 +170,7 @@ export const Sidebar = () => {
     >
       <Box paddingHorizontal="m" paddingVertical="xl">
         <Text variant="header">
-          Tokio<Text color="secondary">.</Text>
+          {"Tokio"}<Text color="secondary">{"."}</Text>
         </Text>
       </Box>
       <Box flex={1}>{routes.map((r) => renderItem(r))}</Box>

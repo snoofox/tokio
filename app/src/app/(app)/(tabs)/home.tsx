@@ -149,9 +149,9 @@ export default function Home() {
               letterSpacing: -1.5,
             }}
           >
-            tokio
+            {"tokio"}
             <Text color="primary" style={{ fontSize: 36, lineHeight: 36 }}>
-              .
+              {"."}
             </Text>
           </Text>
           <TouchableOpacity onPress={handleOpenFilters}>

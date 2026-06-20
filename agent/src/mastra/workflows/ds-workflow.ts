@@ -11,7 +11,7 @@ export const queryExtractorAgent = new Agent({
   id: "query-extractor",
   name: "Query Extractor",
   model: "manifest/manifest/auto",
-  instructions: `You are a shopping assistant. Generate 4 short, distinct search queries (2–5 words max) based on the user's input. Focus on color, material, garment type only. Return a JSON object with a "queries" key containing an array of up to 4 strings.`,
+  instructions: `You are a shopping assistant. Generate 4 short, distinct search queries (2–5 words max) based on the user's input. Focus on color, material, garment type only. If the user specifies any price constraints (e.g., "under 50", "between 20 and 40"), extract them as minPrice and maxPrice. Return a JSON object with a "queries" array, and optional "minPrice" and "maxPrice" numbers.`,
 });
 
 const NAMESPACE_DNS = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
@@ -51,6 +51,8 @@ interface DiscoverySuspendData {
   triedKeywords: string[];
   picks: Array<{ productId: string; attribute: Attribute }>;
   pendingProductId?: string;
+  minPrice?: number;
+  maxPrice?: number;
 }
 
 const discoveryStep = createStep({
@@ -65,6 +67,8 @@ const discoveryStep = createStep({
   outputSchema: z.object({
     status: z.enum(["success", "gave_up"]),
     picks: z.array(PickSchema).optional(),
+    minPrice: z.number().optional(),
+    maxPrice: z.number().optional(),
   }),
   resumeSchema: z.object({
     action: z.enum(["select", "skip", "attribute"]),
@@ -87,6 +91,8 @@ const discoveryStep = createStep({
     let picks: Array<{ productId: string; attribute: Attribute }> =
       sd?.picks ?? [];
     let pendingProductId: string | undefined = sd?.pendingProductId;
+    let minPrice: number | undefined = sd?.minPrice ?? inputData.minPrice;
+    let maxPrice: number | undefined = sd?.maxPrice ?? inputData.maxPrice;
 
     if (resumeData) {
       if (
@@ -117,12 +123,16 @@ const discoveryStep = createStep({
         picks,
         pendingProductId,
         triedKeywords,
+        minPrice,
+        maxPrice,
       });
     }
 
+    const { currency, gender } = inputData;
+
     if (round > 3) {
-      if (picks.length === 0) return { status: "gave_up" as const };
-      return { status: "success" as const, picks };
+      if (picks.length === 0) return { status: "gave_up" as const, minPrice, maxPrice };
+      return { status: "success" as const, picks, minPrice, maxPrice };
     }
 
     const avoidText =
@@ -130,19 +140,26 @@ const discoveryStep = createStep({
         ? ` Avoid these terms: ${triedKeywords.join(", ")}.`
         : "";
 
+    const promptContext = `[Context: User's local currency is ${currency}] `;
     const response = await mastra
       .getAgent("query-extractor")
-      .generate(inputData.userPrompt + avoidText, {
+      .generate(promptContext + inputData.userPrompt + avoidText, {
         activeTools: [],
         structuredOutput: {
-          schema: z.object({ queries: z.array(z.string()).max(4) }),
+          schema: z.object({ 
+            queries: z.array(z.string()).max(4),
+            minPrice: z.number().optional(),
+            maxPrice: z.number().optional()
+          }),
         },
       });
 
     const queries = response.object?.queries || [inputData.userPrompt];
+    if (response.object?.minPrice !== undefined) minPrice = response.object.minPrice;
+    if (response.object?.maxPrice !== undefined) maxPrice = response.object.maxPrice;
+
     const newTriedKeywords = [...triedKeywords, ...queries];
 
-    const { currency, gender, minPrice, maxPrice } = inputData;
     const seen = new Set<string>();
     const results: Product[] = [];
 
@@ -170,6 +187,8 @@ const discoveryStep = createStep({
       products: results,
       triedKeywords: newTriedKeywords,
       picks,
+      minPrice,
+      maxPrice,
     });
   },
 });
@@ -179,6 +198,8 @@ const deepSearchStep = createStep({
   inputSchema: z.object({
     status: z.enum(["success", "gave_up"]),
     picks: z.array(PickSchema).optional(),
+    minPrice: z.number().optional(),
+    maxPrice: z.number().optional(),
   }),
   outputSchema: z.object({
     recommendations: z.array(ProductSchema),
@@ -192,7 +213,7 @@ const deepSearchStep = createStep({
       return { recommendations: [] };
     }
 
-    const { picks } = inputData;
+    const { picks, minPrice, maxPrice } = inputData;
     const qdrantIds = picks.map((p) => getQdrantId(p.productId));
 
     const productVectors = await qd.retrieve("products", {
@@ -220,7 +241,12 @@ const deepSearchStep = createStep({
       }
     }
 
-    const mustClauses: Array<Record<string, unknown>> = [];
+    type QdrantCondition =
+      | { key: string; match: { value: string | number } }
+      | { key: string; range: { gte?: number; lte?: number } }
+      | { should: Array<{ key: string; match: { value: string | number } }> };
+
+    const mustClauses: QdrantCondition[] = [];
     for (const [key, valSet] of Object.entries(attrValues)) {
       const values = Array.from(valSet);
       if (values.length === 1) {
@@ -230,6 +256,13 @@ const deepSearchStep = createStep({
           should: values.map((v) => ({ key, match: { value: v } })),
         });
       }
+    }
+
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      const range: { gte?: number; lte?: number } = {};
+      if (minPrice !== undefined) range.gte = minPrice;
+      if (maxPrice !== undefined) range.lte = maxPrice;
+      mustClauses.push({ key: "price", range });
     }
 
     const filter = mustClauses.length > 0 ? { must: mustClauses } : undefined;

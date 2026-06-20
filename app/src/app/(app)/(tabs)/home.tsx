@@ -24,6 +24,16 @@ import {
 
 import { useLayout } from "@/hooks/use-layout";
 import Await from "@/components/ui/await";
+import getCurrencySymbol from "@/utils/symbol";
+
+const getPriceRanges = (symbol: string) =>
+  [
+    { label: "Any Price", min: 0, max: 0 },
+    { label: `Under ${symbol}1,000`, min: 0, max: 1000 },
+    { label: `${symbol}1,000 - ${symbol}3,000`, min: 1000, max: 3000 },
+    { label: `${symbol}3,000 - ${symbol}10,000`, min: 3000, max: 10000 },
+    { label: `${symbol}10,000+`, min: 10000, max: 0 },
+  ] as const;
 
 interface FeedResponse {
   next: boolean;
@@ -53,6 +63,14 @@ export default function Home() {
   const params = useLocalSearchParams();
   const selectedGender = (params.gender as string) || user?.Gender || "All";
   const selectedCategory = (params.category as string) || "All";
+  const selectedMinPrice = parseInt(params.min_price as string) || 0;
+  const selectedMaxPrice = parseInt(params.max_price as string) || 0;
+
+  const currencySymbol = React.useMemo(
+    () => getCurrencySymbol(user?.Region || "INR"),
+    [user?.Region],
+  );
+  const PRICE_RANGES = React.useMemo(() => getPriceRanges(currencySymbol), [currencySymbol]);
 
   const categories = [
     "All",
@@ -75,6 +93,8 @@ export default function Home() {
   if (selectedGender) queryParts.push(`gender=${encodeURIComponent(selectedGender)}`);
   if (selectedCategory && selectedCategory !== "All")
     queryParts.push(`category=${encodeURIComponent(selectedCategory)}`);
+  if (selectedMinPrice > 0) queryParts.push(`min_price=${selectedMinPrice}`);
+  if (selectedMaxPrice > 0) queryParts.push(`max_price=${selectedMaxPrice}`);
   const qs = queryParts.length > 0 ? `?${queryParts.join("&")}` : "";
 
   const query = useInfiniteQuery<FeedResponse, AnyError>({
@@ -118,7 +138,10 @@ export default function Home() {
           <TouchableOpacity onPress={() => filterSheetRef.current?.present()}>
             <Box padding="s" justifyContent="center" alignItems="center">
               <Feather name="filter" size={20} color={theme.colors.foreground} />
-              {(selectedGender !== (user?.Gender || "All") || selectedCategory !== "All") && (
+              {(selectedGender !== (user?.Gender || "All") || 
+                selectedCategory !== "All" || 
+                selectedMinPrice > 0 || 
+                selectedMaxPrice > 0) && (
                 <Box
                   position="absolute"
                   top={6}
@@ -258,7 +281,12 @@ export default function Home() {
                 <TouchableOpacity
                   onPress={() => {
                     const defaultGender = user?.Gender || "All";
-                    router.setParams({ gender: defaultGender, category: "All" });
+                    router.setParams({ 
+                      gender: defaultGender, 
+                      category: "All",
+                      min_price: "",
+                      max_price: ""
+                    });
                     filterSheetRef.current?.dismiss();
                   }}
                   style={{ flex: 1 }}
@@ -342,6 +370,50 @@ export default function Home() {
                       color={selectedCategory === c ? "primaryForeground" : "mutedForeground"}
                     >
                       {c}
+                    </Text>
+                  </Box>
+                </Pressable>
+              ))}
+            </Box>
+
+            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
+              Price Range
+            </Text>
+            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
+              {PRICE_RANGES.map((r) => (
+                <Pressable
+                  key={r.label}
+                  onPress={() =>
+                    router.setParams({
+                      min_price: r.min > 0 ? r.min.toString() : "",
+                      max_price: r.max > 0 ? r.max.toString() : "",
+                    })
+                  }
+                >
+                  <Box
+                    paddingHorizontal="m"
+                    paddingVertical="s"
+                    borderRadius="full"
+                    backgroundColor={
+                      selectedMinPrice === r.min && selectedMaxPrice === r.max
+                        ? "primary"
+                        : "transparent"
+                    }
+                    borderWidth={1}
+                    borderColor={
+                      selectedMinPrice === r.min && selectedMaxPrice === r.max ? "primary" : "muted"
+                    }
+                  >
+                    <Text
+                      variant="captionSemiBold"
+                      fontSize={13}
+                      color={
+                        selectedMinPrice === r.min && selectedMaxPrice === r.max
+                          ? "primaryForeground"
+                          : "mutedForeground"
+                      }
+                    >
+                      {r.label}
                     </Text>
                   </Box>
                 </Pressable>

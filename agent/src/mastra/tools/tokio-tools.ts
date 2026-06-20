@@ -85,11 +85,19 @@ export const search = createTool({
       return [];
     }
 
-    const filters: Array<{ key: string; match: { value: string } }> = [
-      { key: "currency", match: { value: currency } },
-    ];
+    const filters: Array<{
+      key: string;
+      match?: { value: string | number };
+      range?: { gte?: number; lte?: number };
+    }> = [{ key: "currency", match: { value: currency } }];
     if (gender) {
       filters.push({ key: "gender", match: { value: gender } });
+    }
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      const range: { gte?: number; lte?: number } = {};
+      if (minPrice !== undefined) range.gte = minPrice;
+      if (maxPrice !== undefined) range.lte = maxPrice;
+      filters.push({ key: "price", range });
     }
 
     const searchResult = await qd.search("products", {
@@ -128,8 +136,6 @@ export const search = createTool({
           FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
           JOIN products p ON p.id = t.id
           WHERE p.available = true
-            ${minPrice !== undefined ? sql`AND p.price >= ${minPrice}` : sql``}
-            ${maxPrice !== undefined ? sql`AND p.price <= ${maxPrice}` : sql``}
           ORDER BY t.ord
           LIMIT 5
         `;

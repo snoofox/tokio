@@ -122,6 +122,26 @@ func Feed(qd *qdrant.Client) gin.HandlerFunc {
 			must = append(must, qdrant.NewMatchKeywords("category", cat))
 		}
 
+		minPStr := ctx.DefaultQuery("min_price", ctx.PostForm("min_price"))
+		maxPStr := ctx.DefaultQuery("max_price", ctx.PostForm("max_price"))
+
+		if minPStr != "" || maxPStr != "" {
+			rng := &qdrant.Range{}
+			if minPStr != "" {
+				if p_val, err := strconv.ParseFloat(minPStr, 64); err == nil && p_val >= 0 {
+					rng.Gte = qdrant.PtrOf(p_val)
+				}
+			}
+			if maxPStr != "" {
+				if p_val, err := strconv.ParseFloat(maxPStr, 64); err == nil && p_val > 0 {
+					rng.Lte = qdrant.PtrOf(p_val)
+				}
+			}
+			if rng.Gte != nil || rng.Lte != nil {
+				must = append(must, qdrant.NewRange("price", rng))
+			}
+		}
+
 		filter := &qdrant.Filter{
 			Must: must,
 			Should: []*qdrant.Condition{

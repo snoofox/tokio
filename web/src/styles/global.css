@@ -24,47 +24,47 @@
 }
 
 :root {
-    --background-color: hsl(30 20% 98%);
-    --foreground-color: hsl(240 10% 10%);
-    --card-color: hsl(0 0% 100%);
-    --card-foreground-color: hsl(240 10% 10%);
-    --popover-color: hsl(0 0% 100%);
-    --popover-foreground-color: hsl(240 10% 10%);
-    --primary-color: hsl(350 80% 60%);
-    --primary-foreground-color: hsl(0 0% 100%);
-    --secondary-color: hsl(30 30% 96%);
-    --secondary-foreground-color: hsl(240 10% 20%);
-    --muted-color: hsl(30 20% 94%);
-    --muted-foreground-color: hsl(240 5% 45%);
-    --accent-color: hsl(350 70% 95%);
-    --accent-foreground-color: hsl(350 80% 45%);
-    --destructive-color: hsl(0 85% 60%);
-    --destructive-foreground-color: hsl(0 0% 100%);
-    --border-color: hsl(30 20% 88%);
-    --input-color: hsl(30 20% 88%);
-    --ring-color: hsl(350 80% 60%);
+    --background-color: #FAFAFA;
+    --foreground-color: #000000;
+    --card-color: #FFFFFF;
+    --card-foreground-color: #000000;
+    --popover-color: #FFFFFF;
+    --popover-foreground-color: #000000;
+    --primary-color: #FF006E;
+    --primary-foreground-color: #FFFFFF;
+    --secondary-color: #FFBE0B;
+    --secondary-foreground-color: #000000;
+    --muted-color: #E5E5E5;
+    --muted-foreground-color: #525252;
+    --accent-color: #FFF0F6;
+    --accent-foreground-color: #FF006E;
+    --destructive-color: #FF006E;
+    --destructive-foreground-color: #FFFFFF;
+    --border-color: #D4D4D4;
+    --input-color: #F5F5F5;
+    --ring-color: #FF006E;
 }
 
-.dark {
-    --background-color: hsl(240 10% 6%);
-    --foreground-color: hsl(30 20% 98%);
-    --card-color: hsl(240 10% 10%);
-    --card-foreground-color: hsl(30 20% 98%);
-    --popover-color: hsl(240 10% 10%);
-    --popover-foreground-color: hsl(30 20% 98%);
-    --primary-color: hsl(350 80% 65%);
-    --primary-foreground-color: hsl(0 0% 100%);
-    --secondary-color: hsl(240 10% 14%);
-    --secondary-foreground-color: hsl(30 20% 90%);
-    --muted-color: hsl(240 10% 18%);
-    --muted-foreground-color: hsl(30 10% 55%);
-    --accent-color: hsl(350 50% 18%);
-    --accent-foreground-color: hsl(350 80% 75%);
-    --destructive-color: hsl(0 85% 60%);
-    --destructive-foreground-color: hsl(0 0% 100%);
-    --border-color: hsl(240 10% 20%);
-    --input-color: hsl(240 10% 20%);
-    --ring-color: hsl(350 80% 65%);
+:root.dark {
+    --background-color: #0A0A0A;
+    --foreground-color: #FFFFFF;
+    --card-color: #0F0F0F;
+    --card-foreground-color: #FFFFFF;
+    --popover-color: #0F0F0F;
+    --popover-foreground-color: #FFFFFF;
+    --primary-color: #FF006E;
+    --primary-foreground-color: #FFFFFF;
+    --secondary-color: #FFBE0B;
+    --secondary-foreground-color: #000000;
+    --muted-color: #171717;
+    --muted-foreground-color: #737373;
+    --accent-color: #171717;
+    --accent-foreground-color: #FFFFFF;
+    --destructive-color: #FF006E;
+    --destructive-foreground-color: #FFFFFF;
+    --border-color: #262626;
+    --input-color: #0F0F0F;
+    --ring-color: #FF006E;
 }
 
 * {
@@ -74,6 +74,7 @@
 body {
     background: var(--background-color);
     color: var(--foreground-color);
+    font-family: 'Poppins', sans-serif;
     font-feature-settings: "rlig" 1, "calt" 1;
     -webkit-font-smoothing: antialiased;
     min-height: 100vh;

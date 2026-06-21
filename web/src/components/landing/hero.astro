@@ -1,105 +1,64 @@
 ---
-import { Image } from "astro:assets";
-import avatar from "../../assets/undraw_chill-guy-avatar.svg";
 ---
 
-<section class="relative overflow-hidden py-16 md:py-28">
+<section class="relative overflow-hidden py-24 md:py-36">
   <div
-    class="absolute inset-0 bg-gradient-to-b from-accent/30 via-transparent to-transparent"
+    class="absolute inset-0 bg-gradient-to-b from-accent/20 via-transparent to-transparent"
   >
   </div>
 
   <div class="container mx-auto px-6 md:px-12 lg:px-20 relative z-10">
-    <div class="flex flex-col lg:flex-row items-center justify-between gap-16">
-      <div class="max-w-2xl space-y-8 text-center lg:text-left">
-        <div
-          class="inline-flex items-center gap-2 bg-accent/60 backdrop-blur-sm px-4 py-2 rounded-full text-sm font-medium text-accent-foreground"
+    <div class="flex flex-col items-center justify-center max-w-4xl mx-auto space-y-10 text-center">
+      <div
+        class="inline-flex items-center gap-2 bg-accent/60 backdrop-blur-sm px-4 py-2 rounded-full text-sm font-medium text-accent-foreground"
+      >
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+          <path
+            fill-rule="evenodd"
+            d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z"
+            clip-rule="evenodd"></path>
+        </svg>
+        Finally, an app that gets your style
+      </div>
+
+      <div class="space-y-6">
+        <h1
+          class="text-6xl sm:text-7xl md:text-8xl font-bold tracking-tight text-foreground leading-[1.1]"
         >
-          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-            <path
-              fill-rule="evenodd"
-              d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z"
-              clip-rule="evenodd"></path>
-          </svg>
-          Finally, an app that gets your style
-        </div>
-
-        <div class="space-y-4">
-          <h1
-            class="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight text-foreground leading-[1.1]"
-          >
-            Dress
-            <span class="text-primary"> Better.</span>
-          </h1>
-        </div>
-
+          Dress
+          <span class="text-primary"> Better.</span>
+        </h1>
+        
         <p
-          class="text-lg md:text-xl text-muted-foreground max-w-xl mx-auto lg:mx-0 leading-relaxed"
+          class="text-xl md:text-2xl text-muted-foreground max-w-2xl mx-auto leading-relaxed"
         >
           Stop hunting through dozens of tabs. We bring every brand you love 
           into one place and help you find exactly what you're looking for.
         </p>
-
-        <div
-          class="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start items-center"
-        >
-          <a
-            href="#waitlist"
-            class="group inline-flex items-center justify-center bg-primary hover:bg-primary/90 px-8 py-4 text-base font-medium text-primary-foreground rounded-full transition-all hover:shadow-xl hover:shadow-primary/25 hover:-translate-y-0.5"
-          >
-            <svg
-              class="w-5 h-5 mr-2"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M13 10V3L4 14h7v7l9-11h-7z"></path>
-            </svg>
-            Join the Waitlist
-          </a>
-          <a
-            href="#features"
-            class="group inline-flex items-center justify-center bg-secondary hover:bg-secondary/80 px-8 py-4 text-base font-medium text-secondary-foreground rounded-full transition-all"
-          >
-            <svg
-              class="w-5 h-5 mr-2 text-muted-foreground group-hover:text-foreground transition-colors"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
-              ></path>
-            </svg>
-            How it works
-          </a>
-        </div>
       </div>
 
-      <div class="flex-1 flex justify-center lg:justify-end items-center">
-        <div class="relative">
-          <div
-            class="absolute -inset-4 bg-gradient-to-r from-primary/20 via-accent/20 to-primary/20 rounded-3xl blur-2xl"
+      <div
+        class="flex flex-col sm:flex-row gap-4 justify-center items-center pt-4"
+      >
+        <a
+          href="#features"
+          class="group inline-flex items-center justify-center bg-primary hover:bg-primary/90 px-10 py-5 text-lg font-medium text-primary-foreground rounded-full transition-all"
+        >
+          <svg
+            class="w-6 h-6 mr-2 text-primary-foreground/80 group-hover:text-primary-foreground transition-colors"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
           >
-          </div>
-          <div
-            class="relative bg-card rounded-3xl p-4 shadow-2xl shadow-primary/10 ring-1 ring-border"
-          >
-            <Image
-              src={avatar}
-              alt="Tokio - Your AI Stylist"
-              class="w-[280px] md:w-[360px] h-auto object-contain rounded-2xl"
-              loading="eager"
-            />
-          </div>
-        </div>
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+            ></path>
+          </svg>
+          Explore Features
+        </a>
       </div>
     </div>
   </div>

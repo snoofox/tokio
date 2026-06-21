@@ -5,42 +5,42 @@ const features = [
     description:
       "We pull the best pieces from thousands of brands into one feed so you can see it all at once.",
     icon: "shopping",
-    gradient: "from-rose-500 to-pink-500",
+    gradient: "from-primary to-accent",
   },
   {
     title: "Learns Your Taste",
     description:
       "The more you save, the better we get at showing you things you’ll actually wear.",
     icon: "heart",
-    gradient: "from-orange-400 to-rose-400",
+    gradient: "from-secondary to-primary",
   },
   {
     title: "Your AI Stylist",
     description:
       "Need a second opinion? Ask your stylist for outfit ideas or help finding specific pieces.",
     icon: "sparkles",
-    gradient: "from-violet-500 to-purple-500",
+    gradient: "from-primary to-secondary",
   },
   {
     title: "Real Reviews",
     description:
       "See what the community is wearing and how things actually fit before you buy.",
     icon: "shuffle",
-    gradient: "from-cyan-500 to-blue-500",
+    gradient: "from-accent to-primary",
   },
   {
     title: "Smart Matching",
     description:
       "Get suggestions based on what's already in your closet and the brands you love.",
     icon: "calendar",
-    gradient: "from-emerald-500 to-teal-500",
+    gradient: "from-secondary to-accent",
   },
   {
     title: "Style Patterns",
     description:
       "We’ll help you spot the patterns in what you like so you can shop smarter.",
     icon: "closet",
-    gradient: "from-amber-500 to-orange-500",
+    gradient: "from-primary/80 to-primary",
   },
 ];
 ---
@@ -63,11 +63,11 @@ const features = [
         features.map((feature) => (
           <div class="group relative bg-card rounded-2xl p-8 border border-border hover:border-primary/30 transition-all duration-300 hover:shadow-xl hover:shadow-primary/5 hover:-translate-y-1">
             <div
-              class={`mb-5 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br ${feature.gradient} shadow-lg`}
+              class="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary"
             >
               {feature.icon === "shopping" && (
                 <svg
-                  class="w-6 h-6 text-white"
+                  class="w-6 h-6"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -82,7 +82,7 @@ const features = [
               )}
               {feature.icon === "heart" && (
                 <svg
-                  class="w-6 h-6 text-white"
+                  class="w-6 h-6"
                   fill="currentColor"
                   viewBox="0 0 20 20"
                 >
@@ -95,7 +95,7 @@ const features = [
               )}
               {feature.icon === "sparkles" && (
                 <svg
-                  class="w-6 h-6 text-white"
+                  class="w-6 h-6"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -110,7 +110,7 @@ const features = [
               )}
               {feature.icon === "shuffle" && (
                 <svg
-                  class="w-6 h-6 text-white"
+                  class="w-6 h-6"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -125,7 +125,7 @@ const features = [
               )}
               {feature.icon === "calendar" && (
                 <svg
-                  class="w-6 h-6 text-white"
+                  class="w-6 h-6"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -140,7 +140,7 @@ const features = [
               )}
               {feature.icon === "closet" && (
                 <svg
-                  class="w-6 h-6 text-white"
+                  class="w-6 h-6"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"

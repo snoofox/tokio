@@ -165,42 +165,6 @@ export const search = createTool({
   },
 });
 
-export const bookmark = createTool({
-  id: "bookmarkProduct",
-  description:
-    "Bookmark a product for the current user or remove if already bookmarked.",
-  inputSchema: z.object({
-    productId: z.string().describe("Product ID to bookmark"),
-  }),
-  outputSchema: z.object({
-    message: z.string(),
-    isBookmarked: z.boolean(),
-  }),
-  execute: async ({ productId }, { requestContext }) => {
-    const userId = Number(requestContext?.get("userId"));
-    if (!userId) return { message: "unauthorized", isBookmarked: false };
-    try {
-      const result = await sql`
-        INSERT INTO bookmarks (user_id, product_id, created_at, updated_at)
-        VALUES (${userId}, ${productId}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        ON CONFLICT (user_id, product_id)
-        DO UPDATE SET
-          deleted_at = CASE WHEN bookmarks.deleted_at IS NULL THEN CURRENT_TIMESTAMP ELSE NULL END,
-          updated_at = CURRENT_TIMESTAMP
-        RETURNING deleted_at
-      `;
-      const isBookmarked = result[0].deleted_at === null;
-      return {
-        message: isBookmarked ? "bookmarked" : "bookmark removed",
-        isBookmarked,
-      };
-    } catch (err) {
-      console.error("Bookmark failed:", err);
-      throw err;
-    }
-  },
-});
-
 export const like = createTool({
   id: "likeProduct",
   description:

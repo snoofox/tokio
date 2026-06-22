@@ -61,18 +61,18 @@ export default function AlertsScreen() {
   });
 
   const {
-    data: bookmarksData,
-    isLoading: isLoadingBookmarks,
-    isError: isBookmarksError,
-    fetchNextPage: fetchNextBookmarks,
-    hasNextPage: hasNextBookmarks,
+    data: likesData,
+    isLoading: isLoadingLikes,
+    isError: isLikesError,
+    fetchNextPage: fetchNextLikes,
+    hasNextPage: hasNextLikes,
   } = useInfiniteQuery<{ page: number; products: Product[]; next: boolean }, AnyError>({
-    queryKey: ["/bookmarks"],
+    queryKey: ["/likes"],
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.next ? lastPage.page + 1 : undefined),
   });
 
-  const bookmarks = bookmarksData?.pages.flatMap((p) => p.products) || [];
+  const likes = likesData?.pages.flatMap((p) => p.products) || [];
 
   const {
     data: searchResults,
@@ -416,7 +416,7 @@ export default function AlertsScreen() {
                       <Text variant="caption" color="mutedForeground" fontSize={12}>
                         {selectedProduct
                           ? selectedProduct.Title
-                          : "Search or pick from your saved items"}
+                          : "Search or pick from your liked items"}
                       </Text>
                     </Box>
                     <TouchableOpacity onPress={closeBottomSheet} hitSlop={10}>
@@ -532,21 +532,21 @@ export default function AlertsScreen() {
                                 textTransform="uppercase"
                                 marginBottom="s"
                               >
-                                From Your Saved Items
+                                From Your Liked Items
                               </Text>
-                              {isLoadingBookmarks ? (
+                              {isLoadingLikes ? (
                                 <ActivityIndicator style={{ marginTop: 20 }} color={c.primary} />
-                              ) : isBookmarksError ? (
+                              ) : isLikesError ? (
                                 <Text
                                   variant="body"
                                   color="destructive"
                                   textAlign="center"
                                   marginTop="xl"
                                 >
-                                  Couldn&apos;t load your saved items
+                                  Couldn&apos;t load your liked items
                                 </Text>
-                              ) : bookmarks && bookmarks.length > 0 ? (
-                                bookmarks.map((p) => (
+                              ) : likes && likes.length > 0 ? (
+                                likes.map((p) => (
                                   <ProductRow
                                     key={p.ID}
                                     p={{
@@ -564,21 +564,20 @@ export default function AlertsScreen() {
                                 ))
                               ) : (
                                 <Box alignItems="center" padding="xl" marginTop="l">
-                                  <MaterialIcons name="bookmark-border" size={40} color={c.muted} />
+                                  <MaterialIcons name="favorite-border" size={40} color={c.muted} />
                                   <Text
                                     variant="body"
                                     color="mutedForeground"
                                     textAlign="center"
                                     marginTop="m"
                                   >
-                                    No saved items yet. Like or save products to find them here
-                                    quickly.
+                                    No liked items yet. Like products to find them here quickly.
                                   </Text>
                                 </Box>
                               )}
-                              {hasNextBookmarks && (
+                              {hasNextLikes && (
                                 <TouchableOpacity
-                                  onPress={() => fetchNextBookmarks()}
+                                  onPress={() => fetchNextLikes()}
                                   style={{ paddingVertical: 16, alignItems: "center" }}
                                 >
                                   <Text variant="captionBold" color="primary">

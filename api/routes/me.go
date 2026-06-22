@@ -34,9 +34,8 @@ func getUserStats(db *gorm.DB, uid uint) *models.UserStats {
 	db.Raw(`
 		SELECT
 			(SELECT COUNT(*) FROM events WHERE user_id = ? AND action = 'like') as likes,
-			(SELECT COUNT(*) FROM comments WHERE user_id = ?) as comments,
-			(SELECT COUNT(*) FROM bookmarks WHERE user_id = ?) as saved
-	`, uid, uid, uid).Scan(&stats)
+			(SELECT COUNT(*) FROM comments WHERE user_id = ?) as comments
+	`, uid, uid).Scan(&stats)
 	return &stats
 }
 

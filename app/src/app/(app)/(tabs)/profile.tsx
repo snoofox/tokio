@@ -297,8 +297,6 @@ export default function ProfileScreen() {
                       <StatItem label="Liked" value={user?.Stats?.likes?.toString() || "0"} />
                       <Separator orientation="vertical" thickness={1} height={24} />
                       <StatItem label="Comments" value={user?.Stats?.comments?.toString() || "0"} />
-                      <Separator orientation="vertical" thickness={1} height={24} />
-                      <StatItem label="Saved" value={user?.Stats?.saved?.toString() || "0"} />
                     </Box>
                   </Box>
                 </Box>

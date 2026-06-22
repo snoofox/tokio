@@ -55,10 +55,14 @@ func Event(qd *qdrant.Client) gin.HandlerFunc {
 				return
 			}
 		case nil:
-			if err := db.Model(&e).Update("action", req.Action).Error; err != nil {
-				slog.Error("evt_upd_err", "err", err)
-				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update"})
-				return
+			if req.Action == "view" && (e.Action == "like" || e.Action == "dislike" || e.Action == "comment") {
+				// Don't overwrite a strong action with a simple view
+			} else {
+				if err := db.Model(&e).Update("action", req.Action).Error; err != nil {
+					slog.Error("evt_upd_err", "err", err)
+					ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update"})
+					return
+				}
 			}
 		default:
 			slog.Error("db_err", "err", res.Error)

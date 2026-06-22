@@ -17,13 +17,6 @@ type Event struct {
 	Action    string `gorm:"not null;uniqueIndex:idx_user_product_action"`
 }
 
-type Bookmark struct {
-	gorm.Model
-	UserID    uint    `gorm:"not null;uniqueIndex:idx_user_bookmark"`
-	User      User    `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	ProductID string  `gorm:"not null;uniqueIndex:idx_user_bookmark"`
-	Product   Product `gorm:"foreignKey:ProductID"`
-}
 
 type WardrobeItem struct {
 	gorm.Model

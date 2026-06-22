@@ -7,19 +7,18 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
-	"github.com/hashicorp/golang-lru/v2"
+	lru "github.com/hashicorp/golang-lru/v2"
 	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/gorm"
 )
 
 var (
-	mu       sync.Mutex
-	scores   = make(map[uint64]float64)
+	mu          sync.Mutex
+	scores      = make(map[uint64]float64)
 	embedded, _ = lru.New[uint64, bool](1_000)
 
 	weights = map[string]float64{
 		"like":    1.0,
-		"review":  1.5,
 		"comment": 1.5,
 		"view":    0.1,
 		"dislike": -0.5,

@@ -1,13 +1,13 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect, useCallback, memo } from "react";
 import {
   TouchableOpacity,
   Share,
   Platform,
   RefreshControl,
   ScrollView,
-  TextInput,
   StyleSheet,
   View,
+  TextInput,
 } from "react-native";
 import { useLayout } from "@/hooks/use-layout";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,6 +17,15 @@ import { useLocalSearchParams, router, Link } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useIsFocused } from "@react-navigation/native";
 import { useTheme } from "@shopify/restyle";
+import {
+  BottomSheetModal,
+  BottomSheetScrollView,
+  BottomSheetBackdrop,
+  BottomSheetFooter,
+  BottomSheetTextInput,
+  BottomSheetFooterProps,
+  BottomSheetBackdropProps,
+} from "@gorhom/bottom-sheet";
 import { MaterialIcons } from "@expo/vector-icons";
 import {
   useInfiniteQuery,
@@ -26,7 +35,6 @@ import {
   InfiniteData,
 } from "@tanstack/react-query";
 import { Image } from "expo-image";
-
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Theme } from "@/theme";
@@ -44,8 +52,6 @@ import RenderHtml from "@/components/ui/html";
 import Await from "@/components/ui/await";
 import http from "@/libs/http";
 
-type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
-
 interface CommentsResponse {
   comments: Comment[];
   page: number;
@@ -56,19 +62,181 @@ interface CommentsResponse {
 interface ProductResponse {
   product: Product;
   user_action: string | null;
-  is_bookmarked: boolean;
 }
+
+const InputComponent = Platform.OS === "web" ? TextInput : BottomSheetTextInput;
+
+const CommentFooter = memo(
+  ({ footerProps, productId }: { footerProps: BottomSheetFooterProps; productId: string }) => {
+    const [text, setText] = useState("");
+    const theme = useTheme<Theme>();
+    const { user } = useAuth();
+    const qc = useQueryClient();
+    const insets = useSafeAreaInsets();
+
+    const { mutate: addComment, isPending: commenting } = useMutation({
+      mutationFn: async (commentText: string) =>
+        await http.post("/comment", { product_id: productId, text: commentText }),
+      onMutate: async (commentText) => {
+        const prev = qc.getQueryData([`/product/${productId}/comments`]);
+        const optimistic: Comment = {
+          ID: -Date.now(),
+          UserID: user?.ID ?? 0,
+          ProductID: productId,
+          Text: commentText,
+          CreatedAt: new Date().toISOString(),
+          User: { ID: user?.ID ?? 0, Name: user?.Name ?? "", Avatar: user?.Avatar },
+        };
+        qc.setQueryData<InfiniteData<{ comments: Comment[]; total: number; next: boolean }>>(
+          [`/product/${productId}/comments`],
+          (old) => {
+            if (!old) return old;
+            const [first, ...rest] = old.pages;
+            return {
+              ...old,
+              pages: [
+                {
+                  ...first,
+                  comments: [optimistic, ...(first?.comments ?? [])],
+                  total: (first?.total ?? 0) + 1,
+                },
+                ...rest,
+              ],
+            };
+          },
+        );
+        setText("");
+        return { prev };
+      },
+      onSuccess: (res) => {
+        const realComment = res.data.comment;
+        if (realComment) {
+          qc.setQueryData<InfiniteData<{ comments: Comment[]; total: number; next: boolean }>>(
+            [`/product/${productId}/comments`],
+            (old) => {
+              if (!old || !old.pages || old.pages.length === 0) return old;
+              const [first, ...rest] = old.pages;
+              let newComments = [...(first?.comments || [])];
+              // Swap out the optimistic comment (which has a negative ID)
+              if (newComments.length > 0 && newComments[0].ID < 0) {
+                newComments[0] = realComment;
+              } else {
+                newComments = [realComment, ...newComments];
+              }
+              return {
+                ...old,
+                pages: [
+                  {
+                    ...first,
+                    comments: newComments,
+                    total: first.total > 0 ? first.total : 1, // Total already incremented optimistically
+                  },
+                  ...rest,
+                ],
+              };
+            },
+          );
+        }
+      },
+      onError: (error, commentText, ctx) => {
+        if (ctx?.prev) qc.setQueryData([`/product/${productId}/comments`], ctx.prev);
+        setText((current) => (current ? current : commentText));
+        const axiosErr = error as AxiosError<{ error: string }>;
+        const msg = axiosErr.response?.data?.error || "Something went wrong";
+        toast.error(msg);
+      },
+    });
+
+    return (
+      <BottomSheetFooter {...footerProps} bottomInset={insets.bottom}>
+        <Box
+          backgroundColor="background"
+          borderTopWidth={1}
+          borderColor="border"
+          paddingHorizontal="l"
+          paddingVertical="m"
+        >
+          <Box flexDirection="row" alignItems="flex-end" gap="s">
+            <Box
+              flex={1}
+              borderRadius="m"
+              borderWidth={1}
+              borderColor="border"
+              backgroundColor="card"
+            >
+              <InputComponent
+                value={text}
+                onChangeText={setText}
+                multiline
+                placeholder="Write a comment…"
+                placeholderTextColor={theme.colors.mutedForeground}
+                style={{
+                  color: theme.colors.foreground,
+                  fontSize: 14,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  minHeight: 40,
+                  maxHeight: 120,
+                  fontFamily: "Poppins_400Regular",
+                  textAlignVertical: "top",
+                }}
+                onKeyPress={(e) => {
+                  const event = e.nativeEvent as unknown as { key: string; shiftKey?: boolean };
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    e.preventDefault();
+                    if (text.trim() && !commenting) {
+                      addComment(text.trim());
+                    }
+                  }
+                }}
+              />
+            </Box>
+            <TouchableOpacity
+              onPress={() => addComment(text.trim())}
+              disabled={!text.trim() || commenting}
+            >
+              <Box
+                width={40}
+                height={40}
+                borderRadius="full"
+                backgroundColor={text.trim() ? "primary" : "muted"}
+                alignItems="center"
+                justifyContent="center"
+              >
+                <MaterialIcons
+                  name="arrow-upward"
+                  size={20}
+                  color={
+                    text.trim() ? theme.colors.primaryForeground : theme.colors.mutedForeground
+                  }
+                />
+              </Box>
+            </TouchableOpacity>
+          </Box>
+        </Box>
+      </BottomSheetFooter>
+    );
+  },
+);
+CommentFooter.displayName = "CommentFooter";
 
 export default function ProductDetails() {
   const { user } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { width: windowWidth, isDesktop } = useLayout();
-  const [text, setText] = useState("");
+  const { width: windowWidth, isDesktop, cols } = useLayout();
+  const [isDescExpanded, setIsDescExpanded] = useState(false);
+  const commentsSheetRef = useRef<BottomSheetModal>(null);
   const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
   const isFocused = useIsFocused();
 
   const qc = useQueryClient();
+
+  useEffect(() => {
+    if (isFocused && id) {
+      http.post("/event", { product_id: id, action: "view" }).catch(() => {});
+    }
+  }, [isFocused, id]);
 
   const query = useQuery<ProductResponse, AnyError>({
     queryKey: [`/product/${id}`],
@@ -96,51 +264,6 @@ export default function ProductDetails() {
     initialPageParam: 1,
     getNextPageParam: (lastPage, allPages) => {
       return lastPage.next ? allPages.length + 1 : undefined;
-    },
-  });
-
-  const { mutate: addComment, isPending: commenting } = useMutation({
-    mutationFn: async (productId: string) =>
-      await http.post("/comment", { product_id: productId, text: text.trim() }),
-    onMutate: async () => {
-      const prev = qc.getQueryData([`/product/${id}/comments`]);
-      const optimistic: Comment = {
-        ID: -Date.now(),
-        UserID: user?.ID ?? 0,
-        ProductID: id,
-        Text: text.trim(),
-        CreatedAt: new Date().toISOString(),
-        User: { ID: user?.ID ?? 0, Name: user?.Name ?? "", Avatar: user?.Avatar },
-      };
-      qc.setQueryData<InfiniteData<{ comments: Comment[]; total: number; next: boolean }>>(
-        [`/product/${id}/comments`],
-        (old) => {
-          if (!old) return old;
-          const [first, ...rest] = old.pages;
-          return {
-            ...old,
-            pages: [
-              {
-                ...first,
-                comments: [optimistic, ...(first?.comments ?? [])],
-                total: (first?.total ?? 0) + 1,
-              },
-              ...rest,
-            ],
-          };
-        },
-      );
-      setText("");
-      return { prev };
-    },
-    onError: (error, _, ctx) => {
-      if (ctx?.prev) qc.setQueryData([`/product/${id}/comments`], ctx.prev);
-      const axiosErr = error as AxiosError<{ error: string }>;
-      const msg = axiosErr.response?.data?.error || "Something went wrong";
-      toast.error(msg);
-    },
-    onSettled: () => {
-      refetchComments();
     },
   });
 
@@ -180,13 +303,11 @@ export default function ProductDetails() {
   });
 
   const { mutate: mutateAction } = useMutation({
-    mutationFn: (action: "liked" | "disliked" | "saved") =>
-      http.post("/event", { product_id: id, action }),
+    mutationFn: (action: "like" | "dislike") => http.post("/event", { product_id: id, action }),
     onMutate: (action) => {
       const prev = qc.getQueryData<ProductResponse>([`/product/${id}`]);
       qc.setQueryData<ProductResponse>([`/product/${id}`], (old) => {
         if (!old) return old;
-        if (action === "saved") return { ...old, is_bookmarked: !old.is_bookmarked };
         const next = old.user_action === action ? null : action;
         return { ...old, user_action: next };
       });
@@ -198,6 +319,18 @@ export default function ProductDetails() {
       toast.error(axiosErr.response?.data?.error || "Something went wrong");
     },
   });
+
+  const renderFooter = useCallback(
+    (props: BottomSheetFooterProps) => <CommentFooter footerProps={props} productId={id} />,
+    [id],
+  );
+
+  const renderBackdrop = useCallback(
+    (props: BottomSheetBackdropProps) => (
+      <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.5} />
+    ),
+    [],
+  );
 
   return (
     <SafeAreaView
@@ -235,16 +368,16 @@ export default function ProductDetails() {
                           backgroundColor="card"
                           alignItems="center"
                           justifyContent="center"
-                            style={Platform.select({
-                              web: { boxShadow: "0px 2px 4px rgba(0,0,0,0.1)" },
-                              default: {
-                                shadowColor: "#000",
-                                shadowOffset: { width: 0, height: 2 },
-                                shadowOpacity: 0.1,
-                                shadowRadius: 4,
-                                elevation: 2,
-                              },
-                            })}
+                          style={Platform.select({
+                            web: { boxShadow: "0px 2px 4px rgba(0,0,0,0.1)" },
+                            default: {
+                              shadowColor: "#000",
+                              shadowOffset: { width: 0, height: 2 },
+                              shadowOpacity: 0.1,
+                              shadowRadius: 4,
+                              elevation: 2,
+                            },
+                          })}
                         >
                           <MaterialIcons
                             name="arrow-back"
@@ -255,107 +388,46 @@ export default function ProductDetails() {
                       </TouchableOpacity>
                     </Box>
                     <FlashList
-                      data={commentPages?.pages?.flatMap((p) => p?.comments ?? []) ?? []}
+                      data={similarQuery.data?.pages?.flatMap((p) => p.products) ?? []}
+                      numColumns={cols}
                       keyExtractor={(item) => item.ID.toString()}
                       keyboardDismissMode="on-drag"
                       refreshControl={
                         <RefreshControl
-                          refreshing={query.isRefetching || isRefetchingComments}
+                          refreshing={query.isRefetching || similarQuery.isRefetching}
                           onRefresh={async () =>
-                            await Promise.all([query.refetch(), refetchComments()])
+                            await Promise.all([query.refetch(), similarQuery.refetch()])
                           }
                           tintColor={theme.colors.primary}
                         />
                       }
                       onEndReached={() => {
-                        if (isFocused && hasNextPage && !isFetchingNextPage) {
-                          fetchNextPage();
+                        if (
+                          isFocused &&
+                          similarQuery.hasNextPage &&
+                          !similarQuery.isFetchingNextPage
+                        ) {
+                          similarQuery.fetchNextPage();
                         }
                       }}
                       renderItem={({ item }) => (
-                        <Box width="100%">
-                          <Box
-                            paddingHorizontal="l"
-                            paddingVertical="m"
-                            flexDirection="row"
-                            gap="m"
-                            style={{ opacity: deletingComment && deletingId === item.ID ? 0.4 : 1 }}
+                        <Box padding="s" flex={1}>
+                          <Link
+                            href={{
+                              pathname: `/product/[id]`,
+                              params: { id: item.ID.toString() },
+                            }}
+                            asChild
                           >
-                            <Box
-                              style={[styles.avatar, { backgroundColor: theme.colors.muted }]}
-                              overflow="hidden"
-                            >
-                              {item.User.Avatar ? (
-                                <Image
-                                  source={{ uri: item.User.Avatar }}
-                                  style={{ width: "100%", height: "100%" }}
-                                  contentFit="cover"
-                                />
-                              ) : (
-                                <Avatar name={item.User.Name} size={36} />
-                              )}
-                            </Box>
-
-                            <Box flex={1}>
-                              <Box
-                                flexDirection="row"
-                                justifyContent="space-between"
-                                alignItems="center"
-                              >
-                                <Box flexDirection="row" alignItems="center" gap="s">
-                                  <Text variant="bodyBold" fontSize={13}>
-                                    {item.User.Name}
-                                  </Text>
-                                  {item.User.ID === user?.ID && (
-                                    <View
-                                      style={[
-                                        styles.ownBadge,
-                                        { backgroundColor: theme.colors.accent },
-                                      ]}
-                                    >
-                                      <Text
-                                        variant="captionExtraBold"
-                                        fontSize={9}
-                                        color="primary"
-                                        letterSpacing={0.5}
-                                      >
-                                        YOU
-                                      </Text>
-                                    </View>
-                                  )}
-                                </Box>
-                                <Box flexDirection="row" alignItems="center" gap="s">
-                                  <Text variant="caption" fontSize={11} color="mutedForeground">
-                                    {new Date(item.CreatedAt).toLocaleDateString(undefined, {
-                                      month: "short",
-                                      day: "numeric",
-                                    })}
-                                  </Text>
-                                  {item.User.ID === user?.ID && (
-                                    <TouchableOpacity
-                                      onPress={() => deleteComment(item.ID)}
-                                      hitSlop={10}
-                                    >
-                                      <MaterialIcons
-                                        name="delete-outline"
-                                        size={16}
-                                        color={theme.colors.mutedForeground}
-                                      />
-                                    </TouchableOpacity>
-                                  )}
-                                </Box>
-                              </Box>
-                              <Text
-                                variant="body"
-                                fontSize={14}
-                                color="foreground"
-                                lineHeight={22}
-                                marginTop="xs"
-                              >
-                                {item.Text}
-                              </Text>
-                            </Box>
-                          </Box>
+                            <ProductCard
+                              id={item.ID.toString()}
+                              image={item.Image}
+                              title={item.Title}
+                              price={item.Price}
+                              currency={item.Currency}
+                              brand={item.StoreName || item.Brand || item.StoreDomain}
+                            />
+                          </Link>
                         </Box>
                       )}
                       ListHeaderComponent={
@@ -475,41 +547,112 @@ export default function ProductDetails() {
                                 alignItems="center"
                               >
                                 <Box flexDirection="row" gap="s">
-                                  {[
-                                    {
-                                      type: "liked" as const,
-                                      icon: (action === "liked"
-                                        ? "favorite"
-                                        : "favorite-border") as IconName,
-                                      color:
-                                        action === "liked"
-                                          ? theme.colors.primary
-                                          : theme.colors.foreground,
-                                    },
-                                    {
-                                      type: "disliked" as const,
-                                      icon: (action === "disliked"
-                                        ? "thumb-down"
-                                        : "thumb-down-off-alt") as IconName,
-                                      color:
-                                        action === "disliked"
-                                          ? theme.colors.destructive
-                                          : theme.colors.foreground,
-                                    },
-                                    {
-                                      type: "saved" as const,
-                                      icon: (query.data?.is_bookmarked
-                                        ? "bookmark"
-                                        : "bookmark-border") as IconName,
-                                      color: query.data?.is_bookmarked
-                                        ? theme.colors.secondary
-                                        : theme.colors.foreground,
-                                    },
-                                  ].map((btn) => (
-                                    <TouchableOpacity
-                                      key={btn.type}
-                                      onPress={() => mutateAction(btn.type)}
+                                  <TouchableOpacity onPress={() => mutateAction("like")}>
+                                    <Box
+                                      width={48}
+                                      height={48}
+                                      borderRadius="full"
+                                      backgroundColor="card"
+                                      justifyContent="center"
+                                      alignItems="center"
+                                      borderWidth={1}
+                                      borderColor="muted"
                                     >
+                                      <MaterialIcons
+                                        name={action === "like" ? "favorite" : "favorite-border"}
+                                        size={22}
+                                        color={
+                                          action === "like"
+                                            ? theme.colors.primary
+                                            : theme.colors.foreground
+                                        }
+                                      />
+                                    </Box>
+                                  </TouchableOpacity>
+
+                                  <TouchableOpacity onPress={() => mutateAction("dislike")}>
+                                    <Box
+                                      width={48}
+                                      height={48}
+                                      borderRadius="full"
+                                      backgroundColor="card"
+                                      justifyContent="center"
+                                      alignItems="center"
+                                      borderWidth={1}
+                                      borderColor="muted"
+                                    >
+                                      <MaterialIcons
+                                        name={
+                                          action === "dislike" ? "thumb-down" : "thumb-down-off-alt"
+                                        }
+                                        size={22}
+                                        color={
+                                          action === "dislike"
+                                            ? theme.colors.primary
+                                            : theme.colors.foreground
+                                        }
+                                      />
+                                    </Box>
+                                  </TouchableOpacity>
+
+                                  <TouchableOpacity
+                                    onPress={() => commentsSheetRef.current?.present()}
+                                  >
+                                    <Box
+                                      width={48}
+                                      height={48}
+                                      borderRadius="full"
+                                      backgroundColor="card"
+                                      justifyContent="center"
+                                      alignItems="center"
+                                      borderWidth={1}
+                                      borderColor="muted"
+                                    >
+                                      <MaterialIcons
+                                        name="chat-bubble-outline"
+                                        size={22}
+                                        color={theme.colors.foreground}
+                                      />
+                                      {commentPages?.pages?.[0]?.total ? (
+                                        <Box
+                                          position="absolute"
+                                          top={-4}
+                                          right={-4}
+                                          backgroundColor="destructive"
+                                          borderRadius="full"
+                                          minWidth={20}
+                                          height={20}
+                                          justifyContent="center"
+                                          alignItems="center"
+                                          paddingHorizontal="xs"
+                                        >
+                                          <Text
+                                            variant="captionExtraBold"
+                                            color="destructiveForeground"
+                                            fontSize={10}
+                                          >
+                                            {commentPages.pages[0].total > 99
+                                              ? "99+"
+                                              : commentPages.pages[0].total}
+                                          </Text>
+                                        </Box>
+                                      ) : null}
+                                    </Box>
+                                  </TouchableOpacity>
+
+                                  <Link
+                                    href={{
+                                      pathname: "/product/[id]/history",
+                                      params: {
+                                        id: product.ID,
+                                        title: product.Title,
+                                        currentPrice: product.Price,
+                                        currency: product.Currency,
+                                      },
+                                    }}
+                                    asChild
+                                  >
+                                    <TouchableOpacity activeOpacity={0.7}>
                                       <Box
                                         width={48}
                                         height={48}
@@ -521,13 +664,13 @@ export default function ProductDetails() {
                                         borderColor="muted"
                                       >
                                         <MaterialIcons
-                                          name={btn.icon}
+                                          name="trending-down"
                                           size={22}
-                                          color={btn.color}
+                                          color={theme.colors.foreground}
                                         />
                                       </Box>
                                     </TouchableOpacity>
-                                  ))}
+                                  </Link>
                                 </Box>
 
                                 <TouchableOpacity
@@ -614,161 +757,118 @@ export default function ProductDetails() {
                                 </Text>
                               </Box>
 
-                              <Link
-                                href={{
-                                  pathname: "/product/[id]/history",
-                                  params: {
-                                    id: product.ID,
-                                    title: product.Title,
-                                    currentPrice: product.Price,
-                                    currency: product.Currency,
-                                  },
-                                }}
-                                asChild
-                              >
-                                <TouchableOpacity activeOpacity={0.7}>
-                                  <Box
-                                    backgroundColor="card"
-                                    borderRadius="m"
-                                    padding="m"
-                                    marginBottom="l"
-                                    style={Platform.select({
-                                      web: { boxShadow: "0px 2px 4px rgba(0,0,0,0.05)" },
-                                      default: {
-                                        shadowColor: "#000",
-                                        shadowOffset: { width: 0, height: 2 },
-                                        shadowOpacity: 0.05,
-                                        shadowRadius: 8,
-                                        elevation: 1,
-                                      },
-                                    })}
-                                  >
-                                    <Box flexDirection="row" alignItems="center">
-                                      <Box
-                                        width={40}
-                                        height={40}
-                                        borderRadius="full"
-                                        backgroundColor="accent"
-                                        justifyContent="center"
-                                        alignItems="center"
-                                        marginRight="m"
-                                      >
-                                        <MaterialIcons
-                                          name="trending-down"
-                                          size={20}
-                                          color={theme.colors.primary}
-                                        />
-                                      </Box>
-                                      <Box flex={1}>
-                                        <Text variant="bodySemiBold" fontSize={15}>
-                                          Price Insights
-                                        </Text>
-                                        <Text
-                                          variant="caption"
-                                          color="mutedForeground"
-                                          fontSize={13}
-                                        >
-                                          History & Trends
-                                        </Text>
-                                      </Box>
-                                      <MaterialIcons
-                                        name="chevron-right"
-                                        size={20}
-                                        color={theme.colors.mutedForeground}
-                                      />
-                                    </Box>
-                                  </Box>
-                                </TouchableOpacity>
-                              </Link>
-
-                              <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
-                                {[
-                                  {
-                                    label: "Fabric",
-                                    val: product.Fabric,
-                                    icon: "texture" as IconName,
-                                  },
-                                  {
-                                    label: "Fit",
-                                    val: product.Fit,
-                                    icon: "straighten" as IconName,
-                                  },
-                                  {
-                                    label: "Gender",
-                                    val: product.Gender,
-                                    icon: "person" as IconName,
-                                  },
-                                  {
-                                    label: "Color",
-                                    val: product.Color,
-                                    icon: "palette" as IconName,
-                                  },
-                                ]
-                                  .filter((i) => {
-                                    if (!i.val) return false;
-                                    if (i.label === "Color" && i.val.toLowerCase() === "default")
-                                      return false;
-                                    if (i.label === "Gender" && i.val.toLowerCase() === "unisex")
-                                      return false;
-                                    return true;
-                                  })
-                                  .map((item) => (
-                                    <Box
-                                      key={item.label}
-                                      backgroundColor="card"
-                                      p="m"
-                                      borderRadius="m"
-                                      flexBasis="48%"
-                                      borderWidth={1}
-                                      borderColor="muted"
-                                    >
-                                      <Box
-                                        flexDirection="row"
-                                        alignItems="center"
-                                        gap="xs"
-                                        marginBottom="xs"
-                                      >
-                                        <MaterialIcons
-                                          name={item.icon}
-                                          size={12}
-                                          color={theme.colors.mutedForeground}
-                                        />
-                                        <Text
-                                          variant="caption"
-                                          color="mutedForeground"
-                                          fontSize={11}
-                                          textTransform="uppercase"
-                                        >
-                                          {item.label}
-                                        </Text>
-                                      </Box>
+                              <Box marginBottom="l">
+                                <Box
+                                  overflow="hidden"
+                                  style={{ maxHeight: isDescExpanded ? undefined : 160 }}
+                                >
+                                  {product.Desc && (
+                                    <Box marginBottom="l">
                                       <Text
-                                        variant="bodySemiBold"
-                                        fontSize={14}
-                                        textTransform="capitalize"
+                                        variant="bodyBold"
+                                        marginBottom="s"
+                                        fontSize={16}
+                                        textTransform="uppercase"
+                                        letterSpacing={0.5}
                                       >
-                                        {item.val?.toLowerCase()}
+                                        The Story
                                       </Text>
+                                      <Box paddingTop="s">
+                                        <RenderHtml html={product.Desc} />
+                                      </Box>
                                     </Box>
-                                  ))}
-                              </Box>
+                                  )}
 
-                              {product.Desc && (
-                                <Box marginBottom="l">
-                                  <Text
-                                    variant="bodyBold"
-                                    marginBottom="s"
-                                    fontSize={16}
-                                    textTransform="uppercase"
-                                    letterSpacing={0.5}
+                                  <Box
+                                    borderRadius="m"
+                                    borderWidth={1}
+                                    borderColor="border"
+                                    marginBottom="l"
+                                    overflow="hidden"
                                   >
-                                    The Story
-                                  </Text>
-                                  <Box paddingTop="s">
-                                    <RenderHtml html={product.Desc} />
+                                    {[
+                                      {
+                                        label: "Fabric",
+                                        val: product.Fabric,
+                                      },
+                                      {
+                                        label: "Fit",
+                                        val: product.Fit,
+                                      },
+                                      {
+                                        label: "Gender",
+                                        val: product.Gender,
+                                      },
+                                      {
+                                        label: "Color",
+                                        val: product.Color,
+                                      },
+                                    ]
+                                      .filter((i) => {
+                                        if (!i.val) return false;
+                                        if (
+                                          i.label === "Color" &&
+                                          i.val.toLowerCase() === "default"
+                                        )
+                                          return false;
+                                        if (
+                                          i.label === "Gender" &&
+                                          i.val.toLowerCase() === "unisex"
+                                        )
+                                          return false;
+                                        return true;
+                                      })
+                                      .map((item, index, arr) => (
+                                        <Box
+                                          key={item.label}
+                                          flexDirection="row"
+                                          borderBottomWidth={index < arr.length - 1 ? 1 : 0}
+                                          borderColor="border"
+                                        >
+                                          <Box
+                                            flex={1}
+                                            padding="m"
+                                            borderRightWidth={1}
+                                            borderColor="border"
+                                            justifyContent="center"
+                                          >
+                                            <Text variant="captionSemiBold" color="mutedForeground">
+                                              {item.label}
+                                            </Text>
+                                          </Box>
+                                          <Box flex={2} padding="m" justifyContent="center">
+                                            <Text variant="bodySemiBold" textTransform="capitalize">
+                                              {item.val?.toLowerCase()}
+                                            </Text>
+                                          </Box>
+                                        </Box>
+                                      ))}
                                   </Box>
                                 </Box>
-                              )}
+
+                                {!isDescExpanded && (
+                                  <Box
+                                    position="absolute"
+                                    bottom={24}
+                                    left={0}
+                                    right={0}
+                                    height={60}
+                                    style={{
+                                      backgroundColor: theme.colors.background,
+                                      opacity: 0.8,
+                                    }}
+                                    pointerEvents="none"
+                                  />
+                                )}
+
+                                <TouchableOpacity
+                                  onPress={() => setIsDescExpanded(!isDescExpanded)}
+                                >
+                                  <Text variant="bodySemiBold" color="primary" marginTop="s">
+                                    {isDescExpanded ? "Read Less" : "Read More"}
+                                  </Text>
+                                </TouchableOpacity>
+                              </Box>
 
                               {product.Store && (
                                 <Box
@@ -880,237 +980,183 @@ export default function ProductDetails() {
                               )}
                             </Box>
 
-                            {/* More Like This Preview */}
-                            <Box marginBottom="xl">
-                              <Box
-                                flexDirection="row"
-                                justifyContent="space-between"
-                                alignItems="center"
-                                paddingHorizontal="l"
-                                marginBottom="m"
-                              >
-                                <Text variant="subheader" fontSize={20}>
-                                  More Like This
-                                </Text>
-                                <Link
-                                  href={{
-                                    pathname: "/product/[id]/similar",
-                                    params: { id: product.ID },
-                                  }}
-                                  asChild
-                                >
-                                  <TouchableOpacity>
-                                    <Text variant="bodySemiBold" color="primary" fontSize={14}>
-                                      See All
-                                    </Text>
-                                  </TouchableOpacity>
-                                </Link>
-                              </Box>
-
-                              {similarQuery.isPending ? (
-                                <ScrollView
-                                  horizontal
-                                  showsHorizontalScrollIndicator={false}
-                                  contentContainerStyle={{ paddingHorizontal: theme.spacing.m }}
-                                >
-                                  {[1, 2, 3].map((i) => (
-                                    <Box key={i} width={160} paddingHorizontal="s">
-                                      <Shimmer
-                                        width="100%"
-                                        height={240}
-                                        borderRadius={theme.borderRadii.m}
-                                      />
-                                    </Box>
-                                  ))}
-                                </ScrollView>
-                              ) : similarQuery.isError ? (
-                                <Box paddingHorizontal="l" paddingVertical="m" alignItems="center">
-                                  <Text variant="body" color="mutedForeground" marginBottom="s">
-                                    {similarQuery.error?.type === "server"
-                                      ? similarQuery.error.message
-                                      : similarQuery.error?.type === "network"
-                                        ? "No internet connection."
-                                        : "Couldn't load similar products."}
-                                  </Text>
-                                  <TouchableOpacity onPress={() => similarQuery.refetch()}>
-                                    <Text variant="bodySemiBold" color="primary">
-                                      Try Again
-                                    </Text>
-                                  </TouchableOpacity>
-                                </Box>
-                              ) : similarQuery.data?.pages?.[0]?.products &&
-                                similarQuery.data.pages[0].products.length > 0 ? (
-                                <ScrollView
-                                  horizontal
-                                  showsHorizontalScrollIndicator={false}
-                                  contentContainerStyle={{ paddingHorizontal: theme.spacing.m }}
-                                >
-                                  {similarQuery.data.pages[0].products.map((item) => (
-                                    <Box key={item.ID.toString()} width={160} paddingHorizontal="s">
-                                      <Link
-                                        href={{
-                                          pathname: `/product/[id]`,
-                                          params: { id: item.ID.toString() },
-                                        }}
-                                        asChild
-                                      >
-                                        <ProductCard
-                                          id={item.ID.toString()}
-                                          image={item.Image}
-                                          title={item.Title}
-                                          price={item.Price}
-                                          currency={item.Currency}
-                                          brand={item.StoreName || item.Brand || item.StoreDomain}
-                                        />
-                                      </Link>
-                                    </Box>
-                                  ))}
-                                </ScrollView>
-                              ) : (
-                                <Box paddingHorizontal="l" paddingVertical="m" alignItems="center">
-                                  <Text variant="body" color="mutedForeground">
-                                    No similar products found.
-                                  </Text>
-                                </Box>
-                              )}
-                            </Box>
-
-                            <Box
-                              flexDirection="row"
-                              justifyContent="space-between"
-                              alignItems="center"
-                              paddingHorizontal="l"
-                              marginBottom="s"
-                            >
+                            {/* Similar Posts Header */}
+                            <Box paddingHorizontal="l" paddingVertical="m" marginBottom="s">
                               <Text variant="subheader" fontSize={20}>
-                                Comments ({commentPages?.pages?.[0]?.total ?? 0})
+                                More Like This
                               </Text>
-                            </Box>
-
-                            {/* Comment Form */}
-                            <Box
-                              flexDirection="row"
-                              alignItems="flex-end"
-                              gap="s"
-                              paddingHorizontal="l"
-                              paddingVertical="m"
-                              borderTopWidth={1}
-                              borderColor="border"
-                            >
-                              <Box
-                                flex={1}
-                                borderRadius="m"
-                                borderWidth={1}
-                                borderColor="border"
-                                backgroundColor="card"
-                              >
-                                <TextInput
-                                  value={text}
-                                  onChangeText={setText}
-                                  multiline
-                                  placeholder="Write a comment…"
-                                  placeholderTextColor={theme.colors.mutedForeground}
-                                  style={{
-                                    color: theme.colors.foreground,
-                                    fontSize: 14,
-                                    paddingHorizontal: 12,
-                                    paddingVertical: 10,
-                                    minHeight: 40,
-                                    maxHeight: 120,
-                                    fontFamily: "Poppins_400Regular",
-                                    textAlignVertical: "top",
-                                  }}
-                                  onKeyPress={(e) => {
-                                    const event = e.nativeEvent as unknown as {
-                                      key: string;
-                                      shiftKey?: boolean;
-                                    };
-                                    if (
-                                      Platform.OS === "web" &&
-                                      event.key === "Enter" &&
-                                      !event.shiftKey
-                                    ) {
-                                      e.preventDefault();
-                                      if (text.trim() && !commenting) {
-                                        addComment(product.ID);
-                                      }
-                                    }
-                                  }}
-                                />
-                              </Box>
-                              <TouchableOpacity
-                                onPress={() => addComment(product.ID)}
-                                disabled={!text.trim() || commenting}
-                              >
-                                <View
-                                  style={[
-                                    styles.sendBtn,
-                                    {
-                                      backgroundColor:
-                                        text.trim() && !commenting
-                                          ? theme.colors.primary
-                                          : theme.colors.muted,
-                                    },
-                                  ]}
-                                >
-                                  <MaterialIcons
-                                    name="send"
-                                    size={18}
-                                    color={
-                                      text.trim() && !commenting
-                                        ? "white"
-                                        : theme.colors.mutedForeground
-                                    }
-                                  />
-                                </View>
-                              </TouchableOpacity>
                             </Box>
                           </Box>
                         </Box>
                       }
                       ListEmptyComponent={
-                        <Box alignItems="center" paddingVertical="xl">
-                          {isCommentsError ? (
-                            <Box alignItems="center" gap="s">
-                              <MaterialIcons
-                                name="error-outline"
-                                size={48}
-                                color={theme.colors.destructive}
-                              />
-                              <Text variant="body" color="destructive" marginTop="s">
-                                {commentsError?.type === "server"
-                                  ? commentsError.message
-                                  : commentsError?.type === "network"
-                                    ? "No internet connection."
-                                    : "Couldn't load comments. Pull down to retry."}
-                              </Text>
-                              <Button
-                                label="Retry"
-                                variant="outline"
-                                onPress={() => refetchComments()}
-                                isLoading={isRefetchingComments}
-                              />
-                            </Box>
-                          ) : (
-                            <>
-                              <MaterialIcons
-                                name="chat-bubble-outline"
-                                size={48}
-                                color={theme.colors.mutedForeground}
-                              />
-                              <Text
-                                variant="body"
-                                color="mutedForeground"
-                                marginTop="m"
-                                textAlign="center"
-                              >
-                                No comments yet. Be the first!
-                              </Text>
-                            </>
-                          )}
-                        </Box>
+                        !similarQuery.isPending ? (
+                          <Box padding="l" alignItems="center">
+                            <Text variant="body" color="mutedForeground">
+                              No similar products found.
+                            </Text>
+                          </Box>
+                        ) : null
                       }
                     />
+
+                    {/* Comments Bottom Sheet */}
+                    <BottomSheetModal
+                      ref={commentsSheetRef}
+                      index={0}
+                      snapPoints={["70%", "90%"]}
+                      enablePanDownToClose
+                      backdropComponent={renderBackdrop}
+                      backgroundStyle={{ backgroundColor: theme.colors.background }}
+                      handleIndicatorStyle={{ backgroundColor: theme.colors.muted }}
+                      keyboardBehavior="extend"
+                      footerComponent={renderFooter}
+                    >
+                      <BottomSheetScrollView contentContainerStyle={{ paddingBottom: 100 }}>
+                        <Box
+                          paddingHorizontal="l"
+                          paddingVertical="m"
+                          borderBottomWidth={1}
+                          borderColor="border"
+                          flexDirection="row"
+                          justifyContent="space-between"
+                          alignItems="center"
+                        >
+                          <Text variant="subheader" fontSize={20}>
+                            Comments ({commentPages?.pages?.[0]?.total ?? 0})
+                          </Text>
+                        </Box>
+                        {isCommentsError ? (
+                          <Box padding="xl" alignItems="center" gap="s">
+                            <MaterialIcons
+                              name="error-outline"
+                              size={48}
+                              color={theme.colors.destructive}
+                            />
+                            <Text
+                              variant="body"
+                              color="destructive"
+                              marginTop="s"
+                              textAlign="center"
+                            >
+                              {commentsError?.type === "server"
+                                ? commentsError.message
+                                : commentsError?.type === "network"
+                                  ? "No internet connection."
+                                  : "Couldn't load comments. Pull down to retry."}
+                            </Text>
+                            <Button
+                              label="Retry"
+                              variant="outline"
+                              onPress={() => refetchComments()}
+                              isLoading={isRefetchingComments}
+                            />
+                          </Box>
+                        ) : commentPages?.pages?.[0]?.comments?.length ? (
+                          commentPages.pages
+                            .flatMap((p) => p.comments)
+                            .map((item) => (
+                              <Box
+                                key={item.ID.toString()}
+                                paddingHorizontal="l"
+                                paddingVertical="m"
+                                flexDirection="row"
+                                gap="m"
+                                style={{
+                                  opacity: deletingComment && deletingId === item.ID ? 0.4 : 1,
+                                }}
+                              >
+                                <Box
+                                  style={[styles.avatar, { backgroundColor: theme.colors.muted }]}
+                                  overflow="hidden"
+                                >
+                                  {item.User.Avatar ? (
+                                    <Image
+                                      source={{ uri: item.User.Avatar }}
+                                      style={{ width: "100%", height: "100%" }}
+                                      contentFit="cover"
+                                    />
+                                  ) : (
+                                    <Avatar name={item.User.Name} size={36} />
+                                  )}
+                                </Box>
+                                <Box flex={1}>
+                                  <Box
+                                    flexDirection="row"
+                                    justifyContent="space-between"
+                                    alignItems="center"
+                                  >
+                                    <Box flexDirection="row" alignItems="center" gap="s">
+                                      <Text variant="bodyBold" fontSize={13}>
+                                        {item.User.Name}
+                                      </Text>
+                                      {item.User.ID === user?.ID && (
+                                        <View
+                                          style={[
+                                            styles.ownBadge,
+                                            { backgroundColor: theme.colors.accent },
+                                          ]}
+                                        >
+                                          <Text
+                                            variant="captionExtraBold"
+                                            fontSize={9}
+                                            color="primary"
+                                          >
+                                            YOU
+                                          </Text>
+                                        </View>
+                                      )}
+                                    </Box>
+                                    <Box flexDirection="row" alignItems="center" gap="s">
+                                      <Text variant="caption" fontSize={11} color="mutedForeground">
+                                        {new Date(item.CreatedAt).toLocaleDateString(undefined, {
+                                          month: "short",
+                                          day: "numeric",
+                                        })}
+                                      </Text>
+                                      {item.User.ID === user?.ID && (
+                                        <TouchableOpacity
+                                          onPress={() => deleteComment(item.ID)}
+                                          hitSlop={10}
+                                        >
+                                          <MaterialIcons
+                                            name="delete-outline"
+                                            size={16}
+                                            color={theme.colors.mutedForeground}
+                                          />
+                                        </TouchableOpacity>
+                                      )}
+                                    </Box>
+                                  </Box>
+                                  <Text
+                                    variant="body"
+                                    fontSize={14}
+                                    color="foreground"
+                                    lineHeight={22}
+                                    marginTop="xs"
+                                  >
+                                    {item.Text}
+                                  </Text>
+                                </Box>
+                              </Box>
+                            ))
+                        ) : (
+                          <Box padding="xl" alignItems="center">
+                            <Text color="mutedForeground">No comments yet. Be the first!</Text>
+                          </Box>
+                        )}
+                        {hasNextPage && (
+                          <Box padding="m" alignItems="center">
+                            <Button
+                              label="Load More"
+                              variant="ghost"
+                              isLoading={isFetchingNextPage}
+                              onPress={() => fetchNextPage()}
+                            />
+                          </Box>
+                        )}
+                      </BottomSheetScrollView>
+                    </BottomSheetModal>
                   </>
                 );
               }}

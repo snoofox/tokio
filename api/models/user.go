@@ -30,7 +30,6 @@ type User struct {
 type UserStats struct {
 	Likes    int64 `json:"likes"`
 	Comments int64 `json:"comments"`
-	Saved    int64 `json:"saved"`
 }
 
 type UserPlan struct {

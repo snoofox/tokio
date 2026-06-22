@@ -12,7 +12,6 @@ export interface User {
   Stats?: {
     likes: number;
     comments: number;
-    saved: number;
   };
 }
 

@@ -26,7 +26,6 @@ func InitDB() (*gorm.DB, error) {
 		&models.Store{},
 		&models.Product{},
 		&models.Event{},
-		&models.Bookmark{},
 		&models.Feature{},
 		&models.PlanLimit{},
 		&models.UserUsage{},

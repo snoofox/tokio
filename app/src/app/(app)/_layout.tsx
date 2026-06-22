@@ -31,7 +31,6 @@ export default function AppLayout() {
       <Stack.Screen name="product/[id]/index" options={{ headerShown: false }} />
       <Stack.Screen name="product/[id]/history" options={{ headerShown: false }} />
       <Stack.Screen name="product/[id]/try-on" options={{ headerShown: false }} />
-      <Stack.Screen name="product/[id]/similar" options={{ headerShown: false }} />
       <Stack.Screen name="spotlight/wardrobe" options={{ headerShown: false }} />
       <Stack.Screen name="spotlight/history" options={{ headerShown: false }} />
       <Stack.Screen name="profile/personal" options={{ headerShown: false }} />

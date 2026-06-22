@@ -10,8 +10,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { router, useLocalSearchParams, Link } from "expo-router";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { useIsFocused } from "@react-navigation/native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import http from "@/libs/http";
+import { toast } from "@/libs/toast";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { AnyError } from "@/types/api";
@@ -57,6 +60,12 @@ export default function Home() {
   const { user } = useAuth();
 
   const filterSheetRef = useRef<BottomSheetModal>(null);
+
+  const { mutate: likeProduct } = useMutation({
+    mutationFn: (productId: string) =>
+      http.post("/event", { product_id: productId, action: "like" }),
+    onError: () => toast.error("Failed to like product"),
+  });
 
   const params = useLocalSearchParams();
   const selectedGender = (params.gender as string) || user?.Gender || "All";
@@ -258,22 +267,29 @@ export default function Home() {
               onEndReachedThreshold={0.5}
               renderItem={({ item }) => (
                 <Box padding="s">
-                  <Link
-                    href={{
-                      pathname: `/product/[id]`,
-                      params: { id: item.ID.toString() },
-                    }}
-                    asChild
+                  <GestureDetector
+                    gesture={Gesture.Tap()
+                      .numberOfTaps(2)
+                      .onEnd(() => likeProduct(item.ID.toString()))
+                      .runOnJS(true)}
                   >
-                    <ProductCard
-                      id={item.ID.toString()}
-                      image={item.Image}
-                      title={item.Title}
-                      price={item.Price}
-                      currency={item.Currency}
-                      brand={item.StoreName || item.Brand || item.StoreDomain}
-                    />
-                  </Link>
+                    <Link
+                      href={{
+                        pathname: `/product/[id]`,
+                        params: { id: item.ID.toString() },
+                      }}
+                      asChild
+                    >
+                      <ProductCard
+                        id={item.ID.toString()}
+                        image={item.Image}
+                        title={item.Title}
+                        price={item.Price}
+                        currency={item.Currency}
+                        brand={item.StoreName || item.Brand || item.StoreDomain}
+                      />
+                    </Link>
+                  </GestureDetector>
                 </Box>
               )}
             />

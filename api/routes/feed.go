@@ -50,19 +50,12 @@ func ProductDetails(ctx *gin.Context) {
 		act = e.Action
 	}
 
-	var b models.Bookmark
-	saved := false
-	if err := db.Where("user_id = ? AND product_id = ?", uid, pid).First(&b).Error; err == nil {
-		saved = true
-	}
-
 	p.Images = utils.ProxyImagesJSON(p.Images)
 	p.Gender = utils.DenormalizeGender(p.Gender)
 
 	ctx.JSON(http.StatusOK, gin.H{
-		"product":       p,
-		"user_action":   act,
-		"is_bookmarked": saved,
+		"product":     p,
+		"user_action": act,
 	})
 }
 

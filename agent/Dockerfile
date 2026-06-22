@@ -3,12 +3,12 @@ RUN corepack enable && corepack prepare pnpm@8.15.8 --activate
 WORKDIR /app
 
 FROM base AS all-deps
-COPY package.json ./
-RUN pnpm install
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 
 FROM base AS prod-deps
-COPY package.json ./
-RUN pnpm install --prod
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile --prod
 
 FROM base AS build
 COPY . ./

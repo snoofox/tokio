@@ -135,7 +135,11 @@ def main():
     args = ap.parse_args()
 
     with open(args.products) as fh:
-        raw = json.load(fh)
+        content = fh.read().strip()
+        if content.startswith('['):
+            raw = json.loads(content)
+        else:
+            raw = [json.loads(line) for line in content.split('\n') if line.strip()]
     print(f"Loaded {len(raw)} products")
 
     # normalise id field

@@ -1242,84 +1242,53 @@ function Skeleton() {
               paddingHorizontal="l"
               paddingVertical="l"
             >
-              <Box flexDirection="row" gap="m">
-                {[1, 2, 3].map((i) => (
-                  <Shimmer key={i} width={56} height={56} borderRadius={28} />
+              <Box flexDirection="row" gap="s">
+                {[1, 2, 3, 4].map((i) => (
+                  <Shimmer key={i} width={48} height={48} borderRadius={24} />
                 ))}
               </Box>
-              <Shimmer width={56} height={56} borderRadius={28} />
-            </Box>
-
-            {/* AI Chat button skeleton */}
-            <Box paddingHorizontal="l">
-              <Shimmer height={64} borderRadius={16} />
+              <Shimmer width={48} height={48} borderRadius={24} />
             </Box>
 
             {/* Product info skeleton */}
             <Box paddingHorizontal="l" paddingVertical="l">
               {/* Brand skeleton */}
-              <Shimmer height={16} width={80} style={{ marginBottom: 8 }} />
+              <Shimmer height={14} width={80} style={{ marginBottom: 8 }} />
 
               {/* Title skeleton */}
               <Shimmer height={24} width="90%" style={{ marginBottom: 12 }} />
 
               {/* Price and category skeleton */}
-              <Box flexDirection="row" alignItems="center" marginBottom="l">
+              <Box flexDirection="row" alignItems="center" marginBottom="xl">
                 <Shimmer height={28} width={100} style={{ marginRight: 12 }} />
                 <Shimmer height={24} width={70} borderRadius={8} />
               </Box>
 
-              {/* Fabric, Fit, Gender, Color cards skeleton */}
-              <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
+              {/* Attributes table skeleton */}
+              <Box borderWidth={1} borderColor="border" borderRadius="l" marginBottom="l" overflow="hidden">
                 {[1, 2, 3, 4].map((i) => (
-                  <Box key={i} backgroundColor="card" p="m" borderRadius="m" flexBasis="48%">
-                    <Shimmer height={12} width={40} style={{ marginBottom: 6 }} />
-                    <Shimmer height={16} width={60} />
+                  <Box key={i} flexDirection="row" borderBottomWidth={i < 4 ? 1 : 0} borderColor="border">
+                    <Box flex={1} padding="m" borderRightWidth={1} borderColor="border">
+                      <Shimmer height={14} width={60} />
+                    </Box>
+                    <Box flex={2} padding="m">
+                      <Shimmer height={16} width={100} />
+                    </Box>
                   </Box>
                 ))}
               </Box>
 
               {/* Description skeleton */}
-              <Box backgroundColor="card" p="m" borderRadius="m" marginBottom="l">
-                <Shimmer height={16} width={80} style={{ marginBottom: 8 }} />
-                <Shimmer height={14} width="100%" style={{ marginBottom: 4 }} />
-                <Shimmer height={14} width="90%" style={{ marginBottom: 4 }} />
-                <Shimmer height={14} width="75%" />
+              <Box marginBottom="xl">
+                <Shimmer height={18} width={120} style={{ marginBottom: 12 }} />
+                <Shimmer height={14} width="100%" style={{ marginBottom: 6 }} />
+                <Shimmer height={14} width="95%" style={{ marginBottom: 6 }} />
+                <Shimmer height={14} width="85%" style={{ marginBottom: 6 }} />
+                <Shimmer height={14} width="60%" />
               </Box>
 
               {/* View on Seller's Site button skeleton */}
               <Shimmer height={48} borderRadius={8} />
-            </Box>
-
-            {/* Comments header skeleton */}
-            <Box paddingHorizontal="l" marginBottom="m">
-              <Shimmer height={22} width={100} />
-            </Box>
-
-            {/* Comment input skeleton */}
-            <Box paddingHorizontal="l" paddingBottom="l">
-              <Box flexDirection="row" alignItems="flex-end" gap="s">
-                <Shimmer height={48} style={{ flex: 1 }} borderRadius={8} />
-                <Shimmer width={48} height={48} borderRadius={8} />
-              </Box>
-            </Box>
-
-            {/* Comment items skeleton */}
-            <Box paddingHorizontal="l" paddingBottom="xl">
-              {[1, 2].map((i) => (
-                <Box key={i} marginBottom="m">
-                  <Box flexDirection="row" alignItems="center" marginBottom="xs">
-                    <Shimmer height={32} width={32} borderRadius={16} style={{ marginRight: 8 }} />
-                    <Box>
-                      <Shimmer height={14} width={80} />
-                    </Box>
-                  </Box>
-                  <Box marginLeft="xl">
-                    <Shimmer height={14} width="80%" style={{ marginBottom: 4 }} />
-                    <Shimmer height={14} width="60%" />
-                  </Box>
-                </Box>
-              ))}
             </Box>
           </Box>
         </Box>

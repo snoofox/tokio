@@ -11,40 +11,22 @@ subprocess.run(
         "-m",
         "pip",
         "-q",
-        "uninstall",
-        "-y",
-        "nvidia-nccl-cu12",
-        "torch",
-        "torchvision",
-        "torchaudio",
-    ],
-    check=True,
-)
-
-subprocess.run(
-    [
-        sys.executable,
-        "-m",
-        "pip",
-        "-q",
         "install",
         "sglang[all]",
-        "torchvision",
-        "torchaudio",
         "tqdm",
         "Pillow",
-        "--extra-index-url",
-        "https://download.pytorch.org/whl/cu130",
     ],
     check=True,
 )
 
 import sglang as sgl
 from PIL import Image
+from sglang.srt.parser.conversation import chat_templates
 from tqdm.auto import tqdm
 
-HF_REPO = "Qwen/Qwen3.5-4B"
+HF_REPO = "Qwen/Qwen3-VL-4B-Instruct"
 MAX_TOKENS = 64
+IMG_SIZE = 512
 
 SYSTEM = "You are an expert fashion classifier. Given an image, classify it into exactly one of the following categories: Tops, Bottoms, Dresses, Outerwear, Footwear, Bags, Jewellery, Headwear, Activewear, Ethnicwear, Innerwear, Accessories. Output ONLY the category name."
 
@@ -77,16 +59,30 @@ if __name__ == "__main__":
                 except Exception:
                     pass
 
-    work = [
-        r
-        for r in rows
-        if r["id"] not in done and Path(r.get("image_path", "")).exists()
-    ]
+    work, no_img = [], []
+    for r in rows:
+        if r["id"] in done:
+            continue
+        img = Path(r.get("image_path", ""))
+        if img.exists() and img.stat().st_size > 512:
+            work.append(r)
+        else:
+            no_img.append(r)
+
+    print(
+        f"To classify: {len(work)} | No image: {len(no_img)} | Already done: {len(done)}"
+    )
+    if no_img:
+        print(
+            f"  Missing images: {[r['id'] for r in no_img[:10]]}"
+            + (" ..." if len(no_img) > 10 else "")
+        )
+
     if not work:
         print("Nothing to do.")
-        sys.exit(0)
+        raise SystemExit(0)
 
-    print(f"Classifying {len(work)} items...")
+    conv_tmpl = chat_templates["qwen2-vl"]
 
     llm = sgl.Engine(
         model_path=args.model,
@@ -95,12 +91,12 @@ if __name__ == "__main__":
         mem_fraction_static=0.80,
         trust_remote_code=True,
         log_level="warning",
+        chat_template="qwen2-vl",
     )
 
     sampling_params = {
         "temperature": 0.0,
         "max_new_tokens": MAX_TOKENS,
-        "chat_template_kwargs": {"enable_thinking": False},
     }
 
     def extract_category(text):
@@ -129,33 +125,28 @@ if __name__ == "__main__":
             batch = work[i : i + args.batch]
             try:
                 prompts = []
-                images = []
-
                 for r in batch:
-                    # Load image
+                    conv = conv_tmpl.copy()
+                    conv.system_message = SYSTEM
+                    conv.append_message(
+                        conv.roles[0],
+                        f"{conv.image_token}What is the fashion category of this item?",
+                    )
+                    conv.append_message(conv.roles[1], "")
+                    prompts.append(conv.get_prompt())
+
+                images = []
+                for r in batch:
                     img = Image.open(r["image_path"]).convert("RGB")
-
-                    # Build conversation using standard OpenAI messages
-                    messages = [
-                        {"role": "system", "content": SYSTEM},
-                        {
-                            "role": "user",
-                            "content": [
-                                {"type": "image"},
-                                {
-                                    "type": "text",
-                                    "text": "What is the fashion category of this item?",
-                                },
-                            ],
-                        },
-                    ]
-
-                    prompt = messages
-                    prompts.append(prompt)
-                    images.append([img])
+                    img.thumbnail((IMG_SIZE, IMG_SIZE), Image.LANCZOS)
+                    canvas = Image.new("RGB", (IMG_SIZE, IMG_SIZE), (255, 255, 255))
+                    canvas.paste(
+                        img, ((IMG_SIZE - img.width) // 2, (IMG_SIZE - img.height) // 2)
+                    )
+                    images.append(canvas)
 
                 outputs = llm.generate(
-                    prompts, sampling_params=sampling_params, image_data=images
+                    prompt=prompts, sampling_params=sampling_params, image_data=images
                 )
 
                 for r, result in zip(batch, outputs):

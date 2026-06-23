@@ -34,6 +34,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--products", default="./products.json")
     ap.add_argument("--output", default="./categories.jsonl")
+    ap.add_argument("--img-dir", default="images")
     ap.add_argument("--model", default=HF_REPO)
     ap.add_argument("--batch", type=int, default=32)
     args = ap.parse_args()
@@ -63,7 +64,10 @@ if __name__ == "__main__":
     for r in rows:
         if r["id"] in done:
             continue
-        img = Path(r.get("image_path", ""))
+        if "image_path" not in r:
+            safe_id = str(r["id"]).replace("/", "_").replace(":", "_")
+            r["image_path"] = str(Path(args.img_dir) / f"{safe_id}.jpg")
+        img = Path(r["image_path"])
         if img.exists() and img.stat().st_size > 512:
             work.append(r)
         else:

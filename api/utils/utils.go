@@ -40,12 +40,12 @@ func NormalizeGender(g string) string {
 
 func DenormalizeGender(g string) string {
 	switch g {
-	case "men":
+	case "men", "male":
 		return "male"
-	case "women":
+	case "women", "female":
 		return "female"
-	case "unisex":
-		return "unisex"
+	case "unisex", "other":
+		return "other"
 	default:
 		return g
 	}

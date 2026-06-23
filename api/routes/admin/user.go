@@ -2,6 +2,7 @@ package admin
 
 import (
 	"api/models"
+	"api/utils"
 	"net/http"
 	"strconv"
 
@@ -10,12 +11,14 @@ import (
 )
 
 type userUpd struct {
-	Name    string `json:"name"`
-	Role    string `json:"role"`
-	Region  string `json:"region"`
-	Age     *uint8 `json:"age"`
-	Gender  string `json:"gender"`
-	Caption string `json:"caption"`
+	Name     string  `json:"name"`
+	Role     string  `json:"role"`
+	Region   string  `json:"region"`
+	Age      *uint8  `json:"age"`
+	Gender   string  `json:"gender"`
+	Caption  *string `json:"caption"`
+	Verified *bool   `json:"verified"`
+	Notify   *bool   `json:"notify"`
 }
 
 func GetUsers(ctx *gin.Context) {
@@ -37,6 +40,10 @@ func GetUsers(ctx *gin.Context) {
 		return
 	}
 
+	for i := range users {
+		users[i].Gender = utils.DenormalizeGender(users[i].Gender)
+	}
+
 	ctx.JSON(http.StatusOK, gin.H{"users": users, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
@@ -54,6 +61,8 @@ func GetUser(ctx *gin.Context) {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 		return
 	}
+
+	user.Gender = utils.DenormalizeGender(user.Gender)
 
 	ctx.JSON(http.StatusOK, gin.H{"user": user})
 }
@@ -95,10 +104,16 @@ func UpdateUser(ctx *gin.Context) {
 		upd["age"] = *in.Age
 	}
 	if in.Gender != "" {
-		upd["gender"] = in.Gender
+		upd["gender"] = utils.NormalizeGender(in.Gender)
 	}
-	if in.Caption != "" {
-		upd["caption"] = in.Caption
+	if in.Caption != nil {
+		upd["caption"] = *in.Caption
+	}
+	if in.Verified != nil {
+		upd["verified"] = *in.Verified
+	}
+	if in.Notify != nil {
+		upd["notify"] = *in.Notify
 	}
 
 	if len(upd) > 0 {
@@ -109,6 +124,7 @@ func UpdateUser(ctx *gin.Context) {
 	}
 
 	db.First(&user, uid)
+	user.Gender = utils.DenormalizeGender(user.Gender)
 	ctx.JSON(http.StatusOK, gin.H{"user": user})
 }
 

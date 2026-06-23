@@ -20,13 +20,10 @@ subprocess.run(
 )
 
 import sglang as sgl
-from PIL import Image
-from sglang.srt.parser.conversation import chat_templates
 from tqdm.auto import tqdm
 
 HF_REPO = "Qwen/Qwen3.5-4B-Instruct"
 MAX_TOKENS = 10
-IMG_SIZE = 512
 
 SYSTEM = """You are an expert fashion classifier. Given an image, classify it into exactly one of the following categories: Tops, Bottoms, Dresses, Outerwear, Footwear, Bags, Jewellery, Headwear, Activewear, Ethnicwear, Innerwear, Accessories. Output ONLY the category name."""
 
@@ -83,9 +80,6 @@ if __name__ == "__main__":
         print("Nothing to do.")
         raise SystemExit(0)
 
-    # Qwen3.5 uses ChatML format natively. We use it instead of qwen2-vl.
-    conv_tmpl = chat_templates.get("chatml")
-
     llm = sgl.Engine(
         model_path=args.model,
         dtype="bfloat16",
@@ -93,7 +87,6 @@ if __name__ == "__main__":
         tp_size=1,
         mem_fraction_static=0.80,
         trust_remote_code=True,
-        chat_template="chatml",
     )
 
     sampling_params = {
@@ -108,27 +101,21 @@ if __name__ == "__main__":
             try:
                 prompts = []
                 for r in batch:
-                    conv = conv_tmpl.copy()
-                    conv.system_message = SYSTEM
-                    conv.append_message(
-                        conv.roles[0],
-                        "<image>\nWhat is the fashion category of this item?",
-                    )
-                    conv.append_message(conv.roles[1], "")
-                    prompts.append(conv.get_prompt())
-
-                images = []
-                for r in batch:
-                    img = Image.open(r["image_path"]).convert("RGB")
-                    img.thumbnail((IMG_SIZE, IMG_SIZE), Image.LANCZOS)
-                    canvas = Image.new("RGB", (IMG_SIZE, IMG_SIZE), (255, 255, 255))
-                    canvas.paste(
-                        img, ((IMG_SIZE - img.width) // 2, (IMG_SIZE - img.height) // 2)
-                    )
-                    images.append(canvas)
+                    # SGLang automatically applies the model's native chat template (Qwen-VL)
+                    # and correctly inserts the visual grid tokens when using the message format.
+                    prompts.append([
+                        {"role": "system", "content": SYSTEM},
+                        {
+                            "role": "user",
+                            "content": [
+                                {"type": "image_url", "image_url": {"url": str(Path(r["image_path"]).resolve())}},
+                                {"type": "text", "text": "What is the fashion category of this item?"}
+                            ]
+                        }
+                    ])
 
                 outputs = llm.generate(
-                    prompt=prompts, image_data=images, sampling_params=sampling_params
+                    prompts, sampling_params=sampling_params
                 )
                 for r, result in zip(batch, outputs):
                     category = result["text"].strip()

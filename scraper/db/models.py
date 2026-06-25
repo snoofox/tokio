@@ -9,7 +9,7 @@ DEFAULT_CRAWL_INTERVAL = 86400  # 24 hours
 
 
 class Store(Base):
-    __tablename__ = "stores"
+    __tablename__ = "scraper_stores"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     domain: Mapped[str] = mapped_column(

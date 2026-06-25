@@ -20,15 +20,7 @@ services:
       timeout: 3s
       retries: 5
 
-  # =========================================================================
-  # NATS Message Broker
-  # =========================================================================
-  nats:
-    image: nats:2.10-alpine
-    ports:
-      - "4222:4222"   # Client port
-      - "8222:8222"   # HTTP Monitoring port
-    command: ["--auth", "${NATS_KEY:-tokio_dev_token}"]
+
 
   # =========================================================================
   # Qdrant Vector Database
@@ -99,8 +91,7 @@ services:
       - QDRANT_HTTPS=false
       - EMBED_SERVICE_URL=http://embed:5004
       - AGENT_URL=http://agent:5003
-      - NATS_URL=nats://nats:4222
-      - NATS_KEY=${NATS_KEY:-tokio_dev_token}
+
       - S3_ENDPOINT=minio:9000
       - S3_ACCESS_KEY=minioadmin
       - S3_SECRET_KEY=minioadmin
@@ -110,8 +101,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      nats:
-        condition: service_started
+
       qdrant:
         condition: service_started
       minio:

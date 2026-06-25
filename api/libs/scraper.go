@@ -7,14 +7,13 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"math"
 	"net/url"
+	"reflect"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/nats-io/nats.go"
-	"github.com/nats-io/nats.go/jetstream"
+	"github.com/lib/pq"
 	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -45,113 +44,81 @@ type product struct {
 	Available      bool     `json:"available"`
 }
 
-type event struct {
-	StoreID    uint  `json:"store_id"`
-	CrawlStart int64 `json:"crawl_start"`
-}
-
 func ScraperConsumer(db *gorm.DB, qd *qdrant.Client) {
 	cfg := config.Get()
-	nc, err := nats.Connect(cfg.NatsURL, nats.Token(cfg.NatsKey))
-	if err != nil {
-		slog.Error("scraper_consumer_nats_err", "err", err)
-		return
+
+	reportProblem := func(ev pq.ListenerEventType, err error) {
+		if err != nil {
+			slog.Error("scraper_consumer_listener_err", "err", err)
+		}
 	}
 
-	ctx := context.Background()
-	js, err := jetstream.New(nc)
+	listener := pq.NewListener(cfg.DatabaseURL, 10*time.Second, time.Minute, reportProblem)
+	err := listener.Listen("scraper_event")
 	if err != nil {
-		slog.Error("scraper_consumer_js_err", "err", err)
+		slog.Error("scraper_consumer_listen_err", "err", err)
 		return
 	}
-
-	_, err = js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
-		Name:     "scraper",
-		Subjects: []string{"scraper.*"},
-	})
-	if err != nil {
-		slog.Error("scraper_consumer_stream_err", "err", err)
-		return
-	}
-
-	cons, err := js.CreateOrUpdateConsumer(ctx, "scraper", jetstream.ConsumerConfig{
-		Durable:       "api",
-		FilterSubject: "scraper.products",
-		AckPolicy:     jetstream.AckExplicitPolicy,
-	})
-	if err != nil {
-		slog.Error("scraper_consumer_create_err", "err", err)
-		return
-	}
-
-	iter, err := cons.Messages()
-	if err != nil {
-		slog.Error("scraper_consumer_iter_err", "err", err)
-		return
-	}
-
-	go func() {
-		<-ctx.Done()
-		iter.Stop()
-	}()
 
 	for {
-		msg, err := iter.Next()
-		if err != nil {
-			if ctx.Err() != nil {
-				return
+		select {
+		case <-listener.Notify:
+			drain(db, qd)
+		case <-time.After(time.Minute):
+			// Fallback periodic poll to ensure no events are missed
+			drain(db, qd)
+		}
+	}
+}
+
+func drain(db *gorm.DB, qd *qdrant.Client) {
+	for {
+		var events []models.ScraperEvent
+
+		err := db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).Limit(100).Find(&events).Error; err != nil {
+				return err
 			}
-			slog.Error("scraper_consumer_next_err", "err", err)
+			if len(events) == 0 {
+				return nil
+			}
+
+			for _, ev := range events {
+				var env envelope
+				if err := json.Unmarshal(ev.Payload, &env); err == nil && env.Type != "" {
+					switch env.Type {
+
+					case "product":
+						var item product
+						if err := json.Unmarshal(env.Data, &item); err == nil {
+							if err := upsert(tx, qd, item); err != nil {
+								slog.Error("upsert_product_err", "id", item.ID, "err", err)
+							}
+						} else {
+							slog.Error("decode_product_err", "err", err)
+						}
+					}
+				}
+				// Always delete the event so it never blocks the queue
+				tx.Delete(&ev)
+			}
+			return nil
+		})
+
+		if err != nil {
+			slog.Error("scraper_drain_err", "err", err)
 			return
 		}
-		var env envelope
-		if err := json.Unmarshal(msg.Data(), &env); err != nil || env.Type == "" {
-			msg.Ack()
-			continue
+		if len(events) == 0 {
+			return
 		}
-
-		if env.Type == "crawl_finished" {
-			var e event
-			if err := json.Unmarshal(env.Data, &e); err != nil {
-				slog.Error("scraper_consumer_decode_err", "err", err)
-				msg.Nak()
-				continue
-			}
-			cutoff := time.Unix(e.CrawlStart, 0)
-			if err := db.Model(&models.Product{}).Where("store_id = ? AND fetch_at < ?", e.StoreID, cutoff).Update("available", false).Error; err != nil {
-				slog.Error("scraper_bulk_unavailable_failed", "err", err)
-				msg.Nak()
-				continue
-			}
-			slog.Info("crawl_finished_received", "store_id", e.StoreID, "cutoff", cutoff)
-			msg.Ack()
-			continue
-		}
-
-		if env.Type != "product" {
-			msg.Ack()
-			continue
-		}
-
-		var item product
-		if err := json.Unmarshal(env.Data, &item); err != nil {
-			slog.Error("scraper_consumer_decode_err", "err", err)
-			msg.Nak()
-			continue
-		}
-		if err := upsert(db, qd, item); err != nil {
-			slog.Error("scraper_consumer_upsert_err", "id", item.ID, "err", err)
-			msg.Nak()
-			continue
-		}
-		msg.Ack()
 	}
 }
 
 func upsert(db *gorm.DB, qd *qdrant.Client, item product) error {
 	item.Gender = utils.NormalizeGender(item.Gender)
 
-	var domain string
+	domain := ""
 	if u, err := url.Parse(item.URL); err == nil {
 		domain = strings.ToLower(u.Hostname())
 	}
@@ -164,11 +131,11 @@ func upsert(db *gorm.DB, qd *qdrant.Client, item product) error {
 		return err
 	}
 
-	var existing []models.Product
-	db.Unscoped().Select("id, title, gender, category, currency, price, compare_at_price, available, deleted_at").
-		Where("id = ?", item.ID).Limit(1).Find(&existing)
-
-	now := time.Now()
+	var old models.Product
+	isNew := db.Unscoped().
+		Select("title, gender, category, currency, price").
+		Where("id = ?", item.ID).
+		First(&old).Error != nil
 
 	p := models.Product{
 		ID:             item.ID,
@@ -185,48 +152,48 @@ func upsert(db *gorm.DB, qd *qdrant.Client, item product) error {
 		Category:       item.Category,
 		Desc:           item.Desc,
 		Available:      item.Available,
-		FetchAt:        now,
-		UpdatedAt:      now,
+		FetchAt:        time.Now(),
 		StoreID:        store.ID,
 	}
-	if item.Tags != nil {
-		if b, err := json.Marshal(item.Tags); err == nil {
-			p.Tags = datatypes.JSON(b)
-		}
+	if b, err := json.Marshal(item.Tags); err == nil {
+		p.Tags = datatypes.JSON(b)
 	}
-	if item.Images != nil {
-		if b, err := json.Marshal(item.Images); err == nil {
-			p.Images = datatypes.JSON(b)
-		}
+	if b, err := json.Marshal(item.Images); err == nil {
+		p.Images = datatypes.JSON(b)
 	}
 
-	res := db.Clauses(clause.OnConflict{
+	err := db.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "id"}},
 		DoUpdates: clause.AssignmentColumns([]string{
 			"url", "title", "brand", "price", "compare_at_price", "currency",
 			"color", "fabric", "fit", "gender", "category", "desc", "tags",
 			"images", "available", "fetch_at", "updated_at", "store_id", "deleted_at",
 		}),
-	}).Create(&p)
-	if res.Error != nil {
-		return res.Error
+	}).Create(&p).Error
+
+	if err != nil || isNew {
+		return err
 	}
 
-	isNew := len(existing) == 0
-	var priceChanged, availChanged, titleChanged, metaChanged bool
-	if !isNew {
-		ex := existing[0]
-		priceChanged = math.Abs(ex.Price-item.Price) > 1e-5*math.Max(math.Abs(ex.Price), math.Abs(item.Price))
-		availChanged = ex.Available != item.Available
-		titleChanged = ex.Title != item.Title
-		metaChanged = ex.Gender != item.Gender || ex.Category != item.Category || ex.Currency != item.Currency
-	}
-
-	if titleChanged {
+	if old.Title != item.Title {
 		db.Model(&models.Product{}).Where("id = ?", item.ID).Update("embedded_at", nil)
 	}
 
-	if (metaChanged || priceChanged) && qd != nil {
+	oldMeta := struct {
+		Gender   string
+		Category string
+		Currency string
+		Price    float64
+	}{old.Gender, old.Category, old.Currency, old.Price}
+
+	newMeta := struct {
+		Gender   string
+		Category string
+		Currency string
+		Price    float64
+	}{item.Gender, item.Category, item.Currency, item.Price}
+
+	if !reflect.DeepEqual(oldMeta, newMeta) && qd != nil {
 		qid := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(item.ID)).String()
 		_, err := qd.SetPayload(context.Background(), &qdrant.SetPayloadPoints{
 			CollectionName: "products",
@@ -241,16 +208,6 @@ func upsert(db *gorm.DB, qd *qdrant.Client, item product) error {
 		if err != nil {
 			slog.Warn("scraper_qdrant_patch_err", "id", item.ID, "err", err)
 		}
-	}
-
-	if isNew || priceChanged || availChanged {
-		db.Create(&models.PriceHistory{
-			ProductID:      item.ID,
-			Price:          item.Price,
-			CompareAtPrice: item.CompareAtPrice,
-			Available:      item.Available,
-			SeenAt:         now,
-		})
 	}
 
 	return nil

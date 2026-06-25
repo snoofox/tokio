@@ -29,8 +29,6 @@ type Config struct {
 	BackendURL             string
 	FrontendURL            string
 	ImageProxies           []string
-	NatsURL                string
-	NatsKey                string
 	GoogleClientID         string
 	ModalCaptionURL        string
 	ModalKey               string
@@ -62,8 +60,6 @@ func Load() (*Config, error) {
 		BackendURL:             os.Getenv("BACKEND_URL"),
 		FrontendURL:            getEnv("FRONTEND_URL", "https://trytokio.in"),
 		ImageProxies:           getEnvSlice("IMAGE_PROXIES", nil),
-		NatsURL:                os.Getenv("NATS_URL"),
-		NatsKey:                os.Getenv("NATS_KEY"),
 		GoogleClientID:         os.Getenv("GOOGLE_CLIENT_ID"),
 		ModalCaptionURL:        os.Getenv("MODAL_CAPTION_URL"),
 		ModalKey:               os.Getenv("MODAL_KEY"),
@@ -100,8 +96,6 @@ func (c *Config) Validate() error {
 		"CF_TOKEN":                 c.CFToken,
 		"RESEND_API_KEY":           c.ResendAPIKey,
 		"BACKEND_URL":              c.BackendURL,
-		"NATS_URL":                 c.NatsURL,
-		"NATS_KEY":                 c.NatsKey,
 		"GOOGLE_CLIENT_ID":         c.GoogleClientID,
 		"MODAL_CAPTION_URL":        c.ModalCaptionURL,
 		"MODAL_KEY":                c.ModalKey,

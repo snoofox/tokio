@@ -17,5 +17,3 @@ def get_env_variable(name: str) -> str:
 DB_URL = get_env_variable("DATABASE_URL")
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
 PUSH_INTERVAL = int(os.environ.get("PUSH_INTERVAL", "60"))
-NATS_URL = get_env_variable("NATS_URL")
-NATS_KEY = get_env_variable("NATS_KEY")

@@ -3,21 +3,9 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from scraper.config import get_logger
-from scraper.db.models import Category, Store
+from scraper.db.models import Store
 
 logger = get_logger(__name__)
-
-
-def get_categories(db: Session, ids: list[str]) -> dict[str, str | None]:
-    cats = db.query(Category).filter(Category.id.in_(ids)).all()
-    return {c.id: c.category for c in cats}
-
-
-def save_categories(db: Session, cats: dict[str, str | None]):
-    for id_, cat in cats.items():
-        db.merge(Category(id=id_, category=cat))
-    db.commit()
-
 
 def mark_done(db: Session, store_id: int):
     """Mark store as finished crawling."""

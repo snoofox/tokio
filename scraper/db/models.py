@@ -22,8 +22,3 @@ class Store(Base):
     scraper_type: Mapped[str] = mapped_column(String(50), default="shopify")
 
 
-class Category(Base):
-    __tablename__ = "categories"
-
-    id: Mapped[str] = mapped_column(primary_key=True, index=True)
-    category: Mapped[str | None] = mapped_column(String(255), nullable=True)

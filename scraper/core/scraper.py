@@ -15,7 +15,7 @@ from scraper.core.scrapers import REGISTRY
 from scraper.db.database import SessionLocal
 from scraper.db.models import Store
 from scraper.db.schemas import StoreConfig
-from scraper.db.store import mark_done, save_categories
+from scraper.db.store import mark_done
 
 logger = get_logger(__name__)
 
@@ -78,7 +78,9 @@ async def crawl(jobs: list[tuple[str, int]]) -> AsyncIterator[list[dict]]:
                         logger.warning("store_not_found_skipping", store_id=store_id)
                         continue
                     if store.config is None:
-                        logger.warning("store_config_missing_skipping", store_id=store_id)
+                        logger.warning(
+                            "store_config_missing_skipping", store_id=store_id
+                        )
                         continue
                     cfg = StoreConfig.model_validate(store.config)
                     scraper_type = store.scraper_type
@@ -95,16 +97,7 @@ async def crawl(jobs: list[tuple[str, int]]) -> AsyncIterator[list[dict]]:
                     continue
 
                 try:
-                    cached_cats: dict[str, str | None] = {}
-
-                    async for batch, new_cats in scraper.crawl(client, url, cfg, domain, cached_cats):
-                        if new_cats:
-                            db = SessionLocal()
-                            try:
-                                save_categories(db, new_cats)
-                            finally:
-                                db.close()
-                        cached_cats.update(new_cats)
+                    async for batch in scraper.crawl(client, url, cfg, domain):
                         yield batch
 
                     db = SessionLocal()

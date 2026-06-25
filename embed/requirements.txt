@@ -11,3 +11,4 @@ onnxruntime
 open-clip-torch
 pyzmq
 msgpack
+scikit-learn

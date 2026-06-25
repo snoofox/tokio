@@ -8,8 +8,12 @@ import uuid
 from multiprocessing.synchronize import Event as MpEvent
 from typing import cast
 
+import os
+
 import httpx
+import joblib
 import msgpack
+import numpy as np
 import psycopg2
 import psycopg2.extensions
 import zmq
@@ -25,6 +29,14 @@ from utils import ensure_collections, qd
 
 log = setup_logger(__name__)
 axios = httpx.Client(timeout=10.0)
+
+try:
+    MODELS_DIR = os.path.join(os.path.dirname(__file__), "models")
+    clf = joblib.load(os.path.join(MODELS_DIR, "category_model.joblib"))
+    le = joblib.load(os.path.join(MODELS_DIR, "label_encoder.joblib"))
+except Exception as e:
+    log.error(f"Failed to load classification models: {e}")
+    raise
 
 
 def log_fail(id_val: str, reason: str, typ: str = "product") -> None:
@@ -73,7 +85,7 @@ def process_product(
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT title, images, category, gender, currency, deleted_at, price FROM products WHERE id = %s",
+                "SELECT title, images, gender, currency, deleted_at, price FROM products WHERE id = %s",
                 [pid],
             )
             row = cur.fetchone()
@@ -81,7 +93,7 @@ def process_product(
                 log_fail(pid, "not found in db")
                 return
 
-            title, imgs_json, category, gender, currency, deleted_at, price = row
+            title, imgs_json, gender, currency, deleted_at, price = row
 
             if deleted_at is not None:
                 qid = str(uuid.uuid5(uuid.NAMESPACE_DNS, pid))
@@ -149,30 +161,46 @@ def process_product(
             if not img_vec or not txt_vec:
                 raise Exception("Missing vectors in response")
 
-            qid = str(uuid.uuid5(uuid.NAMESPACE_DNS, pid))
-            qd.upsert(
-                collection_name=PRODUCT_COLL,
-                points=[
-                    PointStruct(
-                        id=qid,
-                        vector={"img": img_vec, "txt": txt_vec},
-                        payload={
-                            "pid": pid,
-                            "category": category,
-                            "gender": gender,
-                            "currency": currency,
-                            "price": price,
-                        },
-                    )
-                ],
-            )
-            log.info(f"embedded pid={pid}")
+            # Predict the true category using combined embeddings
+            X = np.array([img_vec + txt_vec], dtype=np.float32)
+            probs = clf.predict_proba(X)[0]
+            max_prob = np.max(probs)
 
-            with conn.cursor() as cur2:
-                cur2.execute(
-                    "UPDATE products SET embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
-                    [pid],
+            if max_prob < 0.85:
+                predicted_category = "Uncategorized"
+                log.info(f"pid={pid} low confidence ({max_prob:.2f}), skipping Qdrant and marking Uncategorized")
+                
+                with conn.cursor() as cur2:
+                    cur2.execute(
+                        "UPDATE products SET category = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
+                        [predicted_category, pid],
+                    )
+            else:
+                pred_idx = np.argmax(probs)
+                predicted_category = le.inverse_transform([pred_idx])[0]
+
+                qid = str(uuid.uuid5(uuid.NAMESPACE_DNS, pid))
+                qd.upsert(
+                    collection_name=PRODUCT_COLL,
+                    points=[
+                        PointStruct(
+                            id=qid,
+                            vector={"img": img_vec, "txt": txt_vec},
+                            payload={
+                                "pid": pid,
+                                "category": predicted_category,
+                                "gender": gender,
+                                "currency": currency,
+                                "price": price,
+                            },
+                        )
+                    ],
                 )
+                with conn.cursor() as cur2:
+                    cur2.execute(
+                        "UPDATE products SET category = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
+                        [predicted_category, pid],
+                    )
 
     except psycopg2.Error as e:
         raise e

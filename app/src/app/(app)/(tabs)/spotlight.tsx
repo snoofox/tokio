@@ -44,7 +44,6 @@ import EventSource, { ErrorEvent } from "react-native-sse";
 import http, { getAuthHeaders } from "@/libs/http";
 import { AGENT_URL } from "@/utils/cfg";
 import Markdown from "react-native-markdown-display";
-
 import { widgetRegistry, workflowRegistry } from "@/components/chat/registry";
 import "@/components/chat/ds-widget";
 

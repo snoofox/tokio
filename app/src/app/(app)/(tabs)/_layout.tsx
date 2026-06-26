@@ -11,6 +11,7 @@ import { Theme } from "@/theme";
 import { useTheme } from "@shopify/restyle";
 import { router } from "expo-router";
 import { useLayout } from "@/hooks/use-layout";
+import { ViewStyle } from "react-native";
 
 function SpotlightHeader() {
   const route = useRoute();
@@ -126,33 +127,34 @@ export const Sidebar = () => {
     const isParentOfActive = r.children?.some((c) => path === c.path);
     const color = isExactActive ? "primary" : isParentOfActive ? "foreground" : "mutedForeground";
 
+    const childStyle: ViewStyle = isChild
+      ? { paddingLeft: 36, paddingVertical: 8, marginBottom: 0 }
+      : {};
+    const activeStyle: ViewStyle = isExactActive
+      ? { backgroundColor: theme.colors.accent }
+      : {};
+
     return (
       <Box key={r.path.toString()}>
-        <Link href={r.path} asChild>
-          <Pressable
-            android_ripple={{ color: theme.colors.muted }}
-            style={({ pressed }) => [
-              s.item,
-              isChild && { paddingLeft: 40, paddingVertical: 8, marginBottom: 0 },
-              isExactActive && {
-                backgroundColor: theme.colors.accent,
-              },
-              pressed && s.pressed,
-            ]}
+        <Pressable
+          onPress={() => router.push(r.path)}
+          android_ripple={{ color: theme.colors.muted }}
+          style={({ pressed }) => [
+            s.item,
+            childStyle,
+            activeStyle,
+            pressed && s.pressed,
+          ]}
+        >
+          <MaterialIcons name={r.icon} size={isChild ? 18 : 22} color={theme.colors[color]} />
+          <Text
+            variant={isExactActive || isParentOfActive ? "bodyExtraBold" : "bodySemiBold"}
+            color={color}
+            fontSize={isChild ? 14 : 16}
           >
-            <Box width={24} alignItems="center">
-              <MaterialIcons name={r.icon} size={isChild ? 18 : 22} color={theme.colors[color]} />
-            </Box>
-            <Text
-              variant={isExactActive || isParentOfActive ? "bodyExtraBold" : "bodySemiBold"}
-              marginLeft="m"
-              color={color}
-              fontSize={isChild ? 14 : 16}
-            >
-              {r.name}
-            </Text>
-          </Pressable>
-        </Link>
+            {r.name}
+          </Text>
+        </Pressable>
         {r.children && r.children.map((child) => renderItem(child, true))}
       </Box>
     );
@@ -169,9 +171,14 @@ export const Sidebar = () => {
       borderRightColor="transparent"
     >
       <Box paddingHorizontal="m" paddingVertical="xl">
-        <Text variant="header">
-          {"Tokio"}
-          <Text color="secondary">{"."}</Text>
+        <Text
+          variant="header"
+          style={{ fontSize: 32, lineHeight: 36, textTransform: "lowercase", letterSpacing: -1.5 }}
+        >
+          {"tokio"}
+          <Text color="primary" style={{ fontSize: 36, lineHeight: 36 }}>
+            {"."}
+          </Text>
         </Text>
       </Box>
       <Box flex={1}>{routes.map((r) => renderItem(r))}</Box>
@@ -305,12 +312,11 @@ const s = StyleSheet.create({
   item: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderRadius: 4,
     marginBottom: 4,
-    borderWidth: 1,
-    borderColor: "transparent",
   },
   pressed: {
     opacity: 0.6,

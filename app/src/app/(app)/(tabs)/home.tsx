@@ -55,7 +55,7 @@ interface FeedResponse {
 
 export default function Home() {
   const theme = useTheme<Theme>();
-  const { cols } = useLayout();
+  const { cols, isDesktop } = useLayout();
   const isFocused = useIsFocused();
   const { user } = useAuth();
 
@@ -139,54 +139,87 @@ export default function Home() {
       edges={["top", "left", "right"]}
     >
       <DesktopContainer>
-        <Box
-          flexDirection="row"
-          alignItems="center"
-          justifyContent="space-between"
-          paddingHorizontal="m"
-          paddingTop="m"
-          paddingBottom="s"
-          backgroundColor="background"
-        >
-          <Text
-            variant="header"
-            color="foreground"
-            style={{
-              fontSize: 32,
-              lineHeight: 36,
-              textTransform: "lowercase",
-              letterSpacing: -1.5,
-            }}
+        {!isDesktop && (
+          <Box
+            flexDirection="row"
+            alignItems="center"
+            justifyContent="space-between"
+            paddingHorizontal="m"
+            paddingTop="m"
+            paddingBottom="s"
+            backgroundColor="background"
           >
-            {"tokio"}
-            <Text color="primary" style={{ fontSize: 36, lineHeight: 36 }}>
-              {"."}
+            <Text
+              variant="header"
+              color="foreground"
+              style={{
+                fontSize: 32,
+                lineHeight: 36,
+                textTransform: "lowercase",
+                letterSpacing: -1.5,
+              }}
+            >
+              {"tokio"}
+              <Text color="primary" style={{ fontSize: 36, lineHeight: 36 }}>
+                {"."}
+              </Text>
             </Text>
-          </Text>
-          <TouchableOpacity onPress={handleOpenFilters}>
-            <Box width={40} height={40} justifyContent="center" alignItems="center">
-              <Feather name="filter" size={20} color={theme.colors.foreground} />
-              {(selectedGender !== (user?.Gender || "All") ||
-                selectedCategory !== "All" ||
-                selectedMinPrice > 0 ||
-                selectedMaxPrice > 0) && (
-                <Box
-                  position="absolute"
-                  top={6}
-                  right={6}
-                  width={10}
-                  height={10}
-                  borderRadius="full"
-                  backgroundColor="primary"
-                  borderWidth={2}
-                  borderColor="background"
-                />
-              )}
-            </Box>
-          </TouchableOpacity>
-        </Box>
+            <TouchableOpacity onPress={handleOpenFilters}>
+              <Box width={40} height={40} justifyContent="center" alignItems="center">
+                <Feather name="filter" size={20} color={theme.colors.foreground} />
+                {(selectedGender !== (user?.Gender || "All") ||
+                  selectedCategory !== "All" ||
+                  selectedMinPrice > 0 ||
+                  selectedMaxPrice > 0) && (
+                  <Box
+                    position="absolute"
+                    top={6}
+                    right={6}
+                    width={10}
+                    height={10}
+                    borderRadius="full"
+                    backgroundColor="primary"
+                    borderWidth={2}
+                    borderColor="background"
+                  />
+                )}
+              </Box>
+            </TouchableOpacity>
+          </Box>
+        )}
         <Await state={query} fallback={<Skeleton />}>
           <Box flex={1} backgroundColor="background">
+            {isDesktop && (
+              <Box
+                flexDirection="row"
+                justifyContent="flex-end"
+                alignItems="center"
+                paddingHorizontal="m"
+                paddingVertical="s"
+              >
+                <TouchableOpacity onPress={handleOpenFilters}>
+                  <Box width={36} height={36} justifyContent="center" alignItems="center">
+                    <Feather name="filter" size={18} color={theme.colors.foreground} />
+                    {(selectedGender !== (user?.Gender || "All") ||
+                      selectedCategory !== "All" ||
+                      selectedMinPrice > 0 ||
+                      selectedMaxPrice > 0) && (
+                      <Box
+                        position="absolute"
+                        top={4}
+                        right={4}
+                        width={8}
+                        height={8}
+                        borderRadius="full"
+                        backgroundColor="primary"
+                        borderWidth={2}
+                        borderColor="background"
+                      />
+                    )}
+                  </Box>
+                </TouchableOpacity>
+              </Box>
+            )}
             <FlashList
               data={products}
               numColumns={cols}

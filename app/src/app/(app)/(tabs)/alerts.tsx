@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Shimmer } from "@/components/ui/shimmer";
 import { DesktopContainer } from "@/components/ui/container";
 import { Theme } from "@/theme";
+import { useLayout } from "@/hooks/use-layout";
 import { usePaywall } from "@/ctx/paywall";
 import { MSG } from "@/utils/const";
 import { AnyError } from "@/types/api";
@@ -40,6 +41,7 @@ interface AlertsData {
 export default function AlertsScreen() {
   const theme = useTheme<Theme>();
   const c = theme.colors;
+  const { isDesktop, width: windowWidth } = useLayout();
   const queryClient = useQueryClient();
   const bottomSheetRef = useRef<BottomSheetModal>(null);
 
@@ -388,6 +390,11 @@ export default function AlertsScreen() {
                 enablePanDownToClose
                 keyboardBehavior="interactive"
                 android_keyboardInputMode="adjustResize"
+                detached={isDesktop}
+                bottomInset={isDesktop ? 60 : 0}
+                style={
+                  isDesktop ? { marginHorizontal: Math.max(0, (windowWidth - 600) / 2) } : undefined
+                }
                 backdropComponent={(props) => (
                   <BottomSheetBackdrop
                     {...props}

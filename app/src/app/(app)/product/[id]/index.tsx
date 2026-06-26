@@ -343,50 +343,442 @@ export default function ProductDetails() {
           style={{ flex: 1 }}
           keyboardVerticalOffset={Platform.OS === "ios" ? insets.bottom + 90 : 0}
         >
-          <DesktopContainer maxWidth={800}>
+          <DesktopContainer maxWidth={isDesktop ? 1200 : 800}>
             <Await state={query} fallback={<Skeleton />}>
               {(data) => {
                 const product = data.product;
                 const action = data.user_action;
-                return (
-                  <>
-                    <Box position="absolute" top={0} left={0} zIndex={10} padding="m">
+
+                const renderSocialActions = () => (
+                  <Box
+                    paddingHorizontal={isDesktop ? "none" : "l"}
+                    paddingVertical={isDesktop ? "none" : "none"}
+                    marginBottom={isDesktop ? "l" : "none"}
+                    testID="action-buttons"
+                  >
+                    <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                      <Box flexDirection="row" gap="s">
+                        <TouchableOpacity onPress={() => mutateAction("like")}>
+                          <Box
+                            width={48}
+                            height={48}
+                            borderRadius="full"
+                            backgroundColor="card"
+                            justifyContent="center"
+                            alignItems="center"
+                            borderWidth={1}
+                            borderColor="muted"
+                          >
+                            <MaterialIcons
+                              name={action === "like" ? "favorite" : "favorite-border"}
+                              size={22}
+                              color={
+                                action === "like" ? theme.colors.primary : theme.colors.foreground
+                              }
+                            />
+                          </Box>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity onPress={() => mutateAction("dislike")}>
+                          <Box
+                            width={48}
+                            height={48}
+                            borderRadius="full"
+                            backgroundColor="card"
+                            justifyContent="center"
+                            alignItems="center"
+                            borderWidth={1}
+                            borderColor="muted"
+                          >
+                            <MaterialIcons
+                              name={action === "dislike" ? "thumb-down" : "thumb-down-off-alt"}
+                              size={22}
+                              color={
+                                action === "dislike"
+                                  ? theme.colors.primary
+                                  : theme.colors.foreground
+                              }
+                            />
+                          </Box>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity onPress={() => commentsSheetRef.current?.present()}>
+                          <Box
+                            width={48}
+                            height={48}
+                            borderRadius="full"
+                            backgroundColor="card"
+                            justifyContent="center"
+                            alignItems="center"
+                            borderWidth={1}
+                            borderColor="muted"
+                          >
+                            <MaterialIcons
+                              name="chat-bubble-outline"
+                              size={22}
+                              color={theme.colors.foreground}
+                            />
+                            {commentPages?.pages?.[0]?.total ? (
+                              <Box
+                                position="absolute"
+                                top={-4}
+                                right={-4}
+                                backgroundColor="destructive"
+                                borderRadius="full"
+                                minWidth={20}
+                                height={20}
+                                justifyContent="center"
+                                alignItems="center"
+                                paddingHorizontal="xs"
+                              >
+                                <Text
+                                  variant="captionExtraBold"
+                                  color="destructiveForeground"
+                                  fontSize={10}
+                                >
+                                  {commentPages.pages[0].total > 99
+                                    ? "99+"
+                                    : commentPages.pages[0].total}
+                                </Text>
+                              </Box>
+                            ) : null}
+                          </Box>
+                        </TouchableOpacity>
+
+                        <Link
+                          href={{
+                            pathname: "/product/[id]/history",
+                            params: {
+                              id: product.ID,
+                              title: product.Title,
+                              currentPrice: product.Price,
+                              currency: product.Currency,
+                            },
+                          }}
+                          asChild
+                        >
+                          <TouchableOpacity activeOpacity={0.7}>
+                            <Box
+                              width={48}
+                              height={48}
+                              borderRadius="full"
+                              backgroundColor="card"
+                              justifyContent="center"
+                              alignItems="center"
+                              borderWidth={1}
+                              borderColor="muted"
+                            >
+                              <MaterialIcons
+                                name="trending-down"
+                                size={22}
+                                color={theme.colors.foreground}
+                              />
+                            </Box>
+                          </TouchableOpacity>
+                        </Link>
+                      </Box>
+
                       <TouchableOpacity
-                        onPress={() => {
-                          if (router.canGoBack()) {
-                            router.back();
+                        onPress={async () => {
+                          const url = `${APP_URL}/product/${product.ID}`;
+                          const content = {
+                            message: `Check out this ${product.Category} from ${product.Brand || "Tokio"}: ${product.Title}`,
+                            url: url,
+                            title: product.Title,
+                          };
+
+                          if (Platform.OS === "ios" || Platform.OS === "android") {
+                            await Share.share({
+                              message: `${content.message}\n\n${url}`,
+                              url: url,
+                              title: content.title,
+                            });
                           } else {
-                            router.replace("/home");
+                            if (navigator.share) {
+                              await navigator.share(content);
+                            } else {
+                              await navigator.clipboard.writeText(`${content.message}\n\n${url}`);
+                            }
                           }
                         }}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                       >
                         <Box
-                          width={40}
-                          height={40}
+                          width={48}
+                          height={48}
                           borderRadius="full"
                           backgroundColor="card"
-                          alignItems="center"
                           justifyContent="center"
-                          style={Platform.select({
-                            web: { boxShadow: "0px 2px 4px rgba(0,0,0,0.1)" },
-                            default: {
-                              shadowColor: "#000",
-                              shadowOffset: { width: 0, height: 2 },
-                              shadowOpacity: 0.1,
-                              shadowRadius: 4,
-                              elevation: 2,
-                            },
-                          })}
+                          alignItems="center"
+                          borderWidth={1}
+                          borderColor="muted"
                         >
-                          <MaterialIcons
-                            name="arrow-back"
-                            size={24}
-                            color={theme.colors.foreground}
-                          />
+                          <MaterialIcons name="share" size={22} color={theme.colors.foreground} />
                         </Box>
                       </TouchableOpacity>
                     </Box>
+                  </Box>
+                );
+
+                const renderBigActions = () => (
+                  <Box
+                    paddingHorizontal={isDesktop ? "none" : "l"}
+                    marginBottom="l"
+                    marginTop={isDesktop ? "m" : "none"}
+                  >
+                    <Box flexDirection="row" gap="m">
+                      <Link
+                        href={{
+                          pathname: "/(tabs)/spotlight",
+                          params: {
+                            from: "product",
+                            sharedProduct: JSON.stringify({
+                              id: product.ID,
+                              title: product.Title,
+                              price: product.Price,
+                              currency: product.Currency,
+                              category: product.Category,
+                              brand: product.Brand,
+                              image: product.Images?.[0],
+                              fabric: product.Fabric,
+                              fit: product.Fit,
+                              gender: product.Gender,
+                              color: product.Color,
+                              desc: product.Desc,
+                            }),
+                          },
+                        }}
+                        asChild
+                      >
+                        <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.8}>
+                          <Box
+                            paddingVertical="m"
+                            paddingHorizontal="m"
+                            borderRadius="m"
+                            style={{ backgroundColor: theme.colors.primary + "1A" }}
+                            alignItems="center"
+                            justifyContent="center"
+                          >
+                            <Box
+                              flexDirection="row"
+                              alignItems="center"
+                              justifyContent="center"
+                              gap="s"
+                            >
+                              <MaterialIcons
+                                name="auto-awesome"
+                                size={18}
+                                color={theme.colors.primary}
+                              />
+                              <Text
+                                variant="buttonLabel"
+                                color="primary"
+                                fontSize={13}
+                                letterSpacing={0.5}
+                              >
+                                Ask AI
+                              </Text>
+                            </Box>
+                          </Box>
+                        </TouchableOpacity>
+                      </Link>
+
+                      <Link
+                        href={{
+                          pathname: "/product/[id]/try-on",
+                          params: {
+                            productId: product.ID,
+                            productImage: product.Images?.[0],
+                            productTitle: product.Title,
+                            fit: product.Fit,
+                            fabric: product.Fabric,
+                          },
+                        }}
+                        asChild
+                      >
+                        <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.8}>
+                          <Box
+                            paddingVertical="m"
+                            paddingHorizontal="m"
+                            borderRadius="m"
+                            style={{ backgroundColor: theme.colors.secondary + "1A" }}
+                            alignItems="center"
+                            justifyContent="center"
+                          >
+                            <Box
+                              flexDirection="row"
+                              alignItems="center"
+                              justifyContent="center"
+                              gap="s"
+                            >
+                              <MaterialIcons
+                                name="auto-fix-high"
+                                size={18}
+                                color={theme.colors.secondary}
+                              />
+                              <Text
+                                variant="buttonLabel"
+                                color="secondary"
+                                fontSize={13}
+                                letterSpacing={0.5}
+                              >
+                                Try On
+                              </Text>
+                            </Box>
+                          </Box>
+                        </TouchableOpacity>
+                      </Link>
+                    </Box>
+                  </Box>
+                );
+
+                const renderStoreAndBuy = () => (
+                  <Box>
+                    {product.Store && (
+                      <Box
+                        marginBottom="l"
+                        padding="m"
+                        backgroundColor="card"
+                        borderRadius="m"
+                        borderWidth={1}
+                        borderColor="muted"
+                      >
+                        <Box
+                          flexDirection="row"
+                          alignItems="center"
+                          gap="m"
+                          marginBottom={product.Store.Flags?.length ? "s" : "none"}
+                        >
+                          {product.Store.Logo ? (
+                            <Image
+                              source={{ uri: product.Store.Logo }}
+                              style={{ width: 40, height: 40, borderRadius: 20 }}
+                              contentFit="contain"
+                            />
+                          ) : (
+                            <Box
+                              width={40}
+                              height={40}
+                              borderRadius="full"
+                              backgroundColor="secondary"
+                              justifyContent="center"
+                              alignItems="center"
+                            >
+                              <MaterialIcons
+                                name="store"
+                                size={20}
+                                color={theme.colors.secondaryForeground}
+                              />
+                            </Box>
+                          )}
+                          <Box flex={1}>
+                            <Text variant="bodyBold" fontSize={15}>
+                              {product.Store.Name || product.Store.Domain}
+                            </Text>
+                            {product.Store.Name && (
+                              <Text variant="caption" color="mutedForeground" fontSize={12}>
+                                {product.Store.Domain}
+                              </Text>
+                            )}
+                          </Box>
+                        </Box>
+                        {product.Store.Flags && product.Store.Flags.length > 0 && (
+                          <Box flexDirection="row" flexWrap="wrap" gap="s">
+                            {product.Store?.Flags.map((flag) => (
+                              <Box
+                                key={flag}
+                                backgroundColor="secondary"
+                                paddingHorizontal="s"
+                                paddingVertical="xs"
+                                borderRadius="s"
+                              >
+                                <Text
+                                  variant="caption"
+                                  color="foreground"
+                                  fontSize={10}
+                                  fontWeight="600"
+                                >
+                                  {flag.toUpperCase()}
+                                </Text>
+                              </Box>
+                            ))}
+                          </Box>
+                        )}
+                      </Box>
+                    )}
+
+                    {product.URL && (
+                      <Box marginBottom="xl">
+                        <TouchableOpacity onPress={() => WebBrowser.openBrowserAsync(product.URL)}>
+                          <Box
+                            flexDirection="row"
+                            alignItems="center"
+                            justifyContent="center"
+                            padding="m"
+                            backgroundColor="muted"
+                            borderRadius="m"
+                          >
+                            <MaterialIcons
+                              name="shopping-bag"
+                              size={18}
+                              color={theme.colors.primary}
+                            />
+                            <Text
+                              variant="buttonLabel"
+                              color="primary"
+                              marginLeft="s"
+                              fontSize={14}
+                              letterSpacing={0.5}
+                            >
+                              Shop Now
+                            </Text>
+                          </Box>
+                        </TouchableOpacity>
+                      </Box>
+                    )}
+                  </Box>
+                );
+
+                return (
+                  <>
+                    {!isDesktop && (
+                      <Box position="absolute" top={0} left={0} zIndex={10} padding="m">
+                        <TouchableOpacity
+                          onPress={() => {
+                            if (router.canGoBack()) {
+                              router.back();
+                            } else {
+                              router.replace("/home");
+                            }
+                          }}
+                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        >
+                          <Box
+                            width={40}
+                            height={40}
+                            borderRadius="full"
+                            backgroundColor="card"
+                            alignItems="center"
+                            justifyContent="center"
+                            style={Platform.select({
+                              web: { boxShadow: "0px 2px 4px rgba(0,0,0,0.1)" },
+                              default: {
+                                shadowColor: "#000",
+                                shadowOffset: { width: 0, height: 2 },
+                                shadowOpacity: 0.1,
+                                shadowRadius: 4,
+                                elevation: 2,
+                              },
+                            })}
+                          >
+                            <MaterialIcons
+                              name="arrow-back"
+                              size={24}
+                              color={theme.colors.foreground}
+                            />
+                          </Box>
+                        </TouchableOpacity>
+                      </Box>
+                    )}
                     <FlashList
                       data={similarQuery.data?.pages?.flatMap((p) => p.products) ?? []}
                       numColumns={cols}
@@ -432,560 +824,221 @@ export default function ProductDetails() {
                       )}
                       ListHeaderComponent={
                         <Box alignItems="center" width="100%">
-                          <ProductCarousel
-                            images={product?.Images}
-                            width={isDesktop ? 500 : windowWidth}
-                            height={isDesktop ? 650 : windowWidth * 1.35}
-                            isDesktop={isDesktop}
-                          />
-                          <Box width="100%">
-                            {/* Actions Header */}
-                            <Box paddingHorizontal="l" paddingVertical="l" testID="action-buttons">
-                              <Box flexDirection="row" gap="m" marginBottom="l">
-                                <Link
-                                  href={{
-                                    pathname: "/(tabs)/spotlight",
-                                    params: {
-                                      from: "product",
-                                      sharedProduct: JSON.stringify({
-                                        id: product.ID,
-                                        title: product.Title,
-                                        price: product.Price,
-                                        currency: product.Currency,
-                                        category: product.Category,
-                                        brand: product.Brand,
-                                        image: product.Images?.[0],
-                                        fabric: product.Fabric,
-                                        fit: product.Fit,
-                                        gender: product.Gender,
-                                        color: product.Color,
-                                        desc: product.Desc,
-                                      }),
-                                    },
-                                  }}
-                                  asChild
-                                >
-                                  <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.7}>
-                                    <Box
-                                      paddingVertical="m"
-                                      paddingHorizontal="m"
-                                      borderRadius="m"
-                                      style={{ backgroundColor: theme.colors.primary + "1A" }}
-                                    >
-                                      <Box
-                                        flexDirection="row"
-                                        alignItems="center"
-                                        justifyContent="center"
-                                        gap="s"
-                                      >
-                                        <MaterialIcons
-                                          name="auto-awesome"
-                                          size={18}
-                                          color={theme.colors.primary}
-                                        />
-                                        <Text
-                                          variant="buttonLabel"
-                                          color="primary"
-                                          fontSize={13}
-                                          letterSpacing={0.5}
-                                        >
-                                          Ask AI
-                                        </Text>
-                                      </Box>
-                                    </Box>
-                                  </TouchableOpacity>
-                                </Link>
-
-                                <Link
-                                  href={{
-                                    pathname: "/product/[id]/try-on",
-                                    params: {
-                                      productId: product.ID,
-                                      productImage: product.Images?.[0],
-                                      productTitle: product.Title,
-                                      fit: product.Fit,
-                                      fabric: product.Fabric,
-                                    },
-                                  }}
-                                  asChild
-                                >
-                                  <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.7}>
-                                    <Box
-                                      paddingVertical="m"
-                                      paddingHorizontal="m"
-                                      borderRadius="m"
-                                      style={{ backgroundColor: theme.colors.secondary + "1A" }}
-                                    >
-                                      <Box
-                                        flexDirection="row"
-                                        alignItems="center"
-                                        justifyContent="center"
-                                        gap="s"
-                                      >
-                                        <MaterialIcons
-                                          name="auto-fix-high"
-                                          size={18}
-                                          color={theme.colors.secondary}
-                                        />
-                                        <Text
-                                          variant="buttonLabel"
-                                          color="secondary"
-                                          fontSize={13}
-                                          letterSpacing={0.5}
-                                        >
-                                          Try On
-                                        </Text>
-                                      </Box>
-                                    </Box>
-                                  </TouchableOpacity>
-                                </Link>
-                              </Box>
-
-                              <Box
-                                flexDirection="row"
-                                justifyContent="space-between"
-                                alignItems="center"
-                              >
-                                <Box flexDirection="row" gap="s">
-                                  <TouchableOpacity onPress={() => mutateAction("like")}>
-                                    <Box
-                                      width={48}
-                                      height={48}
-                                      borderRadius="full"
-                                      backgroundColor="card"
-                                      justifyContent="center"
-                                      alignItems="center"
-                                      borderWidth={1}
-                                      borderColor="muted"
-                                    >
-                                      <MaterialIcons
-                                        name={action === "like" ? "favorite" : "favorite-border"}
-                                        size={22}
-                                        color={
-                                          action === "like"
-                                            ? theme.colors.primary
-                                            : theme.colors.foreground
-                                        }
-                                      />
-                                    </Box>
-                                  </TouchableOpacity>
-
-                                  <TouchableOpacity onPress={() => mutateAction("dislike")}>
-                                    <Box
-                                      width={48}
-                                      height={48}
-                                      borderRadius="full"
-                                      backgroundColor="card"
-                                      justifyContent="center"
-                                      alignItems="center"
-                                      borderWidth={1}
-                                      borderColor="muted"
-                                    >
-                                      <MaterialIcons
-                                        name={
-                                          action === "dislike" ? "thumb-down" : "thumb-down-off-alt"
-                                        }
-                                        size={22}
-                                        color={
-                                          action === "dislike"
-                                            ? theme.colors.primary
-                                            : theme.colors.foreground
-                                        }
-                                      />
-                                    </Box>
-                                  </TouchableOpacity>
-
-                                  <TouchableOpacity
-                                    onPress={() => commentsSheetRef.current?.present()}
-                                  >
-                                    <Box
-                                      width={48}
-                                      height={48}
-                                      borderRadius="full"
-                                      backgroundColor="card"
-                                      justifyContent="center"
-                                      alignItems="center"
-                                      borderWidth={1}
-                                      borderColor="muted"
-                                    >
-                                      <MaterialIcons
-                                        name="chat-bubble-outline"
-                                        size={22}
-                                        color={theme.colors.foreground}
-                                      />
-                                      {commentPages?.pages?.[0]?.total ? (
-                                        <Box
-                                          position="absolute"
-                                          top={-4}
-                                          right={-4}
-                                          backgroundColor="destructive"
-                                          borderRadius="full"
-                                          minWidth={20}
-                                          height={20}
-                                          justifyContent="center"
-                                          alignItems="center"
-                                          paddingHorizontal="xs"
-                                        >
-                                          <Text
-                                            variant="captionExtraBold"
-                                            color="destructiveForeground"
-                                            fontSize={10}
-                                          >
-                                            {commentPages.pages[0].total > 99
-                                              ? "99+"
-                                              : commentPages.pages[0].total}
-                                          </Text>
-                                        </Box>
-                                      ) : null}
-                                    </Box>
-                                  </TouchableOpacity>
-
-                                  <Link
-                                    href={{
-                                      pathname: "/product/[id]/history",
-                                      params: {
-                                        id: product.ID,
-                                        title: product.Title,
-                                        currentPrice: product.Price,
-                                        currency: product.Currency,
-                                      },
-                                    }}
-                                    asChild
-                                  >
-                                    <TouchableOpacity activeOpacity={0.7}>
-                                      <Box
-                                        width={48}
-                                        height={48}
-                                        borderRadius="full"
-                                        backgroundColor="card"
-                                        justifyContent="center"
-                                        alignItems="center"
-                                        borderWidth={1}
-                                        borderColor="muted"
-                                      >
-                                        <MaterialIcons
-                                          name="trending-down"
-                                          size={22}
-                                          color={theme.colors.foreground}
-                                        />
-                                      </Box>
-                                    </TouchableOpacity>
-                                  </Link>
-                                </Box>
-
-                                <TouchableOpacity
-                                  onPress={async () => {
-                                    const url = `${APP_URL}/product/${product.ID}`;
-                                    const content = {
-                                      message: `Check out this ${product.Category} from ${product.Brand || "Tokio"}: ${product.Title}`,
-                                      url: url,
-                                      title: product.Title,
-                                    };
-
-                                    if (Platform.OS === "ios" || Platform.OS === "android") {
-                                      await Share.share({
-                                        message: `${content.message}\n\n${url}`,
-                                        url: url,
-                                        title: content.title,
-                                      });
-                                    } else {
-                                      if (navigator.share) {
-                                        await navigator.share(content);
-                                      } else {
-                                        await navigator.clipboard.writeText(
-                                          `${content.message}\n\n${url}`,
-                                        );
-                                      }
-                                    }
-                                  }}
-                                >
-                                  <Box
-                                    width={48}
-                                    height={48}
-                                    borderRadius="full"
-                                    backgroundColor="card"
-                                    justifyContent="center"
-                                    alignItems="center"
-                                    borderWidth={1}
-                                    borderColor="muted"
-                                  >
-                                    <MaterialIcons
-                                      name="share"
-                                      size={22}
-                                      color={theme.colors.foreground}
-                                    />
-                                  </Box>
-                                </TouchableOpacity>
-                              </Box>
+                          <Box
+                            flexDirection={isDesktop ? "row" : "column"}
+                            alignItems={isDesktop ? "stretch" : "center"}
+                            width="100%"
+                            paddingHorizontal={isDesktop ? "s" : "none"}
+                            paddingTop={isDesktop ? "xl" : "none"}
+                            gap={isDesktop ? "xl" : "none"}
+                          >
+                            <Box width={isDesktop ? 500 : "100%"}>
+                              <ProductCarousel
+                                images={product?.Images}
+                                width={isDesktop ? 500 : windowWidth}
+                                height={isDesktop ? 650 : windowWidth * 1.35}
+                                isDesktop={isDesktop}
+                              />
+                              {isDesktop && <Box marginTop="m">{renderSocialActions()}</Box>}
                             </Box>
-
-                            {/* PRODUCT */}
-                            <Box paddingHorizontal="l">
-                              <Box marginBottom="l">
-                                <Box
-                                  flexDirection="row"
-                                  alignItems="center"
-                                  justifyContent="space-between"
-                                  marginBottom="xs"
-                                >
-                                  {product.Store?.Name || product.Brand || product.Store?.Domain ? (
-                                    <Text
-                                      variant="captionBold"
-                                      color="primary"
-                                      textTransform="uppercase"
-                                      letterSpacing={1.5}
-                                      fontSize={12}
-                                    >
-                                      {product.Store?.Name ||
-                                        product.Brand ||
-                                        product.Store?.Domain}
-                                    </Text>
-                                  ) : (
-                                    <Box />
-                                  )}
-                                </Box>
-                                <Text
-                                  variant="subheader"
-                                  fontSize={24}
-                                  lineHeight={30}
-                                  marginBottom="s"
-                                >
-                                  {product.Title}
-                                </Text>
-                                <Text variant="header" color="primary" fontSize={30}>
-                                  {`${product.Currency} ${product.Price}`}
-                                </Text>
-                              </Box>
-
-                              <Box marginBottom="l">
-                                <Box
-                                  overflow="hidden"
-                                  style={{ maxHeight: isDescExpanded ? undefined : 160 }}
-                                >
-                                  {product.Desc && (
-                                    <Box marginBottom="l">
-                                      <Text
-                                        variant="bodyBold"
-                                        marginBottom="s"
-                                        fontSize={16}
-                                        textTransform="uppercase"
-                                        letterSpacing={0.5}
-                                      >
-                                        The Story
-                                      </Text>
-                                      <Box paddingTop="s">
-                                        <RenderHtml html={product.Desc} />
-                                      </Box>
-                                    </Box>
-                                  )}
-
-                                  <Box
-                                    borderRadius="m"
-                                    borderWidth={1}
-                                    borderColor="border"
-                                    marginBottom="l"
-                                    overflow="hidden"
-                                  >
-                                    {[
-                                      {
-                                        label: "Fabric",
-                                        val: product.Fabric,
-                                      },
-                                      {
-                                        label: "Fit",
-                                        val: product.Fit,
-                                      },
-                                      {
-                                        label: "Gender",
-                                        val: product.Gender,
-                                      },
-                                      {
-                                        label: "Color",
-                                        val: product.Color,
-                                      },
-                                    ]
-                                      .filter((i) => {
-                                        if (!i.val) return false;
-                                        if (
-                                          i.label === "Color" &&
-                                          i.val.toLowerCase() === "default"
-                                        )
-                                          return false;
-                                        if (
-                                          i.label === "Gender" &&
-                                          i.val.toLowerCase() === "unisex"
-                                        )
-                                          return false;
-                                        return true;
-                                      })
-                                      .map((item, index, arr) => (
-                                        <Box
-                                          key={item.label}
-                                          flexDirection="row"
-                                          borderBottomWidth={index < arr.length - 1 ? 1 : 0}
-                                          borderColor="border"
-                                        >
-                                          <Box
-                                            flex={1}
-                                            padding="m"
-                                            borderRightWidth={1}
-                                            borderColor="border"
-                                            justifyContent="center"
-                                          >
-                                            <Text variant="captionSemiBold" color="mutedForeground">
-                                              {item.label}
-                                            </Text>
-                                          </Box>
-                                          <Box flex={2} padding="m" justifyContent="center">
-                                            <Text variant="bodySemiBold" textTransform="capitalize">
-                                              {item.val?.toLowerCase()}
-                                            </Text>
-                                          </Box>
-                                        </Box>
-                                      ))}
+                            <Box flex={1} width={isDesktop ? undefined : "100%"}>
+                              <Box
+                                width="100%"
+                                flex={isDesktop ? 1 : undefined}
+                                justifyContent={isDesktop ? "space-between" : "flex-start"}
+                              >
+                                {!isDesktop && (
+                                  <Box paddingVertical="l">
+                                    {renderBigActions()}
+                                    {renderSocialActions()}
                                   </Box>
-                                </Box>
-
-                                {!isDescExpanded && (
-                                  <Box
-                                    position="absolute"
-                                    bottom={24}
-                                    left={0}
-                                    right={0}
-                                    height={60}
-                                    style={{
-                                      backgroundColor: theme.colors.background,
-                                      opacity: 0.8,
-                                    }}
-                                    pointerEvents="none"
-                                  />
                                 )}
 
-                                <TouchableOpacity
-                                  onPress={() => setIsDescExpanded(!isDescExpanded)}
-                                >
-                                  <Text variant="bodySemiBold" color="primary" marginTop="s">
-                                    {isDescExpanded ? "Read Less" : "Read More"}
-                                  </Text>
-                                </TouchableOpacity>
-                              </Box>
-
-                              {product.Store && (
+                                {/* PRODUCT */}
                                 <Box
-                                  marginBottom="l"
-                                  padding="m"
-                                  backgroundColor="card"
-                                  borderRadius="m"
-                                  borderWidth={1}
-                                  borderColor="muted"
+                                  paddingHorizontal={isDesktop ? "none" : "l"}
+                                  flex={isDesktop ? 1 : undefined}
                                 >
-                                  <Box
-                                    flexDirection="row"
-                                    alignItems="center"
-                                    gap="m"
-                                    marginBottom={product.Store.Flags?.length ? "s" : "none"}
-                                  >
-                                    {product.Store.Logo ? (
-                                      <Image
-                                        source={{ uri: product.Store.Logo }}
-                                        style={{ width: 40, height: 40, borderRadius: 20 }}
-                                        contentFit="contain"
-                                      />
-                                    ) : (
-                                      <Box
-                                        width={40}
-                                        height={40}
-                                        borderRadius="full"
-                                        backgroundColor="secondary"
-                                        justifyContent="center"
-                                        alignItems="center"
-                                      >
-                                        <MaterialIcons
-                                          name="store"
-                                          size={20}
-                                          color={theme.colors.secondaryForeground}
-                                        />
-                                      </Box>
-                                    )}
-                                    <Box flex={1}>
-                                      <Text variant="bodyBold" fontSize={15}>
-                                        {product.Store.Name || product.Store.Domain}
-                                      </Text>
-                                      {product.Store.Name && (
-                                        <Text
-                                          variant="caption"
-                                          color="mutedForeground"
-                                          fontSize={12}
-                                        >
-                                          {product.Store.Domain}
-                                        </Text>
-                                      )}
-                                    </Box>
-                                  </Box>
-                                  {product.Store.Flags && product.Store.Flags.length > 0 && (
-                                    <Box flexDirection="row" flexWrap="wrap" gap="s">
-                                      {product.Store?.Flags.map((flag) => (
-                                        <Box
-                                          key={flag}
-                                          backgroundColor="secondary"
-                                          paddingHorizontal="s"
-                                          paddingVertical="xs"
-                                          borderRadius="s"
-                                        >
-                                          <Text
-                                            variant="caption"
-                                            color="foreground"
-                                            fontSize={10}
-                                            fontWeight="600"
-                                          >
-                                            {flag.toUpperCase()}
-                                          </Text>
-                                        </Box>
-                                      ))}
-                                    </Box>
-                                  )}
-                                </Box>
-                              )}
-
-                              {product.URL && (
-                                <Box marginBottom="xl">
-                                  <TouchableOpacity
-                                    onPress={() => WebBrowser.openBrowserAsync(product.URL)}
-                                  >
+                                  <Box marginBottom="l">
                                     <Box
                                       flexDirection="row"
                                       alignItems="center"
-                                      justifyContent="center"
-                                      padding="m"
-                                      backgroundColor="muted"
-                                      borderRadius="m"
+                                      justifyContent="space-between"
+                                      marginBottom="xs"
                                     >
-                                      <MaterialIcons
-                                        name="shopping-bag"
-                                        size={18}
-                                        color={theme.colors.primary}
-                                      />
-                                      <Text
-                                        variant="buttonLabel"
-                                        color="primary"
-                                        marginLeft="s"
-                                        fontSize={14}
-                                        letterSpacing={0.5}
-                                      >
-                                        Shop Now
-                                      </Text>
+                                      {product.Store?.Name ||
+                                      product.Brand ||
+                                      product.Store?.Domain ? (
+                                        <Text
+                                          variant="captionBold"
+                                          color="primary"
+                                          textTransform="uppercase"
+                                          letterSpacing={1.5}
+                                          fontSize={12}
+                                        >
+                                          {product.Store?.Name ||
+                                            product.Brand ||
+                                            product.Store?.Domain}
+                                        </Text>
+                                      ) : (
+                                        <Box />
+                                      )}
                                     </Box>
-                                  </TouchableOpacity>
-                                </Box>
-                              )}
-                            </Box>
+                                    <Text
+                                      variant="subheader"
+                                      fontSize={24}
+                                      lineHeight={30}
+                                      marginBottom="s"
+                                    >
+                                      {product.Title}
+                                    </Text>
+                                    <Text variant="header" color="primary" fontSize={30}>
+                                      {`${product.Currency} ${product.Price}`}
+                                    </Text>
+                                  </Box>
 
-                            {/* Similar Posts Header */}
-                            <Box paddingHorizontal="l" paddingVertical="m" marginBottom="s">
-                              <Text variant="subheader" fontSize={20}>
-                                More Like This
-                              </Text>
+                                  <Box marginBottom="l">
+                                    <Box
+                                      overflow="hidden"
+                                      style={{
+                                        maxHeight: isDescExpanded
+                                          ? undefined
+                                          : isDesktop
+                                            ? 320
+                                            : 160,
+                                      }}
+                                    >
+                                      {product.Desc && (
+                                        <Box marginBottom="l">
+                                          <Text
+                                            variant="bodyBold"
+                                            marginBottom="s"
+                                            fontSize={16}
+                                            textTransform="uppercase"
+                                            letterSpacing={0.5}
+                                          >
+                                            The Story
+                                          </Text>
+                                          <Box paddingTop="s">
+                                            <RenderHtml html={product.Desc} />
+                                          </Box>
+                                        </Box>
+                                      )}
+
+                                      <Box
+                                        borderRadius="m"
+                                        borderWidth={1}
+                                        borderColor="border"
+                                        marginBottom="l"
+                                        overflow="hidden"
+                                      >
+                                        {[
+                                          {
+                                            label: "Fabric",
+                                            val: product.Fabric,
+                                          },
+                                          {
+                                            label: "Fit",
+                                            val: product.Fit,
+                                          },
+                                          {
+                                            label: "Gender",
+                                            val: product.Gender,
+                                          },
+                                          {
+                                            label: "Color",
+                                            val: product.Color,
+                                          },
+                                        ]
+                                          .filter((i) => {
+                                            if (!i.val) return false;
+                                            if (
+                                              i.label === "Color" &&
+                                              i.val.toLowerCase() === "default"
+                                            )
+                                              return false;
+                                            if (
+                                              i.label === "Gender" &&
+                                              i.val.toLowerCase() === "unisex"
+                                            )
+                                              return false;
+                                            return true;
+                                          })
+                                          .map((item, index, arr) => (
+                                            <Box
+                                              key={item.label}
+                                              flexDirection="row"
+                                              borderBottomWidth={index < arr.length - 1 ? 1 : 0}
+                                              borderColor="border"
+                                            >
+                                              <Box
+                                                flex={1}
+                                                padding="m"
+                                                borderRightWidth={1}
+                                                borderColor="border"
+                                                justifyContent="center"
+                                              >
+                                                <Text
+                                                  variant="captionSemiBold"
+                                                  color="mutedForeground"
+                                                >
+                                                  {item.label}
+                                                </Text>
+                                              </Box>
+                                              <Box flex={2} padding="m" justifyContent="center">
+                                                <Text
+                                                  variant="bodySemiBold"
+                                                  textTransform="capitalize"
+                                                >
+                                                  {item.val?.toLowerCase()}
+                                                </Text>
+                                              </Box>
+                                            </Box>
+                                          ))}
+                                      </Box>
+                                    </Box>
+
+                                    {!isDescExpanded && (
+                                      <Box
+                                        position="absolute"
+                                        bottom={24}
+                                        left={0}
+                                        right={0}
+                                        height={60}
+                                        style={{
+                                          backgroundColor: theme.colors.background,
+                                          opacity: 0.8,
+                                        }}
+                                        pointerEvents="none"
+                                      />
+                                    )}
+
+                                    <TouchableOpacity
+                                      onPress={() => setIsDescExpanded(!isDescExpanded)}
+                                    >
+                                      <Text variant="bodySemiBold" color="primary" marginTop="s">
+                                        {isDescExpanded ? "Read Less" : "Read More"}
+                                      </Text>
+                                    </TouchableOpacity>
+                                  </Box>
+
+                                  {isDesktop && renderBigActions()}
+                                  {renderStoreAndBuy()}
+                                </Box>
+                              </Box>
                             </Box>
+                          </Box>
+
+                          {/* Similar Posts Header */}
+                          <Box
+                            paddingHorizontal="l"
+                            paddingVertical="m"
+                            marginBottom="s"
+                            width="100%"
+                          >
+                            <Text variant="subheader" fontSize={20}>
+                              More Like This
+                            </Text>
                           </Box>
                         </Box>
                       }
@@ -1011,6 +1064,15 @@ export default function ProductDetails() {
                       handleIndicatorStyle={{ backgroundColor: theme.colors.muted }}
                       keyboardBehavior="extend"
                       footerComponent={renderFooter}
+                      detached={isDesktop}
+                      bottomInset={isDesktop ? 60 : 0}
+                      style={
+                        isDesktop
+                          ? {
+                              marginHorizontal: Math.max(0, (windowWidth - 600) / 2),
+                            }
+                          : undefined
+                      }
                     >
                       <BottomSheetScrollView contentContainerStyle={{ paddingBottom: 100 }}>
                         <Box
@@ -1195,100 +1257,159 @@ function Skeleton() {
   const carouselWidth = isDesktop ? 500 : w;
   const carouselHeight = isDesktop ? 650 : w * 1.35;
 
+  const renderSocialActionSkeleton = () => (
+    <Box
+      flexDirection="row"
+      justifyContent="space-between"
+      alignItems="center"
+      paddingHorizontal={isDesktop ? "none" : "l"}
+      paddingVertical={isDesktop ? "none" : "none"}
+      marginBottom={isDesktop ? "l" : "none"}
+    >
+      <Box flexDirection="row" gap="s">
+        {[1, 2, 3, 4].map((i) => (
+          <Shimmer key={i} width={48} height={48} borderRadius={24} />
+        ))}
+      </Box>
+      <Shimmer width={48} height={48} borderRadius={24} />
+    </Box>
+  );
+
+  const renderBigActionSkeleton = () => (
+    <Box
+      paddingHorizontal={isDesktop ? "none" : "l"}
+      marginBottom="l"
+      marginTop={isDesktop ? "m" : "none"}
+    >
+      <Box flexDirection="row" gap="m">
+        <Shimmer width="48%" height={48} borderRadius={8} />
+        <Shimmer width="48%" height={48} borderRadius={8} />
+      </Box>
+    </Box>
+  );
+
+  const renderStoreAndBuySkeleton = () => (
+    <Box>
+      <Shimmer height={48} borderRadius={8} />
+    </Box>
+  );
+
   return (
     <Box flex={1} backgroundColor="background" testID="product-skeleton">
       <ScrollView showsVerticalScrollIndicator={false}>
         <Box alignItems="center" width="100%">
-          {/* Image carousel skeleton */}
           <Box
-            height={carouselHeight}
-            width={carouselWidth}
-            marginTop={isDesktop ? "l" : "none"}
-            borderRadius={isDesktop ? "l" : "none"}
-            overflow="hidden"
-            position="relative"
+            flexDirection={isDesktop ? "row" : "column"}
+            alignItems={isDesktop ? "stretch" : "center"}
+            width="100%"
+            paddingHorizontal={isDesktop ? "s" : "none"}
+            paddingTop={isDesktop ? "xl" : "none"}
+            gap={isDesktop ? "xl" : "none"}
           >
-            <Shimmer width={carouselWidth} height={carouselHeight} />
-            {/* Dot indicators skeleton */}
-            <Box
-              position="absolute"
-              bottom={16}
-              left={0}
-              right={0}
-              flexDirection="row"
-              justifyContent="center"
-              alignItems="center"
-              gap="s"
-            >
-              {[0, 1, 2].map((i) => (
+            <Box width={isDesktop ? 500 : "100%"}>
+              {/* Image carousel skeleton */}
+              <Box
+                height={carouselHeight}
+                width={carouselWidth}
+                borderRadius={isDesktop ? "l" : "none"}
+                overflow="hidden"
+                position="relative"
+              >
+                <Shimmer width={carouselWidth} height={carouselHeight} />
+                {/* Dot indicators skeleton */}
                 <Box
-                  key={i}
-                  width={i === 0 ? 12 : 8}
-                  height={8}
-                  borderRadius="full"
-                  backgroundColor="muted"
-                  style={{ opacity: i === 0 ? 1 : 0.5 }}
-                />
-              ))}
-            </Box>
-          </Box>
-
-          <Box width="100%" style={{ maxWidth: 800 }}>
-            {/* Action buttons skeleton */}
-            <Box
-              flexDirection="row"
-              justifyContent="space-between"
-              alignItems="center"
-              paddingHorizontal="l"
-              paddingVertical="l"
-            >
-              <Box flexDirection="row" gap="s">
-                {[1, 2, 3, 4].map((i) => (
-                  <Shimmer key={i} width={48} height={48} borderRadius={24} />
-                ))}
+                  position="absolute"
+                  bottom={16}
+                  left={0}
+                  right={0}
+                  flexDirection="row"
+                  justifyContent="center"
+                  alignItems="center"
+                  gap="s"
+                >
+                  {[0, 1, 2].map((i) => (
+                    <Box
+                      key={i}
+                      width={i === 0 ? 12 : 8}
+                      height={8}
+                      borderRadius="full"
+                      backgroundColor="muted"
+                      style={{ opacity: i === 0 ? 1 : 0.5 }}
+                    />
+                  ))}
+                </Box>
               </Box>
-              <Shimmer width={48} height={48} borderRadius={24} />
+              {isDesktop && <Box marginTop="m">{renderSocialActionSkeleton()}</Box>}
             </Box>
-
-            {/* Product info skeleton */}
-            <Box paddingHorizontal="l" paddingVertical="l">
-              {/* Brand skeleton */}
-              <Shimmer height={14} width={80} style={{ marginBottom: 8 }} />
-
-              {/* Title skeleton */}
-              <Shimmer height={24} width="90%" style={{ marginBottom: 12 }} />
-
-              {/* Price and category skeleton */}
-              <Box flexDirection="row" alignItems="center" marginBottom="xl">
-                <Shimmer height={28} width={100} style={{ marginRight: 12 }} />
-                <Shimmer height={24} width={70} borderRadius={8} />
-              </Box>
-
-              {/* Attributes table skeleton */}
-              <Box borderWidth={1} borderColor="border" borderRadius="l" marginBottom="l" overflow="hidden">
-                {[1, 2, 3, 4].map((i) => (
-                  <Box key={i} flexDirection="row" borderBottomWidth={i < 4 ? 1 : 0} borderColor="border">
-                    <Box flex={1} padding="m" borderRightWidth={1} borderColor="border">
-                      <Shimmer height={14} width={60} />
-                    </Box>
-                    <Box flex={2} padding="m">
-                      <Shimmer height={16} width={100} />
-                    </Box>
+            <Box flex={1} width={isDesktop ? undefined : "100%"}>
+              <Box
+                width="100%"
+                flex={isDesktop ? 1 : undefined}
+                justifyContent={isDesktop ? "space-between" : "flex-start"}
+              >
+                {!isDesktop && (
+                  <Box paddingVertical="l">
+                    {renderBigActionSkeleton()}
+                    {renderSocialActionSkeleton()}
                   </Box>
-                ))}
-              </Box>
+                )}
 
-              {/* Description skeleton */}
-              <Box marginBottom="xl">
-                <Shimmer height={18} width={120} style={{ marginBottom: 12 }} />
-                <Shimmer height={14} width="100%" style={{ marginBottom: 6 }} />
-                <Shimmer height={14} width="95%" style={{ marginBottom: 6 }} />
-                <Shimmer height={14} width="85%" style={{ marginBottom: 6 }} />
-                <Shimmer height={14} width="60%" />
-              </Box>
+                {/* Product info skeleton */}
+                <Box
+                  paddingHorizontal={isDesktop ? "none" : "l"}
+                  paddingVertical={isDesktop ? "none" : "l"}
+                  flex={isDesktop ? 1 : undefined}
+                >
+                  {/* Brand skeleton */}
+                  <Shimmer height={14} width={80} style={{ marginBottom: 8 }} />
 
-              {/* View on Seller's Site button skeleton */}
-              <Shimmer height={48} borderRadius={8} />
+                  {/* Title skeleton */}
+                  <Shimmer height={24} width="90%" style={{ marginBottom: 12 }} />
+
+                  {/* Price and category skeleton */}
+                  <Box flexDirection="row" alignItems="center" marginBottom="xl">
+                    <Shimmer height={28} width={100} style={{ marginRight: 12 }} />
+                    <Shimmer height={24} width={70} borderRadius={8} />
+                  </Box>
+
+                  {/* Attributes table skeleton */}
+                  <Box
+                    borderWidth={1}
+                    borderColor="border"
+                    borderRadius="l"
+                    marginBottom="l"
+                    overflow="hidden"
+                  >
+                    {[1, 2, 3, 4].map((i) => (
+                      <Box
+                        key={i}
+                        flexDirection="row"
+                        borderBottomWidth={i < 4 ? 1 : 0}
+                        borderColor="border"
+                      >
+                        <Box flex={1} padding="m" borderRightWidth={1} borderColor="border">
+                          <Shimmer height={14} width={60} />
+                        </Box>
+                        <Box flex={2} padding="m">
+                          <Shimmer height={16} width={100} />
+                        </Box>
+                      </Box>
+                    ))}
+                  </Box>
+
+                  {/* Description skeleton */}
+                  <Box marginBottom="xl">
+                    <Shimmer height={18} width={120} style={{ marginBottom: 12 }} />
+                    <Shimmer height={14} width="100%" style={{ marginBottom: 6 }} />
+                    <Shimmer height={14} width="95%" style={{ marginBottom: 6 }} />
+                    <Shimmer height={14} width="85%" style={{ marginBottom: 6 }} />
+                    <Shimmer height={14} width="60%" />
+                  </Box>
+                </Box>
+
+                {isDesktop && renderBigActionSkeleton()}
+                {renderStoreAndBuySkeleton()}
+              </Box>
             </Box>
           </Box>
         </Box>

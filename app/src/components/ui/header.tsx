@@ -6,6 +6,7 @@ import { useTheme } from "@shopify/restyle";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Theme } from "@/theme";
 import { Box, Text } from "./primitives";
+import { useLayout } from "@/hooks/use-layout";
 
 interface ScreenHeaderProps {
   title?: string;
@@ -23,6 +24,7 @@ export const ScreenHeader = ({
   const router = useRouter();
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
+  const { isDesktop } = useLayout();
 
   return (
     <Box
@@ -35,7 +37,7 @@ export const ScreenHeader = ({
       alignItems="center"
     >
       <Box flexDirection="row" alignItems="center" flex={1}>
-        {showBackButton && (
+        {showBackButton && !isDesktop && (
           <TouchableOpacity
             onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}

@@ -9,6 +9,7 @@ import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MSG } from "@/utils/const";
+import { useLayout } from "@/hooks/use-layout";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -29,6 +30,7 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
   const bottomSheetRef = useRef<BottomSheetModal>(null);
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
+  const { isDesktop, width: windowWidth } = useLayout();
 
   const show = useCallback((opts?: PaywallOptions) => {
     if (opts) setOptions(opts);
@@ -55,6 +57,9 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
         index={0}
         enableDynamicSizing
         enablePanDownToClose
+        detached={isDesktop}
+        bottomInset={isDesktop ? 60 : 0}
+        style={isDesktop ? { marginHorizontal: Math.max(0, (windowWidth - 600) / 2) } : undefined}
         backdropComponent={(props) => (
           <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.6} />
         )}

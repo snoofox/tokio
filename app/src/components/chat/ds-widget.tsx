@@ -19,9 +19,11 @@ import { router } from "expo-router";
 import { getImageUri } from "@/utils/image";
 import { widgetRegistry, workflowRegistry, WidgetContext } from "./registry";
 import { Artifact } from "./artifact";
+import { useLayout } from "@/hooks/use-layout";
 
 function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
   const theme = useTheme<Theme>();
+  const { isDesktop, width: windowWidth } = useLayout();
   const sheetRef = useRef<BottomSheetModal>(null);
   const { show } = usePaywall();
   const queryClient = useQueryClient();
@@ -191,6 +193,9 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
       index={0}
       snapPoints={["90%"]}
       enablePanDownToClose
+      detached={isDesktop}
+      bottomInset={isDesktop ? 60 : 0}
+      style={isDesktop ? { marginHorizontal: Math.max(0, (windowWidth - 600) / 2) } : undefined}
       onDismiss={ctx.onClose}
       backdropComponent={(props) => (
         <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.5} />

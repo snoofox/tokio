@@ -48,7 +48,7 @@ const SORT_OPTIONS = [
 
 export default function Search() {
   const { user } = useAuth();
-  const { cols } = useLayout();
+  const { cols, isDesktop, width: windowWidth } = useLayout();
   const theme = useTheme<Theme>();
 
   const inputRef = useRef<TextInput>(null);
@@ -318,6 +318,9 @@ export default function Search() {
           index={0}
           enableDynamicSizing
           enablePanDownToClose
+          detached={isDesktop}
+          bottomInset={isDesktop ? 60 : 0}
+          style={isDesktop ? { marginHorizontal: Math.max(0, (windowWidth - 600) / 2) } : undefined}
           backdropComponent={(props) => (
             <BottomSheetBackdrop
               {...props}

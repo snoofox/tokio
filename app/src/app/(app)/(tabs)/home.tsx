@@ -55,7 +55,7 @@ interface FeedResponse {
 
 export default function Home() {
   const theme = useTheme<Theme>();
-  const { cols, isDesktop } = useLayout();
+  const { cols, isDesktop, width: windowWidth } = useLayout();
   const isFocused = useIsFocused();
   const { user } = useAuth();
 
@@ -333,6 +333,9 @@ export default function Home() {
           index={0}
           enableDynamicSizing
           enablePanDownToClose
+          detached={isDesktop}
+          bottomInset={isDesktop ? 60 : 0}
+          style={isDesktop ? { marginHorizontal: Math.max(0, (windowWidth - 600) / 2) } : undefined}
           backdropComponent={(props) => (
             <BottomSheetBackdrop
               {...props}

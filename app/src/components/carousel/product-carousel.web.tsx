@@ -19,7 +19,6 @@ export const ProductCarousel = memo(
       <Box
         height={height}
         width={width}
-        marginTop={isDesktop ? "l" : "none"}
         borderRadius={isDesktop ? "l" : "none"}
         overflow="hidden"
         position="relative"

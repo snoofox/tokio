@@ -1,11 +1,15 @@
+import { View } from "react-native";
 import { Stack, Redirect } from "expo-router";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useAuth } from "@/ctx/auth";
+import { useLayout } from "@/hooks/use-layout";
+import { Sidebar } from "@/components/ui/sidebar";
 
 export default function AppLayout() {
   const theme = useTheme<Theme>();
   const { user } = useAuth();
+  const { isDesktop } = useLayout();
 
   if (user && user.Verified === false) {
     return <Redirect href="/verify" />;
@@ -13,17 +17,22 @@ export default function AppLayout() {
 
   return (
     <Stack
+      layout={({ children }) =>
+        isDesktop ? (
+          <View style={{ flex: 1, flexDirection: "row" }}>
+            <Sidebar />
+            <View style={{ flex: 1 }}>{children}</View>
+          </View>
+        ) : (
+          <>{children}</>
+        )
+      }
       screenOptions={{
         headerShown: false,
-        headerStyle: {
-          backgroundColor: theme.colors.card,
-        },
+        headerStyle: { backgroundColor: theme.colors.card },
         headerTintColor: theme.colors.foreground,
         headerShadowVisible: false,
-        headerTitleStyle: {
-          fontFamily: "Poppins_900Black",
-          fontSize: 28,
-        },
+        headerTitleStyle: { fontFamily: "Poppins_900Black", fontSize: 28 },
         headerTitleAlign: "left",
       }}
     >

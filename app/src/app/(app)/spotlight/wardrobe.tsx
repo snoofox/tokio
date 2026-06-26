@@ -47,7 +47,7 @@ const FASHION_CATEGORIES = [
 
 export default function Wardrobe() {
   const theme = useTheme<Theme>();
-  const { cols } = useLayout();
+  const { cols, isDesktop, width: windowWidth } = useLayout();
   const qc = useQueryClient();
 
   const query = useQuery<WardrobeItem[], AnyError>({
@@ -270,6 +270,13 @@ export default function Wardrobe() {
                   keyboardBehavior="interactive"
                   android_keyboardInputMode="adjustResize"
                   enablePanDownToClose
+                  detached={isDesktop}
+                  bottomInset={isDesktop ? 60 : 0}
+                  style={
+                    isDesktop
+                      ? { marginHorizontal: Math.max(0, (windowWidth - 600) / 2) }
+                      : undefined
+                  }
                   backdropComponent={(props) => (
                     <BottomSheetBackdrop
                       {...props}

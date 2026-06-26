@@ -70,7 +70,7 @@ func SendVerificationEmail(ctx *gin.Context) {
 	tx := db.Begin()
 	defer tx.Rollback()
 
-	if err := tx.Where("user_id = ?", user.ID).Delete(&models.VerificationToken{}).Error; err != nil {
+	if err := tx.Unscoped().Where("user_id = ?", user.ID).Delete(&models.VerificationToken{}).Error; err != nil {
 		slog.Error("Failed to delete old verification tokens", "error", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to process request"})
 		return
@@ -117,7 +117,7 @@ func ConfirmEmail(ctx *gin.Context) {
 	}
 
 	if time.Now().After(vt.ExpiresAt) {
-		db.Delete(&vt)
+		db.Unscoped().Delete(&vt)
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Token expired"})
 		return
 	}
@@ -138,7 +138,7 @@ func ConfirmEmail(ctx *gin.Context) {
 		return
 	}
 
-	if err := tx.Delete(&vt).Error; err != nil {
+	if err := tx.Unscoped().Delete(&vt).Error; err != nil {
 		slog.Error("Failed to delete token", "error", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
 		return

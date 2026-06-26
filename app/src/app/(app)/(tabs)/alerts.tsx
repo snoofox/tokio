@@ -1,5 +1,12 @@
 import React, { useState, useRef, useCallback, useDeferredValue } from "react";
-import { RefreshControl, TouchableOpacity, ActivityIndicator, StyleSheet, Platform, TextInput } from "react-native";
+import {
+  RefreshControl,
+  TouchableOpacity,
+  ActivityIndicator,
+  StyleSheet,
+  Platform,
+  TextInput,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";

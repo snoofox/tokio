@@ -77,7 +77,12 @@ export default function HistoryScreen() {
               <Text variant="bodyBold" fontSize={15} numberOfLines={1}>
                 {item.title || `Untitled conversation`}
               </Text>
-              <Text variant="caption" color="mutedForeground" fontSize={11} style={{ marginTop: 2 }}>
+              <Text
+                variant="caption"
+                color="mutedForeground"
+                fontSize={11}
+                style={{ marginTop: 2 }}
+              >
                 {new Date(item.createdAt).toLocaleDateString(undefined, {
                   month: "short",
                   day: "numeric",
@@ -112,12 +117,7 @@ export default function HistoryScreen() {
           paddingHorizontal: 12,
         }}
       >
-        <MaterialIcons
-          name="close"
-          size={18}
-          color={theme.colors.mutedForeground}
-          opacity={0.5}
-        />
+        <MaterialIcons name="close" size={18} color={theme.colors.mutedForeground} opacity={0.5} />
       </TouchableOpacity>
     </Box>
   );

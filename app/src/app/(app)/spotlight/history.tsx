@@ -49,65 +49,77 @@ export default function HistoryScreen() {
   });
 
   const renderItem = ({ item }: { item: Thread }) => (
-    <Link href={`/spotlight?threadId=${item.id}`} asChild>
-      <TouchableOpacity activeOpacity={0.7}>
-        <Box
-          marginHorizontal="l"
-          marginVertical="xs"
-          backgroundColor="card"
-          padding="m"
-          flexDirection="row"
-          alignItems="center"
-          borderRadius="l"
-          borderWidth={1}
-          borderColor="muted"
-        >
+    <Box position="relative" marginHorizontal="l" marginVertical="xs">
+      <Link href={`/spotlight?threadId=${item.id}`} asChild>
+        <TouchableOpacity activeOpacity={0.7}>
           <Box
-            width={42}
-            height={42}
-            borderRadius="m"
-            backgroundColor="accent"
+            backgroundColor="card"
+            padding="m"
+            flexDirection="row"
             alignItems="center"
-            justifyContent="center"
-            marginRight="m"
+            borderRadius="l"
+            borderWidth={1}
+            borderColor="muted"
           >
-            <MaterialIcons name="auto-awesome" size={18} color={theme.colors.primary} />
-          </Box>
-
-          <Box flex={1}>
-            <Text variant="bodyBold" fontSize={15} numberOfLines={1}>
-              {item.title || `Untitled conversation`}
-            </Text>
-            <Text variant="caption" color="mutedForeground" fontSize={11} style={{ marginTop: 2 }}>
-              {new Date(item.createdAt).toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric",
-              })}{" "}
-              •{" "}
-              {new Date(item.createdAt).toLocaleTimeString(undefined, {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </Text>
-          </Box>
-
-          <Box flexDirection="row" alignItems="center" gap="s">
-            <TouchableOpacity
-              onPress={() => mutate(item.id)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            <Box
+              width={42}
+              height={42}
+              borderRadius="m"
+              backgroundColor="accent"
+              alignItems="center"
+              justifyContent="center"
+              marginRight="m"
             >
-              <MaterialIcons
-                name="close"
-                size={18}
-                color={theme.colors.mutedForeground}
-                opacity={0.5}
-              />
-            </TouchableOpacity>
-            <MaterialIcons name="chevron-right" size={20} color={theme.colors.mutedForeground} />
+              <MaterialIcons name="auto-awesome" size={18} color={theme.colors.primary} />
+            </Box>
+
+            <Box flex={1}>
+              <Text variant="bodyBold" fontSize={15} numberOfLines={1}>
+                {item.title || `Untitled conversation`}
+              </Text>
+              <Text variant="caption" color="mutedForeground" fontSize={11} style={{ marginTop: 2 }}>
+                {new Date(item.createdAt).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                })}{" "}
+                •{" "}
+                {new Date(item.createdAt).toLocaleTimeString(undefined, {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </Text>
+            </Box>
+
+            <Box flexDirection="row" alignItems="center" gap="s">
+              {/* Spacer so text doesn't overlap absolute button */}
+              <Box width={18} />
+              <MaterialIcons name="chevron-right" size={20} color={theme.colors.mutedForeground} />
+            </Box>
           </Box>
-        </Box>
+        </TouchableOpacity>
+      </Link>
+
+      {/* Delete button positioned absolutely outside the Link so clicks don't bubble to <a> */}
+      <TouchableOpacity
+        onPress={() => mutate(item.id)}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        style={{
+          position: "absolute",
+          right: 36,
+          top: 0,
+          bottom: 0,
+          justifyContent: "center",
+          paddingHorizontal: 12,
+        }}
+      >
+        <MaterialIcons
+          name="close"
+          size={18}
+          color={theme.colors.mutedForeground}
+          opacity={0.5}
+        />
       </TouchableOpacity>
-    </Link>
+    </Box>
   );
 
   return (

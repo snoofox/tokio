@@ -1,5 +1,5 @@
 import React, { useState, useRef } from "react";
-import { TouchableOpacity, Platform, RefreshControl } from "react-native";
+import { TouchableOpacity, Platform, RefreshControl, TextInput } from "react-native";
 import {
   BottomSheetModal,
   BottomSheetScrollView,
@@ -29,6 +29,8 @@ import { UploadResponse } from "@/types/api";
 import EmptySvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import http from "@/libs/http";
 import Await from "@/components/ui/await";
+
+const InputComponent = Platform.OS === "web" ? TextInput : BottomSheetTextInput;
 
 const FASHION_CATEGORIES = [
   "Tops",
@@ -346,7 +348,7 @@ export default function Wardrobe() {
                           height={48}
                           justifyContent="center"
                         >
-                          <BottomSheetTextInput
+                          <InputComponent
                             placeholder="e.g. Vintage Denim Jacket"
                             placeholderTextColor={theme.colors.mutedForeground}
                             autoCapitalize="none"

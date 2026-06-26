@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useDeferredValue } from "react";
-import { RefreshControl, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
+import { RefreshControl, TouchableOpacity, ActivityIndicator, StyleSheet, Platform, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
@@ -29,6 +29,8 @@ import { toast } from "@/libs/toast";
 import EmptyAlertsSvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import Await from "@/components/ui/await";
 import http from "@/libs/http";
+
+const InputComponent = Platform.OS === "web" ? TextInput : BottomSheetTextInput;
 
 interface AlertResponse extends PriceAlert {
   Product: Product;
@@ -445,7 +447,7 @@ export default function AlertsScreen() {
                           marginBottom="l"
                         >
                           <MaterialIcons name="search" size={18} color={c.mutedForeground} />
-                          <BottomSheetTextInput
+                          <InputComponent
                             style={{
                               flex: 1,
                               paddingVertical: 12,
@@ -660,7 +662,7 @@ export default function AlertsScreen() {
                           <Text variant="bodySemiBold" color="mutedForeground" marginRight="s">
                             {selectedProduct.Currency}
                           </Text>
-                          <BottomSheetTextInput
+                          <InputComponent
                             style={{
                               flex: 1,
                               fontSize: 20,

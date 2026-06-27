@@ -24,7 +24,7 @@ services:
   # NATS Message Broker
   # =========================================================================
   nats:
-    image: nats:2.10-alpine
+    image: docker.io/nats:2.10-alpine
     ports:
       - "4222:4222"   # Client port
       - "8222:8222"   # HTTP Monitoring port
@@ -87,7 +87,7 @@ services:
     ports:
       - "5002:5002"
     volumes:
-      - ./api:/app
+      - ./api:/app:z
     env_file:
       - .env
     environment:
@@ -129,7 +129,7 @@ services:
     ports:
       - "5003:5003"
     volumes:
-      - ./agent:/app
+      - ./agent:/app:z
       - /app/node_modules
     env_file:
       - .env

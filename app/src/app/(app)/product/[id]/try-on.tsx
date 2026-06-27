@@ -574,64 +574,16 @@ export default function VisualTryOn() {
 
           {/* Right control rail */}
           <Box
-            width={300}
+            width={380}
             backgroundColor="card"
             borderLeftWidth={1}
             borderColor="muted"
-            padding="l"
+            padding="xl"
             style={{ paddingBottom: insets.bottom + 24 }}
           >
             <ScrollView showsVerticalScrollIndicator={false}>
               <Box gap="xl">
-                <Box gap="m">
-                  <Box flexDirection="row" alignItems="center" gap="xs">
-                    <View style={[styles.sectionDot, { backgroundColor: c.primary }]} />
-                    <Text
-                      variant="captionBold"
-                      fontSize={11}
-                      letterSpacing={1.5}
-                      textTransform="uppercase"
-                      color="mutedForeground"
-                    >
-                      Your Photo
-                    </Text>
-                  </Box>
-                  <PhotoPicker
-                    compact
-                    selected={selected}
-                    result={result}
-                    pick={pick}
-                    primary={c.primary}
-                    card={c.card}
-                    muted={c.muted}
-                    green={c.green}
-                  />
-                </Box>
-
-                <Box gap="m">
-                  <Box flexDirection="row" alignItems="center" gap="xs">
-                    <View style={[styles.sectionDot, { backgroundColor: c.primary }]} />
-                    <Text
-                      variant="captionBold"
-                      fontSize={11}
-                      letterSpacing={1.5}
-                      textTransform="uppercase"
-                      color="mutedForeground"
-                    >
-                      Generate
-                    </Text>
-                  </Box>
-                  <GenerateButton
-                    generate={generate}
-                    isGenerating={isGenerating}
-                    selected={selected}
-                    result={result}
-                    muted={c.muted}
-                    primary={c.primary}
-                  />
-                </Box>
-
-                {/* Tips — secondary/yellow like Tokio Insight */}
+                {/* Tips */}
                 <Box
                   backgroundColor="card"
                   borderRadius="m"
@@ -678,6 +630,53 @@ export default function VisualTryOn() {
                       </Text>
                     </Box>
                   ))}
+                </Box>
+
+                <Box gap="m">
+                  <Box flexDirection="row" alignItems="center" gap="xs">
+                    <View style={[styles.sectionDot, { backgroundColor: c.primary }]} />
+                    <Text
+                      variant="captionBold"
+                      fontSize={11}
+                      letterSpacing={1.5}
+                      textTransform="uppercase"
+                      color="mutedForeground"
+                    >
+                      Your Photo
+                    </Text>
+                  </Box>
+                  <PhotoPicker
+                    selected={selected}
+                    result={result}
+                    pick={pick}
+                    primary={c.primary}
+                    card={c.card}
+                    muted={c.muted}
+                    green={c.green}
+                  />
+                </Box>
+
+                <Box gap="m">
+                  <Box flexDirection="row" alignItems="center" gap="xs">
+                    <View style={[styles.sectionDot, { backgroundColor: c.primary }]} />
+                    <Text
+                      variant="captionBold"
+                      fontSize={11}
+                      letterSpacing={1.5}
+                      textTransform="uppercase"
+                      color="mutedForeground"
+                    >
+                      Generate
+                    </Text>
+                  </Box>
+                  <GenerateButton
+                    generate={generate}
+                    isGenerating={isGenerating}
+                    selected={selected}
+                    result={result}
+                    muted={c.muted}
+                    primary={c.primary}
+                  />
                 </Box>
               </Box>
             </ScrollView>

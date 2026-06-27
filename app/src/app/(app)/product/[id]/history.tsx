@@ -261,6 +261,152 @@ export default function PriceHistoryScreen() {
                   </Box>
                 </Box>
 
+                {/* ── Alert card ── */}
+                {isAlertsError && (
+                  <Box
+                    backgroundColor="accent"
+                    borderRadius="m"
+                    padding="m"
+                    marginBottom="m"
+                    flexDirection="row"
+                    alignItems="center"
+                    gap="s"
+                    style={{ borderWidth: 1, borderColor: theme.colors.destructive + "30" }}
+                  >
+                    <MaterialIcons
+                      name="error-outline"
+                      size={20}
+                      color={theme.colors.destructive}
+                    />
+                    <Text variant="body" fontSize={14} flex={1}>
+                      Couldn&apos;t load your price trackers.
+                    </Text>
+                    <Button
+                      label="Retry"
+                      variant="outline"
+                      onPress={() => refetchAlerts()}
+                      isLoading={isRefetchingAlerts}
+                      style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 4 }}
+                    />
+                  </Box>
+                )}
+
+                <Box
+                  backgroundColor="card"
+                  borderRadius="m"
+                  borderWidth={1}
+                  borderColor="muted"
+                  padding="m"
+                  flexDirection="row"
+                  alignItems="center"
+                  marginBottom="xl"
+                >
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    style={{ flex: 1, flexDirection: "row", alignItems: "center" }}
+                    onPress={() => {
+                      setTargetPrice(
+                        alerts ? alerts.TargetPrice.toFixed(0) : (stats.current * 0.9).toFixed(0),
+                      );
+                      alertDialog.open();
+                    }}
+                  >
+                    <View
+                      style={[
+                        styles.alertIcon,
+                        { backgroundColor: alerts ? c.secondary : c.accent, marginRight: 16 },
+                      ]}
+                    >
+                      <MaterialIcons
+                        name={alerts ? "notifications-active" : "notifications-none"}
+                        size={20}
+                        color={alerts ? "black" : c.primary}
+                      />
+                    </View>
+                    <Box flex={1}>
+                      <Text variant="bodySemiBold" fontSize={14}>
+                        {alerts ? "Price Tracker Active" : "Track This Price"}
+                      </Text>
+                      <Text variant="caption" color="mutedForeground" fontSize={12}>
+                        {alerts
+                          ? `Notifying at ${fmtPrice(currency, alerts.TargetPrice)}`
+                          : "Get notified when the price drops"}
+                      </Text>
+                    </Box>
+                  </TouchableOpacity>
+
+                  {alerts ? (
+                    <Box flexDirection="row" alignItems="center" gap="s">
+                      <TouchableOpacity
+                        onPress={() => {
+                          setTargetPrice(alerts.TargetPrice.toFixed(0));
+                          alertDialog.open();
+                        }}
+                        style={{ padding: 4 }}
+                      >
+                        <MaterialIcons name="edit" size={20} color={c.mutedForeground} />
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => deleteAlert.mutate()} style={{ padding: 4 }}>
+                        <MaterialIcons name="delete-outline" size={22} color={c.primary} />
+                      </TouchableOpacity>
+                    </Box>
+                  ) : (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setTargetPrice((stats.current * 0.9).toFixed(0));
+                        alertDialog.open();
+                      }}
+                    >
+                      <MaterialIcons name="chevron-right" size={20} color={c.mutedForeground} />
+                    </TouchableOpacity>
+                  )}
+                </Box>
+
+                {/* ── Insight ── */}
+                <Box
+                  marginBottom="xl"
+                  padding="m"
+                  borderRadius="m"
+                  borderWidth={1}
+                  borderColor="muted"
+                  backgroundColor="card"
+                >
+                  <Box flexDirection="row" alignItems="center" gap="s" marginBottom="s">
+                    <Box
+                      width={32}
+                      height={32}
+                      borderRadius="full"
+                      backgroundColor="secondary"
+                      alignItems="center"
+                      justifyContent="center"
+                    >
+                      <MaterialIcons
+                        name="lightbulb"
+                        size={16}
+                        color={theme.colors.secondaryForeground}
+                      />
+                    </Box>
+                    <Text
+                      variant="bodyBold"
+                      fontSize={13}
+                      textTransform="uppercase"
+                      letterSpacing={0.5}
+                      color="secondary"
+                    >
+                      Tokio Says
+                    </Text>
+                  </Box>
+                  <Text variant="body" fontSize={14} lineHeight={22} color="mutedForeground">
+                    {!query.data || query.data.length < 2
+                      ? "We've just started tracking this product. Check back soon for price drop insights."
+                      : stats.highest === stats.lowest
+                        ? "The price has remained steady since we started tracking it. Consider setting a tracker for price drops."
+                        : isNearLow
+                          ? "The price is near its all-time low. This is the optimal time to buy."
+                          : "Prices have been lower previously. Consider setting a tracker for your target price."}
+                  </Text>
+                </Box>
+
                 {/* ── Chart ── */}
                 <Box marginBottom="xl">
                   <Box
@@ -395,151 +541,6 @@ export default function PriceHistoryScreen() {
                       </Text>
                     </Box>
                   ))}
-                </Box>
-
-                {/* ── Insight ── */}
-                <Box
-                  marginBottom="xl"
-                  padding="m"
-                  borderRadius="m"
-                  borderWidth={1}
-                  borderColor="muted"
-                  backgroundColor="card"
-                >
-                  <Box flexDirection="row" alignItems="center" gap="s" marginBottom="s">
-                    <Box
-                      width={32}
-                      height={32}
-                      borderRadius="full"
-                      backgroundColor="secondary"
-                      alignItems="center"
-                      justifyContent="center"
-                    >
-                      <MaterialIcons
-                        name="lightbulb"
-                        size={16}
-                        color={theme.colors.secondaryForeground}
-                      />
-                    </Box>
-                    <Text
-                      variant="bodyBold"
-                      fontSize={13}
-                      textTransform="uppercase"
-                      letterSpacing={0.5}
-                      color="secondary"
-                    >
-                      Tokio Insight
-                    </Text>
-                  </Box>
-                  <Text variant="body" fontSize={14} lineHeight={22} color="mutedForeground">
-                    {!query.data || query.data.length < 2
-                      ? "We've just started tracking this product. Check back soon for price drop insights."
-                      : stats.highest === stats.lowest
-                        ? "The price has remained steady since we started tracking it. Consider setting a tracker for price drops."
-                        : isNearLow
-                          ? "The price is near its all-time low. This is the optimal time to buy."
-                          : "Prices have been lower previously. Consider setting a tracker for your target price."}
-                  </Text>
-                </Box>
-
-                {isAlertsError && (
-                  <Box
-                    backgroundColor="accent"
-                    borderRadius="m"
-                    padding="m"
-                    marginBottom="m"
-                    flexDirection="row"
-                    alignItems="center"
-                    gap="s"
-                    style={{ borderWidth: 1, borderColor: theme.colors.destructive + "30" }}
-                  >
-                    <MaterialIcons
-                      name="error-outline"
-                      size={20}
-                      color={theme.colors.destructive}
-                    />
-                    <Text variant="body" fontSize={14} flex={1}>
-                      Couldn&apos;t load your price trackers.
-                    </Text>
-                    <Button
-                      label="Retry"
-                      variant="outline"
-                      onPress={() => refetchAlerts()}
-                      isLoading={isRefetchingAlerts}
-                      style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 4 }}
-                    />
-                  </Box>
-                )}
-
-                {/* ── Alert card ── */}
-                <Box
-                  backgroundColor="card"
-                  borderRadius="m"
-                  borderWidth={1}
-                  borderColor="muted"
-                  padding="m"
-                  flexDirection="row"
-                  alignItems="center"
-                >
-                  <TouchableOpacity
-                    activeOpacity={0.75}
-                    style={{ flex: 1, flexDirection: "row", alignItems: "center" }}
-                    onPress={() => {
-                      setTargetPrice(
-                        alerts ? alerts.TargetPrice.toFixed(0) : (stats.current * 0.9).toFixed(0),
-                      );
-                      alertDialog.open();
-                    }}
-                  >
-                    <View
-                      style={[
-                        styles.alertIcon,
-                        { backgroundColor: alerts ? c.secondary : c.accent, marginRight: 16 },
-                      ]}
-                    >
-                      <MaterialIcons
-                        name={alerts ? "notifications-active" : "notifications-none"}
-                        size={20}
-                        color={alerts ? "black" : c.primary}
-                      />
-                    </View>
-                    <Box flex={1}>
-                      <Text variant="bodySemiBold" fontSize={14}>
-                        {alerts ? "Price Tracker Active" : "Track This Price"}
-                      </Text>
-                      <Text variant="caption" color="mutedForeground" fontSize={12}>
-                        {alerts
-                          ? `Notifying at ${fmtPrice(currency, alerts.TargetPrice)}`
-                          : "Get notified when the price drops"}
-                      </Text>
-                    </Box>
-                  </TouchableOpacity>
-
-                  {alerts ? (
-                    <Box flexDirection="row" alignItems="center" gap="s">
-                      <TouchableOpacity
-                        onPress={() => {
-                          setTargetPrice(alerts.TargetPrice.toFixed(0));
-                          alertDialog.open();
-                        }}
-                        style={{ padding: 4 }}
-                      >
-                        <MaterialIcons name="edit" size={20} color={c.mutedForeground} />
-                      </TouchableOpacity>
-                      <TouchableOpacity onPress={() => deleteAlert.mutate()} style={{ padding: 4 }}>
-                        <MaterialIcons name="delete-outline" size={22} color={c.primary} />
-                      </TouchableOpacity>
-                    </Box>
-                  ) : (
-                    <TouchableOpacity
-                      onPress={() => {
-                        setTargetPrice((stats.current * 0.9).toFixed(0));
-                        alertDialog.open();
-                      }}
-                    >
-                      <MaterialIcons name="chevron-right" size={20} color={c.mutedForeground} />
-                    </TouchableOpacity>
-                  )}
                 </Box>
               </ScrollView>
 

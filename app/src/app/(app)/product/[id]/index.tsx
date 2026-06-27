@@ -444,38 +444,6 @@ export default function ProductDetails() {
                             ) : null}
                           </Box>
                         </TouchableOpacity>
-
-                        <Link
-                          href={{
-                            pathname: "/product/[id]/history",
-                            params: {
-                              id: product.ID,
-                              title: product.Title,
-                              currentPrice: product.Price,
-                              currency: product.Currency,
-                            },
-                          }}
-                          asChild
-                        >
-                          <TouchableOpacity activeOpacity={0.7}>
-                            <Box
-                              width={48}
-                              height={48}
-                              borderRadius="full"
-                              backgroundColor="card"
-                              justifyContent="center"
-                              alignItems="center"
-                              borderWidth={1}
-                              borderColor="muted"
-                            >
-                              <MaterialIcons
-                                name="trending-down"
-                                size={22}
-                                color={theme.colors.foreground}
-                              />
-                            </Box>
-                          </TouchableOpacity>
-                        </Link>
                       </Box>
 
                       <TouchableOpacity
@@ -892,9 +860,50 @@ export default function ProductDetails() {
                                     >
                                       {product.Title}
                                     </Text>
-                                    <Text variant="header" color="primary" fontSize={30}>
-                                      {`${product.Currency} ${product.Price}`}
-                                    </Text>
+                                    <Link
+                                      href={{
+                                        pathname: "/product/[id]/history",
+                                        params: {
+                                          id: product.ID,
+                                          title: product.Title,
+                                          currentPrice: product.Price,
+                                          currency: product.Currency,
+                                        },
+                                      }}
+                                      asChild
+                                    >
+                                      <TouchableOpacity activeOpacity={0.75}>
+                                        <Text variant="header" color="primary" fontSize={30}>
+                                          {`${product.Currency} ${product.Price}`}
+                                        </Text>
+                                        <Box
+                                          flexDirection="row"
+                                          alignItems="center"
+                                          gap="xs"
+                                          marginTop="xs"
+                                          alignSelf="flex-start"
+                                          paddingHorizontal="s"
+                                          paddingVertical="xs"
+                                          borderRadius="s"
+                                          style={{ backgroundColor: theme.colors.primary + "18" }}
+                                        >
+                                          <MaterialIcons
+                                            name="trending-down"
+                                            size={13}
+                                            color={theme.colors.primary}
+                                          />
+                                          <Text
+                                            variant="caption"
+                                            color="primary"
+                                            fontSize={11}
+                                            fontWeight="600"
+                                            letterSpacing={0.3}
+                                          >
+                                            Track Price
+                                          </Text>
+                                        </Box>
+                                      </TouchableOpacity>
+                                    </Link>
                                   </Box>
 
                                   <Box marginBottom="l">
@@ -917,7 +926,7 @@ export default function ProductDetails() {
                                             textTransform="uppercase"
                                             letterSpacing={0.5}
                                           >
-                                            The Story
+                                            Description
                                           </Text>
                                           <Box paddingTop="s">
                                             <RenderHtml html={product.Desc} />

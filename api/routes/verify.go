@@ -2,7 +2,6 @@ package routes
 
 import (
 	"api/config"
-	"api/libs"
 	"api/models"
 	"bytes"
 	"crypto/rand"
@@ -150,16 +149,8 @@ func ConfirmEmail(ctx *gin.Context) {
 		return
 	}
 
-	access, refresh, err := libs.GetJwt(&user)
-	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate tokens"})
-		return
-	}
-
 	ctx.JSON(http.StatusOK, gin.H{
 		"message": "Email verified successfully",
-		"access":  access,
-		"refresh": refresh,
 	})
 }
 

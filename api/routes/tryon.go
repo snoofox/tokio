@@ -5,22 +5,29 @@ import (
 	"api/libs"
 	"api/utils"
 	"bytes"
+	_ "embed"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"image"
+	"image/color"
 	_ "image/jpeg"
-	_ "image/png"
+	"image/png"
 	"io"
 	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"strings"
 
+	"github.com/fogleman/gg"
 	"github.com/gin-gonic/gin"
+	"github.com/golang/freetype/truetype"
 	"golang.org/x/image/webp"
 	"gorm.io/gorm"
 )
+
+//go:embed assets/poppins-bold.ttf
+var poppinsFont []byte
 
 const (
 	defaultTryOnPrompt = "Show how the clothing item in the second image would look when worn by the person in the first image. Generate a realistic virtual try-on result with proper fit, drape, and lighting."
@@ -215,10 +222,45 @@ func TryOn(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadGateway, gin.H{"error": msg})
 		return
 	}
-	if _, err := base64.StdEncoding.DecodeString(cfResp.Result.Image); err != nil {
+	imgBytes, err := base64.StdEncoding.DecodeString(cfResp.Result.Image)
+	if err != nil {
 		lim.Rollback(uid, "try_on")
 		ctx.JSON(http.StatusBadGateway, gin.H{"error": "invalid image data"})
 		return
+	}
+
+	img, _, err := image.Decode(bytes.NewReader(imgBytes))
+	if err == nil {
+		dc := gg.NewContextForImage(img)
+
+		font, err := truetype.Parse(poppinsFont)
+		if err == nil {
+			face := truetype.NewFace(font, &truetype.Options{Size: 36})
+			dc.SetFontFace(face)
+
+			text := "tokio"
+			dot := "."
+			w1, h1 := dc.MeasureString(text)
+			w2, _ := dc.MeasureString(dot)
+
+			x := float64(dc.Width()) - (w1 + w2) - 24
+			y := float64(dc.Height()) - h1 + 16
+
+			dc.SetColor(color.RGBA{0, 0, 0, 100})
+			dc.DrawString(text, x+1, y+1)
+			dc.DrawString(dot, x+w1+1, y+1)
+
+			dc.SetColor(color.RGBA{255, 255, 255, 240})
+			dc.DrawString(text, x, y)
+
+			dc.SetColor(color.RGBA{255, 0, 110, 255})
+			dc.DrawString(dot, x+w1, y)
+
+			var outBuf bytes.Buffer
+			if err := png.Encode(&outBuf, dc.Image()); err == nil {
+				cfResp.Result.Image = base64.StdEncoding.EncodeToString(outBuf.Bytes())
+			}
+		}
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{

@@ -30,7 +30,7 @@ import (
 var poppinsFont []byte
 
 const (
-	defaultTryOnPrompt = "Show how the clothing item in the second image would look when worn by the person in the first image. Generate a realistic virtual try-on result with proper fit, drape, and lighting."
+	defaultTryOnPrompt = "Seamlessly dress the person in the first image with the exact clothing item from the second image. Generate a highly photorealistic virtual try-on that accurately preserves the garment's texture, color, pattern, and design details. Ensure natural drape, realistic folds, and physically accurate lighting that matches the original environment of the person. Maintain the person's original pose, body proportions, and skin tone perfectly."
 	maxImageSize       = 10 * 1024 * 1024
 	maxImageDim        = 512
 )
@@ -271,18 +271,14 @@ func TryOn(ctx *gin.Context) {
 
 func validateImg(data []byte, mime string) error {
 	r := bytes.NewReader(data)
-	var cfg image.Config
 	var err error
 	if strings.Contains(mime, "webp") {
-		cfg, err = webp.DecodeConfig(r)
+		_, err = webp.DecodeConfig(r)
 	} else {
-		cfg, _, err = image.DecodeConfig(r)
+		_, _, err = image.DecodeConfig(r)
 	}
 	if err != nil {
 		return fmt.Errorf("cannot decode image")
-	}
-	if cfg.Width > maxImageDim || cfg.Height > maxImageDim {
-		return fmt.Errorf("image must be %dx%d or smaller", maxImageDim, maxImageDim)
 	}
 	return nil
 }

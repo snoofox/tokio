@@ -224,7 +224,9 @@ export default function VisualTryOn() {
       fd.append("width", "1024");
       fd.append("height", "1024");
 
-      const resp = await http.post("/api/tryon", { body: fd });
+      const resp = await http.post("/api/tryon", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
       return (await resp.data) as { image: string; remaining?: number };
     },
     onSuccess: (data) => {

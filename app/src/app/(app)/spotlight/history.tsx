@@ -83,19 +83,13 @@ export default function HistoryScreen() {
                 fontSize={11}
                 style={{ marginTop: 2 }}
               >
-                {(() => {
-                  const dateStr = item.createdAt.endsWith("Z")
-                    ? item.createdAt
-                    : item.createdAt + "Z";
-                  const date = new Date(dateStr);
-                  return (
-                    <>
-                      {date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                      {" • "}
-                      {date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
-                    </>
-                  );
-                })()}
+                {`${new Date(item.createdAt).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                })} • ${new Date(item.createdAt).toLocaleTimeString(undefined, {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}`}
               </Text>
             </Box>
 

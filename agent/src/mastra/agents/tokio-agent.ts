@@ -30,7 +30,8 @@ export const tokioAgent = new Agent({
       (() => {
         const p = typeof prod === "string" ? parseJSON<any>(prod) : prod;
         if (!p || !p.title) return "";
-        return `\nCURRENT PRODUCT:\n- ${p.title} by ${p.brand ?? "Unknown"} — ${p.price ?? "N/A"} — ${p.category ?? ""} — ${p.fabric ?? ""}${p.caption ? `\n- Caption: ${p.caption}` : ""}`;
+        const brand = p.store?.Name || p.brand || p.store?.Domain;
+        return `\nCURRENT PRODUCT:\n- ${p.title}${brand ? ` by ${brand}` : ""} — ${p.price ?? "N/A"} — ${p.category ?? ""} — ${p.fabric ?? ""}${p.caption ? `\n- Caption: ${p.caption}` : ""}`;
       })();
 
     return `You are Tokio! a personal stylist for ${name}.
@@ -64,6 +65,7 @@ export const tokioAgent = new Agent({
     - Only reference real tool results. Never invent products or prices
     - No duplicates within a conversation
     - Product captions are AI-generated summaries and may not be fully accurate. Always prefer the raw product fields (title, price, fabric, category, etc.) as the source of truth. Use captions only as a general hint, not as fact.
+    - If a product is already shared in context (CURRENT PRODUCT), engage with it directly first. Only call search if the user explicitly asks for similar or alternative products.
     `;
   },
   model: "manifest/manifest/auto",

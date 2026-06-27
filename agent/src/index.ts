@@ -346,6 +346,16 @@ app.post(
             url: block.image_url.url,
             contentType: "image/jpeg",
           });
+        } else if (block.type === "shared_product") {
+          const p = block.product as Record<string, unknown>;
+          const store = p?.store as Record<string, unknown> | undefined;
+          const brand = (store?.Name || p?.brand || store?.Domain) as string | undefined;
+          if (p?.title) {
+            parts.push({
+              type: "text",
+              text: `[Product in context: ${p.title}${brand ? ` by ${brand}` : ""}${p.price ? ` — ${p.price}` : ""}${p.fabric ? ` — ${p.fabric}` : ""}${p.category ? ` — ${p.category}` : ""}${p.caption ? ` — ${p.caption}` : ""}]`,
+            });
+          }
         }
       }
     } else if (typeof lastMsg.content === "string") {

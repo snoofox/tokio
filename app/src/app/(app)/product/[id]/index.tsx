@@ -506,6 +506,8 @@ export default function ProductDetails() {
                               currency: product.Currency,
                               category: product.Category,
                               brand: product.Brand,
+                              store: product.Store,
+                              caption: product.Caption,
                               image: product.Images?.[0],
                               fabric: product.Fabric,
                               fit: product.Fit,

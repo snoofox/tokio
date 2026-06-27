@@ -43,7 +43,7 @@ import { AxiosError } from "axios";
 import EventSource, { ErrorEvent } from "react-native-sse";
 import http, { getAuthHeaders } from "@/libs/http";
 import { AGENT_URL } from "@/utils/cfg";
-import Markdown from "react-native-markdown-display";
+import Markdown, { ASTNode } from "react-native-markdown-display";
 import { widgetRegistry, workflowRegistry } from "@/components/chat/registry";
 import "@/components/chat/ds-widget";
 
@@ -99,17 +99,194 @@ const MessageBubble = memo(
       borderBottomLeftRadius: isUser ? 20 : 4,
     };
 
+    const fg = isUser ? theme.colors.primaryForeground : theme.colors.foreground;
+    const codeBg = isUser ? "rgba(255,255,255,0.15)" : theme.colors.muted;
+    const borderClr = isUser ? "rgba(255,255,255,0.25)" : theme.colors.mutedForeground + "33";
+
     const mdStyles = useMemo(
-      () => ({
-        body: {
-          color: isUser ? theme.colors.primaryForeground : theme.colors.foreground,
-          fontSize: 16,
-          lineHeight: 22,
-        },
-        paragraph: { marginTop: 0, marginBottom: 8 },
-      }),
-      [isUser, theme],
+      () =>
+        StyleSheet.create({
+          // base
+          body: { color: fg, fontSize: 16, lineHeight: 22 },
+          paragraph: {
+            marginTop: 0,
+            marginBottom: 8,
+            flexWrap: "wrap",
+            flexDirection: "row",
+            alignItems: "flex-start",
+            justifyContent: "flex-start",
+            width: "100%",
+          },
+          inline: { color: fg },
+          text: { color: fg },
+          textgroup: { color: fg },
+          span: { color: fg },
+          hardbreak: { width: "100%", height: 1 },
+          softbreak: {},
+          pre: {},
+
+          // headings
+          heading1: {
+            flexDirection: "row",
+            color: fg,
+            fontSize: 22,
+            fontWeight: "700",
+            marginTop: 4,
+            marginBottom: 8,
+          },
+          heading2: {
+            flexDirection: "row",
+            color: fg,
+            fontSize: 20,
+            fontWeight: "700",
+            marginTop: 4,
+            marginBottom: 6,
+          },
+          heading3: {
+            flexDirection: "row",
+            color: fg,
+            fontSize: 18,
+            fontWeight: "600",
+            marginTop: 4,
+            marginBottom: 4,
+          },
+          heading4: {
+            flexDirection: "row",
+            color: fg,
+            fontSize: 16,
+            fontWeight: "600",
+            marginBottom: 4,
+          },
+          heading5: {
+            flexDirection: "row",
+            color: fg,
+            fontSize: 15,
+            fontWeight: "600",
+            marginBottom: 2,
+          },
+          heading6: {
+            flexDirection: "row",
+            color: fg,
+            fontSize: 14,
+            fontWeight: "600",
+            marginBottom: 2,
+          },
+
+          // inline marks
+          strong: { fontWeight: "700", color: fg },
+          em: { fontStyle: "italic", color: fg },
+          s: { textDecorationLine: "line-through", color: fg },
+          link: { color: fg, textDecorationLine: "underline", opacity: 0.85 },
+
+          // code
+          code_inline: {
+            color: fg,
+            backgroundColor: codeBg,
+            fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+            fontSize: 13,
+            borderRadius: 4,
+            paddingHorizontal: 4,
+            paddingVertical: 2,
+          },
+          fence: {
+            color: fg,
+            backgroundColor: codeBg,
+            fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+            fontSize: 13,
+            borderRadius: 8,
+            padding: 12,
+            marginVertical: 8,
+          },
+          code_block: {
+            color: fg,
+            backgroundColor: codeBg,
+            fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+            fontSize: 13,
+            borderRadius: 8,
+            padding: 12,
+            marginVertical: 8,
+          },
+
+          // blockquote
+          blockquote: {
+            backgroundColor: codeBg,
+            borderLeftWidth: 3,
+            borderLeftColor: fg,
+            paddingHorizontal: 12,
+            paddingVertical: 4,
+            marginVertical: 8,
+            borderRadius: 2,
+          },
+
+          // lists
+          bullet_list: { marginVertical: 4 },
+          ordered_list: { marginVertical: 4 },
+          list_item: { flexDirection: "row", marginVertical: 2, justifyContent: "flex-start" },
+          bullet_list_icon: { color: fg, marginRight: 6, marginLeft: 2, lineHeight: 22 },
+          bullet_list_content: { flex: 1 },
+          ordered_list_icon: {
+            color: fg,
+            marginRight: 6,
+            marginLeft: 2,
+            lineHeight: 22,
+            minWidth: 20,
+          },
+          ordered_list_content: { flex: 1 },
+
+          // hr
+          hr: { backgroundColor: borderClr, height: 1, marginVertical: 12 },
+
+          // table
+          table: {
+            borderWidth: 1,
+            borderColor: borderClr,
+            borderRadius: 8,
+            marginVertical: 8,
+            overflow: "hidden",
+          },
+          thead: { backgroundColor: codeBg },
+          tbody: {},
+          th: {
+            color: fg,
+            fontWeight: "700",
+            padding: 8,
+            borderWidth: 0.5,
+            borderColor: borderClr,
+            flex: 1,
+          },
+          tr: { borderBottomWidth: 0.5, borderColor: borderClr, flexDirection: "row" },
+          td: { color: fg, padding: 8, borderWidth: 0.5, borderColor: borderClr, flex: 1 },
+
+          // image
+          image: { borderRadius: 8, marginVertical: 8, flex: 1 },
+
+          blocklink: { flex: 1, borderColor: borderClr, borderBottomWidth: 1 },
+        }),
+      [borderClr, codeBg, fg],
     );
+
+    const rules = useMemo(() => {
+      const isUser = item.role === "user";
+      const fg = isUser ? theme.colors.primaryForeground : theme.colors.foreground;
+      const codeBg = isUser ? "rgba(255,255,255,0.15)" : theme.colors.muted;
+
+      return {
+        code_inline: (node: ASTNode) => (
+          <Text
+            key={node.key}
+            style={{
+              color: fg,
+              backgroundColor: codeBg,
+              fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+              fontSize: 13,
+              borderRadius: 3,
+            }}
+          >
+            {`\u200B${node.content}\u200B`}
+          </Text>
+        ),
+      };
+    }, [item.role, theme]);
 
     if (!isUser && item.content.length === 0) return null;
 
@@ -188,7 +365,7 @@ const MessageBubble = memo(
             }
             if (block.type === "text") {
               return (
-                <Markdown key={idx} style={mdStyles}>
+                <Markdown key={idx} style={mdStyles} rules={rules} mergeStyle={false}>
                   {block.text}
                 </Markdown>
               );

@@ -53,7 +53,7 @@ def ensure_collections() -> None:
                     ]:
                         qd.create_payload_index(name, field, typ)
                     log.info(f"created payload indexes: {name}")
-        except UnexpectedResponse as e:
+        except Exception as e:
             if qd.collection_exists(name):
                 log.info(f"collection already created by another process: {name}")
             else:

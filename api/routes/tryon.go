@@ -103,14 +103,14 @@ func TryOn(ctx *gin.Context) {
 
 	userReader, err := userFile.Open()
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "cannot read user image"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "cannot read user image"})
 		return
 	}
 	defer userReader.Close()
 
 	userBytes, err := io.ReadAll(userReader)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "cannot read user image"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "cannot read user image"})
 		return
 	}
 	if err := validateImg(userBytes, mime); err != nil {
@@ -123,7 +123,7 @@ func TryOn(ctx *gin.Context) {
 	pResp, err := client.Get(pURL)
 	if err != nil || pResp.StatusCode != http.StatusOK {
 		lim.Rollback(uid, "try_on")
-		ctx.JSON(http.StatusBadGateway, gin.H{"error": "cannot fetch product image"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "cannot fetch product image"})
 		return
 	}
 	defer pResp.Body.Close()
@@ -131,13 +131,13 @@ func TryOn(ctx *gin.Context) {
 	productBytes, err := io.ReadAll(pResp.Body)
 	if err != nil {
 		lim.Rollback(uid, "try_on")
-		ctx.JSON(http.StatusBadGateway, gin.H{"error": "cannot read product image"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "cannot read product image"})
 		return
 	}
 	productMime := pResp.Header.Get("Content-Type")
 	if _, ok := utils.GetExt(productMime); !ok {
 		lim.Rollback(uid, "try_on")
-		ctx.JSON(http.StatusBadGateway, gin.H{"error": "product image format not supported"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "product image format not supported"})
 		return
 	}
 	if err := validateImg(productBytes, productMime); err != nil {
@@ -158,11 +158,13 @@ func TryOn(ctx *gin.Context) {
 	w.WriteField("height", height)
 
 	if err := fwrite(w, "input_image_0", "user"+ext, userBytes); err != nil {
+		lim.Rollback(uid, "try_on")
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "form error"})
 		return
 	}
 	productExt, _ := utils.GetExt(productMime)
 	if err := fwrite(w, "input_image_1", "product"+productExt, productBytes); err != nil {
+		lim.Rollback(uid, "try_on")
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "form error"})
 		return
 	}
@@ -181,7 +183,7 @@ func TryOn(ctx *gin.Context) {
 	if err != nil {
 		slog.Error("cf_req_err", "err", err)
 		lim.Rollback(uid, "try_on")
-		ctx.JSON(http.StatusBadGateway, gin.H{"error": "AI service unavailable"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "AI service unavailable"})
 		return
 	}
 	defer resp.Body.Close()
@@ -189,13 +191,13 @@ func TryOn(ctx *gin.Context) {
 	rBody, err := io.ReadAll(resp.Body)
 	if err != nil {
 		lim.Rollback(uid, "try_on")
-		ctx.JSON(http.StatusBadGateway, gin.H{"error": "read response failed"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "read response failed"})
 		return
 	}
 	if resp.StatusCode != http.StatusOK {
 		slog.Error("cf_err", "status", resp.StatusCode, "body", string(rBody))
 		lim.Rollback(uid, "try_on")
-		ctx.JSON(http.StatusBadGateway, gin.H{"error": "AI generation failed"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "AI generation failed"})
 		return
 	}
 
@@ -210,7 +212,7 @@ func TryOn(ctx *gin.Context) {
 	}
 	if err := json.Unmarshal(rBody, &cfResp); err != nil {
 		lim.Rollback(uid, "try_on")
-		ctx.JSON(http.StatusBadGateway, gin.H{"error": "invalid AI response"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "invalid AI response"})
 		return
 	}
 	if !cfResp.Success || cfResp.Result.Image == "" {
@@ -219,13 +221,13 @@ func TryOn(ctx *gin.Context) {
 		if len(cfResp.Errors) > 0 {
 			msg = cfResp.Errors[0].Message
 		}
-		ctx.JSON(http.StatusBadGateway, gin.H{"error": msg})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": msg})
 		return
 	}
 	imgBytes, err := base64.StdEncoding.DecodeString(cfResp.Result.Image)
 	if err != nil {
 		lim.Rollback(uid, "try_on")
-		ctx.JSON(http.StatusBadGateway, gin.H{"error": "invalid image data"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "invalid image data"})
 		return
 	}
 

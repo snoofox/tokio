@@ -46,7 +46,7 @@ def main() -> None:
 
     inference_proc.start()
 
-    if not inference_ready.wait(timeout=300.0):
+    if not inference_ready.wait(timeout=1200.0):
         log.error("Inference process failed to bind ZMQ in time. Exiting.")
         shutdown_event.set()
         inference_proc.terminate()

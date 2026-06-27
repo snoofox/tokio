@@ -131,7 +131,8 @@ const discoveryStep = createStep({
     const { currency, gender } = inputData;
 
     if (round > 3) {
-      if (picks.length === 0) return { status: "gave_up" as const, minPrice, maxPrice };
+      if (picks.length === 0)
+        return { status: "gave_up" as const, minPrice, maxPrice };
       return { status: "success" as const, picks, minPrice, maxPrice };
     }
 
@@ -146,17 +147,19 @@ const discoveryStep = createStep({
       .generate(promptContext + inputData.userPrompt + avoidText, {
         activeTools: [],
         structuredOutput: {
-          schema: z.object({ 
+          schema: z.object({
             queries: z.array(z.string()).max(4),
             minPrice: z.number().optional(),
-            maxPrice: z.number().optional()
+            maxPrice: z.number().optional(),
           }),
         },
       });
 
     const queries = response.object?.queries || [inputData.userPrompt];
-    if (response.object?.minPrice !== undefined) minPrice = response.object.minPrice;
-    if (response.object?.maxPrice !== undefined) maxPrice = response.object.maxPrice;
+    if (response.object?.minPrice !== undefined)
+      minPrice = response.object.minPrice;
+    if (response.object?.maxPrice !== undefined)
+      maxPrice = response.object.maxPrice;
 
     const newTriedKeywords = [...triedKeywords, ...queries];
 
@@ -295,12 +298,15 @@ const deepSearchStep = createStep({
       category?: string;
       caption?: string;
       images?: string | any[];
+      store_name?: string;
+      store_domain?: string;
     }
 
     const res = await sql<ProductRow[]>`
-      SELECT p.*
+      SELECT p.*, s.name as store_name, s.domain as store_domain
       FROM unnest(${productIds}::text[]) WITH ORDINALITY AS t(id, ord)
       JOIN products p ON p.id = t.id
+      LEFT JOIN stores s ON p.store_id = s.id
       WHERE p.available = true
       ORDER BY t.ord
     `;
@@ -309,7 +315,7 @@ const deepSearchStep = createStep({
       id: String(r.id),
       url: r.url,
       title: r.title,
-      brand: r.brand,
+      brand: r.store_name || r.brand || r.store_domain || "",
       price: Number(r.price),
       currency: r.currency,
       color: r.color || undefined,

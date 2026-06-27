@@ -316,6 +316,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
                       id={item.id.toString()}
                       image={getImageUri(item)}
                       title={item.title}
+                      brand={item.brand}
                       price={item.price}
                       currency={item.currency}
                       onPress={() => selectProduct(item.id)}

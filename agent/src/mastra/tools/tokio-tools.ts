@@ -128,13 +128,16 @@ export const search = createTool({
       category?: string;
       caption?: string;
       images?: string | string[];
+      store_name?: string;
+      store_domain?: string;
     }
 
     try {
       const res = await sql<ProductRow[]>`
-          SELECT p.*
+          SELECT p.*, s.name as store_name, s.domain as store_domain
           FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
           JOIN products p ON p.id = t.id
+          LEFT JOIN stores s ON p.store_id = s.id
           WHERE p.available = true
           ORDER BY t.ord
           LIMIT 5
@@ -144,7 +147,7 @@ export const search = createTool({
         id: r.id,
         url: r.url,
         title: r.title,
-        brand: r.brand,
+        brand: r.store_name || r.brand || r.store_domain || "",
         price: Number(r.price),
         currency: r.currency,
         color: r.color || undefined,

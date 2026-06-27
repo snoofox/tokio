@@ -143,6 +143,11 @@ func DeleteUser(ctx *gin.Context) {
 		return
 	}
 
+	if user.Role == "admin" {
+		ctx.JSON(http.StatusForbidden, gin.H{"error": "cannot delete admin account"})
+		return
+	}
+
 	if err := db.Delete(&user).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete user"})
 		return

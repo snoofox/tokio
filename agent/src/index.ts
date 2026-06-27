@@ -1,5 +1,5 @@
 import { cfg } from "./config.js";
-import { parseGender } from "./utils.js";
+import { parseGender, parseJSON } from "./utils.js";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -183,7 +183,10 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
     const blocks: ContentBlock[] = [];
     for (const p of m.content.parts) {
       if (p.type === "text" && "text" in p && typeof p.text === "string") {
-        blocks.push({ type: "text", text: p.text });
+        const cleanedText = p.text.replace(/\[Product in context:.*?\]/gs, "").trim();
+        if (cleanedText) {
+          blocks.push({ type: "text", text: cleanedText });
+        }
       } else if (p.type === "tool-invocation" && "toolInvocation" in p) {
         const inv = (
           p as {
@@ -338,7 +341,7 @@ app.post(
     if (productId) {
       const [row] = await sql`
         SELECT p.id, p.title, p.brand, p.price, p.currency, p.fabric, p.fit,
-               p.gender, p.category, p.caption, p.color,
+               p.gender, p.category, p.caption, p.color, p.images,
                s.name AS store_name, s.domain AS store_domain
         FROM products p
         LEFT JOIN stores s ON s.id = p.store_id
@@ -359,6 +362,10 @@ app.post(
           color: row.color,
           storeName: row.store_name,
           storeDomain: row.store_domain,
+          image: (typeof row.images === "string"
+            ? parseJSON<any[]>(row.images)
+            : (row.images as any[]) || []
+          )?.[0],
         };
       }
     }
@@ -399,6 +406,18 @@ app.post(
         : {}),
       ...(sharedProduct ? { metadata: { sharedProduct } } : {}),
     };
+
+    if (!thread) {
+      await memory.createThread({
+        threadId,
+        resourceId: String(uid),
+        title:
+          (uiMessage.content as string)
+            .replace(/\[Product in context:.*?\]/gs, "")
+            .trim()
+            .slice(0, 60) || "Chat",
+      });
+    }
 
     const [user] = await sql`
       SELECT name, gender, region, age, caption FROM users WHERE id = ${uid} LIMIT 1

@@ -625,54 +625,91 @@ const styles = StyleSheet.create({
 function Skeleton() {
   return (
     <Box flex={1} backgroundColor="background">
-      <ScrollView contentContainerStyle={{ padding: 20 }} showsVerticalScrollIndicator={false}>
-        {/* Header Skeleton */}
-        <Box marginBottom="l">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        {/* Hero block Skeleton */}
+        <Box marginBottom="xl" paddingTop="m">
           <Shimmer height={12} width={80} style={{ marginBottom: 8 }} />
           <Shimmer height={28} width="80%" style={{ marginBottom: 12 }} />
           <Box flexDirection="row" alignItems="center">
-            <Shimmer height={24} width={100} />
+            <Shimmer height={40} width={120} />
           </Box>
         </Box>
 
+        {/* Alert card Skeleton */}
+        <Box
+          backgroundColor="card"
+          borderRadius="m"
+          borderWidth={1}
+          borderColor="muted"
+          padding="m"
+          flexDirection="row"
+          alignItems="center"
+          marginBottom="xl"
+          height={68}
+        >
+          <Shimmer height={40} width={40} borderRadius={20} style={{ marginRight: 16 }} />
+          <Box flex={1}>
+            <Shimmer height={16} width={140} style={{ marginBottom: 6 }} />
+            <Shimmer height={12} width={200} />
+          </Box>
+          <Shimmer height={20} width={20} borderRadius={10} />
+        </Box>
+
+        {/* Insight Skeleton */}
+        <Box
+          marginBottom="xl"
+          padding="m"
+          borderRadius="m"
+          borderWidth={1}
+          borderColor="muted"
+          backgroundColor="card"
+        >
+          <Box flexDirection="row" alignItems="center" gap="s" marginBottom="s">
+            <Shimmer height={32} width={32} borderRadius={16} />
+            <Shimmer height={14} width={80} />
+          </Box>
+          <Shimmer height={14} width="100%" style={{ marginBottom: 6 }} />
+          <Shimmer height={14} width="90%" />
+        </Box>
+
         {/* Chart Skeleton */}
-        <Box marginBottom="l">
-          <Shimmer height={220} width="100%" borderRadius={16} />
+        <Box marginBottom="xl">
+          <Box
+            backgroundColor="card"
+            borderRadius="m"
+            borderWidth={1}
+            borderColor="muted"
+            overflow="hidden"
+            height={240}
+          >
+            <Box paddingHorizontal="m" paddingTop="m" paddingBottom="s" flexDirection="row" justifyContent="space-between">
+               <Shimmer height={12} width={80} />
+               <Shimmer height={12} width={100} />
+            </Box>
+            <Box padding="m">
+              <Shimmer height={180} width="100%" />
+            </Box>
+          </Box>
         </Box>
 
         {/* Stats Grid Skeleton */}
-        <Box flexDirection="row" flexWrap="wrap" gap="m" marginBottom="l">
+        <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="xl">
           {[1, 2, 3, 4].map((i) => (
             <Box
               key={i}
               flex={1}
               minWidth="45%"
               backgroundColor="card"
-              p="m"
+              padding="m"
               borderRadius="m"
-              height={70}
-              justifyContent="center"
+              borderWidth={1}
+              borderColor="muted"
+              height={75}
             >
-              <Shimmer height={12} width={60} style={{ marginBottom: 8 }} />
+              <Shimmer height={10} width={60} style={{ marginBottom: 8 }} />
               <Shimmer height={18} width={80} />
             </Box>
           ))}
-        </Box>
-
-        {/* Insight Card Skeleton */}
-        <Box
-          backgroundColor="secondary"
-          p="l"
-          borderRadius="l"
-          marginBottom="xl"
-          style={{ opacity: 0.5 }}
-        >
-          <Box flexDirection="row" alignItems="center" marginBottom="s">
-            <Shimmer height={20} width={20} borderRadius={10} style={{ marginRight: 8 }} />
-            <Shimmer height={18} width={100} />
-          </Box>
-          <Shimmer height={14} width="100%" style={{ marginBottom: 6 }} />
-          <Shimmer height={14} width="90%" />
         </Box>
       </ScrollView>
     </Box>

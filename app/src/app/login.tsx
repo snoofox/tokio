@@ -158,7 +158,7 @@ export default function Login() {
                   returnKeyType="next"
                   textContentType="emailAddress"
                   importantForAutofill="yes"
-                  error={error?.type === "validation" ? error.fields?.email : []}
+                  error={error?.type === "validation" ? error.fields?.email : undefined}
                 />
 
                 <Box position="relative">
@@ -173,7 +173,7 @@ export default function Login() {
                     onSubmitEditing={() => mutate()}
                     textContentType="password"
                     importantForAutofill="yes"
-                    error={error?.type === "validation" ? error.fields?.password : []}
+                    error={error?.type === "validation" ? error.fields?.password : undefined}
                   />
                   <Pressable
                     onPress={() => {

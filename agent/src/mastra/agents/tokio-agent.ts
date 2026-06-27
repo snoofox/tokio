@@ -30,7 +30,7 @@ export const tokioAgent = new Agent({
       (() => {
         const p = typeof prod === "string" ? parseJSON<any>(prod) : prod;
         if (!p || !p.title) return "";
-        const brand = p.store?.Name || p.brand || p.store?.Domain;
+        const brand = p.storeName || p.brand || p.storeDomain;
         return `\nCURRENT PRODUCT:\n- ${p.title}${brand ? ` by ${brand}` : ""} — ${p.price ?? "N/A"} — ${p.category ?? ""} — ${p.fabric ?? ""}${p.caption ? `\n- Caption: ${p.caption}` : ""}`;
       })();
 

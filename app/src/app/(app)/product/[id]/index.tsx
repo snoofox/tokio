@@ -502,18 +502,7 @@ export default function ProductDetails() {
                             sharedProduct: JSON.stringify({
                               id: product.ID,
                               title: product.Title,
-                              price: product.Price,
-                              currency: product.Currency,
-                              category: product.Category,
-                              brand: product.Brand,
-                              store: product.Store,
-                              caption: product.Caption,
                               image: product.Images?.[0],
-                              fabric: product.Fabric,
-                              fit: product.Fit,
-                              gender: product.Gender,
-                              color: product.Color,
-                              desc: product.Desc,
                             }),
                           },
                         }}

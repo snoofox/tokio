@@ -330,9 +330,38 @@ app.post(
     const lastMsg = body.messages[body.messages.length - 1];
     if (!lastMsg) return c.json({ error: "no messages" }, 400);
 
-    const sharedProduct = Array.isArray(lastMsg.content)
-      ? lastMsg.content.find((p) => p.type === "shared_product")?.product
+    const productId = Array.isArray(lastMsg.content)
+      ? (lastMsg.content.find((p) => p.type === "shared_product")?.product as Record<string, unknown>)?.id
       : undefined;
+
+    let sharedProduct: Record<string, unknown> | null = null;
+    if (productId) {
+      const [row] = await sql`
+        SELECT p.id, p.title, p.brand, p.price, p.currency, p.fabric, p.fit,
+               p.gender, p.category, p.caption, p.color,
+               s.name AS store_name, s.domain AS store_domain
+        FROM products p
+        LEFT JOIN stores s ON s.id = p.store_id
+        WHERE p.id = ${String(productId)} LIMIT 1
+      `;
+      if (row) {
+        sharedProduct = {
+          id: row.id,
+          title: row.title,
+          brand: row.brand,
+          price: row.price,
+          currency: row.currency,
+          fabric: row.fabric,
+          fit: row.fit,
+          gender: row.gender,
+          category: row.category,
+          caption: row.caption,
+          color: row.color,
+          storeName: row.store_name,
+          storeDomain: row.store_domain,
+        };
+      }
+    }
 
     const parts: { type: "text"; text: string }[] = [];
     const attachments: Attachment[] = [];
@@ -346,20 +375,18 @@ app.post(
             url: block.image_url.url,
             contentType: "image/jpeg",
           });
-        } else if (block.type === "shared_product") {
-          const p = block.product as Record<string, unknown>;
-          const store = p?.store as Record<string, unknown> | undefined;
-          const brand = (store?.Name || p?.brand || store?.Domain) as string | undefined;
-          if (p?.title) {
-            parts.push({
-              type: "text",
-              text: `[Product in context: ${p.title}${brand ? ` by ${brand}` : ""}${p.price ? ` — ${p.price}` : ""}${p.fabric ? ` — ${p.fabric}` : ""}${p.category ? ` — ${p.category}` : ""}${p.caption ? ` — ${p.caption}` : ""}]`,
-            });
-          }
         }
       }
     } else if (typeof lastMsg.content === "string") {
       parts.push({ type: "text", text: lastMsg.content });
+    }
+
+    if (sharedProduct) {
+      const brand = (sharedProduct.storeName || sharedProduct.brand || sharedProduct.storeDomain) as string | undefined;
+      parts.push({
+        type: "text",
+        text: `[Product in context: ${sharedProduct.title}${brand ? ` by ${brand}` : ""}${sharedProduct.price ? ` — ${sharedProduct.price}` : ""}${sharedProduct.fabric ? ` — ${sharedProduct.fabric}` : ""}${sharedProduct.category ? ` — ${sharedProduct.category}` : ""}${sharedProduct.caption ? ` — ${sharedProduct.caption}` : ""}]`,
+      });
     }
 
     const uiMessage: UIMessageWithMetadata = {

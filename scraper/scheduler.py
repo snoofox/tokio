@@ -16,7 +16,7 @@ def _stores_due(db) -> list[dict]:
     now = datetime.now(timezone.utc)
     result = db.execute(
         text("""
-            SELECT id, domain, config, last_crawled, status, crawl_interval, scraper_type FROM stores
+            SELECT id, domain, config, last_crawled, status, crawl_interval, scraper_type FROM scraper_stores
             WHERE config IS NOT NULL
             AND (status = 'active' OR status = 'pending')
             AND (last_crawled IS NULL OR last_crawled + (crawl_interval || ' seconds')::interval <= :now)
@@ -57,7 +57,7 @@ async def run(queue: asyncio.Queue[tuple[str, int]], stop_event: asyncio.Event) 
 
                 # Lock it so next tick doesn't re-queue while crawl is in progress
                 db.execute(
-                    text("UPDATE stores SET status = 'crawling' WHERE id = :id"),
+                    text("UPDATE scraper_stores SET status = 'crawling' WHERE id = :id"),
                     {"id": store["id"]},
                 )
                 db.commit()

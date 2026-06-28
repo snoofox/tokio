@@ -30,7 +30,7 @@ import (
 var poppinsFont []byte
 
 const (
-	defaultTryOnPrompt = "Seamlessly dress the person in the first image with the exact clothing item from the second image. Generate a highly photorealistic virtual try-on that accurately preserves the garment's texture, color, pattern, and design details. Ensure natural drape, realistic folds, and physically accurate lighting that matches the original environment of the person. Maintain the person's original pose, body proportions, and skin tone perfectly."
+	defaultTryOnPrompt = "A highly photorealistic photo of the person in image 0 wearing the exact garment from image 1. Maintain the original facial identity, skin tone, body proportions, pose, and background exactly as in image 0."
 	maxImageSize       = 10 * 1024 * 1024
 	maxImageDim        = 512
 )
@@ -248,13 +248,14 @@ func TryOn(ctx *gin.Context) {
 			x := float64(dc.Width()) - (w1 + w2) - 24
 			y := float64(dc.Height()) - h1 + 16
 
+			// Only draw the shadow for the white text so the pink dot stays crisp!
 			dc.SetColor(color.RGBA{0, 0, 0, 100})
 			dc.DrawString(text, x+1, y+1)
-			dc.DrawString(dot, x+w1+1, y+1)
 
 			dc.SetColor(color.RGBA{255, 255, 255, 240})
 			dc.DrawString(text, x, y)
 
+			// Hot pink dot (brand color)
 			dc.SetColor(color.RGBA{255, 0, 110, 255})
 			dc.DrawString(dot, x+w1, y)
 

@@ -11,7 +11,7 @@ class StoreConfig(BaseModel):
     default_gender: str | None = None
     fit_field: str | None = None
     fabric_field: str | None = None
-    category_field: str | None = None
+
     swap_vendor_title: bool = False
     region: str | None = None
     crawl_url: str | None = None

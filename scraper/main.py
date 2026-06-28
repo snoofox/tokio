@@ -7,10 +7,9 @@ import asyncio
 import json
 import signal
 
-import nats
+from sqlalchemy import text
 
 from scraper.config import get_logger, setup_logging
-from scraper.config.config import NATS_KEY, NATS_URL
 from scraper.core import crawl
 from scraper.db import init_db
 from scraper.db.database import SessionLocal
@@ -22,7 +21,7 @@ logger = get_logger(__name__)
 
 
 async def crawler_loop(
-    queue: asyncio.Queue[tuple[str, int]], stop_event: asyncio.Event, js
+    queue: asyncio.Queue[tuple[str, int]], stop_event: asyncio.Event
 ) -> None:
     try:
         while not stop_event.is_set():
@@ -42,22 +41,30 @@ async def crawler_loop(
             logger.info("processing", url=url)
 
             try:
-                import time
-
-                crawl_start = int(time.time())
                 async for batch in crawl([(url, store_id)]):
                     if stop_event.is_set():
                         break
-                    for p in batch:
-                        msg = {"type": "product", "data": p}
-                        await js.publish("scraper.products", json.dumps(msg).encode())
-                    logger.info("published_batch", count=len(batch))
 
-                if not stop_event.is_set():
-                    marker = {"store_id": store_id, "crawl_start": crawl_start}
-                    msg = {"type": "crawl_finished", "data": marker}
-                    await js.publish("scraper.products", json.dumps(msg).encode())
-                    logger.info("published_crawl_finished", store_id=store_id)
+                    if not batch:
+                        continue
+
+                    db = SessionLocal()
+                    try:
+                        for p in batch:
+                            msg = {"type": "product", "data": p}
+                            db.execute(
+                                text("INSERT INTO scraper_events (payload) VALUES (:payload)"),
+                                {"payload": json.dumps(msg)}
+                            )
+                        db.execute(text("NOTIFY scraper_event"))
+                        db.commit()
+                        logger.info("published_batch", count=len(batch))
+                    except Exception as e:
+                        db.rollback()
+                        logger.error("db_insert_failed", error=str(e))
+                        raise
+                    finally:
+                        db.close()
 
             except Exception as e:
                 logger.error("crawl_failed", url=url, error=str(e))
@@ -76,10 +83,6 @@ async def main() -> None:
     finally:
         db.close()
 
-    nc = await nats.connect(NATS_URL, token=NATS_KEY)
-    js = nc.jetstream()
-    await js.add_stream(name="scraper", subjects=["scraper.*"])
-
     stop_event = asyncio.Event()
     queue: asyncio.Queue[tuple[str, int]] = asyncio.Queue()
 
@@ -94,7 +97,7 @@ async def main() -> None:
         except ValueError:
             pass
 
-    crawler_task = asyncio.create_task(crawler_loop(queue, stop_event, js))
+    crawler_task = asyncio.create_task(crawler_loop(queue, stop_event))
     scheduler_task = asyncio.create_task(scheduler_run(queue, stop_event))
 
     logger.info("scraper_started")
@@ -106,8 +109,6 @@ async def main() -> None:
         reset_stuck_stores(db)
     finally:
         db.close()
-
-    await nc.close()
 
 
 if __name__ == "__main__":

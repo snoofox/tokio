@@ -1,48 +1,9 @@
-import json
 import re
-from pathlib import Path
-
-import numpy as np
-import onnxruntime as ort
-from huggingface_hub import hf_hub_download
-from tokenizers import Tokenizer
 
 from scraper.config import get_logger
 from scraper.db.schemas import StoreConfig
 
 logger = get_logger(__name__)
-
-# ── category classifier ──────────────────────────────────────────────
-
-MODEL = "kash620/fashion-classifier"
-CACHE_DIR = Path(__file__).parent.parent / ".model_cache"
-CACHE_DIR.mkdir(exist_ok=True)
-
-logger.info("loading_classifier", model=MODEL)
-
-model_path = hf_hub_download(MODEL, "model.onnx", cache_dir=str(CACHE_DIR))
-tokenizer_path = hf_hub_download(MODEL, "tokenizer.json", cache_dir=str(CACHE_DIR))
-config_path = hf_hub_download(MODEL, "config.json", cache_dir=str(CACHE_DIR))
-
-with open(config_path) as f:
-    cfg = json.load(f)
-    id2label = {int(k): v for k, v in cfg["id2label"].items()}
-
-session = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
-tokenizer = Tokenizer.from_file(tokenizer_path)
-tokenizer.enable_truncation(max_length=512)
-tokenizer.enable_padding(pad_id=0, pad_token="[PAD]")
-
-
-def classify_categories(titles: list[str]) -> list[str]:
-    encodings = tokenizer.encode_batch(titles)
-    input_ids = np.array([e.ids for e in encodings], dtype=np.int64)
-    attention_mask = np.array([e.attention_mask for e in encodings], dtype=np.int64)
-
-    outputs = session.run(None, {"input_ids": input_ids, "attention_mask": attention_mask})
-    logits = outputs[0]
-    preds = np.argmax(logits, axis=1)
-    return [id2label[int(p)] for p in preds]
 
 
 # ── token helpers ─────────────────────────────────────────────────────
@@ -134,7 +95,9 @@ def extract_gender(product: dict, cfg: StoreConfig | None = None) -> str:
         if val:
             return str(val).strip().lower()
     tokens = _tokenize(_get_search_text(product))
-    return _extract_gender_heuristic(tokens, default=cfg.default_gender if cfg else None)
+    return _extract_gender_heuristic(
+        tokens, default=cfg.default_gender if cfg else None
+    )
 
 
 # ── fabric ────────────────────────────────────────────────────────────

@@ -1,7 +1,25 @@
-# Maps stores.scraper_type -> scraper module.
-# Each module must expose: crawl(client, url, cfg, domain, cached_cats) and store_url(domain).
+from collections.abc import AsyncIterator
+from typing import Protocol
+
+import httpx
+
+from scraper.db.schemas import StoreConfig
 from scraper.core.scrapers import shopify
 
-REGISTRY: dict[str, object] = {
+
+class ScraperModule(Protocol):
+    @staticmethod
+    def store_url(domain: str) -> str: ...
+
+    @staticmethod
+    def crawl(
+        client: httpx.AsyncClient,
+        url: str,
+        cfg: StoreConfig | None,
+        domain: str,
+    ) -> AsyncIterator[list[dict]]: ...
+
+
+REGISTRY: dict[str, ScraperModule] = {
     "shopify": shopify,
 }

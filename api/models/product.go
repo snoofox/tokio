@@ -77,3 +77,9 @@ type Comment struct {
 	ProductID string `gorm:"not null;index;constraint:OnDelete:CASCADE"`
 	Text      string `gorm:"not null;type:text"`
 }
+
+type ScraperEvent struct {
+	ID        uint           `gorm:"primaryKey"`
+	Payload   datatypes.JSON `gorm:"type:jsonb;not null"`
+	CreatedAt time.Time      `gorm:"not null;default:now()"`
+}

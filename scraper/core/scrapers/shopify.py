@@ -9,9 +9,7 @@ from tenacity import (
 )
 
 from scraper.config import get_logger
-from scraper.core.cat_map import classify as map_cat
 from scraper.core.extraction import (
-    classify_categories,
     extract_fabric,
     extract_fit,
     extract_gender,
@@ -65,17 +63,13 @@ def process_products(
     products_json: dict,
     cfg: StoreConfig | None,
     domain: str,
-    cached_cats: dict[str, str | None] | None = None,
-) -> tuple[list[dict], dict[str, str | None]]:
+) -> list[dict]:
     products = products_json.get("products", [])
     currency = cfg.currency if cfg else None
     swap = cfg.swap_vendor_title if cfg else False
-    use_map = cfg and cfg.category_field
     skipped = 0
 
     valid_items = []
-    new_product_indices = []
-    cats: dict[int, str | None] = {}
 
     for product in products:
         if swap:
@@ -124,38 +118,15 @@ def process_products(
             )
 
         if product_variants_out:
-            cat_found = False
-            if cached_cats is not None:
-                for v in product_variants_out:
-                    if v["id"] in cached_cats:
-                        cats[len(valid_items)] = cached_cats[v["id"]]
-                        cat_found = True
-                        break
-            if not cat_found:
-                new_product_indices.append(len(valid_items))
             valid_items.append((product, product_variants_out))
 
     if not valid_items:
-        return [], {}
-
-    # map hits
-    if use_map and cfg:
-        for i in new_product_indices:
-            raw = valid_items[i][0].get(cfg.category_field)
-            if raw and (cat := map_cat(raw)):
-                cats[i] = cat
-
-    # ML for misses
-    misses = [i for i in new_product_indices if i not in cats]
-    titles = [valid_items[i][0]["title"] for i in misses]
-    ml_cats = classify_categories(titles) if titles else []
-    for i, cat in zip(misses, ml_cats):
-        cats[i] = cat
+        return []
 
     out: list[dict] = []
 
     for idx, (product, variants_out) in enumerate(valid_items):
-        cat = cats.get(idx)
+        cat = "Uncategorized"
         gender = extract_gender(product, cfg)
         fabric = extract_fabric(product, cfg)
         fit = extract_fit(product, cfg)
@@ -181,14 +152,8 @@ def process_products(
         for v_out in variants_out:
             out.append({**base, **v_out})
 
-    new_cats: dict[str, str | None] = {}
-    for i in new_product_indices:
-        if i in cats:
-            for v in valid_items[i][1]:
-                new_cats[v["id"]] = cats[i]
-
     logger.debug("processed_products", count=len(out), skipped=skipped)
-    return out, new_cats
+    return out
 
 
 async def _fetch_pages(client: httpx.AsyncClient, url: str) -> AsyncIterator[dict]:
@@ -227,8 +192,7 @@ async def crawl(
     url: str,
     cfg: StoreConfig | None,
     domain: str,
-    cached_cats: dict[str, str | None] | None = None,
-) -> AsyncIterator[tuple[list[dict], dict[str, str | None]]]:
+) -> AsyncIterator[list[dict]]:
     async for products_json in _fetch_pages(client, url):
-        products, new_cats = process_products(products_json, cfg, domain, cached_cats)
-        yield products, new_cats
+        products = process_products(products_json, cfg, domain)
+        yield products

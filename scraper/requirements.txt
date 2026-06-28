@@ -5,8 +5,3 @@ psycopg2-binary
 httpx
 tenacity
 structlog
-onnxruntime
-tokenizers
-huggingface_hub
-numpy
-nats-py

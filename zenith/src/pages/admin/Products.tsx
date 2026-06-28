@@ -190,9 +190,9 @@ const Products = () => {
           <Select value={genderFilter || undefined} onValueChange={(val) => { setGenderFilter(val); setPage(1); }}>
             <SelectTrigger className="h-8 w-28"><SelectValue placeholder="All" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="men">Men</SelectItem>
-              <SelectItem value="women">Women</SelectItem>
-              <SelectItem value="unisex">Unisex</SelectItem>
+              <SelectItem value="male">Male</SelectItem>
+              <SelectItem value="female">Female</SelectItem>
+              <SelectItem value="other">Other</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -392,9 +392,9 @@ const Products = () => {
                 <Select value={formData.Gender || undefined} onValueChange={v => setFormData({ ...formData, Gender: v })}>
                   <SelectTrigger className="h-10 bg-card"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="men">Men</SelectItem>
-                    <SelectItem value="women">Women</SelectItem>
-                    <SelectItem value="unisex">Unisex</SelectItem>
+                    <SelectItem value="male">Male</SelectItem>
+                    <SelectItem value="female">Female</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

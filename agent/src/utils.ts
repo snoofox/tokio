@@ -10,9 +10,9 @@ export function parseJSON<T>(v: unknown): T | undefined {
   }
 }
 
-export function parseGender(v: unknown): "men" | "women" | "unisex" {
+export function parseGender(v: unknown): "male" | "female" | "other" {
   const s = String(v || "").toLowerCase();
-  if (s.startsWith("m") || s.includes("boy")) return "men";
-  if (s.startsWith("w") || s.startsWith("f") || s.includes("girl")) return "women";
-  return "unisex";
+  if (s.startsWith("m") || s.includes("boy")) return "male";
+  if (s.startsWith("w") || s.startsWith("f") || s.includes("girl")) return "female";
+  return "other";
 }

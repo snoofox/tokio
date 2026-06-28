@@ -55,7 +55,7 @@ func Me(ctx *gin.Context) {
 	}
 
 	user.Stats = getUserStats(db, user.ID)
-	displayGender := utils.DenormalizeGender(user.Gender)
+	displayGender := user.Gender
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"ID":        user.ID,
@@ -159,7 +159,7 @@ func UpdateMe(ctx *gin.Context) {
 		"Email":     user.Email,
 		"Role":      user.Role,
 		"Age":       user.Age,
-		"Gender":    utils.DenormalizeGender(user.Gender),
+		"Gender":    user.Gender,
 		"Region":    user.Region,
 		"Notify":    user.Notify,
 		"Verified":  user.Verified,

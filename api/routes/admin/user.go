@@ -40,9 +40,7 @@ func GetUsers(ctx *gin.Context) {
 		return
 	}
 
-	for i := range users {
-		users[i].Gender = utils.DenormalizeGender(users[i].Gender)
-	}
+	// Removed DenormalizeGender
 
 	ctx.JSON(http.StatusOK, gin.H{"users": users, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
@@ -62,7 +60,7 @@ func GetUser(ctx *gin.Context) {
 		return
 	}
 
-	user.Gender = utils.DenormalizeGender(user.Gender)
+	// Removed DenormalizeGender
 
 	ctx.JSON(http.StatusOK, gin.H{"user": user})
 }
@@ -124,7 +122,7 @@ func UpdateUser(ctx *gin.Context) {
 	}
 
 	db.First(&user, uid)
-	user.Gender = utils.DenormalizeGender(user.Gender)
+	// Removed DenormalizeGender
 	ctx.JSON(http.StatusOK, gin.H{"user": user})
 }
 

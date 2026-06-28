@@ -24,30 +24,17 @@ func GetUID(ctx *gin.Context) (uint, bool) {
 
 
 func NormalizeGender(g string) string {
-	switch g {
-	case "male", "men":
-		return "men"
-	case "female", "women":
-		return "women"
-	case "other", "unisex":
-		return "unisex"
-	case "All":
+	switch strings.ToLower(g) {
+	case "male", "men", "boy", "m":
+		return "male"
+	case "female", "women", "girl", "f":
+		return "female"
+	case "other", "unisex", "u":
+		return "other"
+	case "all":
 		return "All"
 	default:
 		return ""
-	}
-}
-
-func DenormalizeGender(g string) string {
-	switch g {
-	case "men", "male":
-		return "male"
-	case "women", "female":
-		return "female"
-	case "unisex", "other":
-		return "other"
-	default:
-		return g
 	}
 }
 

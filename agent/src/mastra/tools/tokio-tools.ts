@@ -27,7 +27,7 @@ export const search = createTool({
     keyword: z.string().describe("Semantic search term for finding products"),
     currency: z.string().describe("User currency code (e.g., USD, INR)"),
     gender: z
-      .enum(["men", "women", "unisex"])
+      .enum(["male", "female", "other"])
       .describe("Product gender category"),
     minPrice: z.number().int().optional(),
     maxPrice: z.number().int().optional(),

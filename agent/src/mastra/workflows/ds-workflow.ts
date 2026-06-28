@@ -60,7 +60,7 @@ const discoveryStep = createStep({
   inputSchema: z.object({
     userPrompt: z.string(),
     currency: z.string(),
-    gender: z.enum(["men", "women", "unisex"]),
+    gender: z.enum(["male", "female", "other"]),
     minPrice: z.number().optional(),
     maxPrice: z.number().optional(),
   }),
@@ -336,7 +336,7 @@ export const dsWorkflow = createWorkflow({
   inputSchema: z.object({
     userPrompt: z.string(),
     currency: z.string(),
-    gender: z.enum(["men", "women", "unisex"]),
+    gender: z.enum(["male", "female", "other"]),
     minPrice: z.number().optional(),
     maxPrice: z.number().optional(),
   }),

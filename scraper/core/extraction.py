@@ -91,7 +91,7 @@ def _get_search_text(product: dict) -> str:
 # ── gender ────────────────────────────────────────────────────────────
 
 GENDER_TAGS = {
-    "women": {
+    "female": {
         "women",
         "womens",
         "woman",
@@ -105,7 +105,7 @@ GENDER_TAGS = {
         "ladies",
         "lady",
     },
-    "men": {
+    "male": {
         "men",
         "mens",
         "man",
@@ -125,7 +125,7 @@ def _extract_gender_heuristic(tokens: set[str], default: str | None = None) -> s
     has = {g for g, terms in GENDER_TAGS.items() if terms & tokens}
     if len(has) == 1:
         return has.pop()
-    return default if default else "unisex"
+    return default if default else "other"
 
 
 def extract_gender(product: dict, cfg: StoreConfig | None = None) -> str:

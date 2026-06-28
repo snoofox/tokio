@@ -959,7 +959,7 @@ export default function ProductDetails() {
                                               return false;
                                             if (
                                               i.label === "Gender" &&
-                                              i.val.toLowerCase() === "unisex"
+                                              i.val.toLowerCase() === "other"
                                             )
                                               return false;
                                             return true;

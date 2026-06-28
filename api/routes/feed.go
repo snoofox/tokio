@@ -51,7 +51,6 @@ func ProductDetails(ctx *gin.Context) {
 	}
 
 	p.Images = utils.ProxyImagesJSON(p.Images)
-	p.Gender = utils.DenormalizeGender(p.Gender)
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"product":     p,

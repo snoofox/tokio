@@ -3,6 +3,7 @@ import gc
 import json
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 subprocess.run(
@@ -27,6 +28,16 @@ from tqdm.auto import tqdm
 HF_REPO = "internlm/CapRL-Qwen3VL-4B"
 MAX_TOKENS = 300
 IMG_SIZE = 512
+
+def load_image(path):
+    try:
+        img = Image.open(path).convert("RGB")
+        img.thumbnail((IMG_SIZE, IMG_SIZE), Image.LANCZOS)
+        canvas = Image.new("RGB", (IMG_SIZE, IMG_SIZE), (255, 255, 255))
+        canvas.paste(img, ((IMG_SIZE - img.width) // 2, (IMG_SIZE - img.height) // 2))
+        return canvas
+    except Exception as e:
+        return e
 
 SYSTEM = """You are the Vision Companion for a professional blind stylist. Your sole purpose is to serve as their "eyes" by providing an exhaustive, forensic-level description of products. You transform visual data into a structural map that the stylist uses to make high-end fashion decisions.
 # Identity & Protocol:
@@ -69,6 +80,7 @@ if __name__ == "__main__":
     ap.add_argument("--output", default="./captions.jsonl")
     ap.add_argument("--model", default=HF_REPO)
     ap.add_argument("--batch", type=int, default=64)
+    ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
 
     print(f"Loading products from {args.products}...")
@@ -148,15 +160,23 @@ if __name__ == "__main__":
                     conv.append_message(conv.roles[1], "")
                     prompts.append(conv.get_prompt())
 
-                images = []
-                for r in batch:
-                    img = Image.open(r["image_path"]).convert("RGB")
-                    img.thumbnail((IMG_SIZE, IMG_SIZE), Image.LANCZOS)
-                    canvas = Image.new("RGB", (IMG_SIZE, IMG_SIZE), (255, 255, 255))
-                    canvas.paste(
-                        img, ((IMG_SIZE - img.width) // 2, (IMG_SIZE - img.height) // 2)
-                    )
-                    images.append(canvas)
+                with ThreadPoolExecutor(max_workers=args.workers) as pool:
+                    raw = list(pool.map(load_image, [r.get("image_path", "") for r in batch]))
+
+                valid_rows, valid_prompts, images = [], [], []
+                for r, prompt, result in zip(batch, prompts, raw):
+                    if isinstance(result, Exception):
+                        err_row = r.copy()
+                        err_row["error"] = str(result)
+                        out.write(json.dumps(err_row, ensure_ascii=False) + "\n")
+                    else:
+                        valid_rows.append(r)
+                        valid_prompts.append(prompt)
+                        images.append(result)
+
+                if not images:
+                    continue
+                batch, prompts = valid_rows, valid_prompts
 
                 outputs = llm.generate(
                     prompt=prompts, image_data=images, sampling_params=sampling_params
@@ -173,7 +193,9 @@ if __name__ == "__main__":
             except Exception as e:
                 print(f"  batch {i // args.batch} failed: {e}")
                 for r in batch:
-                    out.write(json.dumps({"id": r["id"], "error": str(e)}) + "\n")
+                    err_row = r.copy()
+                    err_row["error"] = str(e)
+                    out.write(json.dumps(err_row, ensure_ascii=False) + "\n")
                 out.flush()
                 gc.collect()
 

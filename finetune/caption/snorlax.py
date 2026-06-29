@@ -4,6 +4,7 @@ import json
 import math
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 subprocess.run(
@@ -20,6 +21,18 @@ HF_REPO = "Qwen/Qwen3-VL-4B-Instruct"
 MAX_TOKENS = 16
 IMG_SIZE = 512
 
+
+def load_image(path):
+    try:
+        img = Image.open(path).convert("RGB")
+        img.thumbnail((IMG_SIZE, IMG_SIZE), Image.LANCZOS)
+        canvas = Image.new("RGB", (IMG_SIZE, IMG_SIZE), (255, 255, 255))
+        canvas.paste(img, ((IMG_SIZE - img.width) // 2, (IMG_SIZE - img.height) // 2))
+        return canvas
+    except Exception as e:
+        return e
+
+
 CATEGORY_DEFINITIONS = {
     "Tops": "Shirts, t-shirts, blouses, sweaters, sweatshirts, crop tops, tank tops, camisoles, polo shirts, tunics, tube tops, corsets, bustiers, button-downs, pullovers, turtlenecks, henleys, peplum tops, halter tops, off-the-shoulder tops, muscle shirts, flannels, wrap tops, camp shirts, Hawaiian shirts, V-necks, scoop necks, raglan shirts, ringer tees, smocks, shrugs, baseball shirts, jerseys, guayaberas, mock necks, dusters (if sheer), smocked tops, babydoll tops, knit tops, shell tops, peasant blouses, poet shirts, tunic tops, asymmetrical tops, cowl neck tops, keyhole tops, spaghetti strap tops, bolero tops, cold-shoulder tops, ruched tops, tie-front tops, pussy-bow blouses, sleeveless shirts, half-zip pullovers, quarter-zip sweaters, grandad shirts, breton shirts, western shirts, lumberjack shirts, bowling shirts, dickies, crop sweaters, knit vests, twinsets, guernseys, cardigans (if worn as tops), knitted polos.",
     "Bottoms": "Jeans, trousers, skirts, casual shorts, casual leggings, sweatpants, joggers, capris, chinos, cargo pants, culottes, palazzos, sweat shorts, skorts, flared pants, corduroy pants, khakis, leather pants, bermuda shorts, hot pants, gauchos, harem pants, parachute pants, bell-bottoms, jorts, jeggings, bootcut jeans, straight leg pants, pleated pants, mom jeans, boyfriend jeans, wide-leg pants, high-waisted pants, low-rise jeans, skinny jeans, flare jeans, relaxed fit jeans, paperbag waist pants, cropped pants, cropped jeans, pedal pushers, treggings, stretch pants, utility pants, carpenter pants, painter pants, peg leg pants, track shorts (casual), denim shorts, leather shorts, cycling shorts (casual), wrap skirts, pencil skirts, A-line skirts, maxi skirts, mini skirts, midi skirts, pleated skirts, tulle skirts, slip skirts, denim skirts, cargo skirts, tennis skirts (casual), kilt, sarong (if casual wear), stirrup pants, hakama pants.",
@@ -33,7 +46,7 @@ CATEGORY_DEFINITIONS = {
     "Ethnicwear": "Traditional clothing, sarees, kurtas, hanbok, kimonos, abayas, hijabs, lehengas, qipaos, kaftans, shalwar kameez, dirndls, dashikis, jilbabs, thobes, dupattas, cholis, sherwanis, ghagras, cheongsams, jubbas, niqabs, burqas, sarongs, dhoti, lungi, kurti, anarkalis, bandhgalas, kente, boubous, abaca, ao dai, baju kurung, churidar, patiala salwar, pathani suit, nehru jacket, jodhpuri suit, achkan, angarkha, jamdani, banarasi saree, kanjeevaram saree, chikankari kurta, phulkari, bandhani, ikat, kalamkari, pashmina shawl, mekhela chador, mundu, veshti, kebaya, batik shirt, barong tagalog, malong, sarong kebaya, songket, sampot, sinh, changshan, hanfu, yukata, jinbei, hakama, qashqai dress, dishdasha, kandura, bisht, keffiyeh, agal, kufi, jalabiya, takchita, djellaba, fustanella, kilt, tartan, lederhosen, kuspuk, huipil, rebozo, sarape, poncho (traditional), guayabera, ruana, manta.",
     "Innerwear": "Lingerie, underwear, panties, daily bras, socks, sleepwear, shapewear, robes, nightgowns, pajamas, thermals, boxers, briefs, hosiery, tights, thongs, boyshorts, bralettes, camisole sets, slips, garters, bodysuits, long johns, nightshirts, boxer briefs, hipsters, negligees, peignoirs, chemises, stockings, pantyhose, push-up bras, padded bras, underwire bras, wireless bras, nursing bras, strapless bras, stick-on bras, multi-way bras, balconette bras, plunge bras, demi bras, bandeaus, g-strings, v-strings, tangas, french knickers, control briefs, maternity underwear, period panties, longline bras, bustiers (innerwear), corselets, waist cinchers, girdles, spanx, thigh shapers, control tights, sheer tights, opaque tights, fishnets, knee-high socks, thigh-high socks, ankle socks, no-show socks, crew socks, dress socks, toe socks, grip socks, thermal socks, boot socks, leg warmers (innerwear), silk pajamas, flannel pajamas, onesie pajamas, sleep shirts, sleep shorts, bathrobes, dressing gowns, housecoats, smoking jackets (innerwear), bed jackets, teddy lingerie, babydolls.",
     "Accessories": "Belts, sunglasses, scarves, gloves, ties, wallets, bow ties, suspenders, umbrellas, keychains, face masks, pocket squares, mittens, ear muffs, leg warmers, shawls, wraps, cardholders, lanyards, money clips, passport covers, braces, eyeglasses, reading glasses, neckties, ascots, cravats, cummerbunds, aviator sunglasses, wayfarer sunglasses, cat-eye sunglasses, round sunglasses, polarized sunglasses, blue light glasses, contact lenses (fashion), infinity scarves, blanket scarves, pashminas, silk scarves, neckerchiefs, bandanas (accessory), winter gloves, leather gloves, driving gloves, touchscreen gloves, fingerless gloves, opera gloves, gauntlets, skinny ties, wide ties, knit ties, bolo ties, clip-on ties, leather belts, fabric belts, chain belts, obi belts, waist belts, skinny belts, wide belts, reversible belts, webbing belts, bifold wallets, trifold wallets, zip-around wallets, checkbook covers, coin pouches, RFID wallets, minimalist wallets, phone cases, tablet sleeves, laptop cases (if not bags), parasols, walking sticks, canes, key rings, badge holders, id lanyards, mask chains, hat bands, shoe laces, shoe charms, boot straps, collar stays, lapel flowers.",
-    "Uncategorized": "Items that are not fashion products, items that cannot be worn, objects, furniture, electronics, homeware, beauty products, makeup, skincare, food, completely ambiguous items, non-apparel merchandise, gift cards, home decor, toys, books, sporting goods equipment, cosmetics, perfumes, fragrances, phones, laptops, computers, cameras, headphones, speakers, chargers, cables, batteries, TVs, appliances, kitchenware, pots, pans, plates, bowls, cups, mugs, cutlery, utensils, glassware, towels, bedding, sheets, blankets, pillows, cushions, rugs, carpets, curtains, blinds, lamps, lighting, chairs, tables, desks, sofas, beds, cabinets, shelves, art, posters, frames, vases, candles, plants, flowers, gardening tools, hardware, tools, car parts, automotive accessories, bicycles, skateboards, scooters, sporting goods, fitness equipment (weights, mats), musical instruments, games, puzzles, crafts, art supplies, stationery, pens, notebooks, office supplies, pet supplies, dog beds, cat toys, collars, leashes, baby gear, strollers, car seats, diapers, bottles, health supplies, vitamins, supplements, groceries, snacks, beverages, cleaning supplies, detergents."
+    "Uncategorized": "Items that are not fashion products, items that cannot be worn, objects, furniture, electronics, homeware, beauty products, makeup, skincare, food, completely ambiguous items, non-apparel merchandise, gift cards, home decor, toys, books, sporting goods equipment, cosmetics, perfumes, fragrances, phones, laptops, computers, cameras, headphones, speakers, chargers, cables, batteries, TVs, appliances, kitchenware, pots, pans, plates, bowls, cups, mugs, cutlery, utensils, glassware, towels, bedding, sheets, blankets, pillows, cushions, rugs, carpets, curtains, blinds, lamps, lighting, chairs, tables, desks, sofas, beds, cabinets, shelves, art, posters, frames, vases, candles, plants, flowers, gardening tools, hardware, tools, car parts, automotive accessories, bicycles, skateboards, scooters, sporting goods, fitness equipment (weights, mats), musical instruments, games, puzzles, crafts, art supplies, stationery, pens, notebooks, office supplies, pet supplies, dog beds, cat toys, collars, leashes, baby gear, strollers, car seats, diapers, bottles, health supplies, vitamins, supplements, groceries, snacks, beverages, cleaning supplies, detergents.",
 }
 
 CATEGORIES = tuple(CATEGORY_DEFINITIONS.keys())
@@ -42,8 +55,8 @@ SYSTEM = (
     "You are an expert e-commerce catalog auditor. Your task is to classify products into exactly one of the defined categories based on their Title and Image.\n"
     "If the Title and Image conflict, use the Image to decide the final category if the category depends on visual shape or design. However, use the Title to decide the final category if the category depends on intended use case or material. If the item is completely ambiguous or not a fashion product, output 'Uncategorized'.\n\n"
     "Follow these strict category definitions:\n"
-    + "\n".join(f"- {k}: {v}" for k, v in CATEGORY_DEFINITIONS.items()) +
-    "\n\nOutput ONLY the exact category name."
+    + "\n".join(f"- {k}: {v}" for k, v in CATEGORY_DEFINITIONS.items())
+    + "\n\nOutput ONLY the exact category name."
 )
 
 if __name__ == "__main__":
@@ -53,7 +66,9 @@ if __name__ == "__main__":
     ap.add_argument("--errors", default="./errors.jsonl")
     ap.add_argument("--img-dir", default="images")
     ap.add_argument("--model", default=HF_REPO)
-    ap.add_argument("--batch", type=int, default=32)
+    ap.add_argument("--batch", type=int, default=512)
+    ap.add_argument("--mem-fraction", type=float, default=0.70)
+    ap.add_argument("--workers", type=int, default=16)
     args = ap.parse_args()
 
     with open(args.products) as fh:
@@ -88,7 +103,9 @@ if __name__ == "__main__":
                 r["image_path"] = str(Path(args.img_dir) / f"{safe_id}.jpg")
             img = Path(r["image_path"])
             if not img.exists() or img.stat().st_size <= 512:
-                errs.write(json.dumps({"id": r["id"], "error": "no image"}) + "\n")
+                err_row = r.copy()
+                err_row["error"] = "no image"
+                errs.write(json.dumps(err_row, ensure_ascii=False) + "\n")
                 continue
             work.append(r)
 
@@ -101,7 +118,7 @@ if __name__ == "__main__":
         model_path=args.model,
         dtype="bfloat16",
         tp_size=1,
-        mem_fraction_static=0.80,
+        mem_fraction_static=args.mem_fraction,
         trust_remote_code=True,
         log_level="warning",
         chat_template="qwen2-vl",
@@ -128,16 +145,31 @@ if __name__ == "__main__":
                     )
                     conv.append_message(conv.roles[1], "")
                     prompts.append(conv.get_prompt())
-                    img = Image.open(r["image_path"]).convert("RGB")
-                    img.thumbnail((IMG_SIZE, IMG_SIZE), Image.LANCZOS)
-                    canvas = Image.new("RGB", (IMG_SIZE, IMG_SIZE), (255, 255, 255))
-                    canvas.paste(
-                        img, ((IMG_SIZE - img.width) // 2, (IMG_SIZE - img.height) // 2)
-                    )
-                    images.append(canvas)
+                with ThreadPoolExecutor(max_workers=args.workers) as pool:
+                    raw = list(pool.map(load_image, [r["image_path"] for r in batch]))
+
+                # filter out per-image failures — only bad products go to errors
+                valid_rows, valid_prompts, images = [], [], []
+                for r, prompt, result in zip(batch, prompts, raw):
+                    if isinstance(result, Exception):
+                        err_row = r.copy()
+                        err_row["error"] = str(result)
+                        errs.write(
+                            json.dumps(err_row, ensure_ascii=False) + "\n"
+                        )
+                    else:
+                        valid_rows.append(r)
+                        valid_prompts.append(prompt)
+                        images.append(result)
+
+                if not images:
+                    continue
+                batch, prompts = valid_rows, valid_prompts
 
                 outputs = llm.generate(
-                    prompt=prompts, sampling_params=sampling_params, image_data=images,
+                    prompt=prompts,
+                    sampling_params=sampling_params,
+                    image_data=images,
                     return_logprob=True,
                 )
                 for r, result in zip(batch, outputs):
@@ -145,9 +177,17 @@ if __name__ == "__main__":
                     prev_category = r.get("category", r.get("Category", ""))
                     # confidence = joint prob of all output tokens
                     token_logprobs = [
-                        lp for lp, _, _ in (result.get("meta_info", {}).get("output_token_logprobs") or [])
+                        lp
+                        for lp, _, _ in (
+                            result.get("meta_info", {}).get("output_token_logprobs")
+                            or []
+                        )
                     ]
-                    confidence = round(math.exp(sum(token_logprobs)), 4) if token_logprobs else None
+                    confidence = (
+                        round(math.exp(sum(token_logprobs)), 4)
+                        if token_logprobs
+                        else None
+                    )
                     out.write(
                         json.dumps(
                             {
@@ -166,7 +206,9 @@ if __name__ == "__main__":
             except Exception as e:
                 print(f"batch {i // args.batch} failed: {e}")
                 for r in batch:
-                    errs.write(json.dumps({"id": r["id"], "error": str(e)}) + "\n")
+                    err_row = r.copy()
+                    err_row["error"] = str(e)
+                    errs.write(json.dumps(err_row, ensure_ascii=False) + "\n")
                 errs.flush()
                 gc.collect()
 

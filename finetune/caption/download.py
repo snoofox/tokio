@@ -59,12 +59,9 @@ async def download(
             print(f"\n  FAILED {dest.name}: {e}")
             return False
 
-    entry = {
-        "id": product["id"],
-        "category": product.get("category", ""),
-        "image_path": str(dest),
-    }
-    out_fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    p_out = product.copy()
+    p_out["image_path"] = str(dest)
+    out_fh.write(json.dumps(p_out, ensure_ascii=False) + "\n")
     out_fh.flush()
     return True
 
@@ -84,19 +81,24 @@ async def run(products: list[dict], img_dir: Path, workers: int, out_path: Path)
         print(f"Resuming — {len(done)} already done")
 
     pending = []
-    for p in products:
-        if str(p["id"]) in done:
-            continue
-        imgs = p.get("images") or []
-        if not imgs:
-            continue
-        safe = str(p["id"]).replace("/", "_").replace(":", "_")
-        dest = img_dir / f"{safe}.jpg"
-        # also skip if file already exists and wasn't recorded (e.g. interrupted mid-write)
-        if dest.exists() and dest.stat().st_size > 512:
-            done.add(str(p["id"]))
-            continue
-        pending.append((p, dest, imgs[0]))
+    with open(out_path, "a") as out_fh:
+        for p in products:
+            if str(p["id"]) in done:
+                continue
+            imgs = p.get("images") or p.get("Images") or []
+            if not imgs:
+                continue
+            safe = str(p["id"]).replace("/", "_").replace(":", "_")
+            dest = img_dir / f"{safe}.jpg"
+            # also skip if file already exists and wasn't recorded (e.g. interrupted mid-write)
+            if dest.exists() and dest.stat().st_size > 512:
+                done.add(str(p["id"]))
+                p_out = p.copy()
+                p_out["image_path"] = str(dest)
+                out_fh.write(json.dumps(p_out, ensure_ascii=False) + "\n")
+                out_fh.flush()
+                continue
+            pending.append((p, dest, imgs[0]))
 
     print(f"To download: {len(pending)} | Already done: {len(done)}")
     if not pending:

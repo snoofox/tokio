@@ -37,6 +37,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     enabled: status === "authenticated",
     persister: persisterFn,
     refetchOnWindowFocus: true,
+    staleTime: 0,
   });
 
   useEffect(() => {
@@ -50,9 +51,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       } catch {
         // ignore silently, the token is already invalid
       } finally {
+        await queryClient.cancelQueries();
+        queryClient.clear();
         await authStorage.clear();
         setStatus("unauthenticated");
-        queryClient.removeQueries();
         router.replace("/login");
       }
     });

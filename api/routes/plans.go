@@ -3,11 +3,14 @@ package routes
 import (
 	"api/models"
 	"api/utils"
+	"context"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"google.golang.org/api/androidpublisher/v3"
+	"google.golang.org/api/option"
 	"gorm.io/gorm"
 )
 
@@ -49,12 +52,12 @@ func GetUserPlan(ctx *gin.Context) {
 	})
 }
 
-// VerificationRequest is a placeholder for the payload from mobile apps
 type VerificationRequest struct {
 	Platform      string `json:"platform" binding:"required"` // "apple" or "google"
 	TransactionID string `json:"transaction_id" binding:"required"`
 	PlanID        uint   `json:"plan_id" binding:"required"`
-	// In a real scenario, you'd also receive a receipt token here
+	PurchaseToken string `json:"purchase_token"`
+	PackageName   string `json:"package_name"`
 }
 
 func VerifyAndRecordPlan(ctx *gin.Context) {
@@ -78,10 +81,30 @@ func VerifyAndRecordPlan(ctx *gin.Context) {
 		return
 	}
 
-	// NOTE: In a production app, you MUST verify the receipt/transaction
-	// with Apple/Google servers here before proceeding.
-	// This code assumes the frontend verified it and is just reporting it.
-	// THIS IS INSECURE FOR PRODUCTION.
+	// Verify the receipt/transaction with Apple/Google servers here
+	if req.Platform == "google" {
+		if plan.GoogleID == nil || req.PurchaseToken == "" || req.PackageName == "" {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "missing google billing parameters"})
+			return
+		}
+
+		service, err := androidpublisher.NewService(context.Background(), option.WithCredentialsFile("adminsdk.json"))
+		if err != nil {
+			slog.Error("Failed to init androidpublisher service", "error", err)
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to verify subscription"})
+			return
+		}
+
+		// Verify subscription
+		_, err = service.Purchases.Subscriptions.Get(req.PackageName, *plan.GoogleID, req.PurchaseToken).Do()
+		if err != nil {
+			slog.Error("Failed to verify google subscription", "error", err)
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid purchase token"})
+			return
+		}
+	} else if req.Platform == "apple" {
+		// Implement Apple StoreKit verification here
+	}
 
 	err := db.Transaction(func(tx *gorm.DB) error {
 		// 1. Create/Update UserPlan

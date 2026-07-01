@@ -7,12 +7,17 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:911701950830:android:0bc88e25910c4e14f7817f",
+        "mobilesdk_app_id": "1:911701950830:android:bb41d6dd2cd7b462f7817f",
         "android_client_info": {
-          "package_name": "com.shoto_dx.tokio"
+          "package_name": "com.ketonelabs.tokio"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "911701950830-5bhhjcuq6lr5lf1ou2i4mpootvfeeoe5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBo_OGeSLmJEJUoNDxRUxLwK4Htu7gsy_E"
@@ -20,7 +25,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "911701950830-5bhhjcuq6lr5lf1ou2i4mpootvfeeoe5.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

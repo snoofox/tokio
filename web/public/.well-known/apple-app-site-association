@@ -3,7 +3,7 @@
     "apps": [],
     "details": [
       {
-        "appID": "<YOUR_APPLE_TEAM_ID>.com.shoto-dx.tokio",
+        "appID": "<YOUR_APPLE_TEAM_ID>.com.ketonelabs.tokio",
         "paths": ["*"]
       }
     ]

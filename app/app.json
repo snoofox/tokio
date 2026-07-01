@@ -40,7 +40,7 @@
       }
     },
     "android": {
-      "package": "com.shoto_dx.tokio",
+      "package": "com.ketonelabs.tokio",
       "googleServicesFile": "./google-services.json",
       "softwareKeyboardLayoutMode": "resize",
       "userInterfaceStyle": "automatic",
@@ -69,7 +69,7 @@
     },
     "ios": {
       "icon": "./src/assets/icon.png",
-      "bundleIdentifier": "com.shoto-dx.tokio",
+      "bundleIdentifier": "com.ketonelabs.tokio",
       "associatedDomains": [
         "applinks:trytokio.in"
       ]

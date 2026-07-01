@@ -16,8 +16,7 @@ import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLayout } from "@/hooks/use-layout";
-<<<<<<< HEAD
-import { useIAP } from "../libs/iap";
+import { useIAP, Purchase } from "../libs/iap";
 import { toast } from "@/libs/toast";
 import http from "@/libs/http";
 import Constants from "expo-constants";
@@ -25,9 +24,7 @@ import { Platform } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
-=======
 import { paywallEmitter, PaywallOptions } from "@/utils/paywall";
->>>>>>> 6ccebed (fix: resolve quota leaks in try-on and price alerts, update paywall infrastructure)
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -59,12 +56,16 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
   const insets = useSafeAreaInsets();
   const { isDesktop, width: windowWidth } = useLayout();
 
-  const { data: plans, isLoading: plansLoading, isError } = useQuery<BackendPlan[]>({
+  const {
+    data: plans,
+    isLoading: plansLoading,
+    isError,
+  } = useQuery<BackendPlan[]>({
     queryKey: ["/plans"],
   });
 
   const { requestPurchase, finishTransaction, fetchProducts } = useIAP({
-    onPurchaseSuccess: async (purchase) => {
+    onPurchaseSuccess: async (purchase: Purchase) => {
       try {
         if (!purchasingPlanId) throw new Error("No plan ID selected during purchase");
 
@@ -83,21 +84,26 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
         console.error(err);
         toast.error("Failed to verify purchase.");
       }
-    }
+    },
   });
 
-  const show = useCallback((opts?: PaywallOptions) => {
-    if (opts) setOptions(opts);
-    setViewState("plans");
-    bottomSheetRef.current?.present();
+  const show = useCallback(
+    (opts?: PaywallOptions) => {
+      if (opts) setOptions(opts);
+      setViewState("plans");
+      bottomSheetRef.current?.present();
 
-    if (plans) {
-      const skus = plans.map(p => Platform.OS === 'ios' ? p.AppleID : p.GoogleID).filter(Boolean) as string[];
-      if (skus.length > 0) {
-        fetchProducts({ skus });
+      if (plans) {
+        const skus = plans
+          .map((p) => (Platform.OS === "ios" ? p.AppleID : p.GoogleID))
+          .filter(Boolean) as string[];
+        if (skus.length > 0) {
+          fetchProducts({ skus });
+        }
       }
-    }
-  }, [plans, fetchProducts]);
+    },
+    [plans, fetchProducts],
+  );
 
   const hide = useCallback(() => {
     bottomSheetRef.current?.dismiss();
@@ -107,7 +113,7 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
 
   const handleUpgrade = async (plan: BackendPlan) => {
     try {
-      const sku = Platform.OS === 'ios' ? plan.AppleID : plan.GoogleID;
+      const sku = Platform.OS === "ios" ? plan.AppleID : plan.GoogleID;
       if (!sku) {
         toast.error("Plan not available on this platform");
         return;
@@ -118,9 +124,9 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
       await requestPurchase({
         request: {
           apple: { sku },
-          google: { skus: [sku] }
+          google: { skus: [sku] },
         },
-        type: 'subs'
+        type: "subs",
       });
     } catch (err) {
       console.error(err);
@@ -153,7 +159,16 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
       >
         <BottomSheetView>
           {viewState === "success" ? (
-            <Animated.View entering={FadeIn.duration(400)} style={{ alignItems: 'center', width: '100%', paddingHorizontal: 24, paddingTop: 16, paddingBottom: Math.max(insets.bottom + 16, 32) }}>
+            <Animated.View
+              entering={FadeIn.duration(400)}
+              style={{
+                alignItems: "center",
+                width: "100%",
+                paddingHorizontal: 24,
+                paddingTop: 16,
+                paddingBottom: Math.max(insets.bottom + 16, 32),
+              }}
+            >
               <Animated.View entering={ZoomIn.delay(200).springify()}>
                 <Box
                   width={64}
@@ -169,11 +184,11 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
               </Animated.View>
 
               <Text variant="header" fontSize={28} textAlign="center" marginBottom="s">
-                You're in.
+                You&apos;re in.
               </Text>
 
               <Text variant="body" textAlign="center" color="mutedForeground" marginBottom="xl">
-                Your personal stylist is ready. Let's create some incredible looks together.
+                Your personal stylist is ready. Let&apos;s create some incredible looks together.
               </Text>
 
               <Box width="100%">
@@ -201,8 +216,15 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
               </Text>
 
               <Box width="100%" gap="m">
-                {Platform.OS === 'web' ? (
-                  <Box padding="l" alignItems="center" backgroundColor="card" borderRadius="m" borderWidth={1} borderColor="muted">
+                {Platform.OS === "web" ? (
+                  <Box
+                    padding="l"
+                    alignItems="center"
+                    backgroundColor="card"
+                    borderRadius="m"
+                    borderWidth={1}
+                    borderColor="muted"
+                  >
                     <Text variant="bodySemiBold" textAlign="center" marginBottom="s">
                       In-App Purchases are Mobile Only
                     </Text>
@@ -213,9 +235,14 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                 ) : isError ? (
                   <Box padding="m" alignItems="center">
                     <Text variant="bodySemiBold" color="destructive" textAlign="center">
-                      Couldn't load subscription plans
+                      Couldn&apos;t load subscription plans
                     </Text>
-                    <Text variant="caption" color="mutedForeground" textAlign="center" marginTop="xs">
+                    <Text
+                      variant="caption"
+                      color="mutedForeground"
+                      textAlign="center"
+                      marginTop="xs"
+                    >
                       Please check your connection and try again.
                     </Text>
                   </Box>

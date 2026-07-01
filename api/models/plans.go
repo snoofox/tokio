@@ -18,6 +18,7 @@ type Plan struct {
 	Description string  `gorm:"type:text"`
 	IsDefault   bool    `gorm:"not null;default:false"`
 	Active      bool    `gorm:"not null;default:true"`
+	Limits      []PlanLimit `gorm:"foreignKey:PlanID"`
 }
 
 type Feature struct {

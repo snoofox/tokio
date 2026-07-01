@@ -43,6 +43,7 @@ export default function AppLayout() {
       <Stack.Screen name="spotlight/wardrobe" options={{ headerShown: false }} />
       <Stack.Screen name="spotlight/history" options={{ headerShown: false }} />
       <Stack.Screen name="profile/personal" options={{ headerShown: false }} />
+      <Stack.Screen name="plans" options={{ headerShown: false }} />
     </Stack>
   );
 }

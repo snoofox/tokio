@@ -1,1 +1,1 @@
-export { useIAP } from 'expo-iap';
+export * from "expo-iap";

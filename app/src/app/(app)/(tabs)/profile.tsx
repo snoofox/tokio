@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Share,
   Platform,
+  GestureResponderEvent,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
@@ -48,7 +49,7 @@ type MenuItemProps = {
   hasSwitch?: boolean;
   switchValue?: boolean;
   onSwitchChange?: (value: boolean) => void;
-  onPress?: () => void;
+  onPress?: (e?: GestureResponderEvent) => void;
   hideArrow?: boolean;
   isLoading?: boolean;
 };
@@ -70,9 +71,7 @@ const MenuItem = ({
   return (
     <TouchableOpacity
       activeOpacity={0.7}
-      onPress={() => {
-        onPress?.();
-      }}
+      onPress={onPress}
     >
       <Box
         flexDirection="row"
@@ -312,6 +311,10 @@ export default function ProfileScreen() {
                     paddingVertical="xs"
                     backgroundColor="card"
                   >
+                    <Link href="/(app)/plans" asChild>
+                      <MenuItem icon="star" label="Subscription & Plans" />
+                    </Link>
+                    <Separator />
                     <MenuItem
                       icon="notifications"
                       label="Notifications"
@@ -412,6 +415,9 @@ export default function ProfileScreen() {
                   <Text variant="caption" opacity={0.5}>
                     v1.0.2
                   </Text>
+                  <Text variant="caption" opacity={0.3} marginTop="xs">
+                    © {new Date().getFullYear()} Ketone Labs
+                  </Text>
                 </Box>
               </ScrollView>
 
@@ -509,7 +515,7 @@ function Skeleton() {
             <Shimmer height={18} width={100} style={{ marginBottom: 12 }} />
 
             <Box borderRadius="m" paddingHorizontal="m" paddingVertical="xs" backgroundColor="card">
-              {[1, 2, 3].map((item, idx) => (
+              {[1, 2, 3].map((_item, idx) => (
                 <Box
                   key={idx}
                   paddingVertical="m"

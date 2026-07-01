@@ -31,11 +31,12 @@ type Feature struct {
 
 type PlanLimit struct {
 	gorm.Model
-	PlanID    uint             `gorm:"not null;uniqueIndex:idx_plan_feature"`
-	Plan      Plan `gorm:"foreignKey:PlanID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	FeatureID uint             `gorm:"not null;uniqueIndex:idx_plan_feature"`
-	Feature   Feature          `gorm:"foreignKey:FeatureID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	Limit     int              `gorm:"not null"`
+	PlanID    uint    `gorm:"not null;uniqueIndex:idx_plan_feature"`
+	Plan      Plan    `gorm:"foreignKey:PlanID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	FeatureID uint    `gorm:"not null;uniqueIndex:idx_plan_feature"`
+	Feature   Feature `gorm:"foreignKey:FeatureID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	IsEnabled bool    `gorm:"not null;default:false"`
+	Limit     int     `gorm:"not null;default:0"`
 }
 
 type UserUsage struct {

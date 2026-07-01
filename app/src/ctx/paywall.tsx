@@ -1,4 +1,12 @@
-import React, { createContext, useContext, useState, ReactNode, useRef, useCallback } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  ReactNode,
+  useRef,
+  useCallback,
+  useEffect,
+} from "react";
 import { TouchableOpacity, Dimensions } from "react-native";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -7,8 +15,8 @@ import { BottomSheetModal, BottomSheetView, BottomSheetBackdrop } from "@gorhom/
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MSG } from "@/utils/const";
 import { useLayout } from "@/hooks/use-layout";
+<<<<<<< HEAD
 import { useIAP } from "../libs/iap";
 import { toast } from "@/libs/toast";
 import http from "@/libs/http";
@@ -17,13 +25,11 @@ import { Platform } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
+=======
+import { paywallEmitter, PaywallOptions } from "@/utils/paywall";
+>>>>>>> 6ccebed (fix: resolve quota leaks in try-on and price alerts, update paywall infrastructure)
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-
-interface PaywallOptions {
-  title?: string;
-  description?: string;
-}
 
 interface PaywallContextType {
   show: (options?: PaywallOptions) => void;
@@ -97,6 +103,8 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
     bottomSheetRef.current?.dismiss();
   }, []);
 
+  useEffect(() => paywallEmitter.subscribe((opts) => show(opts)), [show]);
+
   const handleUpgrade = async (plan: BackendPlan) => {
     try {
       const sku = Platform.OS === 'ios' ? plan.AppleID : plan.GoogleID;
@@ -121,8 +129,10 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const title = options.title || MSG.PAYWALL.DEFAULT.title;
-  const description = options.description || MSG.PAYWALL.DEFAULT.description;
+  const title = options.title ?? "Premium Feature";
+  const description =
+    options.description ??
+    "This feature is exclusively available on premium plans. Upgrade to get access.";
 
   return (
     <PaywallContext.Provider value={{ show, hide }}>

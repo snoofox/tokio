@@ -13,8 +13,6 @@ import { AxiosError } from "axios";
 import { toast } from "@/libs/toast";
 import http from "@/libs/http";
 import { AGENT_URL } from "@/utils/cfg";
-import { usePaywall } from "@/ctx/paywall";
-import { MSG } from "@/utils/const";
 import { router } from "expo-router";
 import { getImageUri } from "@/utils/image";
 import { widgetRegistry, workflowRegistry, WidgetContext } from "./registry";
@@ -25,7 +23,6 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
   const theme = useTheme<Theme>();
   const { isDesktop, width: windowWidth } = useLayout();
   const sheetRef = useRef<BottomSheetModal>(null);
-  const { show } = usePaywall();
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -138,7 +135,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
       const data = await resumeDs({ runId, resumeData: { action: "skip" } });
       applyResumeResult(data);
     } catch (err) {
-      if (err instanceof AxiosError && err.response?.status === 429) show(MSG.PAYWALL.DEEP_SEARCH);
+      if (err instanceof AxiosError && err.response?.status === 402) return;
       else toast.error("Something went wrong.");
     }
   };
@@ -149,7 +146,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
       const data = await resumeDs({ runId, resumeData: { action: "attribute", attribute: attr } });
       applyResumeResult(data);
     } catch (err) {
-      if (err instanceof AxiosError && err.response?.status === 429) show(MSG.PAYWALL.DEEP_SEARCH);
+      if (err instanceof AxiosError && err.response?.status === 402) return;
       else toast.error("Something went wrong.");
     }
   };
@@ -167,7 +164,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
       });
       applyResumeResult(data);
     } catch (err) {
-      if (err instanceof AxiosError && err.response?.status === 429) show(MSG.PAYWALL.DEEP_SEARCH);
+      if (err instanceof AxiosError && err.response?.status === 402) return;
       else toast.error("Something went wrong.");
     }
   };

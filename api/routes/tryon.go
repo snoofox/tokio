@@ -45,20 +45,6 @@ func TryOn(ctx *gin.Context) {
 		return
 	}
 
-	lim := libs.NewFeatureLimiter(db)
-	usage, err := lim.CheckAndIncrement(uid, "try_on")
-	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check usage limit"})
-		return
-	}
-	if !usage.Allowed {
-		ctx.JSON(http.StatusTooManyRequests, gin.H{
-			"error":     "daily try-on limit exceeded",
-			"remaining": 0,
-			"limit":     usage.Limit,
-		})
-		return
-	}
 
 	userFile, err := ctx.FormFile("user_image")
 	if err != nil {
@@ -115,6 +101,26 @@ func TryOn(ctx *gin.Context) {
 	}
 	if err := validateImg(userBytes, mime); err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	lim := libs.NewFeatureLimiter(db)
+	usage, err := lim.Consume(uid, "try_on")
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check usage limit"})
+		return
+	}
+	if !usage.Allowed {
+		title := "Premium Feature"
+		desc := "Virtual try-on is exclusively available on premium plans. Upgrade to get access."
+		if usage.Reason == "quota_exceeded" {
+			title = "Try-On Limit Reached"
+			desc = "You've used all your try-ons. Wait until tomorrow or upgrade your plan."
+		}
+		ctx.JSON(http.StatusPaymentRequired, gin.H{
+			"title":       title,
+			"description": desc,
+		})
 		return
 	}
 
@@ -267,8 +273,7 @@ func TryOn(ctx *gin.Context) {
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{
-		"image":     cfResp.Result.Image,
-		"remaining": usage.Remaining - 1,
+		"image": cfResp.Result.Image,
 	})
 }
 

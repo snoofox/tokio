@@ -30,8 +30,6 @@ import { PriceHistory, PriceAlert, AnyError } from "@/types/api";
 
 import { Shimmer } from "@/components/ui/shimmer";
 import { Button } from "@/components/ui/button";
-import { usePaywall } from "@/ctx/paywall";
-import { MSG } from "@/utils/const";
 import { Dialog } from "@/components/ui/dialog";
 import { DesktopContainer } from "@/components/ui/container";
 import { ScreenHeader } from "@/components/ui/header";
@@ -60,7 +58,6 @@ export default function PriceHistoryScreen() {
   const { width } = useLayout();
   const alertDialog = useDisclosure();
   const [targetPrice, setTargetPrice] = useState("");
-  const { show } = usePaywall();
   const qc = useQueryClient();
   const c = theme.colors;
 
@@ -90,13 +87,9 @@ export default function PriceHistoryScreen() {
     },
     onError: (err: AxiosError<{ message?: string }>, _, ctx) => {
       if (ctx?.prev) qc.setQueryData([`/product/${id}/alert`], ctx.prev);
-      if (err.response?.status === 429) {
-        show(MSG.PAYWALL.PRICE_HISTORY);
-      } else {
-        const axiosErr = err as AxiosError<{ error: string }>;
-        const msg = axiosErr.response?.data?.error || "Something went wrong.";
-        toast.error(msg);
-      }
+      if (err.response?.status === 402) return;
+      const axiosErr = err as AxiosError<{ error: string }>;
+      toast.error(axiosErr.response?.data?.error || "Something went wrong.");
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: [`/product/${id}/alert`] });
@@ -625,7 +618,10 @@ const styles = StyleSheet.create({
 function Skeleton() {
   return (
     <Box flex={1} backgroundColor="background">
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Hero block Skeleton */}
         <Box marginBottom="xl" paddingTop="m">
           <Shimmer height={12} width={80} style={{ marginBottom: 8 }} />
@@ -682,9 +678,15 @@ function Skeleton() {
             overflow="hidden"
             height={240}
           >
-            <Box paddingHorizontal="m" paddingTop="m" paddingBottom="s" flexDirection="row" justifyContent="space-between">
-               <Shimmer height={12} width={80} />
-               <Shimmer height={12} width={100} />
+            <Box
+              paddingHorizontal="m"
+              paddingTop="m"
+              paddingBottom="s"
+              flexDirection="row"
+              justifyContent="space-between"
+            >
+              <Shimmer height={12} width={80} />
+              <Shimmer height={12} width={100} />
             </Box>
             <Box padding="m">
               <Shimmer height={180} width="100%" />

@@ -4,6 +4,7 @@ import { jwtDecode } from "jwt-decode";
 import { BASE_URL } from "@/utils/cfg";
 import { TokenPair } from "@/types/auth";
 import { logoutEmitter } from "@/utils/logout";
+import { paywallEmitter } from "@/utils/paywall";
 import { authStorage } from "./storage";
 
 const http = axios.create({
@@ -76,5 +77,15 @@ createAuthRefreshInterceptor(http, refreshAuthLogic, {
   },
   deduplicateRefresh: true,
 });
+
+http.interceptors.response.use(
+  (res) => res,
+  (err: AxiosError<{ title?: string; description?: string }>) => {
+    if (err.response?.status === 402) {
+      paywallEmitter.emit(err.response.data ?? {});
+    }
+    return Promise.reject(err);
+  },
+);
 
 export default http;

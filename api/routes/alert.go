@@ -28,22 +28,28 @@ func CreatePriceAlert(ctx *gin.Context) {
 	}
 
 	lim := libs.NewFeatureLimiter(db)
-	usage, err := lim.CheckAndIncrement(uid, "price_alerts")
+	usage, err := lim.Consume(uid, "price_alerts")
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check usage limit"})
 		return
 	}
 	if !usage.Allowed {
-		ctx.JSON(http.StatusTooManyRequests, gin.H{
-			"error":     "Daily price alert limit reached",
-			"remaining": 0,
-			"limit":     usage.Limit,
+		title := "Premium Feature"
+		desc := "Price alerts are exclusively available on premium plans. Upgrade to get access."
+		if usage.Reason == "quota_exceeded" {
+			title = "Alert Limit Reached"
+			desc = "You've reached your active price alert limit. Delete an existing alert to make room, or upgrade your plan."
+		}
+		ctx.JSON(http.StatusPaymentRequired, gin.H{
+			"title":       title,
+			"description": desc,
 		})
 		return
 	}
 
 	var p models.Product
 	if err := db.First(&p, "id = ?", pid).Error; err != nil {
+		lim.Rollback(uid, "price_alerts")
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
@@ -59,9 +65,11 @@ func CreatePriceAlert(ctx *gin.Context) {
 		a.TargetPrice = req.TargetPrice
 		a.IsActive = true
 		if err := db.Save(&a).Error; err != nil {
+			lim.Rollback(uid, "price_alerts")
 			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update"})
 			return
 		}
+		lim.Rollback(uid, "price_alerts")
 	case gorm.ErrRecordNotFound:
 		a = models.PriceAlert{
 			UserID:      uid,
@@ -70,17 +78,18 @@ func CreatePriceAlert(ctx *gin.Context) {
 			IsActive:    true,
 		}
 		if err := db.Create(&a).Error; err != nil {
+			lim.Rollback(uid, "price_alerts")
 			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create"})
 			return
 		}
 	default:
+		lim.Rollback(uid, "price_alerts")
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{
-		"alert":     a,
-		"remaining": usage.Remaining,
+		"alert": a,
 	})
 }
 
@@ -101,12 +110,8 @@ func GetPriceAlerts(ctx *gin.Context) {
 		return
 	}
 
-	lim := libs.NewFeatureLimiter(db)
-	remaining, _, _ := lim.GetRemainingUsage(uid, "price_alerts")
-
 	ctx.JSON(http.StatusOK, gin.H{
-		"alerts":    as,
-		"remaining": remaining,
+		"alerts": as,
 	})
 }
 

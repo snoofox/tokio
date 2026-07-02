@@ -17,8 +17,6 @@ import { Button } from "@/components/ui/button";
 import { ScreenHeader } from "@/components/ui/header";
 import { isAxiosError, AxiosError } from "axios";
 import { Theme } from "@/theme";
-import { usePaywall } from "@/ctx/paywall";
-import { MSG } from "@/utils/const";
 import { toast } from "@/libs/toast";
 import http from "@/libs/http";
 
@@ -193,7 +191,6 @@ export default function VisualTryOn() {
 
   const [selected, setSelected] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
-  const { show } = usePaywall();
 
   const [pulseAnim] = useState(() => new Animated.Value(1));
   const [fadeAnim] = useState(() => new Animated.Value(0));
@@ -227,7 +224,7 @@ export default function VisualTryOn() {
       const resp = await http.post("/api/tryon", fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      return (await resp.data) as { image: string; remaining?: number };
+      return (await resp.data) as { image: string };
     },
     onSuccess: (data) => {
       setResult(`data:image/png;base64,${data.image}`);
@@ -235,14 +232,9 @@ export default function VisualTryOn() {
     },
     onError: (err) => {
       if (isAxiosError(err)) {
-        if (err.response?.status === 429) {
-          show(MSG.PAYWALL.TRY_ON);
-          return;
-        }
-
+        if (err.response?.status === 402) return;
         const axiosErr = err as AxiosError<{ error: string }>;
-        const msg = axiosErr.response?.data?.error || "Something went wrong";
-        toast.error(msg);
+        toast.error(axiosErr.response?.data?.error || "Something went wrong");
       } else {
         toast.error(err.message);
       }

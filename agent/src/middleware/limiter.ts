@@ -6,22 +6,60 @@ export const rateLimitMiddleware = (featureKey: string): MiddlewareHandler => {
     const uid = parseInt(c.get("uid") as string, 10);
     if (isNaN(uid)) return c.json({ error: "unauthorized" }, 401);
 
+    const getMessage = (reason: "gated" | "quota_exceeded") => {
+      switch (featureKey) {
+        case "deep_search":
+          return reason === "gated"
+            ? {
+                title: "Premium Feature",
+                description:
+                  "Deep search is exclusively available on premium plans. Upgrade to get access.",
+              }
+            : {
+                title: "Search Limit Reached",
+                description: "You've reached your limit for deep searches. Wait until tomorrow or upgrade your plan.",
+              };
+        case "chat":
+          return reason === "gated"
+            ? {
+                title: "Premium Feature",
+                description:
+                  "AI styling chat is exclusively available on premium plans. Upgrade to get access.",
+              }
+            : {
+                title: "Chat Limit Reached",
+                description: "You've reached your limit for chat messages. Wait until tomorrow or upgrade your plan.",
+              };
+        default:
+          return reason === "gated"
+            ? {
+                title: "Premium Feature",
+                description:
+                  "This feature is exclusively available on premium plans. Upgrade to get access.",
+              }
+            : {
+                title: "Limit Reached",
+                description: "You've reached the usage limit for this feature. Wait until tomorrow or upgrade your plan.",
+              };
+      }
+    };
+
     try {
       const feature = await getFeatureLimit(uid, featureKey);
-      if (!feature)
-        return c.json(
-          { error: "Feature not available on your current plan" },
-          403,
-        );
+      if (!feature || !feature.is_enabled)
+        return c.json(getMessage("gated"), 402);
 
-      const status = await checkAndIncrement(
+      const allowed = await consume(
         uid,
         feature.id,
         feature.limit,
         feature.reset_interval,
       );
-      if (status < 0)
-        return c.json({ error: "Daily chat limit exceeded" }, 429);
+      if (!allowed)
+        return c.json(
+          getMessage("quota_exceeded"),
+          402,
+        );
 
       await next();
     } catch (err) {
@@ -33,7 +71,7 @@ export const rateLimitMiddleware = (featureKey: string): MiddlewareHandler => {
 
 async function getFeatureLimit(uid: number, featureKey: string) {
   const [row] = await sql`
-    SELECT f.id, f.reset_interval, pl."limit"
+    SELECT f.id, f.reset_interval, pl."limit", pl.is_enabled
     FROM features f
     JOIN plan_limits pl ON pl.feature_id = f.id
     WHERE f.key = ${featureKey}
@@ -50,19 +88,19 @@ async function getFeatureLimit(uid: number, featureKey: string) {
   return row ?? null;
 }
 
-async function checkAndIncrement(
+async function consume(
   uid: number,
   featureId: number,
   limit: string | number,
   interval: string,
-): Promise<number> {
+): Promise<boolean> {
   const numLimit = Number(limit);
 
-  return sql.begin(async (tx): Promise<number> => {
+  return sql.begin(async (tx): Promise<boolean> => {
     const [usage] = await tx`
       INSERT INTO user_usages (user_id, feature_id, count, reset_at)
       VALUES (${uid}, ${featureId}, 0, NOW() - INTERVAL '1 day')
-      ON CONFLICT (user_id, feature_id) DO UPDATE 
+      ON CONFLICT (user_id, feature_id) DO UPDATE
       SET user_id = EXCLUDED.user_id
       RETURNING count, reset_at
     `;
@@ -70,7 +108,7 @@ async function checkAndIncrement(
     const expired = new Date() > new Date(usage.reset_at);
     const count = expired ? 0 : Number(usage.count);
 
-    if (count >= numLimit) return -1;
+    if (count >= numLimit) return false;
 
     const newCount = count + 1;
     const resetAt =
@@ -82,21 +120,13 @@ async function checkAndIncrement(
       WHERE user_id = ${uid} AND feature_id = ${featureId}
     `;
 
-    return numLimit - newCount;
+    return true;
   });
 }
 
 function nextReset(interval: string): Date {
   const now = new Date();
   switch (interval) {
-    case "weekly":
-      return new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + (7 - now.getDay()),
-      );
-    case "monthly":
-      return new Date(now.getFullYear(), now.getMonth() + 1, 1);
     case "never":
       return new Date(9999, 0, 1);
     default: // daily

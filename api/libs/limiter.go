@@ -16,51 +16,46 @@ func NewFeatureLimiter(db *gorm.DB) *FeatureLimiter {
 	return &FeatureLimiter{db: db}
 }
 
-type UsageResult struct {
-	Allowed   bool
-	Remaining int
-	Limit     int
+type ConsumeResult struct {
+	Allowed bool
+	Reason  string // "gated" | "quota_exceeded"
 }
 
-func (f *FeatureLimiter) getLimit(featureKey string, userID uint) (*models.Feature, *models.PlanLimit, error) {
-	planID, err := f.getUserPlanID(userID)
+func (f *FeatureLimiter) Consume(uid uint, key string) (*ConsumeResult, error) {
+	planID, err := f.getUserPlanID(uid)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	var feat models.Feature
-	if err := f.db.Where("key = ? AND active = ?", featureKey, true).First(&feat).Error; err != nil {
-		return nil, nil, err
+	if err := f.db.Where("key = ? AND active = ?", key, true).First(&feat).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return &ConsumeResult{Allowed: false, Reason: "gated"}, nil
+		}
+		return nil, err
 	}
 
 	var lim models.PlanLimit
 	if err := f.db.Where("plan_id = ? AND feature_id = ?", planID, feat.ID).First(&lim).Error; err != nil {
-		return &feat, nil, err
-	}
-
-	return &feat, &lim, nil
-}
-
-func (f *FeatureLimiter) CheckAndIncrement(uid uint, key string) (*UsageResult, error) {
-	feat, lim, err := f.getLimit(key, uid)
-	if err != nil {
 		if err == gorm.ErrRecordNotFound {
-			return &UsageResult{Allowed: false}, nil
+			return &ConsumeResult{Allowed: false, Reason: "gated"}, nil
 		}
 		return nil, err
+	}
+
+	if !lim.IsEnabled {
+		return &ConsumeResult{Allowed: false, Reason: "gated"}, nil
 	}
 
 	now := time.Now()
 	resetAt := f.getNextReset(feat.ResetInterval)
 	var limitReached bool
-	var curCount int
 
 	err = f.db.Transaction(func(tx *gorm.DB) error {
 		var cur models.UserUsage
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("user_id = ? AND feature_id = ?", uid, feat.ID).First(&cur).Error; err != nil {
 			if err == gorm.ErrRecordNotFound {
 				cur = models.UserUsage{UserID: uid, FeatureID: feat.ID, Count: 1, ResetAt: resetAt}
-				curCount = 1
 				return tx.Create(&cur).Error
 			}
 			return err
@@ -77,7 +72,6 @@ func (f *FeatureLimiter) CheckAndIncrement(uid uint, key string) (*UsageResult, 
 		}
 
 		cur.Count++
-		curCount = cur.Count
 		return tx.Save(&cur).Error
 	})
 
@@ -86,13 +80,11 @@ func (f *FeatureLimiter) CheckAndIncrement(uid uint, key string) (*UsageResult, 
 	}
 
 	if limitReached {
-		return &UsageResult{Allowed: false, Remaining: 0, Limit: lim.Limit}, nil
+		return &ConsumeResult{Allowed: false, Reason: "quota_exceeded"}, nil
 	}
 
-	return &UsageResult{
-		Allowed:   true,
-		Remaining: lim.Limit - curCount,
-		Limit:     lim.Limit,
+	return &ConsumeResult{
+		Allowed: true,
 	}, nil
 }
 
@@ -136,41 +128,11 @@ func (f *FeatureLimiter) getUserPlanID(uid uint) (uint, error) {
 	return sub.PlanID, nil
 }
 
-func (f *FeatureLimiter) GetRemainingUsage(uid uint, key string) (int, int, error) {
-	_, lim, err := f.getLimit(key, uid)
-	if err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return -1, -1, nil
-		}
-		return 0, 0, err
-	}
-
-	var cur models.UserUsage
-	if err := f.db.Where("user_id = ? AND feature_id = ?", uid, lim.FeatureID).First(&cur).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return lim.Limit, lim.Limit, nil
-		}
-		return 0, 0, err
-	}
-
-	if time.Now().After(cur.ResetAt) {
-		return lim.Limit, lim.Limit, nil
-	}
-
-	rem := max(0, lim.Limit-cur.Count)
-	return rem, lim.Limit, nil
-}
-
 func (f *FeatureLimiter) getNextReset(interval string) time.Time {
 	now := time.Now()
 	switch interval {
 	case "daily":
 		return time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
-	case "weekly":
-		daysUntilSunday := 7 - int(now.Weekday())
-		return time.Date(now.Year(), now.Month(), now.Day()+daysUntilSunday, 0, 0, 0, 0, now.Location())
-	case "monthly":
-		return time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, now.Location())
 	case "never":
 		return time.Date(9999, 1, 1, 0, 0, 0, 0, now.Location())
 	default:

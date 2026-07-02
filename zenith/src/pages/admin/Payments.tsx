@@ -10,15 +10,17 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 interface Payment {
   ID: number;
   UserID: number;
+  PlanID: number;
   Amount: number;
   Currency: string;
   Status: string;
   Platform: string;
+  TransactionID: string;
   CreatedAt: string;
 }
 
 interface PaginatedResponse<T> {
-  "payment-history": T[]; // NOTE: Based on old code `useAdminResource("payment-history")` the key should match. Or we can just use `data` generically.
+  payments: T[];
   total: number;
   pages: number;
   page: number;
@@ -33,7 +35,7 @@ const Payments = () => {
     queryKey: ["/admin/payment-history", { page, userId: userIdFilter, status: statusFilter }],
   });
 
-  const payments = data?.["payment-history"] || [];
+  const payments = data?.payments || [];
   const pagination = { page: data?.page || 1, pages: data?.pages || 1, total: data?.total || 0 };
   const hasFilters = userIdFilter || statusFilter;
 
@@ -77,9 +79,11 @@ const Payments = () => {
               <TableRow className="bg-card hover:bg-card">
                 <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">ID</TableHead>
                 <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">User</TableHead>
+                <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Plan ID</TableHead>
                 <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Amount</TableHead>
                 <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Status</TableHead>
                 <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Platform</TableHead>
+                <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Transaction ID</TableHead>
                 <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Date</TableHead>
               </TableRow>
             </TableHeader>
@@ -88,6 +92,7 @@ const Payments = () => {
                 <TableRow key={p.ID} className="hover:bg-secondary/30">
                   <TableCell className="text-sm py-3">{p.ID}</TableCell>
                   <TableCell className="text-sm py-3">{p.UserID}</TableCell>
+                  <TableCell className="text-sm py-3">{p.PlanID}</TableCell>
                   <TableCell className="text-sm py-3">{p.Currency || "USD"} {p.Amount ?? 0}</TableCell>
                   <TableCell className="text-sm py-3">
                     <span className={p.Status === "succeeded" ? "text-green-600" : p.Status === "failed" ? "text-red-600" : "text-yellow-600"}>
@@ -95,6 +100,7 @@ const Payments = () => {
                     </span>
                   </TableCell>
                   <TableCell className="text-sm py-3">{p.Platform}</TableCell>
+                  <TableCell className="text-sm py-3 text-muted-foreground font-mono">{p.TransactionID || "—"}</TableCell>
                   <TableCell className="text-sm py-3">{p.CreatedAt ? new Date(p.CreatedAt).toLocaleDateString() : "—"}</TableCell>
                 </TableRow>
               ))}

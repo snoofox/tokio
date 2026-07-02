@@ -29,8 +29,6 @@ import { Shimmer } from "@/components/ui/shimmer";
 import { DesktopContainer } from "@/components/ui/container";
 import { Theme } from "@/theme";
 import { useLayout } from "@/hooks/use-layout";
-import { usePaywall } from "@/ctx/paywall";
-import { MSG } from "@/utils/const";
 import { AnyError } from "@/types/api";
 import { toast } from "@/libs/toast";
 import EmptyAlertsSvg from "@/assets/svg/undraw_empty_4zx0.svg";
@@ -57,7 +55,6 @@ export default function AlertsScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const deferredQuery = useDeferredValue(searchQuery);
 
-  const { show } = usePaywall();
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [targetPrice, setTargetPrice] = useState("");
 
@@ -118,11 +115,8 @@ export default function AlertsScreen() {
     },
     onError: (err) => {
       const axiosErr = err as AxiosError<{ error: string }>;
-      if (axiosErr.response?.status === 429) {
-        show(MSG.PAYWALL.ALERTS);
-      } else {
-        toast.error(axiosErr.response?.data?.error || "Something went wrong");
-      }
+      if (axiosErr.response?.status === 402) return;
+      toast.error(axiosErr.response?.data?.error || "Something went wrong");
     },
     onSettled: () => closeBottomSheet(),
   });

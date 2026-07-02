@@ -33,7 +33,6 @@ import { Theme } from "@/theme";
 import { useAuth } from "@/ctx/auth";
 import { Message, SharedProduct, ContentBlock, Product } from "@/types/chat";
 import { usePaywall } from "@/ctx/paywall";
-import { MSG } from "@/utils/const";
 import { Shimmer } from "@/components/ui/shimmer";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 import { DesktopContainer } from "@/components/ui/container";
@@ -513,11 +512,8 @@ export default function Spotlight() {
             setActiveModal({ msgId: dsId, blockType: resultBlock.type });
           }
         } catch (err) {
-          if (err instanceof AxiosError && err.response?.status === 429) {
-            show(MSG.PAYWALL.DEEP_SEARCH);
-          } else {
-            toast.error(err instanceof Error ? err.message : "Something went wrong.");
-          }
+          if (err instanceof AxiosError && err.response?.status === 402) return;
+          toast.error(err instanceof Error ? err.message : "Something went wrong.");
         } finally {
           setIsTyping(false);
         }
@@ -541,7 +537,7 @@ export default function Spotlight() {
 
     try {
       const authHeaders = await getAuthHeaders();
-      const es = new EventSource<"remaining">(`${AGENT_URL}/api/chat`, {
+      const es = new EventSource(`${AGENT_URL}/api/chat`, {
         headers: { "Content-Type": "application/json", ...authHeaders },
         method: "POST",
         body: JSON.stringify({
@@ -667,25 +663,31 @@ export default function Spotlight() {
 
         const errEvent = e as ErrorEvent;
         const status = errEvent.xhrStatus;
-        if (status === 429) show(MSG.PAYWALL.CHAT);
-        else if (status === 401) toast.error("Session expired. Please log in again.");
-        else {
-          let errorMessage = "Connection failed. Please check your internet and try again.";
-          if (errEvent.message) {
-            try {
-              const parsed = JSON.parse(errEvent.message);
-              if (parsed.error) errorMessage = parsed.error;
-            } catch {
-              // Not JSON
-            }
-          }
-          toast.error(errorMessage);
+
+        let parsed: { title?: string; description?: string; error?: string } = {};
+        try {
+          if (errEvent.message) parsed = JSON.parse(errEvent.message);
+        } catch {
+          // ignore parse errors
+        }
+
+        if (status === 402) {
+          show({
+            title: parsed.title,
+            description: parsed.description,
+          });
+        } else if (status === 401) {
+          toast.error("Session expired. Please log in again.");
+        } else {
+          toast.error(
+            parsed.error || "Connection failed. Please check your internet and try again.",
+          );
         }
       });
     } catch (err) {
       if (err instanceof AxiosError) {
-        if (err.response?.status === 429) show(MSG.PAYWALL.DEEP_SEARCH);
-        else toast.error(err.response?.data?.error || "Something went wrong.");
+        if (err.response?.status === 402) return;
+        toast.error(err.response?.data?.error || "Something went wrong.");
       } else {
         toast.error(err instanceof Error ? err.message : "An unexpected error occurred.");
       }

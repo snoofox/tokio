@@ -1,6 +1,13 @@
-import React, { createContext, useContext, useState, ReactNode, useRef, useCallback } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  ReactNode,
+  useRef,
+  useCallback,
+  useEffect,
+} from "react";
 import { TouchableOpacity, Dimensions } from "react-native";
-import { router } from "expo-router";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import AccessDeniedSvg from "@/assets/svg/undraw_winter-magic_r5xp.svg";
@@ -8,15 +15,18 @@ import { BottomSheetModal, BottomSheetView, BottomSheetBackdrop } from "@gorhom/
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MSG } from "@/utils/const";
 import { useLayout } from "@/hooks/use-layout";
+import { useIAP, Purchase } from "../libs/iap";
+import { toast } from "@/libs/toast";
+import http from "@/libs/http";
+import Constants from "expo-constants";
+import { Platform } from "react-native";
+import { useQuery } from "@tanstack/react-query";
+import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
+import { MaterialIcons } from "@expo/vector-icons";
+import { paywallEmitter, PaywallOptions } from "@/utils/paywall";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-
-interface PaywallOptions {
-  title?: string;
-  description?: string;
-}
 
 interface PaywallContextType {
   show: (options?: PaywallOptions) => void;
@@ -25,29 +35,110 @@ interface PaywallContextType {
 
 const PaywallContext = createContext<PaywallContextType | undefined>(undefined);
 
+type BackendPlan = {
+  ID: number;
+  Name: string;
+  AppleID: string | null;
+  GoogleID: string | null;
+  Price: number;
+  Currency: string;
+  Interval: string;
+  Description: string;
+};
+
 export const PaywallProvider = ({ children }: { children: ReactNode }) => {
   const [options, setOptions] = useState<PaywallOptions>({});
+  const [purchasingPlanId, setPurchasingPlanId] = useState<number | null>(null);
+  const [viewState, setViewState] = useState<"plans" | "success">("plans");
+
   const bottomSheetRef = useRef<BottomSheetModal>(null);
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
   const { isDesktop, width: windowWidth } = useLayout();
 
-  const show = useCallback((opts?: PaywallOptions) => {
-    if (opts) setOptions(opts);
-    bottomSheetRef.current?.present();
-  }, []);
+  const {
+    data: plans,
+    isLoading: plansLoading,
+    isError,
+  } = useQuery<BackendPlan[]>({
+    queryKey: ["/plans"],
+  });
+
+  const { requestPurchase, finishTransaction, fetchProducts } = useIAP({
+    onPurchaseSuccess: async (purchase: Purchase) => {
+      try {
+        if (!purchasingPlanId) throw new Error("No plan ID selected during purchase");
+
+        await http.post("/plans/verify", {
+          platform: Platform.OS,
+          transaction_id: purchase.transactionId || "",
+          plan_id: purchasingPlanId,
+          purchase_token: purchase.purchaseToken,
+          package_name: Constants.expoConfig?.android?.package || "com.tokio.app",
+        });
+
+        await finishTransaction({ purchase, isConsumable: false });
+        setViewState("success");
+        setPurchasingPlanId(null);
+      } catch (err) {
+        console.error(err);
+        toast.error("Failed to verify purchase.");
+      }
+    },
+  });
+
+  const show = useCallback(
+    (opts?: PaywallOptions) => {
+      if (opts) setOptions(opts);
+      setViewState("plans");
+      bottomSheetRef.current?.present();
+
+      if (plans) {
+        const skus = plans
+          .map((p) => (Platform.OS === "ios" ? p.AppleID : p.GoogleID))
+          .filter(Boolean) as string[];
+        if (skus.length > 0) {
+          fetchProducts({ skus });
+        }
+      }
+    },
+    [plans, fetchProducts],
+  );
 
   const hide = useCallback(() => {
     bottomSheetRef.current?.dismiss();
   }, []);
 
-  const handleUpgrade = () => {
-    hide();
-    router.push("/(app)/profile");
+  useEffect(() => paywallEmitter.subscribe((opts) => show(opts)), [show]);
+
+  const handleUpgrade = async (plan: BackendPlan) => {
+    try {
+      const sku = Platform.OS === "ios" ? plan.AppleID : plan.GoogleID;
+      if (!sku) {
+        toast.error("Plan not available on this platform");
+        return;
+      }
+
+      setPurchasingPlanId(plan.ID);
+
+      await requestPurchase({
+        request: {
+          apple: { sku },
+          google: { skus: [sku] },
+        },
+        type: "subs",
+      });
+    } catch (err) {
+      console.error(err);
+      toast.error("Could not start purchase");
+      setPurchasingPlanId(null);
+    }
   };
 
-  const title = options.title || MSG.PAYWALL.DEFAULT.title;
-  const description = options.description || MSG.PAYWALL.DEFAULT.description;
+  const title = options.title ?? "Premium Feature";
+  const description =
+    options.description ??
+    "This feature is exclusively available on premium plans. Upgrade to get access.";
 
   return (
     <PaywallContext.Provider value={{ show, hide }}>
@@ -67,37 +158,119 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
         handleIndicatorStyle={{ backgroundColor: theme.colors.muted }}
       >
         <BottomSheetView>
-          <Box
-            paddingHorizontal="xl"
-            paddingTop="l"
-            paddingBottom="xl"
-            alignItems="center"
-            style={{ paddingBottom: Math.max(insets.bottom + 16, 32) }}
-          >
-            <Box marginBottom="l" alignItems="center">
-              <AccessDeniedSvg width={SCREEN_WIDTH * 0.5} height={140} />
-            </Box>
-
-            <Text variant="subheader" textAlign="center" marginBottom="m">
-              {title}
-            </Text>
-
-            <Text variant="body" textAlign="center" color="mutedForeground" marginBottom="xl">
-              {description}
-            </Text>
-
-            <Box width="100%" gap="s">
-              <Button label="Upgrade to Pro" onPress={handleUpgrade} block />
-
-              <TouchableOpacity onPress={hide} activeOpacity={0.7}>
-                <Box paddingVertical="m" alignItems="center">
-                  <Text variant="captionSemiBold" color="mutedForeground">
-                    Maybe Later
-                  </Text>
+          {viewState === "success" ? (
+            <Animated.View
+              entering={FadeIn.duration(400)}
+              style={{
+                alignItems: "center",
+                width: "100%",
+                paddingHorizontal: 24,
+                paddingTop: 16,
+                paddingBottom: Math.max(insets.bottom + 16, 32),
+              }}
+            >
+              <Animated.View entering={ZoomIn.delay(200).springify()}>
+                <Box
+                  width={64}
+                  height={64}
+                  borderRadius="full"
+                  backgroundColor="primary"
+                  alignItems="center"
+                  justifyContent="center"
+                  marginBottom="l"
+                >
+                  <MaterialIcons name="check" size={32} color={theme.colors.primaryForeground} />
                 </Box>
-              </TouchableOpacity>
+              </Animated.View>
+
+              <Text variant="header" fontSize={28} textAlign="center" marginBottom="s">
+                You&apos;re in.
+              </Text>
+
+              <Text variant="body" textAlign="center" color="mutedForeground" marginBottom="xl">
+                Your personal stylist is ready. Let&apos;s create some incredible looks together.
+              </Text>
+
+              <Box width="100%">
+                <Button label="Continue" onPress={hide} block />
+              </Box>
+            </Animated.View>
+          ) : (
+            <Box
+              paddingHorizontal="xl"
+              paddingTop="l"
+              paddingBottom="xl"
+              alignItems="center"
+              style={{ paddingBottom: Math.max(insets.bottom + 16, 32) }}
+            >
+              <Box marginBottom="l" alignItems="center">
+                <AccessDeniedSvg width={SCREEN_WIDTH * 0.5} height={140} />
+              </Box>
+
+              <Text variant="subheader" textAlign="center" marginBottom="m">
+                {title}
+              </Text>
+
+              <Text variant="body" textAlign="center" color="mutedForeground" marginBottom="xl">
+                {description}
+              </Text>
+
+              <Box width="100%" gap="m">
+                {Platform.OS === "web" ? (
+                  <Box
+                    padding="l"
+                    alignItems="center"
+                    backgroundColor="card"
+                    borderRadius="m"
+                    borderWidth={1}
+                    borderColor="muted"
+                  >
+                    <Text variant="bodySemiBold" textAlign="center" marginBottom="s">
+                      In-App Purchases are Mobile Only
+                    </Text>
+                    <Text variant="caption" textAlign="center" color="mutedForeground">
+                      To upgrade to Pro, please download the Tokio app on your mobile device.
+                    </Text>
+                  </Box>
+                ) : isError ? (
+                  <Box padding="m" alignItems="center">
+                    <Text variant="bodySemiBold" color="destructive" textAlign="center">
+                      Couldn&apos;t load subscription plans
+                    </Text>
+                    <Text
+                      variant="caption"
+                      color="mutedForeground"
+                      textAlign="center"
+                      marginTop="xs"
+                    >
+                      Please check your connection and try again.
+                    </Text>
+                  </Box>
+                ) : plansLoading ? (
+                  <Box padding="m" alignItems="center">
+                    <Text variant="body">Loading plans...</Text>
+                  </Box>
+                ) : (
+                  plans?.map((plan) => (
+                    <Button
+                      key={plan.ID}
+                      label={`${plan.Name} - ${plan.Price} ${plan.Currency}/${plan.Interval}`}
+                      onPress={() => handleUpgrade(plan)}
+                      block
+                    />
+                  ))
+                )}
+
+                <TouchableOpacity onPress={hide} activeOpacity={0.7}>
+                  <Box paddingVertical="m" alignItems="center">
+                    <Text variant="captionSemiBold" color="mutedForeground">
+                      Maybe Later
+                    </Text>
+                  </Box>
+                </TouchableOpacity>
+              </Box>
             </Box>
-          </Box>
+          )}
         </BottomSheetView>
       </BottomSheetModal>
     </PaywallContext.Provider>

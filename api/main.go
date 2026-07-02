@@ -149,7 +149,7 @@ func main() {
 		protected.POST("/api/tryon", routes.TryOn)
 		protected.GET("/plans", routes.GetPlans)
 		protected.GET("/plan", routes.GetUserPlan)
-		protected.POST("/plan/verify", routes.VerifyAndRecordPlan)
+		protected.POST("/plans/verify", routes.VerifyPurchase)
 	}
 
 	adminAPI := r.Group("/admin")

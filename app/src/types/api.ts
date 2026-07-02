@@ -100,3 +100,46 @@ export type AnyError =
 
 export type UploadResponse = { path: string };
 export type UploadError = { type: "server"; message: string } | { type: "network" };
+
+export interface Feature {
+  ID: number;
+  Key: string;
+  Name: string;
+  Description: string;
+  ResetInterval: string;
+  Active: boolean;
+}
+
+export interface PlanLimit {
+  ID: number;
+  PlanID: number;
+  FeatureID: number;
+  Feature: Feature;
+  IsEnabled: boolean;
+  Limit: number;
+}
+
+export interface Plan {
+  ID: number;
+  Name: string;
+  AppleID?: string;
+  GoogleID?: string;
+  Price: number;
+  Currency: string;
+  Interval: string;
+  Description: string;
+  IsDefault: boolean;
+  Active: boolean;
+  Limits: PlanLimit[];
+}
+
+export interface UserPlanResponse {
+  subscribed: boolean;
+  subscription?: {
+    ID: number;
+    PlanID: number;
+    Status: string;
+    CurrentPeriodEnd: string;
+    Plan: Plan;
+  };
+}

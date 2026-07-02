@@ -20,12 +20,9 @@ export const ProductCard = memo(
       return (
         <TouchableOpacity ref={ref} activeOpacity={0.8} {...props}>
           <Box
-            borderRadius="m"
             padding="none"
             overflow="hidden"
-            backgroundColor="card"
-            borderWidth={1}
-            borderColor="border"
+            backgroundColor="transparent"
           >
             <Box
               width="100%"
@@ -42,29 +39,10 @@ export const ProductCard = memo(
                   recyclingKey={id}
                 />
               )}
-
-              {/* Price Bubble */}
-              {price !== "" && price !== undefined && (
-                <Box
-                  position="absolute"
-                  bottom={8}
-                  right={8}
-                  backgroundColor="background"
-                  paddingHorizontal="s"
-                  paddingVertical="xs"
-                  borderRadius="s"
-                  borderWidth={1}
-                  borderColor="border"
-                >
-                  <Text variant="captionExtraBold" fontSize={12}>
-                    {getCurrencySymbol(currency)} {price}
-                  </Text>
-                </Box>
-              )}
               {overlay}
             </Box>
 
-            <Box padding="m">
+            <Box paddingVertical="s" paddingHorizontal="xs">
               {brand && (
                 <Text
                   variant="captionSemiBold"
@@ -72,13 +50,19 @@ export const ProductCard = memo(
                   textTransform="uppercase"
                   fontSize={11}
                   marginBottom="xs"
+                  style={{ letterSpacing: 0.5 }}
                 >
                   {brand}
                 </Text>
               )}
-              <Text variant="bodyBold" marginBottom="xs" numberOfLines={2}>
+              <Text variant="body" fontSize={14} marginBottom="xs" numberOfLines={1}>
                 {title}
               </Text>
+              {price !== "" && price !== undefined && (
+                <Text variant="bodyBold" fontSize={14}>
+                  {getCurrencySymbol(currency)} {price}
+                </Text>
+              )}
             </Box>
           </Box>
         </TouchableOpacity>

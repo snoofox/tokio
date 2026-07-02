@@ -225,6 +225,7 @@ export default function Home() {
               numColumns={cols}
               key={cols}
               masonry={true}
+              optimizeItemArrangement={true}
               showsVerticalScrollIndicator={false}
               keyboardDismissMode="on-drag"
               overScrollMode="never"
@@ -527,17 +528,14 @@ function Skeleton() {
         keyExtractor={(item) => item.id.toString()}
         renderItem={() => (
           <Box padding="s">
-            <Box borderRadius="m" padding="none" overflow="hidden" backgroundColor="card">
+            <Box padding="none" overflow="hidden" backgroundColor="transparent">
               <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
                 <Shimmer width="100%" height="100%" borderRadius={0} />
-                <Box position="absolute" bottom={8} right={8}>
-                  <Shimmer width={50} height={20} borderRadius={4} />
-                </Box>
               </Box>
-              <Box padding="m">
-                <Shimmer height={14} width="90%" style={{ marginBottom: 6 }} />
-                <Shimmer height={14} width="70%" style={{ marginBottom: 6 }} />
-                <Shimmer height={14} width="50%" />
+              <Box paddingVertical="s" paddingHorizontal="xs">
+                <Shimmer height={12} width="40%" style={{ marginBottom: 8 }} />
+                <Shimmer height={14} width="80%" style={{ marginBottom: 8 }} />
+                <Shimmer height={14} width="30%" />
               </Box>
             </Box>
           </Box>

@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 	"github.com/qdrant/go-client/qdrant"
+	"google.golang.org/api/androidpublisher/v3"
 	"google.golang.org/api/option"
 )
 
@@ -51,7 +52,7 @@ func main() {
 		return
 	}
 
-	fb, err := firebase.NewApp(context.Background(), nil, option.WithCredentialsJSON([]byte(cfg.FirebaseServiceAccount)))
+	fb, err := firebase.NewApp(context.Background(), nil, option.WithAuthCredentialsJSON(option.ServiceAccount, []byte(cfg.FirebaseServiceAccount)))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize Firebase app: %v\n", err)
 		return
@@ -60,6 +61,12 @@ func main() {
 	fcm, err := fb.Messaging(context.Background())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize FCM client: %v\n", err)
+		return
+	}
+
+	androidPub, err := androidpublisher.NewService(context.Background(), option.WithAuthCredentialsJSON(option.ServiceAccount, []byte(cfg.FirebaseServiceAccount)))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize Android Publisher client: %v\n", err)
 		return
 	}
 
@@ -90,6 +97,12 @@ func main() {
 	}))
 
 	r.Use(middleware.RateLimitMiddleware())
+	r.POST("/webhooks/google", func(ctx *gin.Context) {
+		ctx.Set("db", db)
+		ctx.Set("androidpub", androidPub)
+		routes.GooglePlayWebhook(ctx)
+	})
+
 	r.Use(timeout.New(
 		timeout.WithTimeout(30*time.Second),
 		timeout.WithResponse(func(ctx *gin.Context) {
@@ -98,6 +111,7 @@ func main() {
 	))
 	r.Use(func(ctx *gin.Context) {
 		ctx.Set("db", db)
+		ctx.Set("androidpub", androidPub)
 		ctx.Next()
 	})
 

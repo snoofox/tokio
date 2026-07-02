@@ -34,14 +34,14 @@ type UserStats struct {
 
 type UserPlan struct {
 	gorm.Model
-	UserID            uint             `gorm:"not null;uniqueIndex"`
-	User              User             `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	PlanID            uint             `gorm:"not null"`
-	Plan              Plan `gorm:"foreignKey:PlanID"`
-	Status            string           `gorm:"not null;index"` // e.g., "active", "cancelled", "expired", "past_due"
-	ExternalID        string           `gorm:"index"`          // ID from Apple/Google
-	CurrentPeriodEnd  time.Time        `gorm:"not null"`
-	CancelAtPeriodEnd bool             `gorm:"not null;default:false"`
+	UserID            uint      `gorm:"not null;uniqueIndex"`
+	User              User      `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	PlanID            uint      `gorm:"not null"`
+	Plan              Plan      `gorm:"foreignKey:PlanID"`
+	Status            string    `gorm:"not null;index"` // "active", "cancelled", "expired", "past_due"
+	ExternalID        string    `gorm:"index"`          // purchase token (Google) or transaction ID (Apple)
+	CurrentPeriodEnd  time.Time `gorm:"not null"`
+	CancelAtPeriodEnd bool      `gorm:"not null;default:false"`
 }
 
 type Session struct {

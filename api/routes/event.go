@@ -35,11 +35,34 @@ func Event(sched *libs.EmbedScheduler) gin.HandlerFunc {
 			return
 		}
 
-		// like and dislike are mutually exclusive: remove any prior reaction before
-		// appending the new one so the log stays coherent.
+		// Handle explicit un-reactions (unlike/undislike)
+		if req.Action == "unlike" || req.Action == "undislike" {
+			target := "like"
+			if req.Action == "undislike" {
+				target = "dislike"
+			}
+			if err := db.Unscoped().
+				Where("user_id = ? AND product_id = ? AND action = ?", uid, req.ProductID, target).
+				Delete(&models.Event{}).Error; err != nil {
+				slog.Error("evt_delete_explicit_err", "err", err)
+				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to record event"})
+				return
+			}
+			if sched != nil {
+				sched.Schedule(uint64(uid), target) // trigger rebuild using the base action name
+			}
+			ctx.JSON(http.StatusOK, gin.H{"message": "recorded"})
+			return
+		}
+
+		// Handle explicit reactions (like/dislike)
 		if req.Action == "like" || req.Action == "dislike" {
-			if err := db.Unscoped().Where("user_id = ? AND product_id = ? AND action IN ?",
-				uid, req.ProductID, []string{"like", "dislike"}).
+			opposite := "dislike"
+			if req.Action == "dislike" {
+				opposite = "like"
+			}
+			if err := db.Unscoped().
+				Where("user_id = ? AND product_id = ? AND action = ?", uid, req.ProductID, opposite).
 				Delete(&models.Event{}).Error; err != nil {
 				slog.Error("evt_delete_reaction_err", "err", err)
 				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to record event"})

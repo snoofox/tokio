@@ -54,17 +54,24 @@ func (s *EmbedScheduler) Schedule(uid uint64, action string) {
 	// reschedules the closure, which would then run a second spurious build.
 	if t, ok := s.work[uid]; ok {
 		t.Stop()
+		slog.Debug("embed: timer reset", "uid", uid, "action", action, "delay", s.delay)
+	} else {
+		slog.Debug("embed: timer set", "uid", uid, "action", action, "delay", s.delay)
 	}
 	s.work[uid] = time.AfterFunc(s.delay, func() {
 		s.mu.Lock()
 		delete(s.work, uid)
 		s.mu.Unlock()
+		slog.Info("embed: starting rebuild", "uid", uid)
 		buildEmbedding(context.Background(), s.qd, s.db, uid)
 	})
 	s.mu.Unlock()
 }
 
 func buildEmbedding(ctx context.Context, qd *qdrant.Client, db *gorm.DB, uid uint64) {
+	if qd == nil {
+		return
+	}
 	var evts []struct {
 		ProductID string
 		Action    string
@@ -109,7 +116,7 @@ func buildEmbedding(ctx context.Context, qd *qdrant.Client, db *gorm.DB, uid uin
 		return
 	}
 	if len(pts) == 0 {
-		slog.Warn("embed: no product vectors found", "uid", uid)
+		slog.Warn("embed: no product vectors found", "uid", uid, "products_queried", len(qids))
 		return
 	}
 
@@ -131,6 +138,7 @@ func buildEmbedding(ctx context.Context, qd *qdrant.Client, db *gorm.DB, uid uin
 		break
 	}
 	if dim == 0 {
+		slog.Warn("embed: no img vectors in response", "uid", uid, "points_returned", len(pts))
 		return
 	}
 

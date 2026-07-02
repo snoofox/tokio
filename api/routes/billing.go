@@ -29,7 +29,7 @@ type pubSubMessage struct {
 type rtdn struct {
 	Version                  string                    `json:"version"`
 	PackageName              string                    `json:"packageName"`
-	EventTimeMillis          int64                     `json:"eventTimeMillis"`
+	EventTimeMillis          string                    `json:"eventTimeMillis"`
 	SubscriptionNotification *subscriptionNotification `json:"subscriptionNotification"`
 }
 

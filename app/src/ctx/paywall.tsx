@@ -11,11 +11,12 @@ import { TouchableOpacity, Dimensions } from "react-native";
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import AccessDeniedSvg from "@/assets/svg/undraw_winter-magic_r5xp.svg";
-import { BottomSheetModal, BottomSheetView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
+import { BottomSheetModal, BottomSheetView, BottomSheetBackdrop, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLayout } from "@/hooks/use-layout";
+import { useAuth } from "@/ctx/auth";
 import { useIAP, Purchase } from "../libs/iap";
 import { toast } from "@/libs/toast";
 import http from "@/libs/http";
@@ -55,6 +56,7 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
   const { isDesktop, width: windowWidth } = useLayout();
+  const { status } = useAuth();
 
   const {
     data: plans,
@@ -62,6 +64,7 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
     isError,
   } = useQuery<BackendPlan[]>({
     queryKey: ["/plans"],
+    enabled: status === "authenticated",
   });
 
   const { requestPurchase, finishTransaction, fetchProducts } = useIAP({
@@ -109,7 +112,9 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
     bottomSheetRef.current?.dismiss();
   }, []);
 
-  useEffect(() => paywallEmitter.subscribe((opts) => show(opts)), [show]);
+  useEffect(() => {
+    return paywallEmitter.subscribe((opts) => show(opts));
+  }, [show]);
 
   const handleUpgrade = async (plan: BackendPlan) => {
     try {
@@ -251,14 +256,63 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                     <Text variant="body">Loading plans...</Text>
                   </Box>
                 ) : (
-                  plans?.map((plan) => (
-                    <Button
-                      key={plan.ID}
-                      label={`${plan.Name} - ${plan.Price} ${plan.Currency}/${plan.Interval}`}
-                      onPress={() => handleUpgrade(plan)}
-                      block
-                    />
-                  ))
+                  <BottomSheetScrollView 
+                    horizontal 
+                    showsHorizontalScrollIndicator={false} 
+                    style={{ marginHorizontal: -24 }} 
+                    contentContainerStyle={{ paddingHorizontal: 24, gap: 16 }}
+                  >
+                    {plans?.filter(plan => Platform.OS === "ios" ? plan.AppleID : plan.GoogleID).map((plan) => (
+                      <TouchableOpacity
+                        key={plan.ID}
+                        onPress={() => handleUpgrade(plan)}
+                        activeOpacity={0.8}
+                      >
+                        <Box
+                          width={260}
+                          padding="l"
+                          backgroundColor="card"
+                          borderRadius="l"
+                          borderWidth={2}
+                          borderColor="primary"
+                          style={{
+                            shadowColor: theme.colors.primary,
+                            shadowOffset: { width: 0, height: 4 },
+                            shadowOpacity: 0.15,
+                            shadowRadius: 12,
+                            elevation: 4,
+                          }}
+                        >
+                          <Text variant="bodyBold" fontSize={22} marginBottom="xs">
+                            {plan.Name}
+                          </Text>
+                          <Box flexDirection="row" alignItems="baseline" marginBottom="m">
+                            <Text variant="header" fontSize={28}>
+                              {plan.Currency} {plan.Price}
+                            </Text>
+                            <Text variant="bodySemiBold" color="mutedForeground">
+                              /{plan.Interval}
+                            </Text>
+                          </Box>
+                          
+                          <Text variant="body" color="mutedForeground" marginBottom="xl" numberOfLines={3} style={{ minHeight: 66 }}>
+                            {plan.Description || "Unlock premium features and get the best experience possible."}
+                          </Text>
+
+                          <Box
+                            backgroundColor="primary"
+                            paddingVertical="m"
+                            borderRadius="m"
+                            alignItems="center"
+                          >
+                            <Text variant="bodyBold" color="primaryForeground">
+                              Choose {plan.Name}
+                            </Text>
+                          </Box>
+                        </Box>
+                      </TouchableOpacity>
+                    ))}
+                  </BottomSheetScrollView>
                 )}
 
                 <TouchableOpacity onPress={hide} activeOpacity={0.7}>

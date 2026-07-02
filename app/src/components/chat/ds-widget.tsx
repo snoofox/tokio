@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from "react";
 import { View, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomSheetModal, BottomSheetScrollView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -22,6 +23,7 @@ import { useLayout } from "@/hooks/use-layout";
 function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
   const theme = useTheme<Theme>();
   const { isDesktop, width: windowWidth } = useLayout();
+  const insets = useSafeAreaInsets();
   const sheetRef = useRef<BottomSheetModal>(null);
   const queryClient = useQueryClient();
 
@@ -304,7 +306,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
           <>
             <BottomSheetScrollView
               style={styles.scrollContainer}
-              contentContainerStyle={styles.scrollContent}
+              contentContainerStyle={[styles.scrollContent, { paddingBottom: 40 + insets.bottom }]}
             >
               <View style={[styles.grid, { justifyContent: "space-between" }]}>
                 {products.map((item) => (
@@ -328,7 +330,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
                 backgroundColor="background"
                 borderTopWidth={1}
                 borderTopColor="border"
-                style={styles.footer}
+                style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}
               >
                 <Button label="Skip" variant="outline" onPress={skip} disabled={dsResuming} block />
               </Box>

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -29,33 +30,38 @@ type FeedProduct struct {
 
 func ProductDetails(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
-
 	pid := ctx.Param("id")
+	uid, _ := utils.GetUID(ctx)
 
-	uid, ok := utils.GetUID(ctx)
-	if !ok {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
-		return
-	}
+	var (
+		p          models.Product
+		act        string
+		productErr error
+		wg         sync.WaitGroup
+	)
 
-	var p models.Product
-	if err := db.Unscoped().Preload("Store").First(&p, "id = ?", pid).Error; err != nil {
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		productErr = db.Unscoped().Preload("Store").First(&p, "id = ?", pid).Error
+	}()
+	go func() {
+		defer wg.Done()
+		var e models.Event
+		if err := db.Where("user_id = ? AND product_id = ? AND action IN ?", uid, pid, []string{"like", "dislike", "comment"}).
+			Order("created_at DESC").First(&e).Error; err == nil {
+			act = e.Action
+		}
+	}()
+	wg.Wait()
+
+	if productErr != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
 
-	var e models.Event
-	act := ""
-	if err := db.Where("user_id = ? AND product_id = ?", uid, pid).First(&e).Error; err == nil {
-		act = e.Action
-	}
-
 	p.Images = utils.ProxyImagesJSON(p.Images)
-
-	ctx.JSON(http.StatusOK, gin.H{
-		"product":     p,
-		"user_action": act,
-	})
+	ctx.JSON(http.StatusOK, gin.H{"product": p, "user_action": act})
 }
 
 func ProductPriceHistory(ctx *gin.Context) {

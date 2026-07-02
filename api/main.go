@@ -74,6 +74,8 @@ func main() {
 		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize Qdrant client: %v\n", err)
 	}
 
+	sched := libs.NewEmbedScheduler(qd, db)
+
 	r := gin.Default()
 
 	r.Use(cors.New(cors.Config{
@@ -130,11 +132,11 @@ func main() {
 	{
 		protected.GET("/", routes.Ping)
 		protected.GET("/feed", routes.Feed(qd))
-		protected.POST("/event", routes.Event(qd))
+		protected.POST("/event", routes.Event(sched))
 		protected.GET("/product/:id", routes.ProductDetails)
 		protected.Match([]string{"GET", "POST"}, "/search", routes.Search)
 		protected.GET("/likes", routes.GetLikes)
-		protected.POST("/comment", routes.AddComment(qd))
+		protected.POST("/comment", routes.AddComment(sched))
 		protected.GET("/product/:id/comments", routes.GetComments)
 		protected.GET("/product/:id/similar", routes.SimilarProducts(qd))
 		protected.DELETE("/comment/:id", routes.DeleteComment)

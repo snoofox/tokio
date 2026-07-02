@@ -4,16 +4,14 @@ import (
 	"api/libs"
 	"api/models"
 	"api/utils"
-	"context"
 	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/gorm"
 )
 
-func Event(qd *qdrant.Client) gin.HandlerFunc {
+func Event(sched *libs.EmbedScheduler) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		db := ctx.MustGet("db").(*gorm.DB)
 
@@ -32,46 +30,32 @@ func Event(qd *qdrant.Client) gin.HandlerFunc {
 			return
 		}
 
-		var p models.Product
-		if err := db.First(&p, "id = ?", req.ProductID).Error; err != nil {
+		if err := db.Select("id").First(&models.Product{}, "id = ?", req.ProductID).Error; err != nil {
 			ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 			return
 		}
 
-		var e models.Event
-		res := db.Where("user_id = ? AND product_id = ?", uid, req.ProductID).First(&e)
-
-		switch res.Error {
-		case gorm.ErrRecordNotFound:
-			e = models.Event{
-				UserID:    uid,
-				ProductID: req.ProductID,
-				Action:    req.Action,
-			}
-
-			if err := db.Create(&e).Error; err != nil {
-				slog.Error("evt_create_err", "err", err)
-				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create"})
+		// like and dislike are mutually exclusive: remove any prior reaction before
+		// appending the new one so the log stays coherent.
+		if req.Action == "like" || req.Action == "dislike" {
+			if err := db.Unscoped().Where("user_id = ? AND product_id = ? AND action IN ?",
+				uid, req.ProductID, []string{"like", "dislike"}).
+				Delete(&models.Event{}).Error; err != nil {
+				slog.Error("evt_delete_reaction_err", "err", err)
+				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to record event"})
 				return
 			}
-		case nil:
-			if req.Action == "view" && (e.Action == "like" || e.Action == "dislike" || e.Action == "comment") {
-				// Don't overwrite a strong action with a simple view
-			} else {
-				if err := db.Model(&e).Update("action", req.Action).Error; err != nil {
-					slog.Error("evt_upd_err", "err", err)
-					ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update"})
-					return
-				}
-			}
-		default:
-			slog.Error("db_err", "err", res.Error)
-			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		}
+
+		e := models.Event{UserID: uid, ProductID: req.ProductID, Action: req.Action}
+		if err := db.Create(&e).Error; err != nil {
+			slog.Error("evt_create_err", "err", err)
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to record event"})
 			return
 		}
 
-		if qd != nil {
-			go libs.UpdateUserPref(context.Background(), qd, db, uint64(uid), req.Action)
+		if sched != nil {
+			sched.Schedule(uint64(uid), req.Action)
 		}
 
 		ctx.JSON(http.StatusOK, gin.H{"message": "recorded"})

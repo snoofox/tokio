@@ -4,17 +4,15 @@ import (
 	"api/libs"
 	"api/models"
 	"api/utils"
-	"context"
 	"log/slog"
 	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
-	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/gorm"
 )
 
-func AddComment(qd *qdrant.Client) gin.HandlerFunc {
+func AddComment(sched *libs.EmbedScheduler) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		db := ctx.MustGet("db").(*gorm.DB)
 
@@ -50,8 +48,8 @@ func AddComment(qd *qdrant.Client) gin.HandlerFunc {
 		return
 	}
 
-	if qd != nil {
-		go libs.UpdateUserPref(context.Background(), qd, db, uint64(uid), "comment")
+	if sched != nil {
+		sched.Schedule(uint64(uid), "comment")
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{"message": "comment added", "comment": comment})

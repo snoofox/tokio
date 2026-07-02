@@ -5,100 +5,127 @@ import (
 	"log/slog"
 	"math"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
-	lru "github.com/hashicorp/golang-lru/v2"
 	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/gorm"
 )
 
-var (
-	mu          sync.Mutex
-	scores      = make(map[uint64]float64)
-	embedded, _ = lru.New[uint64, bool](1_000)
+var actionWeight = map[string]float64{
+	"like":    1.0,
+	"comment": 1.5,
+	"dislike": -0.5,
+	"view":    0.1,
+}
 
-	weights = map[string]float64{
-		"like":    1.0,
-		"comment": 1.5,
-		"view":    0.1,
-		"dislike": -0.5,
+// EmbedScheduler debounces user embedding rebuilds. When Schedule is called, it
+// waits for 'delay' of inactivity before running the build. Rapid bursts of events
+// collapse into a single rebuild rather than hammering Qdrant on every interaction.
+type EmbedScheduler struct {
+	mu    sync.Mutex
+	work  map[uint64]*time.Timer
+	delay time.Duration
+	qd    *qdrant.Client
+	db    *gorm.DB
+}
+
+func NewEmbedScheduler(qd *qdrant.Client, db *gorm.DB) *EmbedScheduler {
+	return &EmbedScheduler{
+		work:  make(map[uint64]*time.Timer),
+		delay: 30 * time.Second,
+		qd:    qd,
+		db:    db,
 	}
-)
+}
 
-func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint64, action string) {
-	w := weights[action]
-	if w == 0 {
+// Schedule enqueues an embedding rebuild for uid. If one is already pending, the
+// timer resets — so a burst of likes produces exactly one rebuild after 30s of quiet.
+// Only like, dislike, and comment trigger a rebuild; views are too weak a signal.
+func (s *EmbedScheduler) Schedule(uid uint64, action string) {
+	// Views are tracked in the log for embedding weight but don't trigger a rebuild
+	// on their own — only explicit reactions signal a meaningful taste change.
+	if action != "like" && action != "dislike" && action != "comment" {
 		return
 	}
 
-	threshold := 1.0
-	if known, ok := embedded.Get(uid); ok {
-		if known {
-			threshold = 5.0
-		}
-	} else {
-		existing, _ := q.Get(ctx, &qdrant.GetPoints{
-			CollectionName: "users",
-			Ids:            []*qdrant.PointId{qdrant.NewIDNum(uid)},
-			WithVectors:    qdrant.NewWithVectors(false),
-		})
-		if len(existing) > 0 {
-			threshold = 5.0
-			embedded.Add(uid, true)
-		} else {
-			embedded.Add(uid, false)
-		}
+	s.mu.Lock()
+	// Stop-and-replace instead of Reset: Reset on an already-fired AfterFunc timer
+	// reschedules the closure, which would then run a second spurious build.
+	if t, ok := s.work[uid]; ok {
+		t.Stop()
 	}
+	s.work[uid] = time.AfterFunc(s.delay, func() {
+		s.mu.Lock()
+		delete(s.work, uid)
+		s.mu.Unlock()
+		buildEmbedding(context.Background(), s.qd, s.db, uid)
+	})
+	s.mu.Unlock()
+}
 
-	mu.Lock()
-	scores[uid] += math.Abs(w)
-	if scores[uid] < threshold {
-		mu.Unlock()
-		return
-	}
-	delete(scores, uid)
-	mu.Unlock()
-
+func buildEmbedding(ctx context.Context, qd *qdrant.Client, db *gorm.DB, uid uint64) {
 	var evts []struct {
 		ProductID string
 		Action    string
 	}
 	if err := db.WithContext(ctx).
-		Raw(`SELECT product_id, action FROM events WHERE user_id = ? ORDER BY created_at DESC LIMIT 50`, uid).
-		Scan(&evts).Error; err != nil || len(evts) == 0 {
+		Raw(`
+			SELECT product_id, action, MAX(created_at) AS last_at
+			FROM events
+			WHERE user_id = ?
+			GROUP BY product_id, action
+			ORDER BY last_at DESC
+			LIMIT 100`, uid).
+		Scan(&evts).Error; err != nil {
+		slog.Error("embed: db query failed", "uid", uid, "err", err)
+		return
+	}
+	if len(evts) == 0 {
+		slog.Warn("embed: no events", "uid", uid)
 		return
 	}
 
+	// productUUID deduplicates and caches the SHA1 UUID per product so it's
+	// computed once here and reused in the weighted average loop below.
+	productUUID := make(map[string]string, len(evts))
 	qids := make([]*qdrant.PointId, 0, len(evts))
 	for _, e := range evts {
-		qids = append(qids, qdrant.NewIDUUID(uuid.NewSHA1(uuid.NameSpaceDNS, []byte(e.ProductID)).String()))
+		if _, exists := productUUID[e.ProductID]; exists {
+			continue
+		}
+		u5 := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(e.ProductID)).String()
+		productUUID[e.ProductID] = u5
+		qids = append(qids, qdrant.NewIDUUID(u5))
 	}
 
-	pts, err := q.Get(ctx, &qdrant.GetPoints{
+	pts, err := qd.Get(ctx, &qdrant.GetPoints{
 		CollectionName: "products",
 		Ids:            qids,
 		WithVectors:    qdrant.NewWithVectors(true),
 	})
 	if err != nil {
-		slog.Error("user pref: qdrant get failed", "uid", uid, "err", err)
+		slog.Error("embed: qdrant get failed", "uid", uid, "err", err)
 		return
 	}
 	if len(pts) == 0 {
-		slog.Warn("user pref: no product vectors found", "uid", uid, "qids_tried", len(qids))
+		slog.Warn("embed: no product vectors found", "uid", uid)
 		return
 	}
 
-	vecByID := make(map[string][]float32)
+	vecByID := make(map[string][]float32, len(pts))
 	for _, pt := range pts {
-		vecs := pt.GetVectors().GetVectors().GetVectors()
-		if v, ok := vecs["img"]; ok {
-			if uuidStr := pt.Id.GetUuid(); uuidStr != "" {
-				vecByID[uuidStr] = v.GetDense().GetData()
-			}
+		uuidStr := pt.Id.GetUuid()
+		if uuidStr == "" {
+			continue
+		}
+		named := pt.GetVectors().GetVectors().GetVectors()
+		if v, ok := named["img"]; ok {
+			vecByID[uuidStr] = v.GetDense().GetData()
 		}
 	}
 
-	dim := 0
+	var dim int
 	for _, v := range vecByID {
 		dim = len(v)
 		break
@@ -110,27 +137,24 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 	avg := make([]float64, dim)
 	totalW := 0.0
 	for _, e := range evts {
-		w := weights[e.Action]
+		w := actionWeight[e.Action]
 		if w == 0 {
 			continue
 		}
-
-		u5 := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(e.ProductID)).String()
-		vec, ok := vecByID[u5]
+		vec, ok := vecByID[productUUID[e.ProductID]]
 		if !ok {
 			continue
 		}
-
 		for j, v := range vec {
 			avg[j] += float64(v) * w
 		}
 		totalW += math.Abs(w)
 	}
-
 	if totalW == 0 {
 		return
 	}
 
+	// L2-normalize so cosine similarity in Qdrant works correctly.
 	norm := 0.0
 	out := make([]float32, dim)
 	for j := range avg {
@@ -138,21 +162,22 @@ func UpdateUserPref(ctx context.Context, q *qdrant.Client, db *gorm.DB, uid uint
 		norm += avg[j] * avg[j]
 	}
 	norm = math.Sqrt(norm)
-	if norm > 0 {
-		for j := range avg {
-			out[j] = float32(avg[j] / norm)
-		}
+	if norm == 0 {
+		return
+	}
+	for j := range avg {
+		out[j] = float32(avg[j] / norm)
 	}
 
-	if _, err = q.Upsert(ctx, &qdrant.UpsertPoints{
+	if _, err := qd.Upsert(ctx, &qdrant.UpsertPoints{
 		CollectionName: "users",
 		Points: []*qdrant.PointStruct{{
 			Id:      qdrant.NewIDNum(uid),
 			Vectors: qdrant.NewVectorsDense(out),
 		}},
 	}); err != nil {
-		slog.Error("user pref upsert failed", "uid", uid, "err", err)
+		slog.Error("embed: upsert failed", "uid", uid, "err", err)
 		return
 	}
-	embedded.Add(uid, true)
+	slog.Info("embed: user vector updated", "uid", uid, "events", len(evts))
 }

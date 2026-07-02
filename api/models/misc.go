@@ -11,10 +11,10 @@ type Region struct {
 
 type Event struct {
 	gorm.Model
-	UserID    uint   `gorm:"not null;uniqueIndex:idx_user_product_action"`
+	UserID    uint   `gorm:"not null;index:idx_user_product,priority:1;index:idx_user_action,priority:1"`
 	User      User   `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	ProductID string `gorm:"not null;uniqueIndex:idx_user_product_action"`
-	Action    string `gorm:"not null;uniqueIndex:idx_user_product_action"`
+	ProductID string `gorm:"not null;index:idx_user_product,priority:2"`
+	Action    string `gorm:"not null;index:idx_user_action,priority:2"`
 }
 
 

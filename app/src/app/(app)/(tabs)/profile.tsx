@@ -411,12 +411,12 @@ export default function ProfileScreen() {
                   </Box>
                 </TouchableOpacity>
 
-                <Box alignItems="center" marginBottom="l">
-                  <Text variant="caption" opacity={0.5}>
-                    v1.0.2
+                <Box alignItems="center" marginBottom="xxl" marginTop="l" opacity={0.3}>
+                  <Text variant="header" fontSize={24} letterSpacing={-1} color="mutedForeground" numberOfLines={1} includeFontPadding={false}>
+                    || ||| | || ||| || ||| | || |||
                   </Text>
-                  <Text variant="caption" opacity={0.3} marginTop="xs">
-                    © {new Date().getFullYear()} Ketone Labs
+                  <Text variant="captionExtraBold" fontSize={10} letterSpacing={6} marginTop="xs" color="mutedForeground">
+                    VER-1.0.2
                   </Text>
                 </Box>
               </ScrollView>

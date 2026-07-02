@@ -6,6 +6,7 @@ import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import Constants from "expo-constants";
 import { useIAP, Purchase } from "@/libs/iap";
+import getCurrencySymbol from "@/utils/symbol";
 
 import { Box, Text } from "@/components/ui/primitives";
 import { ScreenHeader } from "@/components/ui/header";
@@ -90,7 +91,7 @@ export default function PlansScreen() {
               marginBottom="m"
               textAlign="center"
             >
-              Your personal atelier.
+              Choose your plan.
             </Text>
             <Text
               variant="body"
@@ -123,7 +124,7 @@ export default function PlansScreen() {
             </Box>
           ) : (
             <Box>
-              {meQuery.data?.subscription && meQuery.data.subscription.Plan.Price > 0 && (
+              {meQuery.data?.subscription && (
                 <Box
                   borderRadius="m"
                   backgroundColor="card"
@@ -147,17 +148,18 @@ export default function PlansScreen() {
                       {meQuery.data.subscription.Plan.Name}
                     </Text>
                   </Box>
-                  <Box alignItems={isDesktop ? "flex-end" : "flex-start"} marginTop={isDesktop ? "none" : "m"}>
-                    <Text variant="bodyBold" color="foreground" fontSize={18}>
-                      {meQuery.data.subscription.Plan.Currency === "USD" ? "$" : ""}
-                      {meQuery.data.subscription.Plan.Price} / {meQuery.data.subscription.Plan.Interval}
-                    </Text>
-                    {meQuery.data.subscription.CurrentPeriodEnd && (
-                      <Text variant="caption" color="mutedForeground" marginTop="xs">
-                        Renews on {new Date(meQuery.data.subscription.CurrentPeriodEnd).toLocaleDateString()}
+                  {!meQuery.data.subscription.Plan.IsDefault && (
+                    <Box alignItems={isDesktop ? "flex-end" : "flex-start"} marginTop={isDesktop ? "none" : "m"}>
+                      <Text variant="bodyBold" color="foreground" fontSize={18}>
+                        {getCurrencySymbol(meQuery.data.subscription.Plan.Currency)}{meQuery.data.subscription.Plan.Price} / {meQuery.data.subscription.Plan.Interval}
                       </Text>
-                    )}
-                  </Box>
+                      {meQuery.data.subscription.CurrentPeriodEnd && (
+                        <Text variant="caption" color="mutedForeground" marginTop="xs">
+                          Renews on {new Date(meQuery.data.subscription.CurrentPeriodEnd).toLocaleDateString()}
+                        </Text>
+                      )}
+                    </Box>
+                  )}
                 </Box>
               )}
 
@@ -165,7 +167,7 @@ export default function PlansScreen() {
                 {sorted.map((plan, i) => {
                   const currentPlanId = meQuery.data?.subscription?.PlanID;
                   const isCurrent = currentPlanId === plan.ID || (!currentPlanId && plan.IsDefault);
-                  const isPro = plan.Price > 0;
+                  const isPro = !plan.IsDefault;
                   const isPop = plan.ID === popId && isPro;
                   const features = plan.Limits?.filter((l) => l.IsEnabled && l.Limit > 0).map((l) => `${l.Limit} ${l.Feature.Name}`) || [];
                   const rotation = isDesktop ? (isPop ? "2deg" : (i % 2 === 0 ? "-1deg" : "1deg")) : "0deg";
@@ -226,9 +228,9 @@ export default function PlansScreen() {
                         
                         <Box alignItems="center" marginBottom="s">
                           <Text variant="header" fontSize={56} lineHeight={64}>
-                            {plan.Price === 0 ? "Free" : `${plan.Currency === "USD" ? "$" : ""}${plan.Price}`}
+                            {plan.IsDefault ? "Free" : `${getCurrencySymbol(plan.Currency)}${plan.Price}`}
                           </Text>
-                          {plan.Price > 0 && (
+                          {!plan.IsDefault && (
                             <Text variant="bodyMedium" color="mutedForeground" textTransform="uppercase" letterSpacing={1} marginTop="xs">
                               Per {plan.Interval}
                             </Text>
@@ -243,7 +245,7 @@ export default function PlansScreen() {
                           <Box marginBottom="xl">
                             <Box height={1} backgroundColor="border" marginBottom="xl" />
                             <Text variant="captionBold" color="mutedForeground" textTransform="uppercase" letterSpacing={1} marginBottom="m">
-                              Inclusions
+                              What's Included
                             </Text>
                             <Box>
                               {features.map((feat, j) => (

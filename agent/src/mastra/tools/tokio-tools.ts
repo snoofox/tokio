@@ -24,11 +24,7 @@ export const search = createTool({
   description:
     "Search products using keywords and optional filters like gender and price range.",
   inputSchema: z.object({
-    keyword: z.string().describe("Semantic search term for finding products"),
-    currency: z.string().describe("User currency code (e.g., USD, INR)"),
-    gender: z
-      .enum(["male", "female", "other"])
-      .describe("Product gender category"),
+    keyword: z.string().describe("A comma-separated list of visual product characteristics. Example: 'black, leather, bomber jacket'. Constraints: Maximum 5 words. Do not use conversational sentences or abstract intents."),
     minPrice: z.number().int().optional(),
     maxPrice: z.number().int().optional(),
   }),
@@ -55,7 +51,9 @@ export const search = createTool({
       value: output.map(({ images, ...rest }) => rest),
     };
   },
-  execute: async ({ keyword, currency, gender, minPrice, maxPrice }) => {
+  execute: async ({ keyword, minPrice, maxPrice }, { requestContext }) => {
+    const currency = String(requestContext?.get("userCurrency") || "USD");
+    const gender = String(requestContext?.get("userGender") || "other");
     const embedServiceUrl = process.env.EMBED_SERVICE_URL;
     if (!embedServiceUrl) {
       console.error(
@@ -171,25 +169,21 @@ export const search = createTool({
 export const like = createTool({
   id: "likeProduct",
   description:
-    "Record a user interaction with a product (like, view, etc.). Default is 'like'.",
+    "Tool to record that a user liked a product. Use when the user expresses positive interest in an item.",
   inputSchema: z.object({
-    productId: z.string().describe("Product ID"),
-    action: z
-      .enum(["like", "dislike", "view", "comment"])
-      .optional()
-      .default("like"),
+    productId: z.string().describe("The Product ID (e.g. '12345')."),
   }),
   outputSchema: z.object({
     message: z.string(),
     success: z.boolean(),
   }),
-  execute: async ({ productId, action = "like" }, { requestContext }) => {
+  execute: async ({ productId }, { requestContext }) => {
     const userId = Number(requestContext?.get("userId"));
     if (!userId) return { message: "unauthorized", success: false };
     try {
       await sql`
         INSERT INTO events (user_id, product_id, action, created_at, updated_at)
-        VALUES (${userId}, ${productId}, ${action}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        VALUES (${userId}, ${productId}, 'like', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         ON CONFLICT (user_id, product_id, action)
         DO UPDATE SET
           updated_at = CURRENT_TIMESTAMP,
@@ -206,12 +200,12 @@ export const like = createTool({
 export const wardrobe = createTool({
   id: "getWardrobe",
   description:
-    "Get the current user's wardrobe items to see what they already own.",
+    "Tool to fetch the user's wardrobe items. Use when asked what the user owns or when checking for existing outfits.",
   inputSchema: z.object({
     category: z
       .enum(fashionCategories)
       .optional()
-      .describe("Filter by category"),
+      .describe("The fashion category to filter by. Example: 'Tops'."),
   }),
   outputSchema: z.array(
     z.object({
@@ -244,12 +238,13 @@ export const wardrobe = createTool({
 
 export const alert = createTool({
   id: "createPriceAlert",
-  description: "Create a price drop alert for a product.",
+  description:
+    "Tool to create a price drop alert. Use when the user wants to be notified when a product's price falls below a threshold. Constraints: Target price must be a number.",
   inputSchema: z.object({
-    productId: z.string().describe("Product ID to alert on"),
+    productId: z.string().describe("The Product ID to alert on (e.g. '12345')."),
     targetPrice: z
       .number()
-      .describe("The target price threshold to trigger the alert"),
+      .describe("The target price threshold to trigger the alert. Example: 49.99"),
   }),
   outputSchema: z.object({
     message: z.string(),

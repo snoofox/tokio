@@ -11,7 +11,21 @@ export const queryExtractorAgent = new Agent({
   id: "query-extractor",
   name: "Query Extractor",
   model: "manifest/manifest/auto",
-  instructions: `You are a shopping assistant. Generate 4 short, distinct search queries (2–5 words max) based on the user's input. Focus on color, material, garment type only. If the user specifies any price constraints (e.g., "under 50", "between 20 and 40"), extract them as minPrice and maxPrice. Return a JSON object with a "queries" array, and optional "minPrice" and "maxPrice" numbers.`,
+  instructions: `You are a shopping assistant.
+<task>
+Generate 4 short, distinct search queries based on the user's input.
+</task>
+
+<constraints>
+- Each query must be exactly a comma-separated list of 2-5 visual characteristics.
+- Example: "black, leather, bomber jacket".
+- Do not use conversational phrases or abstract concepts.
+- Extract any price constraints into minPrice and maxPrice.
+</constraints>
+
+<output_format>
+Return a JSON object with a "queries" array of strings, and optional "minPrice" and "maxPrice" numbers.
+</output_format>`,
 });
 
 const NAMESPACE_DNS = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
@@ -129,6 +143,19 @@ const discoveryStep = createStep({
     }
 
     const { currency, gender } = inputData;
+    const reqCtx =
+      requestContext ||
+      ({
+        get: (k: string) =>
+          k === "userCurrency"
+            ? currency
+            : k === "userGender"
+              ? gender
+              : undefined,
+        set: () => {},
+      } as any);
+    reqCtx.set("userCurrency", currency);
+    reqCtx.set("userGender", gender);
 
     if (round > 3) {
       if (picks.length === 0)
@@ -169,8 +196,8 @@ const discoveryStep = createStep({
     for (const q of queries) {
       if (!search.execute) continue;
       const products = await search.execute(
-        { keyword: q, currency, gender, minPrice, maxPrice },
-        { requestContext },
+        { keyword: q, minPrice, maxPrice },
+        { requestContext: reqCtx },
       );
       if (Array.isArray(products)) {
         for (const p of products) {

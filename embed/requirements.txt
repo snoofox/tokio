@@ -6,7 +6,6 @@ httpx
 numpy
 pillow
 psycopg2-binary
-qdrant-client
 onnxruntime
 open-clip-torch
 pyzmq

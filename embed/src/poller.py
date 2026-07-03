@@ -1,14 +1,12 @@
 import json
+import os
 import random
 import signal
 import threading
 import time
 import types
-import uuid
 from multiprocessing.synchronize import Event as MpEvent
 from typing import cast
-
-import os
 
 import httpx
 import joblib
@@ -21,11 +19,8 @@ from config import (
     DATABASE_URL,
     IMAGE_PROXIES,
     INFERENCE_ZMQ_ADDR,
-    PRODUCT_COLL,
     setup_logger,
 )
-from qdrant_client.models import PointStruct
-from utils import ensure_collections, qd
 
 log = setup_logger(__name__)
 axios = httpx.Client(timeout=10.0)
@@ -96,9 +91,7 @@ def process_product(
             title, imgs_json, gender, currency, deleted_at, price = row
 
             if deleted_at is not None:
-                qid = str(uuid.uuid5(uuid.NAMESPACE_DNS, pid))
-                qd.delete(collection_name=PRODUCT_COLL, points_selector=[qid])
-                log.info(f"deleted pid={pid} from qdrant")
+                log.info(f"deleted pid={pid} from db, skipping inference")
                 cur.execute(
                     "UPDATE products SET embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
                     [pid],
@@ -166,40 +159,28 @@ def process_product(
             probs = clf.predict_proba(X)[0]
             max_prob = np.max(probs)
 
+            img_vec_str = json.dumps(img_vec)
+            txt_vec_str = json.dumps(txt_vec)
+
             if max_prob < 0.85:
                 predicted_category = "Uncategorized"
-                log.info(f"pid={pid} low confidence ({max_prob:.2f}), skipping Qdrant and marking Uncategorized")
-                
+                log.info(
+                    f"pid={pid} low confidence ({max_prob:.2f}), marking Uncategorized"
+                )
+
                 with conn.cursor() as cur2:
                     cur2.execute(
-                        "UPDATE products SET category = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
-                        [predicted_category, pid],
+                        "UPDATE products SET category = %s, img_embedding = %s, txt_embedding = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
+                        [predicted_category, img_vec_str, txt_vec_str, pid],
                     )
             else:
                 pred_idx = np.argmax(probs)
                 predicted_category = le.inverse_transform([pred_idx])[0]
 
-                qid = str(uuid.uuid5(uuid.NAMESPACE_DNS, pid))
-                qd.upsert(
-                    collection_name=PRODUCT_COLL,
-                    points=[
-                        PointStruct(
-                            id=qid,
-                            vector={"img": img_vec, "txt": txt_vec},
-                            payload={
-                                "pid": pid,
-                                "category": predicted_category,
-                                "gender": gender,
-                                "currency": currency,
-                                "price": price,
-                            },
-                        )
-                    ],
-                )
                 with conn.cursor() as cur2:
                     cur2.execute(
-                        "UPDATE products SET category = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
-                        [predicted_category, pid],
+                        "UPDATE products SET category = %s, img_embedding = %s, txt_embedding = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
+                        [predicted_category, img_vec_str, txt_vec_str, pid],
                     )
 
     except psycopg2.Error as e:
@@ -218,7 +199,6 @@ def process_product(
 
 def start_poller(shutdown_event: threading.Event | MpEvent | None = None) -> None:
     log.info("Poller starting")
-    ensure_collections()
 
     standalone_shutdown = threading.Event()
     if shutdown_event is None:

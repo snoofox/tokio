@@ -20,6 +20,10 @@ func InitDB() (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)
 	}
 
+	if err := db.Exec("CREATE EXTENSION IF NOT EXISTS vector").Error; err != nil {
+		return nil, fmt.Errorf("failed to create vector extension: %w", err)
+	}
+
 	if err := db.AutoMigrate(
 		&models.User{},
 		&models.Region{},
@@ -42,6 +46,13 @@ func InitDB() (*gorm.DB, error) {
 		&models.ScraperEvent{},
 	); err != nil {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
+	}
+
+	if err := db.Exec("CREATE INDEX IF NOT EXISTS idx_products_img_embedding ON products USING hnsw (img_embedding halfvec_cosine_ops)").Error; err != nil {
+		return nil, fmt.Errorf("failed to create products img_embedding index: %w", err)
+	}
+	if err := db.Exec("CREATE INDEX IF NOT EXISTS idx_products_txt_embedding ON products USING hnsw (txt_embedding halfvec_cosine_ops)").Error; err != nil {
+		return nil, fmt.Errorf("failed to create products txt_embedding index: %w", err)
 	}
 
 	sql := `

@@ -12,11 +12,11 @@ require (
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/golang-lru/v2 v2.0.7
-	github.com/jackc/pgx/v5 v5.6.0
+	github.com/jackc/pgx/v5 v5.9.2
 	github.com/joho/godotenv v1.5.1
 	github.com/lib/pq v1.11.2
 	github.com/minio/minio-go/v7 v7.0.97
-	github.com/qdrant/go-client v1.16.2
+	github.com/pgvector/pgvector-go v0.4.0
 	github.com/ulule/limiter/v3 v3.11.2
 	golang.org/x/crypto v0.53.0
 	golang.org/x/image v0.41.0

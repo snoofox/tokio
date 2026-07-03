@@ -5,6 +5,7 @@ import (
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
+	"github.com/pgvector/pgvector-go"
 )
 
 type Store struct {
@@ -41,9 +42,11 @@ type Product struct {
 	EmbeddedAt     *time.Time     `json:"-"`
 	RetryAfter     *time.Time     `json:"-"`
 	RetryCount     int            `gorm:"default:0" json:"-"`
-	FetchAt        time.Time      `gorm:"not null" json:"-"`
-	StoreID        uint           `gorm:"index" json:"-"`
-	Store          *Store         `gorm:"foreignKey:StoreID" json:"Store,omitempty"`
+	FetchAt        time.Time       `gorm:"not null" json:"-"`
+	StoreID        uint            `gorm:"index" json:"-"`
+	Store          *Store          `gorm:"foreignKey:StoreID" json:"Store,omitempty"`
+	ImgEmbedding   pgvector.HalfVector `gorm:"type:halfvec(512)" json:"-"`
+	TxtEmbedding   pgvector.HalfVector `gorm:"type:halfvec(512)" json:"-"`
 }
 
 type PriceHistory struct {

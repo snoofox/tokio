@@ -5,26 +5,29 @@ import (
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
+	"github.com/pgvector/pgvector-go"
 )
 
 type User struct {
 	gorm.Model
-	Name            string            `gorm:"not null" json:"Name"`
-	Email           string            `gorm:"uniqueIndex;not null" json:"Email"`
-	Password        string            `gorm:"not null" json:"-"`
-	Provider        string            `gorm:"default:'email'" json:"Provider"`
-	Role            string            `gorm:"default:'user'" json:"Role"`
-	Region          string            `gorm:"default:'USD'" json:"Region"`
-	Avatar          string            `gorm:"default:''" json:"Avatar"`
-	Pics            datatypes.JSON    `gorm:"type:jsonb" json:"Pics"`
-	Age             uint8             `json:"Age"`
-	Gender          string            `json:"Gender"`
-	PushToken       string            `gorm:"index" json:"PushToken"`
-	Notify          bool              `gorm:"default:true" json:"Notify"`
-	Verified        bool              `gorm:"default:false" json:"Verified"`
-	Caption         string            `gorm:"type:text" json:"Caption"`
-	Plan            *UserPlan         `gorm:"foreignKey:UserID" json:"Plan,omitempty"`
-	Stats           *UserStats        `json:"Stats,omitempty" gorm:"-"`
+	Name      string              `gorm:"not null" json:"Name"`
+	Email     string              `gorm:"uniqueIndex;not null" json:"Email"`
+	Password  string              `gorm:"not null" json:"-"`
+	Provider  string              `gorm:"default:'email'" json:"Provider"`
+	Role      string              `gorm:"default:'user'" json:"Role"`
+	Region    string              `gorm:"default:'USD'" json:"Region"`
+	Avatar    string              `gorm:"default:''" json:"Avatar"`
+	Pics      datatypes.JSON      `gorm:"type:jsonb" json:"Pics"`
+	Age       uint8               `json:"Age"`
+	Gender    string              `json:"Gender"`
+	PushToken string              `gorm:"index" json:"PushToken"`
+	Notify    bool                `gorm:"default:true" json:"Notify"`
+	Verified  bool                `gorm:"default:false" json:"Verified"`
+	Caption   string              `gorm:"type:text" json:"Caption"`
+	Plan      *UserPlan           `gorm:"foreignKey:UserID" json:"Plan,omitempty"`
+	Stats     *UserStats          `json:"Stats,omitempty" gorm:"-"`
+	ImgEmbedding pgvector.HalfVector `gorm:"type:halfvec(512)" json:"-"`
+	TxtEmbedding pgvector.HalfVector `gorm:"type:halfvec(512)" json:"-"`
 }
 
 type UserStats struct {

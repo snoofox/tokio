@@ -3,9 +3,7 @@ import { z } from "zod";
 import { search } from "../tools/tokio-tools";
 import { parseJSON } from "../../utils.js";
 import { sql } from "../../db/postgres";
-import { qd } from "../../db/qdrant";
 import { Agent } from "@mastra/core/agent";
-import { v5 as uuidv5 } from "uuid";
 
 export const queryExtractorAgent = new Agent({
   id: "query-extractor",
@@ -13,12 +11,6 @@ export const queryExtractorAgent = new Agent({
   model: "manifest/manifest/auto",
   instructions: `You are a shopping assistant. Generate 4 short, distinct search queries (2–5 words max) based on the user's input. Focus on color, material, garment type only. If the user specifies any price constraints (e.g., "under 50", "between 20 and 40"), extract them as minPrice and maxPrice. Return a JSON object with a "queries" array, and optional "minPrice" and "maxPrice" numbers.`,
 });
-
-const NAMESPACE_DNS = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
-
-function getQdrantId(productId: string): string {
-  return uuidv5(productId, NAMESPACE_DNS);
-}
 
 const AttributeEnum = z.enum(["Color", "Fabric", "Fit", "Something else"]);
 type Attribute = z.infer<typeof AttributeEnum>;
@@ -170,7 +162,7 @@ const discoveryStep = createStep({
       if (!search.execute) continue;
       const products = await search.execute(
         { keyword: q, currency, gender, minPrice, maxPrice },
-        { requestContext },
+        { requestContext, observe: (() => {}) as any },
       );
       if (Array.isArray(products)) {
         for (const p of products) {
@@ -217,72 +209,61 @@ const deepSearchStep = createStep({
     }
 
     const { picks, minPrice, maxPrice } = inputData;
-    const qdrantIds = picks.map((p) => getQdrantId(p.productId));
+    const productIds = picks.map((p) => p.productId);
 
-    const productVectors = await qd.retrieve("products", {
-      ids: qdrantIds,
-      with_payload: true,
-      with_vector: true,
-    });
+    if (productIds.length === 0) return { recommendations: [] };
 
-    if (!productVectors.length) return { recommendations: [] };
+    // Fetch picked products to get their attributes
+    interface PickRow {
+      id: string;
+      color: string | null;
+      fabric: string | null;
+      fit: string | null;
+    }
+    const pickedProducts = await sql<PickRow[]>`
+      SELECT id, color, fabric, fit
+      FROM products
+      WHERE id = ANY(${productIds}::text[])
+    `;
+
+    if (!pickedProducts.length) return { recommendations: [] };
 
     const attrValues: Record<string, Set<string>> = {};
     for (let i = 0; i < picks.length; i++) {
       const { attribute, productId } = picks[i];
       if (attribute === "Something else") continue;
 
-      const qdrantId = getQdrantId(productId);
-      const vector = productVectors.find((v) => v.id === qdrantId);
-
+      const row = pickedProducts.find((p) => p.id === productId);
       const fieldName = attribute.toLowerCase();
-      const payload = vector?.payload as Record<string, string> | undefined;
-      const val = payload?.[fieldName];
+      const val = row?.[fieldName as keyof PickRow] as
+        string | undefined | null;
       if (val) {
         if (!attrValues[fieldName]) attrValues[fieldName] = new Set();
         attrValues[fieldName].add(val);
       }
     }
 
-    type QdrantCondition =
-      | { key: string; match: { value: string | number } }
-      | { key: string; range: { gte?: number; lte?: number } }
-      | { should: Array<{ key: string; match: { value: string | number } }> };
+    const conditions = [
+      sql`p.available = true`,
+      sql`p.deleted_at IS NULL`,
+      sql`p.id != ALL(${productIds}::text[])`,
+    ];
 
-    const mustClauses: QdrantCondition[] = [];
     for (const [key, valSet] of Object.entries(attrValues)) {
       const values = Array.from(valSet);
-      if (values.length === 1) {
-        mustClauses.push({ key, match: { value: values[0] } });
-      } else {
-        mustClauses.push({
-          should: values.map((v) => ({ key, match: { value: v } })),
-        });
+      if (values.length > 0) {
+        conditions.push(sql`${sql(key)} IN ${sql(values)}`);
       }
     }
 
-    if (minPrice !== undefined || maxPrice !== undefined) {
-      const range: { gte?: number; lte?: number } = {};
-      if (minPrice !== undefined) range.gte = minPrice;
-      if (maxPrice !== undefined) range.lte = maxPrice;
-      mustClauses.push({ key: "price", range });
+    if (minPrice !== undefined) {
+      conditions.push(sql`p.price >= ${minPrice}`);
+    }
+    if (maxPrice !== undefined) {
+      conditions.push(sql`p.price <= ${maxPrice}`);
     }
 
-    const filter = mustClauses.length > 0 ? { must: mustClauses } : undefined;
-
-    const similar = await qd.recommend("products", {
-      using: "img",
-      positive: qdrantIds,
-      filter,
-      limit: 50,
-      with_payload: true,
-    });
-
-    const productIds = similar
-      .map((s) => (s.payload as { pid?: string } | undefined)?.pid)
-      .filter((id): id is string => !!id);
-
-    if (productIds.length === 0) return { recommendations: [] };
+    const whereClause = sql`WHERE ${conditions.reduce((acc, c) => sql`${acc} AND ${c}`)}`;
 
     interface ProductRow {
       id: string;
@@ -297,18 +278,24 @@ const deepSearchStep = createStep({
       gender?: string;
       category?: string;
       caption?: string;
-      images?: string | any[];
+      images?: string | string[];
       store_name?: string;
       store_domain?: string;
     }
 
     const res = await sql<ProductRow[]>`
+      WITH avg_vec AS (
+        SELECT avg(img_embedding) as avg_img, avg(txt_embedding) as avg_txt
+        FROM products
+        WHERE id = ANY(${productIds}::text[])
+      )
       SELECT p.*, s.name as store_name, s.domain as store_domain
-      FROM unnest(${productIds}::text[]) WITH ORDINALITY AS t(id, ord)
-      JOIN products p ON p.id = t.id
-      LEFT JOIN stores s ON p.store_id = s.id
-      WHERE p.available = true
-      ORDER BY t.ord
+      FROM products p
+      LEFT JOIN stores s ON p.store_id = s.id,
+      avg_vec
+      ${whereClause}
+      ORDER BY (p.img_embedding <=> avg_vec.avg_img) + (p.txt_embedding <=> avg_vec.avg_txt)
+      LIMIT 50
     `;
 
     const products = res.map((r) => ({
@@ -324,7 +311,7 @@ const deepSearchStep = createStep({
       gender: r.gender || undefined,
       category: r.category || undefined,
       images:
-        typeof r.images === "string" ? parseJSON<any>(r.images) : r.images,
+        typeof r.images === "string" ? parseJSON<string[]>(r.images) : r.images,
     }));
 
     return { recommendations: products };

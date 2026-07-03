@@ -55,7 +55,7 @@ export default function PersonalScreen() {
     >
       <Box flex={1} backgroundColor="background">
         <DesktopContainer maxWidth={600}>
-          <Await state={query} fallback={<Skeleton />}>
+          <Await state={query} fallback={<Skeleton />} showBack>
             {(user) => <PersonalForm user={user} />}
           </Await>
         </DesktopContainer>

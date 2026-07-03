@@ -21,14 +21,15 @@ interface ErrorProps {
   message: string;
   action?: { label: string; onPress: () => void };
   inline?: boolean;
+  showBack?: boolean;
 }
 
-function Error({ svg, title, message, action, inline }: ErrorProps) {
+function Error({ svg, title, message, action, inline, showBack }: ErrorProps) {
   const theme = useTheme<Theme>();
 
   return (
     <Box flex={inline ? undefined : 1} backgroundColor="background" padding={inline ? "xl" : undefined} alignItems="center" justifyContent="center">
-      {!inline && (
+      {!inline && showBack && (
         <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))}
           style={{ padding: 16, alignSelf: "flex-start", position: "absolute", top: 0, left: 0, zIndex: 10 }}
@@ -73,6 +74,7 @@ export default function Await<T>({
   fallback,
   children,
   inline,
+  showBack,
 }: {
   state: Pick<
     UseQueryResult<T, AnyError>,
@@ -81,6 +83,7 @@ export default function Await<T>({
   fallback?: ReactNode;
   children: ReactNode | ((data: T) => ReactNode);
   inline?: boolean;
+  showBack?: boolean;
 }) {
   const { isPending, isSuccess, error, refetch, data } = state;
   if (isPending) return fallback || <Loader inline={inline} />;
@@ -91,6 +94,7 @@ export default function Await<T>({
         title="Not Found"
         message="The page you're looking for doesn't exist."
         inline={inline}
+        showBack={showBack}
       />
     );
   if (error?.type === "network")
@@ -101,6 +105,7 @@ export default function Await<T>({
         message="Please check your internet connection."
         action={{ label: "Try again", onPress: refetch }}
         inline={inline}
+        showBack={showBack}
       />
     );
   if (error?.type === "unauthorized")
@@ -111,6 +116,7 @@ export default function Await<T>({
         message="Your session has expired."
         action={{ label: "Try again", onPress: refetch }}
         inline={inline}
+        showBack={showBack}
       />
     );
   if (error?.type === "timeout")
@@ -121,6 +127,7 @@ export default function Await<T>({
         message="The server took too long to respond. Please try again."
         action={{ label: "Try again", onPress: refetch }}
         inline={inline}
+        showBack={showBack}
       />
     );
   if (error?.type === "server")
@@ -131,6 +138,7 @@ export default function Await<T>({
         message="We couldn't load the data."
         action={{ label: "Try again", onPress: refetch }}
         inline={inline}
+        showBack={showBack}
       />
     );
   if (!isSuccess)
@@ -141,6 +149,7 @@ export default function Await<T>({
         message="An unexpected error occurred."
         action={{ label: "Try again", onPress: refetch }}
         inline={inline}
+        showBack={showBack}
       />
     );
   return <>{typeof children === "function" ? children(data as T) : children}</>;

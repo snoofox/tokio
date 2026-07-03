@@ -344,7 +344,7 @@ export default function ProductDetails() {
           keyboardVerticalOffset={Platform.OS === "ios" ? insets.bottom + 90 : 0}
         >
           <DesktopContainer maxWidth={isDesktop ? 1200 : 800}>
-            <Await state={query} fallback={<Skeleton />}>
+            <Await state={query} fallback={<Skeleton />} showBack>
               {(data) => {
                 const product = data.product;
                 const action = data.user_action;

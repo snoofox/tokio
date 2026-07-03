@@ -190,7 +190,7 @@ export default function PriceHistoryScreen() {
     >
       <Box flex={1} backgroundColor="background">
         <DesktopContainer>
-          <Await state={query} fallback={<Skeleton />}>
+          <Await state={query} fallback={<Skeleton />} showBack>
             <>
               <ScreenHeader showBackButton />
               <ScrollView

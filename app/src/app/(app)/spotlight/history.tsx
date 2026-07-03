@@ -126,7 +126,7 @@ export default function HistoryScreen() {
       edges={["left", "right", "bottom"]}
     >
       <DesktopContainer>
-        <Await state={query} fallback={<Skeleton />}>
+        <Await state={query} fallback={<Skeleton />} showBack>
           {(conversations) => (
             <>
               <ScreenHeader title="Chat History" showBackButton />

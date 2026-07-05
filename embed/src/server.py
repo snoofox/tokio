@@ -12,7 +12,6 @@ import zmq.asyncio
 from config import IMAGE_PROXIES, INFERENCE_ZMQ_ADDR, PORT, setup_logger
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from utils import ensure_collections
 
 log = setup_logger(__name__)
 
@@ -58,7 +57,6 @@ async def read_loop() -> None:
 async def lifespan(app: FastAPI):
     global zmq_ctx, zmq_sock, read_task, axios
     log.info("API starting")
-    ensure_collections()
 
     axios = httpx.AsyncClient(timeout=10.0)
 

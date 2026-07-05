@@ -11,10 +11,6 @@ export const memory = new Memory({
   storage: store,
   options: {
     lastMessages: 20,
-    observationalMemory: {
-      scope: "thread",
-      model: "manifest/manifest/auto",
-    },
     workingMemory: {
       enabled: true,
       scope: "resource",

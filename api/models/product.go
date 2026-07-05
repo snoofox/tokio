@@ -34,6 +34,7 @@ type Product struct {
 	Fit            string         `gorm:"index"`
 	Gender         string         `gorm:"index"`
 	Category       string         `gorm:"index"`
+	Confidence     *float64       `gorm:"type:real"`
 	Desc           string         `gorm:"type:text"`
 	Caption        string         `gorm:"type:text" json:"-"`
 	Tags           datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`

@@ -4,17 +4,13 @@ import (
 	"api/config"
 	"api/models"
 	"api/utils"
-	"context"
 	"encoding/json"
 	"log/slog"
 	"net/url"
-	"reflect"
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/lib/pq"
-	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -44,7 +40,7 @@ type product struct {
 	Available      bool     `json:"available"`
 }
 
-func ScraperConsumer(db *gorm.DB, qd *qdrant.Client) {
+func ScraperConsumer(db *gorm.DB) {
 	cfg := config.Get()
 
 	reportProblem := func(ev pq.ListenerEventType, err error) {
@@ -63,15 +59,15 @@ func ScraperConsumer(db *gorm.DB, qd *qdrant.Client) {
 	for {
 		select {
 		case <-listener.Notify:
-			drain(db, qd)
+			drain(db)
 		case <-time.After(time.Minute):
 			// Fallback periodic poll to ensure no events are missed
-			drain(db, qd)
+			drain(db)
 		}
 	}
 }
 
-func drain(db *gorm.DB, qd *qdrant.Client) {
+func drain(db *gorm.DB) {
 	for {
 		var events []models.ScraperEvent
 
@@ -91,7 +87,7 @@ func drain(db *gorm.DB, qd *qdrant.Client) {
 					case "product":
 						var item product
 						if err := json.Unmarshal(env.Data, &item); err == nil {
-							if err := upsert(tx, qd, item); err != nil {
+							if err := upsert(tx, item); err != nil {
 								slog.Error("upsert_product_err", "id", item.ID, "err", err)
 							}
 						} else {
@@ -115,7 +111,7 @@ func drain(db *gorm.DB, qd *qdrant.Client) {
 	}
 }
 
-func upsert(db *gorm.DB, qd *qdrant.Client, item product) error {
+func upsert(db *gorm.DB, item product) error {
 	item.Gender = utils.NormalizeGender(item.Gender)
 
 	domain := ""
@@ -177,37 +173,6 @@ func upsert(db *gorm.DB, qd *qdrant.Client, item product) error {
 
 	if old.Title != item.Title {
 		db.Model(&models.Product{}).Where("id = ?", item.ID).Update("embedded_at", nil)
-	}
-
-	oldMeta := struct {
-		Gender   string
-		Category string
-		Currency string
-		Price    float64
-	}{old.Gender, old.Category, old.Currency, old.Price}
-
-	newMeta := struct {
-		Gender   string
-		Category string
-		Currency string
-		Price    float64
-	}{item.Gender, item.Category, item.Currency, item.Price}
-
-	if !reflect.DeepEqual(oldMeta, newMeta) && qd != nil {
-		qid := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(item.ID)).String()
-		_, err := qd.SetPayload(context.Background(), &qdrant.SetPayloadPoints{
-			CollectionName: "products",
-			PointsSelector: qdrant.NewPointsSelector(qdrant.NewIDUUID(qid)),
-			Payload: map[string]*qdrant.Value{
-				"gender":   qdrant.NewValueString(item.Gender),
-				"category": qdrant.NewValueString(item.Category),
-				"currency": qdrant.NewValueString(item.Currency),
-				"price":    qdrant.NewValueDouble(item.Price),
-			},
-		})
-		if err != nil {
-			slog.Warn("scraper_qdrant_patch_err", "id", item.ID, "err", err)
-		}
 	}
 
 	return nil

@@ -1,6 +1,5 @@
 import { createTool } from "@mastra/core/tools";
 import { sql } from "../../db/postgres";
-import { qd } from "../../db/qdrant";
 import { z } from "zod";
 import { parseJSON } from "../../utils.js";
 
@@ -42,7 +41,7 @@ export const search = createTool({
       gender: z.string().optional(),
       category: z.string().optional(),
       caption: z.string().optional(),
-      images: z.any().optional(),
+      images: z.array(z.string()).optional(),
     }),
   ),
   toModelOutput: (output) => {
@@ -83,34 +82,23 @@ export const search = createTool({
       return [];
     }
 
-    const filters: Array<{
-      key: string;
-      match?: { value: string | number };
-      range?: { gte?: number; lte?: number };
-    }> = [{ key: "currency", match: { value: currency } }];
+    const vecStr = `[${embedData.text.join(",")}]`;
+
+    const conditions = [sql`p.available = true`, sql`p.deleted_at IS NULL`];
+    if (currency) {
+      conditions.push(sql`p.currency = ${currency}`);
+    }
     if (gender) {
-      filters.push({ key: "gender", match: { value: gender } });
+      conditions.push(sql`p.gender = ${gender}`);
     }
-    if (minPrice !== undefined || maxPrice !== undefined) {
-      const range: { gte?: number; lte?: number } = {};
-      if (minPrice !== undefined) range.gte = minPrice;
-      if (maxPrice !== undefined) range.lte = maxPrice;
-      filters.push({ key: "price", range });
+    if (minPrice !== undefined) {
+      conditions.push(sql`p.price >= ${minPrice}`);
     }
-
-    const searchResult = await qd.search("products", {
-      vector: { name: "txt", vector: embedData.text },
-      filter: { must: filters },
-      limit: 50,
-    });
-
-    if (!searchResult.length) {
-      return [];
+    if (maxPrice !== undefined) {
+      conditions.push(sql`p.price <= ${maxPrice}`);
     }
 
-    const ids = searchResult
-      .map((r) => r.payload?.pid as string)
-      .filter(Boolean);
+    const whereClause = sql`WHERE ${conditions.reduce((acc, c) => sql`${acc} AND ${c}`)}`;
 
     interface ProductRow {
       id: string;
@@ -133,11 +121,10 @@ export const search = createTool({
     try {
       const res = await sql<ProductRow[]>`
           SELECT p.*, s.name as store_name, s.domain as store_domain
-          FROM unnest(${ids}::text[]) WITH ORDINALITY AS t(id, ord)
-          JOIN products p ON p.id = t.id
+          FROM products p
           LEFT JOIN stores s ON p.store_id = s.id
-          WHERE p.available = true
-          ORDER BY t.ord
+          ${whereClause}
+          ORDER BY p.txt_embedding <=> ${vecStr}::halfvec
           LIMIT 5
         `;
 
@@ -154,9 +141,10 @@ export const search = createTool({
         gender: r.gender || undefined,
         category: r.category || undefined,
         caption: r.caption || undefined,
-        images: (typeof r.images === "string"
-          ? parseJSON<any>(r.images)
-          : (r.images as any[]) || []
+        images: (
+          (typeof r.images === "string"
+            ? parseJSON<string[]>(r.images)
+            : (r.images as string[])) || []
         ).slice(0, 1),
       }));
     } catch (err) {

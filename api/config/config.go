@@ -18,10 +18,7 @@ type Config struct {
 	S3Secure               bool
 	S3Bucket               string
 	S3PublicURL            string
-	QdrantURL              string
-	QdrantAPIKey           string
-	QdrantPort             int
-	QdrantHTTPS            bool
+
 	FirebaseServiceAccount string
 	CFAccountID            string
 	CFToken                string
@@ -51,10 +48,7 @@ func Load() (*Config, error) {
 		S3Secure:               getEnvBool("S3_SECURE", true),
 		S3Bucket:               os.Getenv("S3_BUCKET"),
 		S3PublicURL:            os.Getenv("S3_PUBLIC_URL"),
-		QdrantURL:              os.Getenv("QDRANT_URL"),
-		QdrantAPIKey:           os.Getenv("QDRANT_API_KEY"),
-		QdrantPort:             getEnvInt("QDRANT_PORT", 6333),
-		QdrantHTTPS:            getEnvBool("QDRANT_HTTPS", true),
+
 		FirebaseServiceAccount: os.Getenv("FIREBASE_SERVICE_ACCOUNT"),
 		CFAccountID:            os.Getenv("CF_ACC_ID"),
 		CFToken:                os.Getenv("CF_TOKEN"),
@@ -93,8 +87,7 @@ func (c *Config) Validate() error {
 		"S3_SECRET_KEY":            c.S3SecretKey,
 		"S3_BUCKET":                c.S3Bucket,
 		"S3_PUBLIC_URL":            c.S3PublicURL,
-		"QDRANT_URL":               c.QdrantURL,
-		"QDRANT_API_KEY":           c.QdrantAPIKey,
+
 		"FIREBASE_SERVICE_ACCOUNT": c.FirebaseServiceAccount,
 		"CF_ACC_ID":                c.CFAccountID,
 		"CF_TOKEN":                 c.CFToken,

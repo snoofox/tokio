@@ -4,15 +4,12 @@ import (
 	"api/models"
 	"api/utils"
 	"encoding/json"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
-	"github.com/qdrant/go-client/qdrant"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -248,22 +245,9 @@ func UpdateProduct(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"product": p})
 }
 
-func DeleteProduct(qd *qdrant.Client) gin.HandlerFunc {
-	return func(ctx *gin.Context) {
-		db := ctx.MustGet("db").(*gorm.DB)
-		id := ctx.Param("id")
-
-	if qd != nil {
-		qid := uuid.NewSHA1(uuid.NameSpaceDNS, []byte(id)).String()
-		_, err := qd.Delete(ctx.Request.Context(), &qdrant.DeletePoints{
-			CollectionName: "products",
-			Points:         qdrant.NewPointsSelector(qdrant.NewIDUUID(qid)),
-			Wait:           qdrant.PtrOf(true),
-		})
-		if err != nil {
-			slog.Error("failed to delete product embedding from qdrant", "err", err, "id", id, "qid", qid)
-		}
-	}
+func DeleteProduct(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	id := ctx.Param("id")
 
 	if err := db.Delete(&models.Product{}, "id = ?", id).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete product"})
@@ -271,5 +255,4 @@ func DeleteProduct(qd *qdrant.Client) gin.HandlerFunc {
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{"message": "product deleted"})
-	}
 }

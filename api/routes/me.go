@@ -12,7 +12,6 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
-	"github.com/qdrant/go-client/qdrant"
 	"github.com/ulule/limiter/v3"
 	"github.com/ulule/limiter/v3/drivers/store/memory"
 
@@ -193,56 +192,42 @@ func UpdatePushToken(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"message": "push token updated"})
 }
 
-func DeleteMe(qd *qdrant.Client) gin.HandlerFunc {
-	return func(ctx *gin.Context) {
-		db := ctx.MustGet("db").(*gorm.DB)
-		uid, ok := ctx.Get("uid")
-		if !ok {
-			ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-			return
-		}
-
-		uidStr := uid.(string)
-		uidInt, err := strconv.ParseUint(uidStr, 10, 64)
-		if err != nil {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
-			return
-		}
-
-		if qd != nil {
-			reqCtx := ctx.Request.Context()
-			_, err := qd.Delete(reqCtx, &qdrant.DeletePoints{
-				CollectionName: "users",
-				Points:         qdrant.NewPointsSelector(qdrant.NewIDNum(uidInt)),
-				Wait:           qdrant.PtrOf(true),
-			})
-			if err != nil {
-				slog.Error("Failed to delete user point from Qdrant", "error", err, "uid", uidInt)
-			}
-		}
-
-		err = db.Transaction(func(tx *gorm.DB) error {
-			updates := map[string]any{
-				"name":       "Deleted User",
-				"email":      "deleted_" + strconv.FormatUint(uidInt, 10) + "@tokio.invalid",
-				"password":   "",
-				"avatar":     "",
-				"pics":       datatypes.JSON([]byte("[]")),
-				"push_token": "",
-				"verified":   false,
-			}
-			if err := tx.Model(&models.User{}).Where("id = ?", uidInt).Updates(updates).Error; err != nil {
-				return err
-			}
-			return tx.Delete(&models.User{}, uidInt).Error
-		})
-
-		if err != nil {
-			slog.Error("Account deletion failed", "error", err, "uid", uid)
-			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete account"})
-			return
-		}
-
-		ctx.JSON(http.StatusOK, gin.H{"message": "account deleted successfully"})
+func DeleteMe(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+	uid, ok := ctx.Get("uid")
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
 	}
+
+	uidStr := uid.(string)
+	uidInt, err := strconv.ParseUint(uidStr, 10, 64)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+		return
+	}
+
+	err = db.Transaction(func(tx *gorm.DB) error {
+		updates := map[string]any{
+			"name":       "Deleted User",
+			"email":      "deleted_" + strconv.FormatUint(uidInt, 10) + "@tokio.invalid",
+			"password":   "",
+			"avatar":     "",
+			"pics":       datatypes.JSON([]byte("[]")),
+			"push_token": "",
+			"verified":   false,
+		}
+		if err := tx.Model(&models.User{}).Where("id = ?", uidInt).Updates(updates).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&models.User{}, uidInt).Error
+	})
+
+	if err != nil {
+		slog.Error("Account deletion failed", "error", err, "uid", uid)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete account"})
+		return
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{"message": "account deleted successfully"})
 }

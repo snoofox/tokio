@@ -199,16 +199,17 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
             (b) => b.type === "product_list",
           );
           if (existingIdx !== -1) {
-            const existingBlock = blocks[existingIdx] as any;
+            const existingBlock = blocks[existingIdx] as Extract<ContentBlock, { type: "product_list" }>;
             const mergedProducts = [
-              ...existingBlock.products,
+              ...(existingBlock.products as { id: string }[]),
               ...inv.result,
             ].filter(
-              (prod: any, idx: number, self: any[]) =>
-                self.findIndex((s) => s.id === prod.id) === idx,
+              (prod: { id: string }, idx: number, self: unknown[]) =>
+                self.findIndex((p) => (p as { id: string }).id === prod.id) === idx,
             );
             blocks[existingIdx] = {
               ...existingBlock,
+              type: "product_list",
               products: mergedProducts,
             };
           } else {
@@ -363,8 +364,8 @@ app.post(
           storeName: row.store_name,
           storeDomain: row.store_domain,
           image: (typeof row.images === "string"
-            ? parseJSON<any[]>(row.images)
-            : (row.images as any[]) || []
+            ? parseJSON<string[]>(row.images)
+            : (row.images as string[]) || []
           )?.[0],
         };
       }

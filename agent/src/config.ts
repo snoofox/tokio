@@ -22,11 +22,5 @@ function require(key: string): string {
 export const cfg = {
   db: { url: require("DATABASE_URL") },
   jwtSecret: require("JWT_SECRET"),
-  qdrant: {
-    host: require("QDRANT_URL"),
-    key: require("QDRANT_API_KEY"),
-    port: require("QDRANT_PORT"),
-    https: require("QDRANT_HTTPS"),
-  },
   port: parseInt(process.env.PORT || "5003"),
 };

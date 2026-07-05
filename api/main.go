@@ -18,7 +18,6 @@ import (
 	"github.com/gin-contrib/timeout"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
-	"github.com/qdrant/go-client/qdrant"
 	"google.golang.org/api/androidpublisher/v3"
 	"google.golang.org/api/option"
 )
@@ -70,18 +69,7 @@ func main() {
 		return
 	}
 
-	qd, err := qdrant.NewClient(&qdrant.Config{
-		Host:                   cfg.QdrantURL,
-		Port:                   cfg.QdrantPort,
-		APIKey:                 cfg.QdrantAPIKey,
-		UseTLS:                 cfg.QdrantHTTPS,
-		SkipCompatibilityCheck: true,
-	})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize Qdrant client: %v\n", err)
-	}
-
-	sched := libs.NewEmbedScheduler(qd, db)
+	sched := libs.NewEmbedScheduler(db)
 
 	r := gin.Default()
 
@@ -116,7 +104,7 @@ func main() {
 	})
 
 	go libs.AlertWorker(db, fcm)
-	go libs.ScraperConsumer(db, qd)
+	go libs.ScraperConsumer(db)
 
 	r.Static("/uploads", "./uploads")
 
@@ -135,7 +123,7 @@ func main() {
 		auth.PUT("/push-token", middleware.AuthMiddleware, routes.UpdatePushToken)
 		auth.POST("/verify-email", middleware.AuthMiddleware, routes.SendVerificationEmail)
 		auth.POST("/verify-email/confirm", routes.ConfirmEmail)
-		auth.DELETE("/me", middleware.AuthMiddleware, routes.DeleteMe(qd))
+		auth.DELETE("/me", middleware.AuthMiddleware, routes.DeleteMe)
 	}
 
 	r.GET("/regions", routes.GetRegions)
@@ -145,14 +133,14 @@ func main() {
 	protected.Use(middleware.RequireVerify)
 	{
 		protected.GET("/", routes.Ping)
-		protected.GET("/feed", routes.Feed(qd))
+		protected.GET("/feed", routes.Feed)
 		protected.POST("/event", routes.Event(sched))
 		protected.GET("/product/:id", routes.ProductDetails)
 		protected.Match([]string{"GET", "POST"}, "/search", routes.Search)
 		protected.GET("/likes", routes.GetLikes)
 		protected.POST("/comment", routes.AddComment(sched))
 		protected.GET("/product/:id/comments", routes.GetComments)
-		protected.GET("/product/:id/similar", routes.SimilarProducts(qd))
+		protected.GET("/product/:id/similar", routes.SimilarProducts)
 		protected.DELETE("/comment/:id", routes.DeleteComment)
 		protected.GET("/product/:id/price-history", routes.ProductPriceHistory)
 		protected.POST("/product/:id/alert", routes.CreatePriceAlert)
@@ -182,7 +170,7 @@ func main() {
 		adminAPI.GET("/products", admin.GetProducts)
 		adminAPI.POST("/products", admin.CreateProduct)
 		adminAPI.PATCH("/products/:id", admin.UpdateProduct)
-		adminAPI.DELETE("/products/:id", admin.DeleteProduct(qd))
+		adminAPI.DELETE("/products/:id", admin.DeleteProduct)
 
 		adminAPI.GET("/stores", admin.GetStores)
 		adminAPI.POST("/stores", admin.CreateStore)

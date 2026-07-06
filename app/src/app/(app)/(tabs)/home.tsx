@@ -294,7 +294,7 @@ function Skeleton() {
   const theme = useTheme<Theme>();
   const { cols } = useLayout();
 
-  const data = Array.from({ length: 12 }, (_, i) => ({ id: i }));
+  const data = Array.from({ length: 10 }, (_, i) => ({ id: i }));
 
   return (
     <Box flex={1} backgroundColor="background" testID="home-skeleton">

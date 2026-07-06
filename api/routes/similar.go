@@ -21,6 +21,9 @@ func SimilarProducts(ctx *gin.Context) {
 	if page < 1 {
 		page = 1
 	}
+	if page > 500 {
+		page = 500 // Prevent deep pagination DoS
+	}
 	lim := 20
 	off := (page - 1) * 20
 
@@ -65,27 +68,27 @@ func SimilarProducts(ctx *gin.Context) {
 		q = q.Where("p.category = ?", cat)
 	}
 
-	minPStr := ctx.DefaultQuery("min_price", ctx.PostForm("min_price"))
-	maxPStr := ctx.DefaultQuery("max_price", ctx.PostForm("max_price"))
-	if minPStr != "" {
-		if p_val, err := strconv.ParseFloat(minPStr, 64); err == nil && p_val >= 0 {
-			q = q.Where("p.price >= ?", p_val)
+	minS := ctx.DefaultQuery("min_price", ctx.PostForm("min_price"))
+	maxS := ctx.DefaultQuery("max_price", ctx.PostForm("max_price"))
+	if minS != "" {
+		if v, err := strconv.ParseFloat(minS, 64); err == nil && v >= 0 {
+			q = q.Where("p.price >= ?", v)
 		}
 	}
-	if maxPStr != "" {
-		if p_val, err := strconv.ParseFloat(maxPStr, 64); err == nil && p_val > 0 {
-			q = q.Where("p.price <= ?", p_val)
+	if maxS != "" {
+		if v, err := strconv.ParseFloat(maxS, 64); err == nil && v > 0 {
+			q = q.Where("p.price <= ?", v)
 		}
 	}
 
-	var results []SearchResult
-	if err := q.Limit(lim).Offset(off).Find(&results).Error; err != nil {
+	var rows []SearchResult
+	if err := q.Limit(lim).Offset(off).Find(&rows).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "db query failed"})
 		return
 	}
 
-	res := make([]SearchResponse, len(results))
-	for i, r := range results {
+	res := make([]SearchResponse, len(rows))
+	for i, r := range rows {
 		res[i] = SearchResponse{
 			ID:          r.ID,
 			Title:       r.Title,
@@ -103,6 +106,6 @@ func SimilarProducts(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{
 		"products": res,
 		"page":     page,
-		"next":     len(results) == lim,
+		"next":     len(rows) == lim && page < 500,
 	})
 }

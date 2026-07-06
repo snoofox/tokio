@@ -84,6 +84,9 @@ func Feed(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "page must be >=1"})
 		return
 	}
+	if page > 500 {
+		page = 500 // Prevent deep pagination DoS
+	}
 
 	db := ctx.MustGet("db").(*gorm.DB)
 
@@ -99,8 +102,8 @@ func Feed(ctx *gin.Context) {
 		return
 	}
 
-	lim := 10
-	off := (page - 1) * 10
+	lim := 20
+	off := (page - 1) * 20
 
 	gen := utils.NormalizeGender(ctx.DefaultQuery("gender", ctx.PostForm("gender")))
 	if gen == "" {
@@ -169,6 +172,6 @@ func Feed(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{
 		"page":     page,
 		"products": products,
-		"next":     len(products) == lim,
+		"next":     len(products) == lim && page < 500,
 	})
 }

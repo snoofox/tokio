@@ -1049,6 +1049,43 @@ export default function ProductDetails() {
                               No similar products found.
                             </Text>
                           </Box>
+                        ) : (
+                          <Box flexDirection="row" flexWrap="wrap" paddingHorizontal="xs">
+                            {Array.from({ length: 10 }).map((_, i) => (
+                              <Box key={i} width={`${100 / cols}%`} padding="s">
+                                <Box padding="none" overflow="hidden" backgroundColor="transparent">
+                                  <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
+                                    <Shimmer width="100%" height="100%" borderRadius={0} />
+                                  </Box>
+                                  <Box paddingVertical="s" paddingHorizontal="xs">
+                                    <Shimmer height={12} width="40%" style={{ marginBottom: 8 }} />
+                                    <Shimmer height={14} width="80%" style={{ marginBottom: 8 }} />
+                                    <Shimmer height={14} width="30%" />
+                                  </Box>
+                                </Box>
+                              </Box>
+                            ))}
+                          </Box>
+                        )
+                      }
+                      ListFooterComponent={
+                        similarQuery.isFetchingNextPage ? (
+                          <Box flexDirection="row" flexWrap="wrap" paddingHorizontal="xs">
+                            {Array.from({ length: 10 }).map((_, i) => (
+                              <Box key={i} width={`${100 / cols}%`} padding="s">
+                                <Box padding="none" overflow="hidden" backgroundColor="transparent">
+                                  <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
+                                    <Shimmer width="100%" height="100%" borderRadius={0} />
+                                  </Box>
+                                  <Box paddingVertical="s" paddingHorizontal="xs">
+                                    <Shimmer height={12} width="40%" style={{ marginBottom: 8 }} />
+                                    <Shimmer height={14} width="80%" style={{ marginBottom: 8 }} />
+                                    <Shimmer height={14} width="30%" />
+                                  </Box>
+                                </Box>
+                              </Box>
+                            ))}
+                          </Box>
                         ) : null
                       }
                     />

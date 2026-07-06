@@ -20,7 +20,7 @@ import { DesktopContainer } from "@/components/ui/container";
 import { useAuth } from "@/ctx/auth";
 import { ProductCard } from "@/components/ui/card";
 import { Shimmer } from "@/components/ui/shimmer";
-import getCurrencySymbol from "@/utils/symbol";
+
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 import WindowShoppingSvg from "@/assets/svg/undraw_window-shopping_9l2k.svg";
 import Await from "@/components/ui/await";
@@ -39,6 +39,17 @@ interface SearchProduct {
   Image: string;
 }
 
+interface Facet {
+	name: string;
+	count: number;
+}
+
+interface FacetsResponse {
+	brands: Facet[];
+	colors: Facet[];
+	fabrics: Facet[];
+}
+
 const SORT_OPTIONS = [
   { label: "Recommended", value: "relevance" },
   { label: "Price: Low to High", value: "price_asc" },
@@ -55,17 +66,16 @@ export default function Search() {
 
   const params = useLocalSearchParams();
 
-  const currencySymbol = React.useMemo(
-    () => getCurrencySymbol(user?.Region || "INR"),
-    [user?.Region],
-  );
-
   const activeQuery = (params.q as string) || "";
   const selectedSort = (params.sort as string) || SORT_OPTIONS[0].value;
   const selectedMinPrice = parseInt(params.min_price as string) || 0;
   const selectedMaxPrice = parseInt(params.max_price as string) || 0;
   const selectedGender = (params.gender as string) || user?.Gender || "All";
   const selectedCategory = (params.category as string) || "All";
+  const selectedBrand = (params.brand as string) || "";
+  const selectedColor = (params.color as string) || "";
+  const selectedFabric = (params.fabric as string) || "";
+  const selectedSale = (params.sale as string) === "true";
 
   const [draftFilters, setDraftFilters] = useState({
     sort: selectedSort,
@@ -73,7 +83,13 @@ export default function Search() {
     category: selectedCategory,
     min_price: (params.min_price as string) || "",
     max_price: (params.max_price as string) || "",
+    brand: selectedBrand,
+    color: selectedColor,
+    fabric: selectedFabric,
+    sale: selectedSale,
   });
+
+  const [activeView, setActiveView] = useState<"master" | "brands" | "colors" | "fabrics" | "category" | "gender" | "sort" | "price">("master");
 
   const handleOpenFilters = () => {
     setDraftFilters({
@@ -82,12 +98,20 @@ export default function Search() {
       category: selectedCategory,
       min_price: (params.min_price as string) || "",
       max_price: (params.max_price as string) || "",
+      brand: selectedBrand,
+      color: selectedColor,
+      fabric: selectedFabric,
+      sale: selectedSale,
     });
+    setActiveView("master");
     filterSheetRef.current?.present();
   };
 
   const handleApplyFilters = () => {
-    router.setParams(draftFilters);
+    router.setParams({
+      ...draftFilters,
+      sale: draftFilters.sale ? "true" : "",
+    });
     filterSheetRef.current?.dismiss();
   };
 
@@ -122,20 +146,30 @@ export default function Search() {
   if (selectedGender) queryParts.push(`gender=${encodeURIComponent(selectedGender)}`);
   if (selectedCategory && selectedCategory !== "All")
     queryParts.push(`category=${encodeURIComponent(selectedCategory)}`);
+  if (selectedBrand) queryParts.push(`brand=${encodeURIComponent(selectedBrand)}`);
+  if (selectedColor) queryParts.push(`color=${encodeURIComponent(selectedColor)}`);
+  if (selectedFabric) queryParts.push(`fabric=${encodeURIComponent(selectedFabric)}`);
+  if (selectedSale) queryParts.push(`sale=true`);
 
   const hasActiveFilters =
     selectedMinPrice > 0 ||
     selectedMaxPrice > 0 ||
     selectedCategory !== "All" ||
     selectedGender !== (user?.Gender || "All") ||
+    selectedBrand !== "" ||
+    selectedColor !== "" ||
+    selectedFabric !== "" ||
+    selectedSale ||
     selectedSort !== "relevance";
 
   const shouldSearch = !!activeQuery.trim() || hasActiveFilters;
 
-  const query = useQuery<{ products: SearchProduct[] }, AnyError>({
+  const query = useQuery<{ products: SearchProduct[], facets: FacetsResponse }, AnyError>({
     queryKey: [`/search?${queryParts.join("&")}`],
     enabled: shouldSearch,
   });
+
+  const facets = query.data?.facets;
 
   return (
     <SafeAreaView
@@ -336,12 +370,13 @@ export default function Search() {
             <BottomSheetFooter {...props}>
               <Box
                 flexDirection="row"
-                gap="m"
                 paddingHorizontal="l"
                 paddingVertical="m"
-                borderTopWidth={1}
-                borderColor="muted"
                 backgroundColor="background"
+                style={{
+                  borderTopWidth: 1,
+                  borderColor: theme.colors.muted,
+                }}
               >
                 <TouchableOpacity
                   onPress={() => {
@@ -352,29 +387,28 @@ export default function Search() {
                       max_price: "",
                       gender: defaultGender,
                       category: "All",
+                      brand: "",
+                      color: "",
+                      fabric: "",
+                      sale: false,
                     };
                     setDraftFilters(cleared);
-                    router.setParams(cleared);
+                    router.setParams({
+                      ...cleared,
+                      sale: "",
+                    });
                     filterSheetRef.current?.dismiss();
                   }}
-                  style={{ flex: 1 }}
+                  style={{ justifyContent: "center", paddingRight: 24 }}
                 >
-                  <Box
-                    alignItems="center"
-                    padding="m"
-                    borderRadius="m"
-                    borderWidth={1}
-                    borderColor="muted"
-                  >
-                    <Text variant="bodySemiBold" color="mutedForeground">
-                      Clear
-                    </Text>
-                  </Box>
+                  <Text variant="bodySemiBold" color="mutedForeground">
+                    Clear all
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={handleApplyFilters} style={{ flex: 1 }}>
-                  <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
-                    <Text variant="bodyBold" color="primaryForeground">
-                      Apply
+                  <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="foreground">
+                    <Text variant="bodyBold" color="background">
+                      Show Results
                     </Text>
                   </Box>
                 </TouchableOpacity>
@@ -386,139 +420,215 @@ export default function Search() {
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ padding: theme.spacing.l, paddingBottom: 100 }}
           >
-            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
-              Gender
-            </Text>
-            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
-              {genders.map((g) => (
-                <Pressable
-                  key={g}
-                  onPress={() => setDraftFilters((prev) => ({ ...prev, gender: g }))}
-                >
-                  <Box
-                    paddingHorizontal="m"
-                    paddingVertical="s"
-                    borderRadius="full"
-                    backgroundColor={draftFilters.gender === g ? "primary" : "transparent"}
-                    borderWidth={1}
-                    borderColor={draftFilters.gender === g ? "primary" : "muted"}
-                  >
-                    <Text
-                      variant="captionSemiBold"
-                      fontSize={13}
-                      textTransform="capitalize"
-                      color={draftFilters.gender === g ? "primaryForeground" : "mutedForeground"}
-                    >
-                      {g}
-                    </Text>
-                  </Box>
-                </Pressable>
-              ))}
-            </Box>
+            {(() => {
+              const renderOption = (label: string, value: string, currentValue: string, onSelect: (v: string) => void) => {
+                const isSelected = currentValue === value;
+                return (
+                  <Pressable key={value} onPress={() => onSelect(isSelected ? (value === "All" ? "All" : "") : value)}>
+                    <Box paddingVertical="m" flexDirection="row" justifyContent="space-between" alignItems="center">
+                      <Text variant={isSelected ? "bodyBold" : "body"} fontSize={16} textTransform={label === value && ['male', 'female', 'All'].includes(value) ? 'capitalize' : 'none'} color={isSelected ? "foreground" : "mutedForeground"}>
+                        {label}
+                      </Text>
+                      {isSelected && <Box width={8} height={8} backgroundColor="foreground" borderRadius="s" />}
+                    </Box>
+                  </Pressable>
+                );
+              };
 
-            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
-              Category
-            </Text>
-            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
-              {categories.map((c) => (
-                <Pressable
-                  key={c}
-                  onPress={() =>
-                    setDraftFilters((prev) => ({ ...prev, category: c === "All" ? "All" : c }))
-                  }
-                >
-                  <Box
-                    paddingHorizontal="m"
-                    paddingVertical="s"
-                    borderRadius="full"
-                    backgroundColor={draftFilters.category === c ? "primary" : "transparent"}
-                    borderWidth={1}
-                    borderColor={draftFilters.category === c ? "primary" : "muted"}
-                  >
-                    <Text
-                      variant="captionSemiBold"
-                      fontSize={13}
-                      color={draftFilters.category === c ? "primaryForeground" : "mutedForeground"}
-                    >
-                      {c}
+              if (activeView === "master") {
+                return (
+                  <Box>
+                    <Text variant="header" fontSize={24} marginBottom="l">
+                      Filters
                     </Text>
-                  </Box>
-                </Pressable>
-              ))}
-            </Box>
 
-            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
-              Sort By
-            </Text>
-            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
-              {SORT_OPTIONS.map((opt) => (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => setDraftFilters((prev) => ({ ...prev, sort: opt.value }))}
-                >
-                  <Box
-                    paddingHorizontal="m"
-                    paddingVertical="s"
-                    borderRadius="full"
-                    backgroundColor={draftFilters.sort === opt.value ? "primary" : "transparent"}
-                    borderWidth={1}
-                    borderColor={draftFilters.sort === opt.value ? "primary" : "muted"}
-                  >
-                    <Text
-                      variant="captionSemiBold"
-                      fontSize={13}
-                      color={
-                        draftFilters.sort === opt.value ? "primaryForeground" : "mutedForeground"
-                      }
-                    >
-                      {opt.label}
-                    </Text>
-                  </Box>
-                </Pressable>
-              ))}
-            </Box>
+                    <Pressable onPress={() => setDraftFilters(p => ({ ...p, sale: !p.sale }))}>
+                      <Box flexDirection="row" justifyContent="space-between" alignItems="center" paddingVertical="m">
+                        <Text variant={draftFilters.sale ? "bodyBold" : "bodySemiBold"} fontSize={16} color={draftFilters.sale ? "primary" : "foreground"}>Sale</Text>
+                        <Box flexDirection="row" alignItems="center">
+                          {draftFilters.sale && <Box width={8} height={8} backgroundColor="primary" borderRadius="s" />}
+                        </Box>
+                      </Box>
+                    </Pressable>
 
-            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
-              Price Range ({currencySymbol})
-            </Text>
-            <Box flexDirection="row" gap="s" marginBottom="l">
-              <Box flex={1}>
-                <TextInput
-                  placeholder="Min"
-                  keyboardType="numeric"
-                  placeholderTextColor={theme.colors.mutedForeground}
-                  value={draftFilters.min_price}
-                  onChangeText={(val) => setDraftFilters((prev) => ({ ...prev, min_price: val }))}
-                  style={{
-                    backgroundColor: theme.colors.card,
-                    borderWidth: 1,
-                    borderColor: theme.colors.muted,
-                    borderRadius: theme.borderRadii.m,
-                    padding: theme.spacing.m,
-                    color: theme.colors.foreground,
-                    fontFamily: "Poppins_400Regular",
-                  }}
-                />
-              </Box>
-              <Box flex={1}>
-                <TextInput
-                  placeholder="Max"
-                  keyboardType="numeric"
-                  placeholderTextColor={theme.colors.mutedForeground}
-                  value={draftFilters.max_price}
-                  onChangeText={(val) => setDraftFilters((prev) => ({ ...prev, max_price: val }))}
-                  style={{
-                    backgroundColor: theme.colors.card,
-                    borderWidth: 1,
-                    borderColor: theme.colors.muted,
-                    borderRadius: theme.borderRadii.m,
-                    padding: theme.spacing.m,
-                    color: theme.colors.foreground,
-                    fontFamily: "Poppins_400Regular",
-                  }}
-                />
-              </Box>
-            </Box>
+                    <Pressable onPress={() => setActiveView("sort")}>
+                      <Box flexDirection="row" justifyContent="space-between" alignItems="center" paddingVertical="m">
+                        <Text variant="bodySemiBold" fontSize={16}>Sort By</Text>
+                        <Box flexDirection="row" alignItems="center">
+                          <Text color="mutedForeground" marginRight="s">
+                            {SORT_OPTIONS.find((o) => o.value === draftFilters.sort)?.label}
+                          </Text>
+                          <MaterialIcons name="arrow-forward-ios" size={14} color={theme.colors.mutedForeground} />
+                        </Box>
+                      </Box>
+                    </Pressable>
+
+                    <Pressable onPress={() => setActiveView("gender")}>
+                      <Box flexDirection="row" justifyContent="space-between" alignItems="center" paddingVertical="m">
+                        <Text variant="bodySemiBold" fontSize={16}>Gender</Text>
+                        <Box flexDirection="row" alignItems="center">
+                          <Text color="mutedForeground" marginRight="s" textTransform="capitalize">{draftFilters.gender}</Text>
+                          <MaterialIcons name="arrow-forward-ios" size={14} color={theme.colors.mutedForeground} />
+                        </Box>
+                      </Box>
+                    </Pressable>
+
+                    <Pressable onPress={() => setActiveView("category")}>
+                      <Box flexDirection="row" justifyContent="space-between" alignItems="center" paddingVertical="m">
+                        <Text variant="bodySemiBold" fontSize={16}>Category</Text>
+                        <Box flexDirection="row" alignItems="center">
+                          {draftFilters.category !== "All" && <Text color="foreground" marginRight="s">{draftFilters.category}</Text>}
+                          <MaterialIcons name="arrow-forward-ios" size={14} color={theme.colors.mutedForeground} />
+                        </Box>
+                      </Box>
+                    </Pressable>
+
+                    <Pressable onPress={() => setActiveView("price")}>
+                      <Box flexDirection="row" justifyContent="space-between" alignItems="center" paddingVertical="m">
+                        <Text variant="bodySemiBold" fontSize={16}>Price Range</Text>
+                        <Box flexDirection="row" alignItems="center">
+                          {(draftFilters.min_price || draftFilters.max_price) && (
+                            <Text color="foreground" marginRight="s">
+                              {draftFilters.min_price || '0'} - {draftFilters.max_price || 'Any'}
+                            </Text>
+                          )}
+                          <MaterialIcons name="arrow-forward-ios" size={14} color={theme.colors.mutedForeground} />
+                        </Box>
+                      </Box>
+                    </Pressable>
+
+                    {facets?.brands && facets.brands.length > 0 && (
+                      <Pressable onPress={() => setActiveView("brands")}>
+                        <Box flexDirection="row" justifyContent="space-between" alignItems="center" paddingVertical="m">
+                          <Text variant="bodySemiBold" fontSize={16}>Brand</Text>
+                          <Box flexDirection="row" alignItems="center">
+                            {draftFilters.brand && <Text color="foreground" marginRight="s">{draftFilters.brand}</Text>}
+                            <MaterialIcons name="arrow-forward-ios" size={14} color={theme.colors.mutedForeground} />
+                          </Box>
+                        </Box>
+                      </Pressable>
+                    )}
+
+                    {facets?.colors && facets.colors.length > 0 && (
+                      <Pressable onPress={() => setActiveView("colors")}>
+                        <Box flexDirection="row" justifyContent="space-between" alignItems="center" paddingVertical="m">
+                          <Text variant="bodySemiBold" fontSize={16}>Color</Text>
+                          <Box flexDirection="row" alignItems="center">
+                            {draftFilters.color && <Text color="foreground" marginRight="s">{draftFilters.color}</Text>}
+                            <MaterialIcons name="arrow-forward-ios" size={14} color={theme.colors.mutedForeground} />
+                          </Box>
+                        </Box>
+                      </Pressable>
+                    )}
+
+                    {facets?.fabrics && facets.fabrics.length > 0 && (
+                      <Pressable onPress={() => setActiveView("fabrics")}>
+                        <Box flexDirection="row" justifyContent="space-between" alignItems="center" paddingVertical="m">
+                          <Text variant="bodySemiBold" fontSize={16}>Fabric</Text>
+                          <Box flexDirection="row" alignItems="center">
+                            {draftFilters.fabric && <Text color="foreground" marginRight="s">{draftFilters.fabric}</Text>}
+                            <MaterialIcons name="arrow-forward-ios" size={14} color={theme.colors.mutedForeground} />
+                          </Box>
+                        </Box>
+                      </Pressable>
+                    )}
+                  </Box>
+                );
+              }
+
+              return (
+                <Box>
+                  <TouchableOpacity onPress={() => setActiveView("master")}>
+                    <Box flexDirection="row" alignItems="center" marginBottom="l">
+                      <MaterialIcons name="arrow-back-ios" size={20} color={theme.colors.foreground} />
+                      <Text variant="header" fontSize={20} marginLeft="m" style={{ textTransform: "capitalize" }}>
+                        {activeView}
+                      </Text>
+                    </Box>
+                  </TouchableOpacity>
+
+                  {activeView === "sort" && (
+                    <Box>
+                      {SORT_OPTIONS.map((opt) => renderOption(opt.label, opt.value, draftFilters.sort, (v) => setDraftFilters((p) => ({ ...p, sort: v }))))}
+                    </Box>
+                  )}
+
+                  {activeView === "gender" && (
+                    <Box>
+                      {genders.map((g) => renderOption(g, g, draftFilters.gender, (v) => setDraftFilters((p) => ({ ...p, gender: v }))))}
+                    </Box>
+                  )}
+
+                  {activeView === "category" && (
+                    <Box>
+                      {categories.map((c) => renderOption(c, c, draftFilters.category, (v) => setDraftFilters((p) => ({ ...p, category: v }))))}
+                    </Box>
+                  )}
+
+                  {activeView === "price" && (
+                    <Box flexDirection="row" gap="s">
+                      <Box flex={1}>
+                        <TextInput
+                          placeholder="Min"
+                          keyboardType="numeric"
+                          placeholderTextColor={theme.colors.mutedForeground}
+                          value={draftFilters.min_price}
+                          onChangeText={(val) => setDraftFilters((prev) => ({ ...prev, min_price: val }))}
+                          style={{
+                            backgroundColor: theme.colors.card,
+                            borderWidth: 1,
+                            borderColor: theme.colors.muted,
+                            borderRadius: theme.borderRadii.m,
+                            padding: theme.spacing.m,
+                            color: theme.colors.foreground,
+                            fontFamily: "Poppins_400Regular",
+                          }}
+                        />
+                      </Box>
+                      <Box flex={1}>
+                        <TextInput
+                          placeholder="Max"
+                          keyboardType="numeric"
+                          placeholderTextColor={theme.colors.mutedForeground}
+                          value={draftFilters.max_price}
+                          onChangeText={(val) => setDraftFilters((prev) => ({ ...prev, max_price: val }))}
+                          style={{
+                            backgroundColor: theme.colors.card,
+                            borderWidth: 1,
+                            borderColor: theme.colors.muted,
+                            borderRadius: theme.borderRadii.m,
+                            padding: theme.spacing.m,
+                            color: theme.colors.foreground,
+                            fontFamily: "Poppins_400Regular",
+                          }}
+                        />
+                      </Box>
+                    </Box>
+                  )}
+
+                  {activeView === "brands" && (
+                    <Box>
+                      {renderOption("All Brands", "", draftFilters.brand, (v) => setDraftFilters((p) => ({ ...p, brand: v })))}
+                      {facets?.brands?.map((f) => renderOption(`${f.name} (${f.count})`, f.name, draftFilters.brand, (v) => setDraftFilters((p) => ({ ...p, brand: v }))))}
+                    </Box>
+                  )}
+
+                  {activeView === "colors" && (
+                    <Box>
+                      {renderOption("All Colors", "", draftFilters.color, (v) => setDraftFilters((p) => ({ ...p, color: v })))}
+                      {facets?.colors?.map((f) => renderOption(`${f.name} (${f.count})`, f.name, draftFilters.color, (v) => setDraftFilters((p) => ({ ...p, color: v }))))}
+                    </Box>
+                  )}
+
+                  {activeView === "fabrics" && (
+                    <Box>
+                      {renderOption("All Fabrics", "", draftFilters.fabric, (v) => setDraftFilters((p) => ({ ...p, fabric: v })))}
+                      {facets?.fabrics?.map((f) => renderOption(`${f.name} (${f.count})`, f.name, draftFilters.fabric, (v) => setDraftFilters((p) => ({ ...p, fabric: v }))))}
+                    </Box>
+                  )}
+                </Box>
+              );
+            })()}
           </BottomSheetScrollView>
         </BottomSheetModal>
       </Box>
@@ -529,7 +639,7 @@ export default function Search() {
 function Skeleton() {
   const { cols } = useLayout();
 
-  const data = Array.from({ length: 8 }, (_, i) => ({ id: i }));
+  const data = Array.from({ length: 10 }, (_, i) => ({ id: i }));
 
   return (
     <Box flex={1} backgroundColor="background" testID="search-skeleton">

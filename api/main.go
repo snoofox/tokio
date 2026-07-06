@@ -86,7 +86,7 @@ func main() {
 
 	r.Use(middleware.RateLimitMiddleware())
 	r.POST("/webhooks/google", func(ctx *gin.Context) {
-		ctx.Set("db", db)
+		ctx.Set("db", db.WithContext(ctx.Request.Context()))
 		ctx.Set("androidpub", androidPub)
 		routes.GooglePlayWebhook(ctx)
 	})
@@ -98,7 +98,7 @@ func main() {
 		}),
 	))
 	r.Use(func(ctx *gin.Context) {
-		ctx.Set("db", db)
+		ctx.Set("db", db.WithContext(ctx.Request.Context()))
 		ctx.Set("androidpub", androidPub)
 		ctx.Next()
 	})

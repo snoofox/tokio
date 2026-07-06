@@ -1,11 +1,5 @@
 import React from "react";
-import {
-  ActivityIndicator,
-  RefreshControl,
-  TouchableOpacity,
-  Pressable,
-  ScrollView,
-} from "react-native";
+import { RefreshControl, TouchableOpacity, Pressable, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
@@ -22,11 +16,10 @@ import { Shimmer } from "@/components/ui/shimmer";
 import { DesktopContainer } from "@/components/ui/container";
 import { ProductCard } from "@/components/ui/card";
 import { useAuth } from "@/ctx/auth";
-import { Feather } from "@expo/vector-icons";
 
 import { useLayout } from "@/hooks/use-layout";
 import Await from "@/components/ui/await";
-import getCurrencySymbol from "@/utils/symbol";
+
 import VoidSvg from "@/assets/svg/undraw_void_wez2.svg";
 
 interface FeedResponse {
@@ -48,7 +41,7 @@ interface FeedResponse {
 
 export default function Home() {
   const theme = useTheme<Theme>();
-  const { cols, isDesktop, width: windowWidth } = useLayout();
+  const { cols, isDesktop } = useLayout();
   const isFocused = useIsFocused();
   const { user } = useAuth();
 
@@ -76,12 +69,14 @@ export default function Home() {
     { label: "Activewear", category: "Activewear", gender: userGender, sale: false },
   ];
 
-  const activeTabLabel = FEED_TABS.find(
-    (t) => t.category === selectedCategory && t.gender === selectedGender && t.sale === isSale
-  )?.label || "For You";
+  const activeTabLabel =
+    FEED_TABS.find(
+      (t) => t.category === selectedCategory && t.gender === selectedGender && t.sale === isSale,
+    )?.label || "For You";
 
   const queryParts = [];
-  if (selectedGender && selectedGender !== "All") queryParts.push(`gender=${encodeURIComponent(selectedGender)}`);
+  if (selectedGender && selectedGender !== "All")
+    queryParts.push(`gender=${encodeURIComponent(selectedGender)}`);
   if (selectedCategory && selectedCategory !== "All")
     queryParts.push(`category=${encodeURIComponent(selectedCategory)}`);
   if (isSale) queryParts.push(`sale=true`);
@@ -127,7 +122,7 @@ export default function Home() {
             </Text>
           </Box>
         )}
-        <Box backgroundColor="background" paddingBottom="m">
+        <Box backgroundColor="background" paddingBottom="m" paddingTop={isDesktop ? "m" : "none"}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -142,16 +137,11 @@ export default function Home() {
                 <Pressable
                   key={tab.label}
                   onPress={() => {
-                    const nextParams: any = {
+                    router.setParams({
                       gender: tab.gender,
                       category: tab.category,
-                    };
-                    if (tab.sale) {
-                      nextParams.sale = "true";
-                    } else {
-                      nextParams.sale = "";
-                    }
-                    router.setParams(nextParams);
+                      sale: tab.sale ? "true" : "",
+                    });
                   }}
                 >
                   <Box
@@ -243,11 +233,23 @@ export default function Home() {
                 );
               }}
               ListFooterComponent={() => {
-                return query.isFetchingNextPage ? (
-                  <Box padding="m" alignItems="center">
-                    <ActivityIndicator size="small" />
+                if (!query.isFetchingNextPage) return null;
+                return (
+                  <Box flexDirection="row" paddingBottom="xl">
+                    {Array.from({ length: cols }).map((_, i) => (
+                      <Box key={i} flex={1} padding="s">
+                        <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
+                          <Shimmer width="100%" height="100%" borderRadius={0} />
+                        </Box>
+                        <Box paddingVertical="s" paddingHorizontal="xs">
+                          <Shimmer height={12} width="40%" style={{ marginBottom: 8 }} />
+                          <Shimmer height={14} width="80%" style={{ marginBottom: 8 }} />
+                          <Shimmer height={14} width="30%" />
+                        </Box>
+                      </Box>
+                    ))}
                   </Box>
-                ) : null;
+                );
               }}
               onEndReached={() => {
                 if (isFocused && query.hasNextPage && !query.isFetchingNextPage) {

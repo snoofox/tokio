@@ -28,16 +28,35 @@ function Error({ svg, title, message, action, inline, showBack }: ErrorProps) {
   const theme = useTheme<Theme>();
 
   return (
-    <Box flex={inline ? undefined : 1} backgroundColor="background" padding={inline ? "xl" : undefined} alignItems="center" justifyContent="center">
+    <Box
+      flex={inline ? undefined : 1}
+      backgroundColor="background"
+      padding={inline ? "xl" : undefined}
+      alignItems="center"
+      justifyContent="center"
+    >
       {!inline && showBack && (
         <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))}
-          style={{ padding: 16, alignSelf: "flex-start", position: "absolute", top: 0, left: 0, zIndex: 10 }}
+          style={{
+            padding: 16,
+            alignSelf: "flex-start",
+            position: "absolute",
+            top: 0,
+            left: 0,
+            zIndex: 10,
+          }}
         >
           <Ionicons name="arrow-back" size={24} color={theme.colors.foreground} />
         </Pressable>
       )}
-      <Box flex={inline ? undefined : 1} justifyContent="center" alignItems="center" padding="xl" width="100%">
+      <Box
+        flex={inline ? undefined : 1}
+        justifyContent="center"
+        alignItems="center"
+        padding="xl"
+        width="100%"
+      >
         {svg}
         <Text variant="header" textAlign="center" marginTop="xl">
           {title}
@@ -63,7 +82,13 @@ function Error({ svg, title, message, action, inline, showBack }: ErrorProps) {
 
 function Loader({ inline }: { inline?: boolean }) {
   return (
-    <Box flex={inline ? undefined : 1} justifyContent="center" alignItems="center" backgroundColor="background" padding={inline ? "xl" : undefined}>
+    <Box
+      flex={inline ? undefined : 1}
+      justifyContent="center"
+      alignItems="center"
+      backgroundColor="background"
+      padding={inline ? "xl" : undefined}
+    >
       <ActivityIndicator />
     </Box>
   );

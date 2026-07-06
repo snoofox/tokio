@@ -69,10 +69,7 @@ const MenuItem = ({
   const textColor = isDestructive ? "destructive" : "foreground";
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.7}
-      onPress={onPress}
-    >
+    <TouchableOpacity activeOpacity={0.7} onPress={onPress}>
       <Box
         flexDirection="row"
         alignItems="center"
@@ -412,10 +409,23 @@ export default function ProfileScreen() {
                 </TouchableOpacity>
 
                 <Box alignItems="center" marginBottom="xxl" marginTop="l" opacity={0.3}>
-                  <Text variant="header" fontSize={24} letterSpacing={-1} color="mutedForeground" numberOfLines={1} includeFontPadding={false}>
+                  <Text
+                    variant="header"
+                    fontSize={24}
+                    letterSpacing={-1}
+                    color="mutedForeground"
+                    numberOfLines={1}
+                    includeFontPadding={false}
+                  >
                     || ||| | || ||| || ||| | || |||
                   </Text>
-                  <Text variant="captionExtraBold" fontSize={10} letterSpacing={6} marginTop="xs" color="mutedForeground">
+                  <Text
+                    variant="captionExtraBold"
+                    fontSize={10}
+                    letterSpacing={6}
+                    marginTop="xs"
+                    color="mutedForeground"
+                  >
                     VER-1.0.2
                   </Text>
                 </Box>

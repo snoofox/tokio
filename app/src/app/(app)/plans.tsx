@@ -75,12 +75,24 @@ export default function PlansScreen() {
   const popId = sorted.length >= 2 ? sorted[Math.min(1, sorted.length - 1)].ID : null;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={["bottom", "left", "right"]}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: c.background }}
+      edges={["bottom", "left", "right"]}
+    >
       <ScreenHeader showBackButton title="" />
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 120 }}
+        showsVerticalScrollIndicator={false}
+      >
         <Box width="100%" maxWidth={1200} alignSelf="center" paddingHorizontal="xl">
           <Box marginBottom="xxl" alignItems="center" paddingTop="xl">
-            <Text variant="captionBold" color="mutedForeground" textTransform="uppercase" letterSpacing={3} marginBottom="l">
+            <Text
+              variant="captionBold"
+              color="mutedForeground"
+              textTransform="uppercase"
+              letterSpacing={3}
+              marginBottom="l"
+            >
               Membership
             </Text>
 
@@ -101,7 +113,8 @@ export default function PlansScreen() {
               textAlign="center"
               maxWidth={480}
             >
-              Access the tools to curate, coordinate, and redefine your style. Select a tier to begin.
+              Access the tools to curate, coordinate, and redefine your style. Select a tier to
+              begin.
             </Text>
           </Box>
 
@@ -111,7 +124,9 @@ export default function PlansScreen() {
             </Box>
           ) : plansQuery.isError || meQuery.isError ? (
             <Box backgroundColor="destructive" padding="l" borderRadius="m" marginBottom="l">
-              <Text color="destructiveForeground">Unable to load plans. Please check your connection.</Text>
+              <Text color="destructiveForeground">
+                Unable to load plans. Please check your connection.
+              </Text>
               <Button
                 label="Retry"
                 variant="outline"
@@ -141,7 +156,13 @@ export default function PlansScreen() {
                   maxWidth={800}
                 >
                   <Box>
-                    <Text variant="captionBold" color="mutedForeground" textTransform="uppercase" letterSpacing={2} marginBottom="xs">
+                    <Text
+                      variant="captionBold"
+                      color="mutedForeground"
+                      textTransform="uppercase"
+                      letterSpacing={2}
+                      marginBottom="xs"
+                    >
                       Current Order
                     </Text>
                     <Text variant="subheader" fontSize={20} color="foreground">
@@ -149,13 +170,21 @@ export default function PlansScreen() {
                     </Text>
                   </Box>
                   {!meQuery.data.subscription.Plan.IsDefault && (
-                    <Box alignItems={isDesktop ? "flex-end" : "flex-start"} marginTop={isDesktop ? "none" : "m"}>
+                    <Box
+                      alignItems={isDesktop ? "flex-end" : "flex-start"}
+                      marginTop={isDesktop ? "none" : "m"}
+                    >
                       <Text variant="bodyBold" color="foreground" fontSize={18}>
-                        {getCurrencySymbol(meQuery.data.subscription.Plan.Currency)}{meQuery.data.subscription.Plan.Price} / {meQuery.data.subscription.Plan.Interval}
+                        {getCurrencySymbol(meQuery.data.subscription.Plan.Currency)}
+                        {meQuery.data.subscription.Plan.Price} /{" "}
+                        {meQuery.data.subscription.Plan.Interval}
                       </Text>
                       {meQuery.data.subscription.CurrentPeriodEnd && (
                         <Text variant="caption" color="mutedForeground" marginTop="xs">
-                          Renews on {new Date(meQuery.data.subscription.CurrentPeriodEnd).toLocaleDateString()}
+                          Renews on{" "}
+                          {new Date(
+                            meQuery.data.subscription.CurrentPeriodEnd,
+                          ).toLocaleDateString()}
                         </Text>
                       )}
                     </Box>
@@ -163,14 +192,30 @@ export default function PlansScreen() {
                 </Box>
               )}
 
-              <Box flexDirection={isDesktop ? "row" : "column"} flexWrap="wrap" gap="xxl" justifyContent="center" alignItems="center" width="100%">
+              <Box
+                flexDirection={isDesktop ? "row" : "column"}
+                flexWrap="wrap"
+                gap="xxl"
+                justifyContent="center"
+                alignItems="center"
+                width="100%"
+              >
                 {sorted.map((plan, i) => {
                   const currentPlanId = meQuery.data?.subscription?.PlanID;
                   const isCurrent = currentPlanId === plan.ID || (!currentPlanId && plan.IsDefault);
                   const isPro = !plan.IsDefault;
                   const isPop = plan.ID === popId && isPro;
-                  const features = plan.Limits?.filter((l) => l.IsEnabled && l.Limit > 0).map((l) => `${l.Limit} ${l.Feature.Name}`) || [];
-                  const rotation = isDesktop ? (isPop ? "2deg" : (i % 2 === 0 ? "-1deg" : "1deg")) : "0deg";
+                  const features =
+                    plan.Limits?.filter((l) => l.IsEnabled && l.Limit > 0).map(
+                      (l) => `${l.Limit} ${l.Feature.Name}`,
+                    ) || [];
+                  const rotation = isDesktop
+                    ? isPop
+                      ? "2deg"
+                      : i % 2 === 0
+                        ? "-1deg"
+                        : "1deg"
+                    : "0deg";
 
                   return (
                     <Box
@@ -193,11 +238,16 @@ export default function PlansScreen() {
                     >
                       {/* The Hang Tag Top */}
                       <Box alignItems="center" height={32} paddingTop="m">
-                        <View style={{
-                          width: 12, height: 12, borderRadius: 6,
-                          backgroundColor: c.background,
-                          borderWidth: 1, borderColor: c.border,
-                        }} />
+                        <View
+                          style={{
+                            width: 12,
+                            height: 12,
+                            borderRadius: 6,
+                            backgroundColor: c.background,
+                            borderWidth: 1,
+                            borderColor: c.border,
+                          }}
+                        />
                       </Box>
 
                       {isPop && (
@@ -215,41 +265,83 @@ export default function PlansScreen() {
                           shadowRadius={8}
                           style={{ transform: [{ rotate: "8deg" }] }}
                         >
-                          <Text variant="captionBold" color="primaryForeground" textTransform="uppercase" letterSpacing={1}>
-                            Stylist's Pick
+                          <Text
+                            variant="captionBold"
+                            color="primaryForeground"
+                            textTransform="uppercase"
+                            letterSpacing={1}
+                          >
+                            Stylist&apos;s Pick
                           </Text>
                         </Box>
                       )}
 
                       <Box padding="xl">
-                        <Text variant="captionBold" textAlign="center" textTransform="uppercase" letterSpacing={2} color="mutedForeground" marginBottom="l">
+                        <Text
+                          variant="captionBold"
+                          textAlign="center"
+                          textTransform="uppercase"
+                          letterSpacing={2}
+                          color="mutedForeground"
+                          marginBottom="l"
+                        >
                           {plan.Name}
                         </Text>
-                        
+
                         <Box alignItems="center" marginBottom="s">
                           <Text variant="header" fontSize={56} lineHeight={64}>
-                            {plan.IsDefault ? "Free" : `${getCurrencySymbol(plan.Currency)}${plan.Price}`}
+                            {plan.IsDefault
+                              ? "Free"
+                              : `${getCurrencySymbol(plan.Currency)}${plan.Price}`}
                           </Text>
                           {!plan.IsDefault && (
-                            <Text variant="bodyMedium" color="mutedForeground" textTransform="uppercase" letterSpacing={1} marginTop="xs">
+                            <Text
+                              variant="bodyMedium"
+                              color="mutedForeground"
+                              textTransform="uppercase"
+                              letterSpacing={1}
+                              marginTop="xs"
+                            >
                               Per {plan.Interval}
                             </Text>
                           )}
                         </Box>
 
-                        <Text variant="body" color="mutedForeground" textAlign="center" fontSize={15} lineHeight={22} minHeight={44} fontStyle="italic" marginBottom="xl">
+                        <Text
+                          variant="body"
+                          color="mutedForeground"
+                          textAlign="center"
+                          fontSize={15}
+                          lineHeight={22}
+                          minHeight={44}
+                          fontStyle="italic"
+                          marginBottom="xl"
+                        >
                           {plan.Description || "Curated essentials for your wardrobe."}
                         </Text>
 
                         {features.length > 0 && (
                           <Box marginBottom="xl">
                             <Box height={1} backgroundColor="border" marginBottom="xl" />
-                            <Text variant="captionBold" color="mutedForeground" textTransform="uppercase" letterSpacing={1} marginBottom="m">
-                              What's Included
+                            <Text
+                              variant="captionBold"
+                              color="mutedForeground"
+                              textTransform="uppercase"
+                              letterSpacing={1}
+                              marginBottom="m"
+                            >
+                              What&apos;s Included
                             </Text>
                             <Box>
                               {features.map((feat, j) => (
-                                <Box key={j} flexDirection="row" alignItems="center" paddingVertical="m" borderBottomWidth={1} borderBottomColor="border">
+                                <Box
+                                  key={j}
+                                  flexDirection="row"
+                                  alignItems="center"
+                                  paddingVertical="m"
+                                  borderBottomWidth={1}
+                                  borderBottomColor="border"
+                                >
                                   <Text variant="body" color="foreground" fontSize={14} flex={1}>
                                     {feat}
                                   </Text>

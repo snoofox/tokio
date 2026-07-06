@@ -1,4 +1,4 @@
-export const useIAP = (options?: any) => {
+export const useIAP = () => {
   return {
     requestPurchase: async () => {},
     finishTransaction: async () => {},

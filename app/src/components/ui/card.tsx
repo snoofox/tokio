@@ -19,11 +19,7 @@ export const ProductCard = memo(
     ({ id, image, title, price, currency, brand, overlay, ...props }, ref) => {
       return (
         <TouchableOpacity ref={ref} activeOpacity={0.8} {...props}>
-          <Box
-            padding="none"
-            overflow="hidden"
-            backgroundColor="transparent"
-          >
+          <Box padding="none" overflow="hidden" backgroundColor="transparent">
             <Box
               width="100%"
               backgroundColor="muted"

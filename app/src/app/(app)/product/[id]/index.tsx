@@ -303,12 +303,13 @@ export default function ProductDetails() {
   });
 
   const { mutate: mutateAction } = useMutation({
-    mutationFn: (action: "like" | "dislike" | "unlike" | "undislike") => http.post("/event", { product_id: id, action }),
+    mutationFn: (action: "like" | "dislike" | "unlike" | "undislike") =>
+      http.post("/event", { product_id: id, action }),
     onMutate: (action) => {
       const prev = qc.getQueryData<ProductResponse>([`/product/${id}`]);
       qc.setQueryData<ProductResponse>([`/product/${id}`], (old) => {
         if (!old) return old;
-        const next = (action === "unlike" || action === "undislike") ? null : action;
+        const next = action === "unlike" || action === "undislike" ? null : action;
         return { ...old, user_action: next };
       });
       return { prev };
@@ -358,7 +359,9 @@ export default function ProductDetails() {
                   >
                     <Box flexDirection="row" justifyContent="space-between" alignItems="center">
                       <Box flexDirection="row" gap="s">
-                        <TouchableOpacity onPress={() => mutateAction(action === "like" ? "unlike" : "like")}>
+                        <TouchableOpacity
+                          onPress={() => mutateAction(action === "like" ? "unlike" : "like")}
+                        >
                           <Box
                             width={48}
                             height={48}
@@ -379,7 +382,11 @@ export default function ProductDetails() {
                           </Box>
                         </TouchableOpacity>
 
-                        <TouchableOpacity onPress={() => mutateAction(action === "dislike" ? "undislike" : "dislike")}>
+                        <TouchableOpacity
+                          onPress={() =>
+                            mutateAction(action === "dislike" ? "undislike" : "dislike")
+                          }
+                        >
                           <Box
                             width={48}
                             height={48}
@@ -1054,7 +1061,11 @@ export default function ProductDetails() {
                             {Array.from({ length: 10 }).map((_, i) => (
                               <Box key={i} width={`${100 / cols}%`} padding="s">
                                 <Box padding="none" overflow="hidden" backgroundColor="transparent">
-                                  <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
+                                  <Box
+                                    width="100%"
+                                    style={{ aspectRatio: 0.75 }}
+                                    backgroundColor="muted"
+                                  >
                                     <Shimmer width="100%" height="100%" borderRadius={0} />
                                   </Box>
                                   <Box paddingVertical="s" paddingHorizontal="xs">
@@ -1074,7 +1085,11 @@ export default function ProductDetails() {
                             {Array.from({ length: 10 }).map((_, i) => (
                               <Box key={i} width={`${100 / cols}%`} padding="s">
                                 <Box padding="none" overflow="hidden" backgroundColor="transparent">
-                                  <Box width="100%" style={{ aspectRatio: 0.75 }} backgroundColor="muted">
+                                  <Box
+                                    width="100%"
+                                    style={{ aspectRatio: 0.75 }}
+                                    backgroundColor="muted"
+                                  >
                                     <Shimmer width="100%" height="100%" borderRadius={0} />
                                   </Box>
                                   <Box paddingVertical="s" paddingHorizontal="xs">

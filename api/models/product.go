@@ -37,8 +37,8 @@ type Product struct {
 	Confidence     *float64       `gorm:"type:real"`
 	Desc           string         `gorm:"type:text"`
 	Caption        string         `gorm:"type:text" json:"-"`
-	Tags           datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
-	Images         datatypes.JSON `gorm:"type:jsonb;index:,type:gin"`
+	Tags           datatypes.JSON `gorm:"type:jsonb"`
+	Images         datatypes.JSON `gorm:"type:jsonb"`
 	Available      bool           `gorm:"not null"`
 	EmbeddedAt     *time.Time     `json:"-"`
 	RetryAfter     *time.Time     `json:"-"`

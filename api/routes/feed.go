@@ -135,6 +135,10 @@ func Feed(ctx *gin.Context) {
 		}
 	}
 
+	if ctx.DefaultQuery("sale", "") == "true" {
+		q = q.Where("p.price < p.avg_price")
+	}
+
 	if len(user.ImgEmbedding.Slice()) > 0 && len(user.TxtEmbedding.Slice()) > 0 {
 		q = q.Clauses(clause.OrderBy{
 			Expression: clause.Expr{SQL: "(p.img_embedding <=> ?) + (p.txt_embedding <=> ?)", Vars: []any{user.ImgEmbedding, user.TxtEmbedding}},

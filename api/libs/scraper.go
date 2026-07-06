@@ -133,6 +133,13 @@ func upsert(db *gorm.DB, item product) error {
 		Where("id = ?", item.ID).
 		First(&old).Error != nil
 
+	var avgPrice *float64
+	db.Model(&models.PriceHistory{}).Where("product_id = ?", item.ID).Select("AVG(price)").Scan(&avgPrice)
+	if avgPrice == nil {
+		avg := item.Price
+		avgPrice = &avg
+	}
+
 	p := models.Product{
 		ID:             item.ID,
 		URL:            item.URL,
@@ -140,6 +147,7 @@ func upsert(db *gorm.DB, item product) error {
 		Brand:          item.Brand,
 		Price:          item.Price,
 		CompareAtPrice: item.CompareAtPrice,
+		AvgPrice:       avgPrice,
 		Currency:       item.Currency,
 		Color:          item.Color,
 		Fabric:         item.Fabric,
@@ -161,7 +169,7 @@ func upsert(db *gorm.DB, item product) error {
 	err := db.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "id"}},
 		DoUpdates: clause.AssignmentColumns([]string{
-			"url", "title", "brand", "price", "compare_at_price", "currency",
+			"url", "title", "brand", "price", "compare_at_price", "avg_price", "currency",
 			"color", "fabric", "fit", "gender", "category", "desc", "tags",
 			"images", "available", "fetch_at", "updated_at", "store_id", "deleted_at",
 		}),

@@ -28,6 +28,7 @@ type Product struct {
 	Brand          string         `gorm:"index"`
 	Price          float64        `gorm:"type:real;not null"`
 	CompareAtPrice *float64       `gorm:"type:real"`
+	AvgPrice       *float64       `gorm:"type:real"`
 	Currency       string         `gorm:"not null"`
 	Color          string         `gorm:"index"`
 	Fabric         string         `gorm:"index"`

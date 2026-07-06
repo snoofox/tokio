@@ -1,10 +1,10 @@
-import React, { useRef, useState } from "react";
+import React from "react";
 import {
   ActivityIndicator,
   RefreshControl,
   TouchableOpacity,
   Pressable,
-  TextInput,
+  ScrollView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
@@ -23,13 +23,6 @@ import { DesktopContainer } from "@/components/ui/container";
 import { ProductCard } from "@/components/ui/card";
 import { useAuth } from "@/ctx/auth";
 import { Feather } from "@expo/vector-icons";
-import {
-  BottomSheetModal,
-  BottomSheetScrollView,
-  BottomSheetBackdrop,
-  BottomSheetFooter,
-  BottomSheetFooterProps,
-} from "@gorhom/bottom-sheet";
 
 import { useLayout } from "@/hooks/use-layout";
 import Await from "@/components/ui/await";
@@ -59,8 +52,6 @@ export default function Home() {
   const isFocused = useIsFocused();
   const { user } = useAuth();
 
-  const filterSheetRef = useRef<BottomSheetModal>(null);
-
   const { mutate: likeProduct } = useMutation({
     mutationFn: (productId: string) =>
       http.post("/event", { product_id: productId, action: "like" }),
@@ -68,61 +59,32 @@ export default function Home() {
   });
 
   const params = useLocalSearchParams();
-  const selectedGender = (params.gender as string) || user?.Gender || "All";
+  const userGender = user?.Gender || "All";
+  const selectedGender = (params.gender as string) || userGender;
   const selectedCategory = (params.category as string) || "All";
-  const selectedMinPrice = parseInt(params.min_price as string) || 0;
-  const selectedMaxPrice = parseInt(params.max_price as string) || 0;
+  const isSale = params.sale === "true";
 
-  const [draftFilters, setDraftFilters] = useState({
-    gender: selectedGender,
-    category: selectedCategory,
-    min_price: (params.min_price as string) || "",
-    max_price: (params.max_price as string) || "",
-  });
+  const oppositeGenderLabel = userGender === "male" ? "Women" : "Men";
+  const oppositeGenderValue = userGender === "male" ? "female" : "male";
 
-  const handleOpenFilters = () => {
-    setDraftFilters({
-      gender: selectedGender,
-      category: selectedCategory,
-      min_price: (params.min_price as string) || "",
-      max_price: (params.max_price as string) || "",
-    });
-    filterSheetRef.current?.present();
-  };
-
-  const handleApplyFilters = () => {
-    router.setParams(draftFilters);
-    filterSheetRef.current?.dismiss();
-  };
-
-  const currencySymbol = React.useMemo(
-    () => getCurrencySymbol(user?.Region || "INR"),
-    [user?.Region],
-  );
-
-  const categories = [
-    "All",
-    "Tops",
-    "Bottoms",
-    "Dresses",
-    "Outerwear",
-    "Footwear",
-    "Bags",
-    "Jewellery",
-    "Headwear",
-    "Activewear",
-    "Ethnicwear",
-    "Innerwear",
-    "Accessories",
+  const FEED_TABS = [
+    { label: "For You", category: "All", gender: userGender, sale: false },
+    { label: "Sale", category: "All", gender: userGender, sale: true },
+    { label: oppositeGenderLabel, category: "All", gender: oppositeGenderValue, sale: false },
+    { label: "Tops", category: "Tops", gender: userGender, sale: false },
+    { label: "Footwear", category: "Footwear", gender: userGender, sale: false },
+    { label: "Activewear", category: "Activewear", gender: userGender, sale: false },
   ];
-  const genders = ["All", "male", "female"];
+
+  const activeTabLabel = FEED_TABS.find(
+    (t) => t.category === selectedCategory && t.gender === selectedGender && t.sale === isSale
+  )?.label || "For You";
 
   const queryParts = [];
-  if (selectedGender) queryParts.push(`gender=${encodeURIComponent(selectedGender)}`);
+  if (selectedGender && selectedGender !== "All") queryParts.push(`gender=${encodeURIComponent(selectedGender)}`);
   if (selectedCategory && selectedCategory !== "All")
     queryParts.push(`category=${encodeURIComponent(selectedCategory)}`);
-  if (selectedMinPrice > 0) queryParts.push(`min_price=${selectedMinPrice}`);
-  if (selectedMaxPrice > 0) queryParts.push(`max_price=${selectedMaxPrice}`);
+  if (isSale) queryParts.push(`sale=true`);
   const qs = queryParts.length > 0 ? `?${queryParts.join("&")}` : "";
 
   const query = useInfiniteQuery<FeedResponse, AnyError>({
@@ -143,10 +105,9 @@ export default function Home() {
           <Box
             flexDirection="row"
             alignItems="center"
-            justifyContent="space-between"
             paddingHorizontal="m"
             paddingTop="m"
-            paddingBottom="s"
+            paddingBottom="l"
             backgroundColor="background"
           >
             <Text
@@ -164,62 +125,58 @@ export default function Home() {
                 {"."}
               </Text>
             </Text>
-            <TouchableOpacity onPress={handleOpenFilters}>
-              <Box width={40} height={40} justifyContent="center" alignItems="center">
-                <Feather name="filter" size={20} color={theme.colors.foreground} />
-                {(selectedGender !== (user?.Gender || "All") ||
-                  selectedCategory !== "All" ||
-                  selectedMinPrice > 0 ||
-                  selectedMaxPrice > 0) && (
-                  <Box
-                    position="absolute"
-                    top={6}
-                    right={6}
-                    width={10}
-                    height={10}
-                    borderRadius="full"
-                    backgroundColor="primary"
-                    borderWidth={2}
-                    borderColor="background"
-                  />
-                )}
-              </Box>
-            </TouchableOpacity>
           </Box>
         )}
+        <Box backgroundColor="background" paddingBottom="m">
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{
+              paddingHorizontal: theme.spacing.m,
+              gap: theme.spacing.s,
+            }}
+          >
+            {FEED_TABS.map((tab) => {
+              const isActive = activeTabLabel === tab.label;
+              return (
+                <Pressable
+                  key={tab.label}
+                  onPress={() => {
+                    const nextParams: any = {
+                      gender: tab.gender,
+                      category: tab.category,
+                    };
+                    if (tab.sale) {
+                      nextParams.sale = "true";
+                    } else {
+                      nextParams.sale = "";
+                    }
+                    router.setParams(nextParams);
+                  }}
+                >
+                  <Box
+                    paddingHorizontal="l"
+                    paddingVertical="s"
+                    borderRadius="m"
+                    backgroundColor={isActive ? "muted" : "transparent"}
+                    borderWidth={1}
+                    borderColor={isActive ? "border" : "muted"}
+                  >
+                    <Text
+                      variant="bodySemiBold"
+                      fontSize={13}
+                      color={isActive ? "foreground" : "mutedForeground"}
+                    >
+                      {tab.label}
+                    </Text>
+                  </Box>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </Box>
         <Await state={query} fallback={<Skeleton />}>
           <Box flex={1} backgroundColor="background">
-            {isDesktop && (
-              <Box
-                flexDirection="row"
-                justifyContent="flex-end"
-                alignItems="center"
-                paddingHorizontal="m"
-                paddingVertical="s"
-              >
-                <TouchableOpacity onPress={handleOpenFilters}>
-                  <Box width={36} height={36} justifyContent="center" alignItems="center">
-                    <Feather name="filter" size={18} color={theme.colors.foreground} />
-                    {(selectedGender !== (user?.Gender || "All") ||
-                      selectedCategory !== "All" ||
-                      selectedMinPrice > 0 ||
-                      selectedMaxPrice > 0) && (
-                      <Box
-                        position="absolute"
-                        top={4}
-                        right={4}
-                        width={8}
-                        height={8}
-                        borderRadius="full"
-                        backgroundColor="primary"
-                        borderWidth={2}
-                        borderColor="background"
-                      />
-                    )}
-                  </Box>
-                </TouchableOpacity>
-              </Box>
-            )}
             <FlashList
               data={products}
               numColumns={cols}
@@ -265,10 +222,9 @@ export default function Home() {
                     <TouchableOpacity
                       onPress={() => {
                         router.setParams({
-                          gender: user?.Gender || "All",
+                          gender: userGender,
                           category: "All",
-                          min_price: "",
-                          max_price: "",
+                          sale: "",
                         });
                       }}
                     >
@@ -329,180 +285,6 @@ export default function Home() {
             />
           </Box>
         </Await>
-        <BottomSheetModal
-          ref={filterSheetRef}
-          index={0}
-          enableDynamicSizing
-          enablePanDownToClose
-          detached={isDesktop}
-          bottomInset={isDesktop ? 60 : 0}
-          style={isDesktop ? { marginHorizontal: Math.max(0, (windowWidth - 600) / 2) } : undefined}
-          backdropComponent={(props) => (
-            <BottomSheetBackdrop
-              {...props}
-              disappearsOnIndex={-1}
-              appearsOnIndex={0}
-              opacity={0.5}
-            />
-          )}
-          backgroundStyle={{ backgroundColor: theme.colors.background }}
-          handleIndicatorStyle={{ backgroundColor: theme.colors.muted }}
-          footerComponent={(props: BottomSheetFooterProps) => (
-            <BottomSheetFooter {...props}>
-              <Box
-                flexDirection="row"
-                gap="m"
-                paddingHorizontal="l"
-                paddingVertical="m"
-                borderTopWidth={1}
-                borderColor="muted"
-                backgroundColor="background"
-              >
-                <TouchableOpacity
-                  onPress={() => {
-                    const defaultGender = user?.Gender || "All";
-                    const cleared = {
-                      gender: defaultGender,
-                      category: "All",
-                      min_price: "",
-                      max_price: "",
-                    };
-                    setDraftFilters(cleared);
-                    router.setParams(cleared);
-                    filterSheetRef.current?.dismiss();
-                  }}
-                  style={{ flex: 1 }}
-                >
-                  <Box
-                    alignItems="center"
-                    padding="m"
-                    borderRadius="m"
-                    borderWidth={1}
-                    borderColor="muted"
-                  >
-                    <Text variant="bodySemiBold" color="mutedForeground">
-                      Clear
-                    </Text>
-                  </Box>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={handleApplyFilters} style={{ flex: 1 }}>
-                  <Box alignItems="center" padding="m" borderRadius="m" backgroundColor="primary">
-                    <Text variant="bodyBold" color="primaryForeground">
-                      Apply
-                    </Text>
-                  </Box>
-                </TouchableOpacity>
-              </Box>
-            </BottomSheetFooter>
-          )}
-        >
-          <BottomSheetScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ padding: theme.spacing.l, paddingBottom: 100 }}
-          >
-            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
-              Gender
-            </Text>
-            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
-              {genders.map((g) => (
-                <Pressable
-                  key={g}
-                  onPress={() => setDraftFilters((prev) => ({ ...prev, gender: g }))}
-                >
-                  <Box
-                    paddingHorizontal="m"
-                    paddingVertical="s"
-                    borderRadius="full"
-                    backgroundColor={draftFilters.gender === g ? "primary" : "transparent"}
-                    borderWidth={1}
-                    borderColor={draftFilters.gender === g ? "primary" : "muted"}
-                  >
-                    <Text
-                      variant="captionSemiBold"
-                      fontSize={13}
-                      textTransform="capitalize"
-                      color={draftFilters.gender === g ? "primaryForeground" : "mutedForeground"}
-                    >
-                      {g}
-                    </Text>
-                  </Box>
-                </Pressable>
-              ))}
-            </Box>
-            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
-              Category
-            </Text>
-            <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="l">
-              {categories.map((c) => (
-                <Pressable
-                  key={c}
-                  onPress={() =>
-                    setDraftFilters((prev) => ({ ...prev, category: c === "All" ? "All" : c }))
-                  }
-                >
-                  <Box
-                    paddingHorizontal="m"
-                    paddingVertical="s"
-                    borderRadius="full"
-                    backgroundColor={draftFilters.category === c ? "primary" : "transparent"}
-                    borderWidth={1}
-                    borderColor={draftFilters.category === c ? "primary" : "muted"}
-                  >
-                    <Text
-                      variant="captionSemiBold"
-                      fontSize={13}
-                      color={draftFilters.category === c ? "primaryForeground" : "mutedForeground"}
-                    >
-                      {c}
-                    </Text>
-                  </Box>
-                </Pressable>
-              ))}
-            </Box>
-
-            <Text variant="bodySemiBold" marginBottom="m" fontSize={13} color="mutedForeground">
-              Price Range ({currencySymbol})
-            </Text>
-            <Box flexDirection="row" gap="s" marginBottom="l">
-              <Box flex={1}>
-                <TextInput
-                  placeholder="Min"
-                  keyboardType="numeric"
-                  placeholderTextColor={theme.colors.mutedForeground}
-                  value={draftFilters.min_price}
-                  onChangeText={(val) => setDraftFilters((prev) => ({ ...prev, min_price: val }))}
-                  style={{
-                    backgroundColor: theme.colors.card,
-                    borderWidth: 1,
-                    borderColor: theme.colors.muted,
-                    borderRadius: theme.borderRadii.m,
-                    padding: theme.spacing.m,
-                    color: theme.colors.foreground,
-                    fontFamily: "Poppins_400Regular",
-                  }}
-                />
-              </Box>
-              <Box flex={1}>
-                <TextInput
-                  placeholder="Max"
-                  keyboardType="numeric"
-                  placeholderTextColor={theme.colors.mutedForeground}
-                  value={draftFilters.max_price}
-                  onChangeText={(val) => setDraftFilters((prev) => ({ ...prev, max_price: val }))}
-                  style={{
-                    backgroundColor: theme.colors.card,
-                    borderWidth: 1,
-                    borderColor: theme.colors.muted,
-                    borderRadius: theme.borderRadii.m,
-                    padding: theme.spacing.m,
-                    color: theme.colors.foreground,
-                    fontFamily: "Poppins_400Regular",
-                  }}
-                />
-              </Box>
-            </Box>
-          </BottomSheetScrollView>
-        </BottomSheetModal>
       </DesktopContainer>
     </SafeAreaView>
   );

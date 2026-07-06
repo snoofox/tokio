@@ -1,7 +1,7 @@
 import { createTool } from "@mastra/core/tools";
 import { sql } from "../../db/postgres";
 import { z } from "zod";
-import { parseJSON } from "../../utils.js";
+import { parseJSON, parseQuery } from "../../utils.js";
 
 const fashionCategories = [
   "Tops",
@@ -23,9 +23,19 @@ export const search = createTool({
   description:
     "Search products using keywords and optional filters like gender and price range.",
   inputSchema: z.object({
-    keyword: z.string().describe("A comma-separated list of visual product characteristics. Example: 'black, leather, bomber jacket'. Constraints: Maximum 5 words. Do not use conversational sentences or abstract intents."),
+    keyword: z
+      .string()
+      .describe(
+        "A comma-separated list of visual product characteristics. Example: 'black, leather, bomber jacket'. Constraints: Maximum 5 words. Do not use conversational sentences or abstract intents.",
+      ),
     minPrice: z.number().int().optional(),
     maxPrice: z.number().int().optional(),
+    gender: z
+      .enum(["male", "female", "other"])
+      .optional()
+      .describe(
+        "Target gender for the clothing. If omitted, defaults to the user's gender.",
+      ),
   }),
   outputSchema: z.array(
     z.object({
@@ -50,9 +60,13 @@ export const search = createTool({
       value: output.map(({ images, ...rest }) => rest),
     };
   },
-  execute: async ({ keyword, minPrice, maxPrice }, { requestContext }) => {
+  execute: async (
+    { keyword, minPrice, maxPrice, gender },
+    { requestContext },
+  ) => {
     const currency = String(requestContext?.get("userCurrency") || "USD");
-    const gender = String(requestContext?.get("userGender") || "other");
+    const targetGender =
+      gender || String(requestContext?.get("userGender") || "other");
     const embedServiceUrl = process.env.EMBED_SERVICE_URL;
     if (!embedServiceUrl) {
       console.error(
@@ -88,8 +102,8 @@ export const search = createTool({
     if (currency) {
       conditions.push(sql`p.currency = ${currency}`);
     }
-    if (gender) {
-      conditions.push(sql`p.gender = ${gender}`);
+    if (targetGender) {
+      conditions.push(sql`p.gender = ${targetGender}`);
     }
     if (minPrice !== undefined) {
       conditions.push(sql`p.price >= ${minPrice}`);
@@ -99,6 +113,13 @@ export const search = createTool({
     }
 
     const whereClause = sql`WHERE ${conditions.reduce((acc, c) => sql`${acc} AND ${c}`)}`;
+
+    const qStr = parseQuery(keyword);
+    const txtConds = [
+      ...conditions,
+      sql`p.fts_document @@ websearch_to_tsquery('english', ${qStr})`,
+    ];
+    const txtWhere = sql`WHERE ${txtConds.reduce((acc, c) => sql`${acc} AND ${c}`)}`;
 
     interface ProductRow {
       id: string;
@@ -120,13 +141,35 @@ export const search = createTool({
 
     try {
       const res = await sql<ProductRow[]>`
-          SELECT p.*, s.name as store_name, s.domain as store_domain
+        WITH vector_search AS (
+          SELECT p.id, ROW_NUMBER() OVER(ORDER BY p.txt_embedding <=> ${vecStr}::halfvec) as rank
           FROM products p
-          LEFT JOIN stores s ON p.store_id = s.id
           ${whereClause}
           ORDER BY p.txt_embedding <=> ${vecStr}::halfvec
-          LIMIT 5
-        `;
+          LIMIT 20
+        ),
+        text_search AS (
+          SELECT p.id, ROW_NUMBER() OVER(ORDER BY ts_rank(p.fts_document, websearch_to_tsquery('english', ${qStr})) DESC) as rank
+          FROM products p
+          ${txtWhere}
+          ORDER BY rank
+          LIMIT 20
+        ),
+        combined_ids AS (
+          SELECT id FROM vector_search
+          UNION
+          SELECT id FROM text_search
+        )
+        SELECT p.*, s.name as store_name, s.domain as store_domain,
+               COALESCE(1.0 / (60 + v.rank), 0.0) + COALESCE(1.0 / (60 + t.rank), 0.0) as rrf_score
+        FROM combined_ids c
+        JOIN products p ON c.id = p.id
+        LEFT JOIN stores s ON p.store_id = s.id
+        LEFT JOIN vector_search v ON p.id = v.id
+        LEFT JOIN text_search t ON p.id = t.id
+        ORDER BY rrf_score DESC
+        LIMIT 5
+      `;
 
       return res.map((r: ProductRow) => ({
         id: r.id,
@@ -229,10 +272,14 @@ export const alert = createTool({
   description:
     "Tool to create a price drop alert. Use when the user wants to be notified when a product's price falls below a threshold. Constraints: Target price must be a number.",
   inputSchema: z.object({
-    productId: z.string().describe("The Product ID to alert on (e.g. '12345')."),
+    productId: z
+      .string()
+      .describe("The Product ID to alert on (e.g. '12345')."),
     targetPrice: z
       .number()
-      .describe("The target price threshold to trigger the alert. Example: 49.99"),
+      .describe(
+        "The target price threshold to trigger the alert. Example: 49.99",
+      ),
   }),
   outputSchema: z.object({
     message: z.string(),

@@ -1,7 +1,7 @@
 import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
 import { search } from "../tools/tokio-tools";
-import { parseJSON } from "../../utils.js";
+import { parseJSON, parseQuery } from "../../utils.js";
 import { sql } from "../../db/postgres";
 import { Agent } from "@mastra/core/agent";
 
@@ -19,10 +19,11 @@ Generate 4 short, distinct search queries based on the user's input.
 - Example: "black, leather, bomber jacket".
 - Do not use conversational phrases or abstract concepts.
 - Extract any price constraints into minPrice and maxPrice.
+- Extract gender if explicitly mentioned (e.g. "for my wife" -> female, "for my bf" -> male).
 </constraints>
 
 <output_format>
-Return a JSON object with a "queries" array of strings, and optional "minPrice" and "maxPrice" numbers.
+Return a JSON object with a "queries" array of strings, and optional "minPrice", "maxPrice", and "gender" fields.
 </output_format>`,
 });
 
@@ -75,6 +76,7 @@ const discoveryStep = createStep({
     picks: z.array(PickSchema).optional(),
     minPrice: z.number().optional(),
     maxPrice: z.number().optional(),
+    userPrompt: z.string().optional(),
   }),
   resumeSchema: z.object({
     action: z.enum(["select", "skip", "attribute"]),
@@ -150,9 +152,32 @@ const discoveryStep = createStep({
     reqCtx.set("userGender", gender);
 
     if (round > 3) {
+      const words = Array.from(
+        new Set(
+          triedKeywords
+            .join(" ")
+            .trim()
+            .replace(/,/g, " ")
+            .split(/\s+/)
+            .filter(Boolean),
+        ),
+      );
+      const qStr = words.join(" OR ");
+
       if (picks.length === 0)
-        return { status: "gave_up" as const, minPrice, maxPrice };
-      return { status: "success" as const, picks, minPrice, maxPrice };
+        return {
+          status: "gave_up" as const,
+          minPrice,
+          maxPrice,
+          userPrompt: qStr,
+        };
+      return {
+        status: "success" as const,
+        picks,
+        minPrice,
+        maxPrice,
+        userPrompt: qStr,
+      };
     }
 
     const avoidText =
@@ -161,46 +186,63 @@ const discoveryStep = createStep({
         : "";
 
     const promptContext = `[Context: User's local currency is ${currency}] `;
-    const response = await mastra
-      .getAgent("query-extractor")
-      .generate(promptContext + inputData.userPrompt + avoidText, {
+    const response = await mastra.getAgent("query-extractor").generate(
+      [
+        { role: "system", content: promptContext + avoidText },
+        { role: "user", content: inputData.userPrompt },
+      ],
+      {
         activeTools: [],
         structuredOutput: {
           schema: z.object({
             queries: z.array(z.string()).max(4),
             minPrice: z.number().optional(),
             maxPrice: z.number().optional(),
+            gender: z.enum(["male", "female", "other"]).optional(),
           }),
         },
-      });
+      },
+    );
 
     const queries = response.object?.queries || [inputData.userPrompt];
     if (response.object?.minPrice !== undefined)
       minPrice = response.object.minPrice;
     if (response.object?.maxPrice !== undefined)
       maxPrice = response.object.maxPrice;
+      
+    const targetGender = response.object?.gender || gender;
 
     const newTriedKeywords = [...triedKeywords, ...queries];
 
     const seen = new Set<string>();
     const results: Product[] = [];
 
-    for (const q of queries) {
-      if (!search.execute) continue;
-      const products = await search.execute(
-        { keyword: q, currency, gender, minPrice, maxPrice },
-        { requestContext, observe: (() => {}) as any },
+    if (search.execute) {
+      const reqs = queries.map((q) =>
+        search.execute!(
+          { keyword: q, gender: targetGender, minPrice, maxPrice },
+          { requestContext, observe: (() => {}) as any },
+        ),
       );
-      if (Array.isArray(products)) {
-        for (const p of products) {
-          if (!seen.has(p.id)) {
-            seen.add(p.id);
-            results.push(p);
+      const resArr = await Promise.all(reqs);
+
+      let added = true;
+      let i = 0;
+      while (added && results.length < 4) {
+        added = false;
+        for (const products of resArr) {
+          if (Array.isArray(products) && products.length > i) {
+            const p = products[i];
+            if (!seen.has(p.id)) {
+              seen.add(p.id);
+              results.push(p);
+              added = true;
+            }
           }
           if (results.length >= 4) break;
         }
+        i++;
       }
-      if (results.length >= 4) break;
     }
 
     return await suspend({
@@ -222,6 +264,7 @@ const deepSearchStep = createStep({
     picks: z.array(PickSchema).optional(),
     minPrice: z.number().optional(),
     maxPrice: z.number().optional(),
+    userPrompt: z.string().optional(),
   }),
   outputSchema: z.object({
     recommendations: z.array(ProductSchema),
@@ -235,62 +278,67 @@ const deepSearchStep = createStep({
       return { recommendations: [] };
     }
 
-    const { picks, minPrice, maxPrice } = inputData;
+    const { picks, minPrice, maxPrice, userPrompt } = inputData;
     const productIds = picks.map((p) => p.productId);
 
     if (productIds.length === 0) return { recommendations: [] };
 
-    // Fetch picked products to get their attributes
     interface PickRow {
       id: string;
       color: string | null;
       fabric: string | null;
       fit: string | null;
     }
-    const pickedProducts = await sql<PickRow[]>`
-      SELECT id, color, fabric, fit
-      FROM products
-      WHERE id = ANY(${productIds}::text[])
-    `;
 
-    if (!pickedProducts.length) return { recommendations: [] };
+    let picked: PickRow[] = [];
+    try {
+      picked = await sql<PickRow[]>`
+        SELECT id, color, fabric, fit
+        FROM products
+        WHERE id = ANY(${productIds}::text[])
+      `;
+    } catch (err) {
+      console.error("[deepSearchStep] picked query failed:", err);
+      return { recommendations: [] };
+    }
 
-    const attrValues: Record<string, Set<string>> = {};
+    if (!picked.length) return { recommendations: [] };
+
+    const attrs: Record<string, Set<string>> = {};
     for (let i = 0; i < picks.length; i++) {
       const { attribute, productId } = picks[i];
       if (attribute === "Something else") continue;
 
-      const row = pickedProducts.find((p) => p.id === productId);
-      const fieldName = attribute.toLowerCase();
-      const val = row?.[fieldName as keyof PickRow] as
-        string | undefined | null;
+      const row = picked.find((p) => p.id === productId);
+      const field = attribute.toLowerCase();
+      const val = row?.[field as keyof PickRow] as string | undefined | null;
       if (val) {
-        if (!attrValues[fieldName]) attrValues[fieldName] = new Set();
-        attrValues[fieldName].add(val);
+        if (!attrs[field]) attrs[field] = new Set();
+        attrs[field].add(val);
       }
     }
 
-    const conditions = [
+    const conds = [
       sql`p.available = true`,
       sql`p.deleted_at IS NULL`,
       sql`p.id != ALL(${productIds}::text[])`,
     ];
 
-    for (const [key, valSet] of Object.entries(attrValues)) {
+    for (const [key, valSet] of Object.entries(attrs)) {
       const values = Array.from(valSet);
       if (values.length > 0) {
-        conditions.push(sql`${sql(key)} IN ${sql(values)}`);
+        conds.push(sql`${sql(key)} IN ${sql(values)}`);
       }
     }
 
     if (minPrice !== undefined) {
-      conditions.push(sql`p.price >= ${minPrice}`);
+      conds.push(sql`p.price >= ${minPrice}`);
     }
     if (maxPrice !== undefined) {
-      conditions.push(sql`p.price <= ${maxPrice}`);
+      conds.push(sql`p.price <= ${maxPrice}`);
     }
 
-    const whereClause = sql`WHERE ${conditions.reduce((acc, c) => sql`${acc} AND ${c}`)}`;
+    const whereClause = sql`WHERE ${conds.reduce((acc, c) => sql`${acc} AND ${c}`)}`;
 
     interface ProductRow {
       id: string;
@@ -310,20 +358,67 @@ const deepSearchStep = createStep({
       store_domain?: string;
     }
 
-    const res = await sql<ProductRow[]>`
-      WITH avg_vec AS (
-        SELECT avg(img_embedding) as avg_img, avg(txt_embedding) as avg_txt
-        FROM products
-        WHERE id = ANY(${productIds}::text[])
-      )
-      SELECT p.*, s.name as store_name, s.domain as store_domain
-      FROM products p
-      LEFT JOIN stores s ON p.store_id = s.id,
-      avg_vec
-      ${whereClause}
-      ORDER BY (p.img_embedding <=> avg_vec.avg_img) + (p.txt_embedding <=> avg_vec.avg_txt)
-      LIMIT 50
-    `;
+    let res: ProductRow[] = [];
+    try {
+      const qStr = userPrompt ? parseQuery(userPrompt) : "";
+      
+      const ftsCte = qStr ? sql`,
+        text_search AS (
+          SELECT p.id, ROW_NUMBER() OVER(ORDER BY ts_rank(p.fts_document, websearch_to_tsquery('english', ${qStr})) DESC) as rank
+          FROM products p
+          WHERE ${[...conds, sql`p.fts_document @@ websearch_to_tsquery('english', ${qStr})`].reduce((acc, c) => sql`${acc} AND ${c}`)}
+          ORDER BY rank
+          LIMIT 50
+        )` : sql``;
+
+      const ftsUni = qStr ? sql`UNION SELECT id FROM text_search` : sql``;
+      const ftsJoin = qStr
+        ? sql`LEFT JOIN text_search t ON p.id = t.id`
+        : sql``;
+      const ftsScore = qStr ? sql`+ COALESCE(1.0 / (60 + t.rank), 0.0)` : sql``;
+
+      res = await sql<ProductRow[]>`
+        WITH avg_vec AS (
+          SELECT avg(img_embedding) as avg_img, avg(txt_embedding) as avg_txt
+          FROM products
+          WHERE id = ANY(${productIds}::text[])
+        ),
+        img_vector_search AS (
+          SELECT p.id, ROW_NUMBER() OVER(ORDER BY p.img_embedding <=> avg_vec.avg_img) as rank
+          FROM products p, avg_vec
+          ${whereClause}
+          ORDER BY p.img_embedding <=> avg_vec.avg_img
+          LIMIT 50
+        ),
+        txt_vector_search AS (
+          SELECT p.id, ROW_NUMBER() OVER(ORDER BY p.txt_embedding <=> avg_vec.avg_txt) as rank
+          FROM products p, avg_vec
+          ${whereClause}
+          ORDER BY p.txt_embedding <=> avg_vec.avg_txt
+          LIMIT 50
+        )
+        ${ftsCte},
+        combined_ids AS (
+          SELECT id FROM img_vector_search
+          UNION
+          SELECT id FROM txt_vector_search
+          ${ftsUni}
+        )
+        SELECT p.*, s.name as store_name, s.domain as store_domain,
+               COALESCE(1.0 / (60 + iv.rank), 0.0) + COALESCE(1.0 / (60 + tv.rank), 0.0) ${ftsScore} as rrf_score
+        FROM combined_ids c
+        JOIN products p ON c.id = p.id
+        LEFT JOIN stores s ON p.store_id = s.id
+        LEFT JOIN img_vector_search iv ON p.id = iv.id
+        LEFT JOIN txt_vector_search tv ON p.id = tv.id
+        ${ftsJoin}
+        ORDER BY rrf_score DESC
+        LIMIT 50
+      `;
+    } catch (err) {
+      console.error("[deepSearchStep] final query failed:", err);
+      return { recommendations: [] };
+    }
 
     const products = res.map((r) => ({
       id: String(r.id),

@@ -62,7 +62,7 @@ func Search(ctx *gin.Context) {
 	limit := 20
 	off := (page - 1) * limit
 
-	var results []SearchResult
+	var rows []SearchResult
 
 	qry := db.Table("products as p").
 		Select("p.id, p.title, p.brand, s.name as store_name, s.domain as store_domain, p.price, p.currency, p.category, p.fabric, COALESCE(p.images->>0, '') as image").
@@ -70,8 +70,7 @@ func Search(ctx *gin.Context) {
 		Where("p.deleted_at IS NULL")
 
 	if q != "" {
-		sq := "%" + q + "%"
-		qry = qry.Where("p.title ILIKE ? OR p.brand ILIKE ? OR s.name ILIKE ?", sq, sq, sq)
+		qry = qry.Where("p.fts_document @@ websearch_to_tsquery('english', ?)", q)
 	}
 
 	if cat != "" && cat != "All" {
@@ -82,15 +81,11 @@ func Search(ctx *gin.Context) {
 		qry = qry.Where("p.gender = ?", gen)
 	}
 
-	if minP != "" {
-		if p_val, err := strconv.ParseFloat(minP, 64); err == nil && p_val >= 0 {
-			qry = qry.Where("p.price >= ?", p_val)
-		}
+	if min, err := strconv.ParseFloat(minP, 64); err == nil && min >= 0 {
+		qry = qry.Where("p.price >= ?", min)
 	}
-	if maxP != "" {
-		if p_val, err := strconv.ParseFloat(maxP, 64); err == nil && p_val > 0 {
-			qry = qry.Where("p.price <= ?", p_val)
-		}
+	if max, err := strconv.ParseFloat(maxP, 64); err == nil && max > 0 {
+		qry = qry.Where("p.price <= ?", max)
 	}
 
 	switch srt {
@@ -104,14 +99,14 @@ func Search(ctx *gin.Context) {
 		qry = qry.Order("p.created_at desc")
 	}
 
-	if err := qry.Limit(limit).Offset(off).Scan(&results).Error; err != nil {
+	if err := qry.Limit(limit).Offset(off).Scan(&rows).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "search failed"})
 		return
 	}
 
-	res := make([]SearchResponse, len(results))
-	for i, r := range results {
-		res[i] = SearchResponse{
+	out := make([]SearchResponse, len(rows))
+	for i, r := range rows {
+		out[i] = SearchResponse{
 			ID:          r.ID,
 			Title:       r.Title,
 			Brand:       r.Brand,
@@ -126,8 +121,8 @@ func Search(ctx *gin.Context) {
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{
-		"products": res,
+		"products": out,
 		"page":     page,
-		"next":     len(results) == limit,
+		"next":     len(rows) == limit,
 	})
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func Event(sched *libs.EmbedScheduler) gin.HandlerFunc {
@@ -55,8 +56,14 @@ func Event(sched *libs.EmbedScheduler) gin.HandlerFunc {
 			return
 		}
 
-		// Handle explicit reactions (like/dislike)
 		if req.Action == "like" || req.Action == "dislike" {
+			var count int64
+			db.Model(&models.Event{}).Where("user_id = ? AND product_id = ? AND action = ?", uid, req.ProductID, req.Action).Count(&count)
+			if count > 0 {
+				ctx.JSON(http.StatusOK, gin.H{"message": "recorded"})
+				return
+			}
+
 			opposite := "dislike"
 			if req.Action == "dislike" {
 				opposite = "like"
@@ -71,7 +78,7 @@ func Event(sched *libs.EmbedScheduler) gin.HandlerFunc {
 		}
 
 		e := models.Event{UserID: uid, ProductID: req.ProductID, Action: req.Action}
-		if err := db.Create(&e).Error; err != nil {
+		if err := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&e).Error; err != nil {
 			slog.Error("evt_create_err", "err", err)
 			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to record event"})
 			return

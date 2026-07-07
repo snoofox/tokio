@@ -146,7 +146,7 @@ const discoveryStep = createStep({
             : k === "userGender"
               ? gender
               : undefined,
-        set: () => {},
+        set: () => { },
       } as any);
     reqCtx.set("userCurrency", currency);
     reqCtx.set("userGender", gender);
@@ -209,7 +209,7 @@ const discoveryStep = createStep({
       minPrice = response.object.minPrice;
     if (response.object?.maxPrice !== undefined)
       maxPrice = response.object.maxPrice;
-      
+
     const targetGender = response.object?.gender || gender;
 
     const newTriedKeywords = [...triedKeywords, ...queries];
@@ -221,7 +221,7 @@ const discoveryStep = createStep({
       const reqs = queries.map((q) =>
         search.execute!(
           { keyword: q, gender: targetGender, minPrice, maxPrice },
-          { requestContext, observe: (() => {}) as any },
+          { requestContext, observe: (() => { }) as any },
         ),
       );
       const resArr = await Promise.all(reqs);
@@ -232,11 +232,11 @@ const discoveryStep = createStep({
         added = false;
         for (const products of resArr) {
           if (Array.isArray(products) && products.length > i) {
+            added = true;
             const p = products[i];
             if (!seen.has(p.id)) {
               seen.add(p.id);
               results.push(p);
-              added = true;
             }
           }
           if (results.length >= 4) break;
@@ -361,7 +361,7 @@ const deepSearchStep = createStep({
     let res: ProductRow[] = [];
     try {
       const qStr = userPrompt ? parseQuery(userPrompt) : "";
-      
+
       const ftsCte = qStr ? sql`,
         text_search AS (
           SELECT p.id, ROW_NUMBER() OVER(ORDER BY ts_rank(p.fts_document, websearch_to_tsquery('english', ${qStr})) DESC) as rank

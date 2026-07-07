@@ -157,7 +157,7 @@ func CreateProduct(ctx *gin.Context) {
 		p.Images = toJSONB(in.Images)
 	}
 
-	if err := db.Create(&p).Error; err != nil {
+	if err := db.Omit("ImgEmbedding", "TxtEmbedding").Create(&p).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create product"})
 		return
 	}

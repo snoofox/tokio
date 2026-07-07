@@ -173,7 +173,7 @@ func upsert(db *gorm.DB, item product) error {
 			"color", "fabric", "fit", "gender", "category", "desc", "tags",
 			"images", "available", "fetch_at", "updated_at", "store_id", "deleted_at",
 		}),
-	}).Create(&p).Error
+	}).Omit("ImgEmbedding", "TxtEmbedding").Create(&p).Error
 
 	if err != nil || isNew {
 		return err

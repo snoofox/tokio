@@ -10,15 +10,17 @@ import (
 )
 
 type planLimitIn struct {
-	PlanID    uint `json:"planId" binding:"required"`
-	FeatureID uint `json:"featureId" binding:"required"`
-	Limit     int  `json:"limit" binding:"required"`
+	PlanID    uint  `json:"planId" binding:"required"`
+	FeatureID uint  `json:"featureId" binding:"required"`
+	Limit     int   `json:"limit"`
+	IsEnabled *bool `json:"isEnabled"`
 }
 
 type planLimitUpd struct {
-	PlanID    uint `json:"planId"`
-	FeatureID uint `json:"featureId"`
-	Limit     *int `json:"limit"`
+	PlanID    uint  `json:"planId"`
+	FeatureID uint  `json:"featureId"`
+	Limit     *int  `json:"limit"`
+	IsEnabled *bool `json:"isEnabled"`
 }
 
 func GetPlanLimits(ctx *gin.Context) {
@@ -53,6 +55,9 @@ func CreatePlanLimit(ctx *gin.Context) {
 		PlanID:    in.PlanID,
 		FeatureID: in.FeatureID,
 		Limit:     in.Limit,
+	}
+	if in.IsEnabled != nil {
+		pfl.IsEnabled = *in.IsEnabled
 	}
 
 	if err := db.Create(&pfl).Error; err != nil {
@@ -94,6 +99,9 @@ func UpdatePlanLimit(ctx *gin.Context) {
 	}
 	if in.Limit != nil {
 		upd["limit"] = *in.Limit
+	}
+	if in.IsEnabled != nil {
+		upd["is_enabled"] = *in.IsEnabled
 	}
 
 	if len(upd) > 0 {

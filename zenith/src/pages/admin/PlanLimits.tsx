@@ -35,6 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Plus, Pencil, Trash2, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { toast } from "sonner";
 import { AxiosError } from "axios";
@@ -44,6 +45,7 @@ interface PlanLimit {
   PlanID: number;
   FeatureID: number;
   Limit: number;
+  IsEnabled: boolean;
 }
 
 interface Plan {
@@ -73,9 +75,9 @@ const PlanLimits = () => {
   const [editItem, setEditItem] = useState<PlanLimit | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
   
-  type PlanLimitForm = { planId: string; featureId: string; limit: string };
+  type PlanLimitForm = { planId: string; featureId: string; limit: string; isEnabled: boolean };
   const [formData, setFormData] = useState<PlanLimitForm>({
-    planId: "", featureId: "", limit: ""
+    planId: "", featureId: "", limit: "", isEnabled: false
   });
   
   const { data, isLoading } = useQuery<PaginatedResponse<PlanLimit>>({
@@ -125,13 +127,13 @@ const PlanLimits = () => {
 
   const openCreate = () => {
     setEditItem(null);
-    setFormData({ planId: plans[0]?.ID.toString() || "", featureId: features[0]?.ID.toString() || "", limit: "0" });
+    setFormData({ planId: plans[0]?.ID.toString() || "", featureId: features[0]?.ID.toString() || "", limit: "0", isEnabled: false });
     setDialogOpen(true);
   };
 
   const openEdit = (item: PlanLimit) => {
     setEditItem(item);
-    setFormData({ planId: item.PlanID.toString(), featureId: item.FeatureID.toString(), limit: item.Limit.toString() });
+    setFormData({ planId: item.PlanID.toString(), featureId: item.FeatureID.toString(), limit: item.Limit.toString(), isEnabled: item.IsEnabled });
     setDialogOpen(true);
   };
 
@@ -179,6 +181,7 @@ const PlanLimits = () => {
                 <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Plan</TableHead>
                 <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Feature</TableHead>
                 <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Limit</TableHead>
+                <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Enabled</TableHead>
                 <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Reset Interval</TableHead>
                 <TableHead className="w-20 text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">Actions</TableHead>
               </TableRow>
@@ -193,6 +196,7 @@ const PlanLimits = () => {
                     <TableCell className="text-sm py-3">{plan ? plan.Name : `Plan ${item.PlanID}`}</TableCell>
                     <TableCell className="text-sm py-3">{feature ? feature.Name : `Feature ${item.FeatureID}`}</TableCell>
                     <TableCell className="text-sm py-3">{item.Limit}</TableCell>
+                    <TableCell className="text-sm py-3">{item.IsEnabled ? "Yes" : "No"}</TableCell>
                     <TableCell className="text-sm py-3">{feature ? feature.ResetInterval : "—"}</TableCell>
                     <TableCell className="py-3">
                       <div className="flex gap-1">
@@ -242,6 +246,7 @@ const PlanLimits = () => {
               planId: Number(formData.planId),
               featureId: Number(formData.featureId),
               limit: Number(formData.limit),
+              isEnabled: formData.isEnabled,
             };
             if (editItem) updateMutation.mutate({ id: editItem.ID, body });
             else createMutation.mutate(body);
@@ -269,6 +274,11 @@ const PlanLimits = () => {
             <div className="space-y-1.5">
               <Label className="text-xs uppercase tracking-wider text-muted-foreground">Limit</Label>
               <Input required type="number" className="h-10 bg-card" value={formData.limit} onChange={e => setFormData({ ...formData, limit: e.target.value })} />
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              <Label className="text-xs uppercase tracking-wider text-muted-foreground">Enabled</Label>
+              <Switch checked={formData.isEnabled} onCheckedChange={checked => setFormData({ ...formData, isEnabled: checked })} />
             </div>
 
             <div className="flex justify-end gap-2 pt-2">

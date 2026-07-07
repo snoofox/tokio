@@ -2,7 +2,6 @@ package admin
 
 import (
 	"api/models"
-	"api/utils"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -97,9 +96,7 @@ func GetProducts(ctx *gin.Context) {
 		return
 	}
 
-	for i := range ps {
-		ps[i].Images = utils.ProxyImagesJSON(ps[i].Images)
-	}
+
 
 	ctx.JSON(http.StatusOK, gin.H{"products": ps, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
@@ -162,7 +159,7 @@ func CreateProduct(ctx *gin.Context) {
 		return
 	}
 
-	p.Images = utils.ProxyImagesJSON(p.Images)
+
 
 	ctx.JSON(http.StatusCreated, gin.H{"product": p})
 }
@@ -256,7 +253,7 @@ func UpdateProduct(ctx *gin.Context) {
 	}
 
 	db.Unscoped().Preload("Store").First(&p, "id = ?", id)
-	p.Images = utils.ProxyImagesJSON(p.Images)
+
 	ctx.JSON(http.StatusOK, gin.H{"product": p})
 }
 

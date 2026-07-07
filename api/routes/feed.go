@@ -59,7 +59,7 @@ func ProductDetails(ctx *gin.Context) {
 		return
 	}
 
-	p.Images = utils.ProxyImagesJSON(p.Images)
+
 	ctx.JSON(http.StatusOK, gin.H{"product": p, "user_action": act})
 }
 
@@ -167,9 +167,7 @@ func Feed(ctx *gin.Context) {
 		return
 	}
 
-	for i := range products {
-		products[i].Image = utils.ProxyImageURL(products[i].Image)
-	}
+
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"page":     page,

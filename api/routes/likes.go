@@ -51,7 +51,6 @@ func GetLikes(ctx *gin.Context) {
 
 			for _, pid := range pids {
 				if p, exists := pMap[pid]; exists {
-					p.Images = utils.ProxyImagesJSON(p.Images)
 					ps = append(ps, p)
 				}
 			}

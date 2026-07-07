@@ -161,7 +161,7 @@ func Search(ctx *gin.Context) {
 			Currency:    r.Currency,
 			Category:    r.Category,
 			Fabric:      r.Fabric,
-			Image:       utils.ProxyImageURL(r.Image),
+			Image:       r.Image,
 		}
 	}
 

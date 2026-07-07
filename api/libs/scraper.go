@@ -129,9 +129,13 @@ func upsert(db *gorm.DB, item product) error {
 
 	var old models.Product
 	isNew := db.Unscoped().
-		Select("title, gender, category, currency, price").
+		Select("title, gender, category, currency, price, deleted_at").
 		Where("id = ?", item.ID).
 		First(&old).Error != nil
+
+	if !isNew && old.DeletedAt.Valid {
+		return nil
+	}
 
 	var avgPrice *float64
 	db.Model(&models.PriceHistory{}).Where("product_id = ?", item.ID).Select("AVG(price)").Scan(&avgPrice)

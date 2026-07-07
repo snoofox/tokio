@@ -126,7 +126,6 @@ def process_products(
     out: list[dict] = []
 
     for idx, (product, variants_out) in enumerate(valid_items):
-        cat = "Uncategorized"
         gender = extract_gender(product, cfg)
         fabric = extract_fabric(product, cfg)
         fit = extract_fit(product, cfg)
@@ -140,7 +139,6 @@ def process_products(
             "url": f"https://{domain}/products/{handle}",
             "title": product["title"],
             "brand": product.get("vendor"),
-            "category": cat,
             "desc": product.get("body_html"),
             "tags": tags,
             "gender": gender,

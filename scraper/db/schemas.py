@@ -40,7 +40,6 @@ class ProductCreate(BaseModel):
     url: str
     title: str
     brand: str | None = None
-    category: str
     color: str | None = None
     gender: str | None = None
     price: float
@@ -58,7 +57,6 @@ class ProductResponse(BaseModel):
     url: str
     title: str
     brand: str | None = None
-    category: str
     color: str | None = None
     gender: str | None = None
     price: float

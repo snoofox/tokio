@@ -33,7 +33,6 @@ type product struct {
 	Fabric         string   `json:"fabric"`
 	Fit            string   `json:"fit"`
 	Gender         string   `json:"gender"`
-	Category       string   `json:"category"`
 	Desc           string   `json:"desc"`
 	Tags           []string `json:"tags"`
 	Images         []string `json:"images"`
@@ -157,12 +156,14 @@ func upsert(db *gorm.DB, item product) error {
 		Fabric:         item.Fabric,
 		Fit:            item.Fit,
 		Gender:         item.Gender,
-		Category:       item.Category,
+		Category:       "New",
 		Desc:           item.Desc,
 		Available:      item.Available,
 		FetchAt:        time.Now(),
 		StoreID:        store.ID,
 	}
+
+
 	if b, err := json.Marshal(item.Tags); err == nil {
 		p.Tags = datatypes.JSON(b)
 	}
@@ -174,7 +175,7 @@ func upsert(db *gorm.DB, item product) error {
 		Columns: []clause.Column{{Name: "id"}},
 		DoUpdates: clause.AssignmentColumns([]string{
 			"url", "title", "brand", "price", "compare_at_price", "avg_price", "currency",
-			"color", "fabric", "fit", "gender", "category", "desc", "tags",
+			"color", "fabric", "fit", "gender", "desc", "tags",
 			"images", "available", "fetch_at", "updated_at", "store_id", "deleted_at",
 		}),
 	}).Omit("ImgEmbedding", "TxtEmbedding").Create(&p).Error

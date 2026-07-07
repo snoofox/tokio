@@ -39,9 +39,9 @@ type HistoryAction = {
 
 const QUERY_KEY = ["admin", "products", "fixer"];
 
-const fetchPage = async (page: number): Promise<PageData> => {
+const fetchPage = async (): Promise<PageData> => {
   const res = await http.get("/admin/products", {
-    params: { deleted: "true", category: "Uncategorized", page, limit: 12 },
+    params: { deleted: "true", category: "Uncategorized", page: 1, limit: 12 },
   });
   return res.data;
 };
@@ -57,12 +57,13 @@ export default function CatalogFixer() {
     fetchNextPage,
   } = useInfiniteQuery<PageData, Error, InfiniteProducts, typeof QUERY_KEY, number>({
     queryKey: QUERY_KEY,
-    queryFn: ({ pageParam }) => fetchPage(pageParam),
+    queryFn: () => fetchPage(),
     initialPageParam: 1,
-    getNextPageParam: (last) => last.page < last.pages ? last.page + 1 : undefined,
+    getNextPageParam: (last, allPages) => last.products.length > 0 ? allPages.length + 1 : undefined,
   });
 
-  const products = data?.pages.flatMap(p => p.products) ?? [];
+  const products = Array.from(new Map(data?.pages.flatMap(p => p.products).map(p => [p.ID, p])).values());
+  const pendingCount = data?.pages[0]?.total ?? 0;
 
   const activeIndexRef = useRef(0);
   const [activeIndex, _setActiveIndex] = useState(0);
@@ -100,6 +101,7 @@ export default function CatalogFixer() {
           pages: previousData.pages.map(page => ({
             ...page,
             products: page.products.filter(p => p.ID !== id),
+            total: Math.max(0, page.total - 1),
           })),
         };
         queryClient.setQueryData<InfiniteProducts>(QUERY_KEY, updated);
@@ -136,7 +138,7 @@ export default function CatalogFixer() {
           queryClient.setQueryData<InfiniteProducts>(QUERY_KEY, {
             ...previousData,
             pages: [
-              { ...previousData.pages[0], products: [product, ...previousData.pages[0].products] },
+              { ...previousData.pages[0], total: previousData.pages[0].total + 1, products: [product, ...previousData.pages[0].products] },
               ...previousData.pages.slice(1),
             ],
           });
@@ -248,10 +250,11 @@ export default function CatalogFixer() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+        <div className="flex items-center gap-4 text-xs text-muted-foreground w-full">
           <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">hjkl</kbd> or arrows to Navigate</span>
           <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">DEL</kbd> Junk</span>
           <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">B</kbd> Broken</span>
+          <span className="ml-auto font-semibold text-primary">Pending: {pendingCount}</span>
         </div>
         <div className="flex flex-wrap gap-2">
           {Object.entries(categoryShortcuts).map(([key, cat]) => (

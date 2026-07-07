@@ -165,6 +165,12 @@ export default function CatalogFixer() {
     showFeedback("Marked as Junk");
   }, [recordAction, showFeedback, updateProductMutation.mutate]);
 
+  const handleMarkBroken = useCallback((p: Product) => {
+    recordAction(p, "Broken", false);
+    updateProductMutation.mutate({ id: p.ID, category: "Broken", restore: false });
+    showFeedback("Marked as Broken");
+  }, [recordAction, showFeedback, updateProductMutation.mutate]);
+
   const handleUndo = useCallback(() => {
     const { past, future } = historyRef.current;
     if (past.length === 0) return;
@@ -216,6 +222,9 @@ export default function CatalogFixer() {
         case "Delete":
           if (activeProduct) handleMarkJunk(activeProduct);
           break;
+        case "b":
+          if (activeProduct) handleMarkBroken(activeProduct);
+          break;
         default: {
           if (e.key === 'u' && !e.ctrlKey && !e.metaKey) { handleUndo(); return; }
           if (e.key === 'r' && !e.ctrlKey && !e.metaKey) { handleRedo(); return; }
@@ -234,7 +243,7 @@ export default function CatalogFixer() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [queryClient, updateActiveIndex, handleFixCategory, handleMarkJunk, handleUndo, handleRedo]);
+  }, [queryClient, updateActiveIndex, handleFixCategory, handleMarkJunk, handleMarkBroken, handleUndo, handleRedo]);
 
   return (
     <div className="space-y-6">
@@ -242,6 +251,7 @@ export default function CatalogFixer() {
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
           <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">hjkl</kbd> or arrows to Navigate</span>
           <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">DEL</kbd> Junk</span>
+          <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">B</kbd> Broken</span>
         </div>
         <div className="flex flex-wrap gap-2">
           {Object.entries(categoryShortcuts).map(([key, cat]) => (

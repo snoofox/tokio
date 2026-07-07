@@ -27,6 +27,7 @@ func Login(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
 	}
+	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 	var user models.User
 	if err := db.Where("email = ?", in.Email).First(&user).Error; err != nil {
 		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
@@ -56,10 +57,10 @@ func Login(ctx *gin.Context) {
 func Register(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 	var in struct {
-		Name     string   `json:"name" binding:"required,min=2,max=30"`
-		Email    string   `json:"email" binding:"required,email"`
-		Password string   `json:"password" binding:"required,min=8"`
-		Age      uint8    `json:"age" binding:"required,min=13,max=120"`
+		Name     string `json:"name" binding:"required,min=2,max=30"`
+		Email    string `json:"email" binding:"required,email"`
+		Password string `json:"password" binding:"required,min=8"`
+		Age      uint8  `json:"age" binding:"required,min=13,max=120"`
 		Gender   string `json:"gender" binding:"required"`
 		Region   string `json:"region" binding:"required"`
 	}
@@ -75,6 +76,7 @@ func Register(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
 	}
+	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 	gender := utils.NormalizeGender(in.Gender)
 	if gender == "" {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid gender value"})
@@ -185,7 +187,11 @@ func Refresh(ctx *gin.Context) {
 	newH := sha256.Sum256([]byte(refresh))
 	matched.RefreshToken = hex.EncodeToString(newH[:])
 	matched.ExpiresAt = time.Now().Add(90 * 24 * time.Hour)
-	db.Save(matched)
+	if err := db.Save(matched).Error; err != nil {
+		slog.Error("session_update_err", "err", err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update session"})
+		return
+	}
 
 	ctx.JSON(http.StatusOK, gin.H{"access": access, "refresh": refresh})
 }

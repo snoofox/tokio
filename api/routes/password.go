@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -26,6 +27,7 @@ func ForgotPassword(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
 	}
+	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 
 	var user models.User
 	if err := db.Where("email = ?", in.Email).First(&user).Error; err != nil {
@@ -165,6 +167,7 @@ func ResetPassword(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
 	}
+	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 
 	var user models.User
 	if err := db.Where("email = ?", in.Email).First(&user).Error; err != nil {

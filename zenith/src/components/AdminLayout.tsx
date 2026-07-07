@@ -14,6 +14,7 @@ import {
   Bell,
   Building2,
   X,
+  Wand2,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ const navItems = [
   { to: "/admin/plans", label: "Plans", icon: CreditCard },
   { to: "/admin/payments", label: "Payments", icon: Receipt },
   { to: "/admin/notifications", label: "Notifications", icon: Bell },
+  { to: "/admin/catalog-fixer", label: "Fixer", icon: Wand2 },
 ];
 
 const AdminLayout = () => {

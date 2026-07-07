@@ -41,7 +41,7 @@ import { toast } from "sonner";
 import { AxiosError } from "axios";
 
 interface Product {
-  ID: number;
+  ID: string;
   URL: string;
   Title: string;
   Brand: string;
@@ -87,8 +87,8 @@ const Products = () => {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editItem, setEditItem] = useState<Product | null>(null);
-  const [deleteId, setDeleteId] = useState<number | null>(null);
-  const [historyId, setHistoryId] = useState<number | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
 
   type ProductForm = Partial<Omit<Product, 'Price' | 'CompareAtPrice' | 'Tags' | 'Images'>> & { 
     Price?: string | number; 
@@ -125,7 +125,7 @@ const Products = () => {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, body }: { id: number; body: unknown }) => await http.patch(`/admin/products/${id}`, body),
+    mutationFn: async ({ id, body }: { id: string; body: unknown }) => await http.patch(`/admin/products/${id}`, body),
     onSuccess: () => {
       toast.success("Updated successfully");
       setDialogOpen(false);
@@ -135,7 +135,7 @@ const Products = () => {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id: number) => await http.delete(`/admin/products/${id}`),
+    mutationFn: async (id: string) => await http.delete(`/admin/products/${id}`),
     onSuccess: () => {
       toast.success("Deleted successfully");
       setDeleteId(null);

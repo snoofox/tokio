@@ -50,6 +50,7 @@ type productUpd struct {
 	Tags      []string `json:"tags"`
 	Images    []string `json:"images"`
 	Available *bool    `json:"available"`
+	Restore   *bool    `json:"restore"`
 }
 
 func toJSONB(items []string) datatypes.JSON {
@@ -64,6 +65,12 @@ func GetProducts(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 
 	q := db.Model(&models.Product{}).Preload("Store")
+
+	if d := ctx.Query("deleted"); d == "true" {
+		q = q.Unscoped().Where("deleted_at IS NOT NULL")
+	} else if d == "all" {
+		q = q.Unscoped()
+	}
 
 	if s := ctx.Query("search"); s != "" {
 		q = q.Where("title ILIKE ? OR brand ILIKE ? OR category ILIKE ?", "%"+s+"%", "%"+s+"%", "%"+s+"%")
@@ -165,7 +172,7 @@ func UpdateProduct(ctx *gin.Context) {
 	id := ctx.Param("id")
 
 	var p models.Product
-	if err := db.First(&p, "id = ?", id).Error; err != nil {
+	if err := db.Unscoped().First(&p, "id = ?", id).Error; err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
@@ -234,13 +241,21 @@ func UpdateProduct(ctx *gin.Context) {
 	}
 
 	if len(upd) > 0 {
-		if err := db.Model(&p).Updates(upd).Error; err != nil {
+		if err := db.Unscoped().Model(&p).Updates(upd).Error; err != nil {
 			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update product"})
 			return
 		}
 	}
 
-	db.Preload("Store").First(&p, "id = ?", id)
+	if in.Restore != nil {
+		if *in.Restore {
+			db.Unscoped().Model(&p).Update("deleted_at", nil)
+		} else {
+			db.Unscoped().Model(&p).Update("deleted_at", time.Now())
+		}
+	}
+
+	db.Unscoped().Preload("Store").First(&p, "id = ?", id)
 	p.Images = utils.ProxyImagesJSON(p.Images)
 	ctx.JSON(http.StatusOK, gin.H{"product": p})
 }

@@ -163,7 +163,13 @@ def process_product(
                 with conn.cursor() as cur2:
                     cur2.execute(
                         "UPDATE products SET category = %s, confidence = %s, img_embedding = %s, txt_embedding = %s, embedded_at = NOW(), deleted_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
-                        [predicted_category, float(max_prob), img_vec_str, txt_vec_str, pid],
+                        [
+                            predicted_category,
+                            float(max_prob),
+                            img_vec_str,
+                            txt_vec_str,
+                            pid,
+                        ],
                     )
             else:
                 pred_idx = np.argmax(probs)
@@ -172,7 +178,13 @@ def process_product(
                 with conn.cursor() as cur2:
                     cur2.execute(
                         "UPDATE products SET category = %s, confidence = %s, img_embedding = %s, txt_embedding = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
-                        [predicted_category, float(max_prob), img_vec_str, txt_vec_str, pid],
+                        [
+                            predicted_category,
+                            float(max_prob),
+                            img_vec_str,
+                            txt_vec_str,
+                            pid,
+                        ],
                     )
 
     except psycopg2.Error as e:
@@ -255,6 +267,7 @@ def start_poller(shutdown_event: threading.Event | MpEvent | None = None) -> Non
         if event_to_check.wait(60):  # poll every 60s if no work
             break
 
+    zmq_sock.setsockopt(zmq.LINGER, 0)
     zmq_sock.close()
     ctx.term()
     log.info("Poller shut down")

@@ -155,7 +155,9 @@ func Feed(ctx *gin.Context) {
 			Expression: clause.Expr{SQL: "p.txt_embedding <=> ?", Vars: []any{user.TxtEmbedding}},
 		})
 	} else {
-		q = q.Order("RANDOM()")
+		q = q.Clauses(clause.OrderBy{
+			Expression: clause.Expr{SQL: "md5(p.id::text || ?::text || CURRENT_DATE::text)", Vars: []any{uid}},
+		})
 	}
 
 	var products []FeedProduct

@@ -112,7 +112,8 @@ def main(
                         res["text"] = vectorize_text(payload["text"])
 
                     if "image_bytes" in payload and payload["image_bytes"]:
-                        img = Image.open(BytesIO(payload["image_bytes"])).convert("RGB")
+                        with Image.open(BytesIO(payload["image_bytes"])) as img_obj:
+                            img = img_obj.convert("RGB")
                         res["image"] = vectorize_image(img)
 
                     if not res["text"] and not res["image"]:
@@ -132,6 +133,7 @@ def main(
             except Exception as e:
                 log.error(f"Inference processing error: {e}")
 
+    sock.setsockopt(zmq.LINGER, 0)
     sock.close()
     ctx.term()
     log.info("Inference service shut down")

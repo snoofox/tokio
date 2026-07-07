@@ -42,10 +42,15 @@ async def read_loop() -> None:
             parts = await zmq_sock.recv_multipart()
             if len(parts) >= 2:
                 req_id = parts[0]
-                payload = msgpack.unpackb(parts[1])
-                fut = pending_requests.get(req_id)
-                if fut and not fut.done():
-                    fut.set_result(payload)
+                try:
+                    payload = msgpack.unpackb(parts[1])
+                    fut = pending_requests.get(req_id)
+                    if fut and not fut.done():
+                        fut.set_result(payload)
+                except Exception as unpack_err:
+                    fut = pending_requests.get(req_id)
+                    if fut and not fut.done():
+                        fut.set_exception(unpack_err)
         except asyncio.CancelledError:
             break
         except Exception as e:
@@ -76,6 +81,7 @@ async def lifespan(app: FastAPI):
         except asyncio.CancelledError:
             pass
     if zmq_sock:
+        zmq_sock.setsockopt(zmq.LINGER, 0)
         zmq_sock.close()
     if zmq_ctx:
         zmq_ctx.term()

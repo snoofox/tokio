@@ -76,12 +76,13 @@ async function getFeatureLimit(uid: number, featureKey: string) {
     JOIN plan_limits pl ON pl.feature_id = f.id
     WHERE f.key = ${featureKey}
       AND f.active = true
+      AND pl.deleted_at IS NULL
       AND pl.plan_id = COALESCE(
         (SELECT plan_id FROM user_plans
          WHERE user_id = ${uid} AND status = 'active' AND current_period_end > NOW()
          ORDER BY current_period_end DESC
          LIMIT 1),
-        (SELECT id FROM plans WHERE is_default = true AND active = true LIMIT 1)
+        (SELECT id FROM plans WHERE is_default = true AND active = true AND deleted_at IS NULL LIMIT 1)
       )
     LIMIT 1
   `;

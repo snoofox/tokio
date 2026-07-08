@@ -48,6 +48,28 @@ func InitDB() (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}
 
+	ftsSQL := `
+	ALTER TABLE products 
+	ADD COLUMN IF NOT EXISTS fts_document tsvector GENERATED ALWAYS AS (
+		CASE
+			WHEN (deleted_at IS NOT NULL) THEN NULL::tsvector
+			ELSE (
+				setweight(to_tsvector('english'::regconfig, COALESCE(title, '')), 'A') || 
+				setweight(to_tsvector('english'::regconfig, COALESCE(brand, '')), 'A') || 
+				setweight(to_tsvector('english'::regconfig, COALESCE(category, '') || ' ' || COALESCE(color, '') || ' ' || COALESCE(fabric, '')), 'B') || 
+				setweight(to_tsvector('english'::regconfig, COALESCE(caption, '')), 'D')
+			)
+		END
+	) STORED;
+	`
+	if err := db.Exec(ftsSQL).Error; err != nil {
+		return nil, fmt.Errorf("failed to create fts_document column: %w", err)
+	}
+
+	if err := db.Exec("CREATE INDEX IF NOT EXISTS idx_products_fts ON products USING gin(fts_document)").Error; err != nil {
+		return nil, fmt.Errorf("failed to create fts_document index: %w", err)
+	}
+
 	if err := db.Exec("CREATE INDEX IF NOT EXISTS idx_products_img_embedding ON products USING hnsw (img_embedding halfvec_cosine_ops)").Error; err != nil {
 		return nil, fmt.Errorf("failed to create products img_embedding index: %w", err)
 	}

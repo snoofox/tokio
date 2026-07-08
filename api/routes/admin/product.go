@@ -26,6 +26,7 @@ type productIn struct {
 	Fit            string   `json:"fit"`
 	Gender         string   `json:"gender"`
 	Category       string   `json:"category"`
+	Status         string   `json:"status"`
 	Desc           string   `json:"desc"`
 	Caption        string   `json:"caption"`
 	Tags           []string `json:"tags"`
@@ -44,6 +45,7 @@ type productUpd struct {
 	Fit       string   `json:"fit"`
 	Gender    string   `json:"gender"`
 	Category  string   `json:"category"`
+	Status    string   `json:"status"`
 	Desc      string   `json:"desc"`
 	Caption   string   `json:"caption"`
 	Tags      []string `json:"tags"`
@@ -79,6 +81,9 @@ func GetProducts(ctx *gin.Context) {
 	}
 	if cat := ctx.Query("category"); cat != "" {
 		q = q.Where("category = ?", cat)
+	}
+	if st := ctx.Query("status"); st != "" {
+		q = q.Where("status = ?", st)
 	}
 	if a := ctx.Query("available"); a != "" {
 		q = q.Where("available = ?", a == "true")
@@ -139,6 +144,7 @@ func CreateProduct(ctx *gin.Context) {
 		Fit:            in.Fit,
 		Gender:         in.Gender,
 		Category:       in.Category,
+		Status:         in.Status,
 		Desc:           in.Desc,
 		Caption:        in.Caption,
 		Available:      in.Available,
@@ -220,6 +226,9 @@ func UpdateProduct(ctx *gin.Context) {
 	}
 	if in.Category != "" {
 		upd["category"] = in.Category
+	}
+	if in.Status != "" {
+		upd["status"] = in.Status
 	}
 	if in.Desc != "" {
 		upd["desc"] = in.Desc

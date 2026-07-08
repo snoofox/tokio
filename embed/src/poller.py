@@ -157,12 +157,12 @@ def process_product(
             if max_prob < 0.85:
                 predicted_category = "Uncategorized"
                 log.info(
-                    f"pid={pid} low confidence ({max_prob:.2f}), marking Uncategorized and soft-deleting"
+                    f"pid={pid} low confidence ({max_prob:.2f}), marking NeedsReview"
                 )
 
                 with conn.cursor() as cur2:
                     cur2.execute(
-                        "UPDATE products SET category = %s, confidence = %s, img_embedding = %s, txt_embedding = %s, embedded_at = NOW(), deleted_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
+                        "UPDATE products SET category = %s, status = 'NeedsReview', confidence = %s, img_embedding = %s, txt_embedding = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
                         [
                             predicted_category,
                             float(max_prob),
@@ -177,7 +177,7 @@ def process_product(
 
                 with conn.cursor() as cur2:
                     cur2.execute(
-                        "UPDATE products SET category = %s, confidence = %s, img_embedding = %s, txt_embedding = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
+                        "UPDATE products SET category = %s, status = 'Published', confidence = %s, img_embedding = %s, txt_embedding = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
                         [
                             predicted_category,
                             float(max_prob),
@@ -231,6 +231,7 @@ def start_poller(shutdown_event: threading.Event | MpEvent | None = None) -> Non
                     FROM products
                     WHERE embedded_at IS NULL
                       AND deleted_at IS NULL
+                      AND status = 'Pending'
                       AND (retry_after IS NULL OR retry_after <= NOW())
                     ORDER BY id ASC
                     LIMIT 1

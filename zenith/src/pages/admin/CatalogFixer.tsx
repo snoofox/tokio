@@ -33,7 +33,8 @@ type InfiniteProducts = InfiniteData<PageData>;
 
 type HistoryAction = {
   product: Product;
-  newCategory: string;
+  newCategory?: string;
+  newStatus?: string;
   wasRestored: boolean;
 };
 
@@ -41,7 +42,7 @@ const QUERY_KEY = ["admin", "products", "fixer"];
 
 const fetchPage = async (): Promise<PageData> => {
   const res = await http.get("/admin/products", {
-    params: { deleted: "true", category: "Uncategorized", page: 1, limit: 12 },
+    params: { status: "NeedsReview", page: 1, limit: 12 },
   });
   return res.data;
 };
@@ -81,14 +82,14 @@ export default function CatalogFixer() {
     feedbackTimeout.current = setTimeout(() => setFeedback(null), isError ? 3000 : 1500);
   }, []);
 
-  const recordAction = useCallback((product: Product, newCategory: string, wasRestored: boolean) => {
-    historyRef.current.past.push({ product, newCategory, wasRestored });
+  const recordAction = useCallback((product: Product, newCategory: string | undefined, newStatus: string | undefined, wasRestored: boolean) => {
+    historyRef.current.past.push({ product, newCategory, newStatus, wasRestored });
     historyRef.current.future = [];
   }, []);
 
   const updateProductMutation = useMutation({
-    mutationFn: async ({ id, category, restore }: { id: string; category: string; restore?: boolean }) => {
-      const res = await http.patch(`/admin/products/${id}`, { category, restore });
+    mutationFn: async ({ id, category, status, restore }: { id: string; category?: string; status?: string; restore?: boolean }) => {
+      const res = await http.patch(`/admin/products/${id}`, { category, status, restore });
       return res.data;
     },
     onMutate: async ({ id }) => {
@@ -109,7 +110,7 @@ export default function CatalogFixer() {
         const remaining = updated.pages.flatMap(p => p.products);
         updateActiveIndex(Math.max(0, Math.min(activeIndexRef.current, remaining.length - 1)));
 
-        if (remaining.length < 6 && hasNextPage && !isFetchingNextPage) {
+        if (remaining.length < 8 && hasNextPage && !isFetchingNextPage) {
           fetchNextPage();
         }
       }
@@ -125,7 +126,7 @@ export default function CatalogFixer() {
 
   const undoProductMutation = useMutation({
     mutationFn: async ({ product }: { product: Product }) => {
-      const res = await http.patch(`/admin/products/${product.ID}`, { category: "Uncategorized", restore: false });
+      const res = await http.patch(`/admin/products/${product.ID}`, { category: "Uncategorized", status: "NeedsReview", restore: true });
       return res.data;
     },
     onMutate: async ({ product }) => {
@@ -156,21 +157,21 @@ export default function CatalogFixer() {
   });
 
   const handleFixCategory = useCallback((p: Product, category: string) => {
-    recordAction(p, category, true);
-    updateProductMutation.mutate({ id: p.ID, category, restore: true });
+    recordAction(p, category, "Published", true);
+    updateProductMutation.mutate({ id: p.ID, category, status: "Published", restore: true });
     showFeedback(`Categorized as ${category}`);
   }, [recordAction, showFeedback, updateProductMutation.mutate]);
 
-  const handleMarkJunk = useCallback((p: Product) => {
-    recordAction(p, "Junk", false);
-    updateProductMutation.mutate({ id: p.ID, category: "Junk", restore: false });
-    showFeedback("Marked as Junk");
+  const handleMarkRejected = useCallback((p: Product) => {
+    recordAction(p, undefined, "Rejected", false);
+    updateProductMutation.mutate({ id: p.ID, status: "Rejected", restore: false });
+    showFeedback("Marked as Rejected");
   }, [recordAction, showFeedback, updateProductMutation.mutate]);
 
   const handleMarkBroken = useCallback((p: Product) => {
-    recordAction(p, "Broken", false);
-    updateProductMutation.mutate({ id: p.ID, category: "Broken", restore: false });
-    showFeedback("Marked as Broken");
+    recordAction(p, undefined, undefined, false);
+    updateProductMutation.mutate({ id: p.ID, restore: false });
+    showFeedback("Deleted");
   }, [recordAction, showFeedback, updateProductMutation.mutate]);
 
   const handleUndo = useCallback(() => {
@@ -188,7 +189,7 @@ export default function CatalogFixer() {
     if (future.length === 0) return;
     const action = future.pop()!;
     past.push(action);
-    updateProductMutation.mutate({ id: action.product.ID, category: action.newCategory, restore: action.wasRestored }, {
+    updateProductMutation.mutate({ id: action.product.ID, category: action.newCategory, status: action.newStatus, restore: action.wasRestored }, {
       onSuccess: () => showFeedback("Redo successful")
     });
   }, [showFeedback, updateProductMutation.mutate]);
@@ -222,7 +223,7 @@ export default function CatalogFixer() {
           break;
         case "Backspace":
         case "Delete":
-          if (activeProduct) handleMarkJunk(activeProduct);
+          if (activeProduct) handleMarkRejected(activeProduct);
           break;
         case "b":
           if (activeProduct) handleMarkBroken(activeProduct);
@@ -245,15 +246,15 @@ export default function CatalogFixer() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [queryClient, updateActiveIndex, handleFixCategory, handleMarkJunk, handleMarkBroken, handleUndo, handleRedo]);
+  }, [queryClient, updateActiveIndex, handleFixCategory, handleMarkRejected, handleMarkBroken, handleUndo, handleRedo]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-4 text-xs text-muted-foreground w-full">
           <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">hjkl</kbd> or arrows to Navigate</span>
-          <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">DEL</kbd> Junk</span>
-          <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">B</kbd> Broken</span>
+          <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">DEL</kbd> Reject</span>
+          <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">B</kbd> Delete</span>
           <span className="ml-auto font-semibold text-primary">Pending: {pendingCount}</span>
         </div>
         <div className="flex flex-wrap gap-2">

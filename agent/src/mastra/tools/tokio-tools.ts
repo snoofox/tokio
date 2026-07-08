@@ -98,7 +98,7 @@ export const search = createTool({
 
     const vecStr = `[${embedData.text.join(",")}]`;
 
-    const conditions = [sql`p.available = true`, sql`p.deleted_at IS NULL`];
+    const conditions = [sql`p.deleted_at IS NULL`, sql`p.status = 'Published'`];
     if (currency) {
       conditions.push(sql`p.currency = ${currency}`);
     }

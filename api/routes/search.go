@@ -74,7 +74,7 @@ func Search(ctx *gin.Context) {
 
 	var rows []SearchResult
 
-	bq := db.Table("products as p").Where("p.deleted_at IS NULL")
+	bq := db.Table("products as p").Where("p.deleted_at IS NULL").Where("p.status = ?", "Published")
 
 	if q != "" {
 		bq = bq.Where("p.fts_document @@ websearch_to_tsquery('english', ?)", q)

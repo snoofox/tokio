@@ -156,7 +156,7 @@ func upsert(db *gorm.DB, item product) error {
 		Fabric:         item.Fabric,
 		Fit:            item.Fit,
 		Gender:         item.Gender,
-		Category:       "New",
+		Status:         "Pending",
 		Desc:           item.Desc,
 		Available:      item.Available,
 		FetchAt:        time.Now(),
@@ -185,7 +185,10 @@ func upsert(db *gorm.DB, item product) error {
 	}
 
 	if old.Title != item.Title {
-		db.Model(&models.Product{}).Where("id = ?", item.ID).Update("embedded_at", nil)
+		db.Model(&models.Product{}).Where("id = ?", item.ID).Updates(map[string]interface{}{
+			"embedded_at": nil,
+			"status":      "Pending",
+		})
 	}
 
 	return nil

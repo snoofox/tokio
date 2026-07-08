@@ -42,7 +42,8 @@ func SimilarProducts(ctx *gin.Context) {
 		Select("p.id, p.title, p.brand, s.name as store_name, s.domain as store_domain, p.price, p.currency, p.category, p.fabric, COALESCE(p.images->>0, '') as image").
 		Joins("LEFT JOIN stores s ON p.store_id = s.id").
 		Where("p.id != ?", pid).
-		Where("p.deleted_at IS NULL")
+		Where("p.deleted_at IS NULL").
+		Where("p.status = ?", "Published")
 
 	if len(p.ImgEmbedding.Slice()) > 0 && len(p.TxtEmbedding.Slice()) > 0 {
 		q = q.Clauses(clause.OrderBy{

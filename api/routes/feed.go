@@ -115,7 +115,8 @@ func Feed(ctx *gin.Context) {
 	q := db.Table("products as p").
 		Select("p.id, p.title, p.brand, s.name as store_name, s.domain as store_domain, p.currency, p.price, p.category, p.fabric, COALESCE(p.images->>0, '') AS image").
 		Joins("LEFT JOIN stores s ON p.store_id = s.id").
-		Where("p.deleted_at IS NULL")
+		Where("p.deleted_at IS NULL").
+		Where("p.status = ?", "Published")
 
 	if gen != "All" {
 		q = q.Where("p.gender = ?", gen)

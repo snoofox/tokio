@@ -319,8 +319,8 @@ const deepSearchStep = createStep({
     }
 
     const conds = [
-      sql`p.available = true`,
       sql`p.deleted_at IS NULL`,
+      sql`p.status = 'Published'`,
       sql`p.id != ALL(${productIds}::text[])`,
     ];
 

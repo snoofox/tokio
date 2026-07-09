@@ -85,6 +85,8 @@ func main() {
 	}))
 
 	r.Use(middleware.RateLimitMiddleware())
+	r.TrustedPlatform = gin.PlatformCloudflare
+
 	r.POST("/webhooks/google", func(ctx *gin.Context) {
 		ctx.Set("db", db.WithContext(ctx.Request.Context()))
 		ctx.Set("androidpub", androidPub)

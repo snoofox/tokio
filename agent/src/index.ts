@@ -104,6 +104,7 @@ const honoLogger = (): MiddlewareHandler => {
 
     const info = getConnInfo(ctx);
     const raw =
+      ctx.req.header("cf-connecting-ip") ??
       ctx.req.header("x-forwarded-for")?.split(",")[0].trim() ??
       info.remote.address ??
       "127.0.0.1";

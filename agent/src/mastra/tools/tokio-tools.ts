@@ -2,6 +2,7 @@ import { createTool } from "@mastra/core/tools";
 import { sql } from "../../db/postgres";
 import { z } from "zod";
 import { parseJSON, parseQuery } from "../../utils.js";
+import { cfg } from "../../config.js";
 
 const fashionCategories = [
   "Tops",
@@ -69,7 +70,7 @@ export const search = createTool({
       gender || String(requestContext?.get("userGender") || "other");
     const embedServiceUrl = process.env.EMBED_SERVICE_URL;
     if (!embedServiceUrl) {
-      console.error(
+      if (cfg.isDebug) console.error(
         "[searchTool] aborting: EMBED_SERVICE_URL environment variable is missing",
       );
       return [];
@@ -82,7 +83,7 @@ export const search = createTool({
     });
 
     if (!embedRes.ok) {
-      console.error(
+      if (cfg.isDebug) console.error(
         `[searchTool] embedding failed: embed service returned status ${embedRes.status}`,
       );
       return [];
@@ -90,7 +91,7 @@ export const search = createTool({
 
     const embedData = (await embedRes.json()) as { text: number[] | null };
     if (!embedData.text) {
-      console.error(
+      if (cfg.isDebug) console.error(
         "[searchTool] embedding failed: embed service returned empty vector",
       );
       return [];
@@ -191,7 +192,7 @@ export const search = createTool({
         ).slice(0, 1),
       }));
     } catch (err) {
-      console.error("[searchTool] postgres query failed:", err);
+      if (cfg.isDebug) console.error("[searchTool] postgres query failed:", err);
       return [];
     }
   },
@@ -222,7 +223,7 @@ export const like = createTool({
       `;
       return { message: "recorded", success: true };
     } catch (err) {
-      console.error("Like/Event failed:", err);
+      if (cfg.isDebug) console.error("Like/Event failed:", err);
       throw err;
     }
   },
@@ -261,7 +262,7 @@ export const wardrobe = createTool({
         category: (row.category as string) || undefined,
       }));
     } catch (err) {
-      console.error("Get wardrobe failed:", err);
+      if (cfg.isDebug) console.error("Get wardrobe failed:", err);
       throw new Error("Database error: Could not fetch wardrobe items");
     }
   },
@@ -301,7 +302,7 @@ export const alert = createTool({
       `;
       return { message: "alert set", success: true };
     } catch (err) {
-      console.error("Alert creation failed:", err);
+      if (cfg.isDebug) console.error("Alert creation failed:", err);
       throw err;
     }
   },

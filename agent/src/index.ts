@@ -165,8 +165,10 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
 
   if (threadId) {
     const thread = await memory.getThreadById({ threadId: targetId });
-    if (!thread || thread.resourceId !== uid)
+    if (!thread || thread.resourceId !== uid) {
+      if (cfg.isDebug) console.log(`[/api/chat/history] forbidden: threadId=${targetId}, uid=${uid}, thread.resourceId=${thread?.resourceId}`);
       return c.json({ error: "forbidden" }, 403);
+    }
   }
 
   const { messages: msgs } = await memory.recall({ threadId: targetId });
@@ -299,13 +301,15 @@ app.delete("/api/chat/threads/:id", authMiddleware(), async (c) => {
   const threadId = c.req.param("id");
   const uid = String(c.get("uid"));
   const thread = await memory.getThreadById({ threadId });
-  if (!thread || thread.resourceId !== uid)
+  if (!thread || thread.resourceId !== uid) {
+    if (cfg.isDebug) console.log(`[/api/chat/threads/:id] forbidden: threadId=${threadId}, uid=${uid}, thread.resourceId=${thread?.resourceId}`);
     return c.json({ error: "forbidden" }, 403);
+  }
   try {
     await memory.deleteThread(threadId);
     return c.json({ success: true });
   } catch (err) {
-    console.error(`failed to delete thread ${threadId}:`, err);
+    if (cfg.isDebug) console.error(`failed to delete thread ${threadId}:`, err);
     return c.json({ success: false, error: (err as Error).message }, 500);
   }
 });
@@ -325,14 +329,22 @@ app.post(
 
     const uid = c.get("uid");
     const threadId = body.threadId;
-    if (!threadId) return c.json({ error: "threadId required" }, 400);
+    if (!threadId) {
+      if (cfg.isDebug) console.log("[/api/chat] threadId required");
+      return c.json({ error: "threadId required" }, 400);
+    }
 
     const thread = await memory.getThreadById({ threadId });
-    if (thread && thread.resourceId !== String(uid))
+    if (thread && thread.resourceId !== String(uid)) {
+      if (cfg.isDebug) console.log(`[/api/chat] forbidden: threadId=${threadId}, uid=${uid}, thread.resourceId=${thread.resourceId}`);
       return c.json({ error: "forbidden" }, 403);
+    }
 
     const lastMsg = body.messages[body.messages.length - 1];
-    if (!lastMsg) return c.json({ error: "no messages" }, 400);
+    if (!lastMsg) {
+      if (cfg.isDebug) console.log("[/api/chat] no messages provided");
+      return c.json({ error: "no messages" }, 400);
+    }
 
     const productId = Array.isArray(lastMsg.content)
       ? (lastMsg.content.find((p) => p.type === "shared_product")?.product as Record<string, unknown>)?.id
@@ -483,7 +495,7 @@ app.post(
         await stream.writeSSE({ data: "[DONE]" });
       });
     } catch (err) {
-      console.error("chat failed:", err);
+      if (cfg.isDebug) console.error("chat failed:", err);
       return c.json({ error: (err as Error).message }, 500);
     }
   },
@@ -508,7 +520,10 @@ app.post(
 
       const resourceId = String(c.get("uid"));
       const threadId = body.threadId;
-      if (!threadId) return c.json({ error: "threadId required" }, 400);
+      if (!threadId) {
+        if (cfg.isDebug) console.log("[/api/workflow/deep-search] threadId required");
+        return c.json({ error: "threadId required" }, 400);
+      }
 
       const inputData = {
         ...body.inputData,
@@ -516,8 +531,10 @@ app.post(
       };
 
       const existing = await memory.getThreadById({ threadId });
-      if (existing && existing.resourceId !== resourceId)
+      if (existing && existing.resourceId !== resourceId) {
+        if (cfg.isDebug) console.log(`[/api/workflow/deep-search] forbidden: threadId=${threadId}, resourceId=${resourceId}, existing.resourceId=${existing.resourceId}`);
         return c.json({ error: "forbidden" }, 403);
+      }
       if (!existing) {
         await memory.createThread({
           threadId,
@@ -640,7 +657,7 @@ app.post(
       });
       return c.json({ ...result, runId: run.runId, threadId });
     } catch (err) {
-      console.error("deep search failed:", err);
+      if (cfg.isDebug) console.error("deep search failed:", err);
       return c.json({ error: (err as Error).message }, 500);
     }
   },
@@ -660,17 +677,26 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
 
     const resourceId = String(c.get("uid"));
     const { runId, threadId, resumeData } = body;
-    if (!runId) return c.json({ error: "runId required" }, 400);
-    if (!threadId) return c.json({ error: "threadId required" }, 400);
+    if (!runId) {
+      if (cfg.isDebug) console.log("[/api/workflow/deep-search/resume] runId required");
+      return c.json({ error: "runId required" }, 400);
+    }
+    if (!threadId) {
+      if (cfg.isDebug) console.log("[/api/workflow/deep-search/resume] threadId required");
+      return c.json({ error: "threadId required" }, 400);
+    }
 
     const validActions = ["select", "skip", "attribute"];
     if (resumeData?.action && !validActions.includes(resumeData.action)) {
+      if (cfg.isDebug) console.log(`[/api/workflow/deep-search/resume] invalid action: ${resumeData.action}`);
       return c.json({ error: "invalid action" }, 400);
     }
 
     const thread = await memory.getThreadById({ threadId });
-    if (!thread || thread.resourceId !== resourceId)
+    if (!thread || thread.resourceId !== resourceId) {
+      if (cfg.isDebug) console.log(`[/api/workflow/deep-search/resume] forbidden: threadId=${threadId}, resourceId=${resourceId}, thread.resourceId=${thread?.resourceId}`);
       return c.json({ error: "forbidden" }, 403);
+    }
 
     const wf = mastra.getWorkflow("dsWorkflow");
     const run = await wf.createRun({ runId });
@@ -791,7 +817,7 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
 
     return c.json({ ...result, runId, threadId });
   } catch (err) {
-    console.error("deep search resume failed:", err);
+    if (cfg.isDebug) console.error("deep search resume failed:", err);
     return c.json({ error: (err as Error).message }, 500);
   }
 });

@@ -23,4 +23,5 @@ export const cfg = {
   db: { url: require("DATABASE_URL") },
   jwtSecret: require("JWT_SECRET"),
   port: parseInt(process.env.PORT || "5003"),
+  isDebug: process.env.DEBUG === "true",
 };

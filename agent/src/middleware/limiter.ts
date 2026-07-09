@@ -1,10 +1,15 @@
 import type { MiddlewareHandler } from "hono";
 import { sql } from "../db/postgres.js";
+import { cfg } from "../config.js";
 
 export const rateLimitMiddleware = (featureKey: string): MiddlewareHandler => {
   return async (c, next) => {
     const uid = parseInt(c.get("uid") as string, 10);
-    if (isNaN(uid)) return c.json({ error: "unauthorized" }, 401);
+    if (isNaN(uid)) {
+      if (cfg.isDebug)
+        console.log(`[limiter] uid is NaN, returning 401. uid=${c.get("uid")}`);
+      return c.json({ error: "unauthorized" }, 401);
+    }
 
     const getMessage = (reason: "gated" | "quota_exceeded") => {
       switch (featureKey) {
@@ -17,7 +22,8 @@ export const rateLimitMiddleware = (featureKey: string): MiddlewareHandler => {
               }
             : {
                 title: "Search Limit Reached",
-                description: "You've reached your limit for deep searches. Wait until tomorrow or upgrade your plan.",
+                description:
+                  "You've reached your limit for deep searches. Wait until tomorrow or upgrade your plan.",
               };
         case "chat":
           return reason === "gated"
@@ -28,7 +34,8 @@ export const rateLimitMiddleware = (featureKey: string): MiddlewareHandler => {
               }
             : {
                 title: "Chat Limit Reached",
-                description: "You've reached your limit for chat messages. Wait until tomorrow or upgrade your plan.",
+                description:
+                  "You've reached your limit for chat messages. Wait until tomorrow or upgrade your plan.",
               };
         default:
           return reason === "gated"
@@ -39,15 +46,21 @@ export const rateLimitMiddleware = (featureKey: string): MiddlewareHandler => {
               }
             : {
                 title: "Limit Reached",
-                description: "You've reached the usage limit for this feature. Wait until tomorrow or upgrade your plan.",
+                description:
+                  "You've reached the usage limit for this feature. Wait until tomorrow or upgrade your plan.",
               };
       }
     };
 
     try {
       const feature = await getFeatureLimit(uid, featureKey);
-      if (!feature || !feature.is_enabled)
+      if (!feature || !feature.is_enabled) {
+        if (cfg.isDebug)
+          console.log(
+            `[limiter] feature gated or missing, returning 402. uid=${uid}, featureKey=${featureKey}, is_enabled=${feature?.is_enabled}`,
+          );
         return c.json(getMessage("gated"), 402);
+      }
 
       const allowed = await consume(
         uid,
@@ -55,15 +68,18 @@ export const rateLimitMiddleware = (featureKey: string): MiddlewareHandler => {
         feature.limit,
         feature.reset_interval,
       );
-      if (!allowed)
-        return c.json(
-          getMessage("quota_exceeded"),
-          402,
-        );
+      if (!allowed) {
+        if (cfg.isDebug)
+          console.log(
+            `[limiter] quota exceeded, returning 402. uid=${uid}, featureKey=${featureKey}, limit=${feature.limit}, interval=${feature.reset_interval}`,
+          );
+        return c.json(getMessage("quota_exceeded"), 402);
+      }
 
       await next();
     } catch (err) {
-      console.error("rate limit failed", err);
+      if (cfg.isDebug)
+        console.error("[limiter] rate limit internal error", err);
       return c.json({ error: "internal server error" }, 500);
     }
   };

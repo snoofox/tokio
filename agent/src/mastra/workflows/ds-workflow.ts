@@ -4,6 +4,7 @@ import { search } from "../tools/tokio-tools";
 import { parseJSON, parseQuery } from "../../utils.js";
 import { sql } from "../../db/postgres";
 import { Agent } from "@mastra/core/agent";
+import { cfg } from "../../config.js";
 
 export const queryExtractorAgent = new Agent({
   id: "query-extractor",
@@ -298,7 +299,7 @@ const deepSearchStep = createStep({
         WHERE id = ANY(${productIds}::text[])
       `;
     } catch (err) {
-      console.error("[deepSearchStep] picked query failed:", err);
+      if (cfg.isDebug) console.error("[deepSearchStep] picked query failed:", err);
       return { recommendations: [] };
     }
 
@@ -416,7 +417,7 @@ const deepSearchStep = createStep({
         LIMIT 50
       `;
     } catch (err) {
-      console.error("[deepSearchStep] final query failed:", err);
+      if (cfg.isDebug) console.error("[deepSearchStep] final query failed:", err);
       return { recommendations: [] };
     }
 

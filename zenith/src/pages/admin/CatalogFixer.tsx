@@ -17,9 +17,9 @@ interface Product {
 }
 
 const categoryShortcuts: Record<string, string> = {
-  "1": "Tops", "2": "Bottoms", "3": "Dresses", "4": "Outerwear",
-  "5": "Footwear", "6": "Bags", "7": "Jewellery", "8": "Headwear",
-  "9": "Activewear", "0": "Ethnicwear", "q": "Innerwear", "w": "Accessories"
+  "1": "Tops", "2": "Bottoms", "3": "Dresses", "4": "Sets", "5": "Outerwear",
+  "6": "Footwear", "7": "Bags", "8": "Jewellery", "9": "Headwear",
+  "0": "Activewear", "q": "Ethnicwear", "w": "Innerwear", "e": "Accessories"
 };
 
 interface PageData {
@@ -40,9 +40,9 @@ type HistoryAction = {
 
 const QUERY_KEY = ["admin", "products", "fixer"];
 
-const fetchPage = async (): Promise<PageData> => {
+const fetchPage = async (page: number): Promise<PageData> => {
   const res = await http.get("/admin/products", {
-    params: { status: "NeedsReview", page: 1, limit: 12 },
+    params: { status: "NeedsReview", page, limit: 12 },
   });
   return res.data;
 };
@@ -58,7 +58,7 @@ export default function CatalogFixer() {
     fetchNextPage,
   } = useInfiniteQuery<PageData, Error, InfiniteProducts, typeof QUERY_KEY, number>({
     queryKey: QUERY_KEY,
-    queryFn: () => fetchPage(),
+    queryFn: ({ pageParam }) => fetchPage(pageParam),
     initialPageParam: 1,
     getNextPageParam: (last, allPages) => last.products.length > 0 ? allPages.length + 1 : undefined,
   });
@@ -99,10 +99,11 @@ export default function CatalogFixer() {
       if (previousData) {
         const updated: InfiniteProducts = {
           ...previousData,
-          pages: previousData.pages.map(page => ({
+          pages: previousData.pages.map((page, i) => ({
             ...page,
             products: page.products.filter(p => p.ID !== id),
-            total: Math.max(0, page.total - 1),
+            // Only decrement on pages[0] — it's the single source of truth for pendingCount
+            total: i === 0 ? Math.max(0, page.total - 1) : page.total,
           })),
         };
         queryClient.setQueryData<InfiniteProducts>(QUERY_KEY, updated);

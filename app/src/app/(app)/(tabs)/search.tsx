@@ -129,6 +129,7 @@ export default function Search() {
     "Tops",
     "Bottoms",
     "Dresses",
+    "Sets",
     "Outerwear",
     "Footwear",
     "Bags",

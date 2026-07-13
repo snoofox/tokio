@@ -65,7 +65,7 @@ interface Product {
 }
 
 const fashionCategories = [
-  "Tops", "Bottoms", "Dresses", "Outerwear", "Footwear", "Bags",
+  "Tops", "Bottoms", "Dresses", "Sets", "Outerwear", "Footwear", "Bags",
   "Jewellery", "Headwear", "Activewear", "Ethnicwear", "Innerwear", "Accessories"
 ];
 

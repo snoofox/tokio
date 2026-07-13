@@ -8,6 +8,7 @@ const fashionCategories = [
   "Tops",
   "Bottoms",
   "Dresses",
+  "Sets",
   "Outerwear",
   "Footwear",
   "Bags",

@@ -12,6 +12,7 @@ ALLOWED_CATEGORIES = {
     "Tops",
     "Bottoms",
     "Dresses",
+    "Sets",
     "Outerwear",
     "Footwear",
     "Bags",

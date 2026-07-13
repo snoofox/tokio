@@ -40,9 +40,9 @@ type HistoryAction = {
 
 const QUERY_KEY = ["admin", "products", "fixer"];
 
-const fetchPage = async (): Promise<PageData> => {
+const fetchPage = async (page: number): Promise<PageData> => {
   const res = await http.get("/admin/products", {
-    params: { status: "NeedsReview", page: 1, limit: 12 },
+    params: { status: "NeedsReview", page, limit: 12 },
   });
   return res.data;
 };
@@ -58,7 +58,7 @@ export default function CatalogFixer() {
     fetchNextPage,
   } = useInfiniteQuery<PageData, Error, InfiniteProducts, typeof QUERY_KEY, number>({
     queryKey: QUERY_KEY,
-    queryFn: () => fetchPage(),
+    queryFn: ({ pageParam }) => fetchPage(pageParam),
     initialPageParam: 1,
     getNextPageParam: (last, allPages) => last.products.length > 0 ? allPages.length + 1 : undefined,
   });
@@ -99,10 +99,10 @@ export default function CatalogFixer() {
       if (previousData) {
         const updated: InfiniteProducts = {
           ...previousData,
-          pages: previousData.pages.map(page => ({
+          pages: previousData.pages.map((page, idx) => ({
             ...page,
             products: page.products.filter(p => p.ID !== id),
-            total: Math.max(0, page.total - 1),
+            total: Math.max(0, page.total - (idx === 0 ? 1 : 0)),
           })),
         };
         queryClient.setQueryData<InfiniteProducts>(QUERY_KEY, updated);

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient, InfiniteData } from "@tanstack/react-query";
 import http from "@/lib/http";
-import { Loader2 } from "lucide-react";
+import { Loader2, Undo, Redo, Trash, X } from "lucide-react";
 
 import { AxiosError } from "axios";
 
@@ -250,15 +250,15 @@ export default function CatalogFixer() {
   }, [queryClient, updateActiveIndex, handleFixCategory, handleMarkRejected, handleMarkBroken, handleUndo, handleRedo]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-64 md:pb-6">
       <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-4 text-xs text-muted-foreground w-full">
-          <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">hjkl</kbd> or arrows to Navigate</span>
-          <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">DEL</kbd> Reject</span>
-          <span className="flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">B</kbd> Delete</span>
-          <span className="ml-auto font-semibold text-primary">Pending: {pendingCount}</span>
+        <div className="flex items-center gap-4 text-xs text-muted-foreground w-full flex-wrap">
+          <span className="hidden md:flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">hjkl</kbd> or arrows to Navigate</span>
+          <span className="hidden md:flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">DEL</kbd> Reject</span>
+          <span className="hidden md:flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">B</kbd> Delete</span>
+          <span className="ml-auto md:ml-auto font-semibold text-primary w-full md:w-auto text-right">Pending: {pendingCount}</span>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="hidden md:flex flex-wrap gap-2">
           {Object.entries(categoryShortcuts).map(([key, cat]) => (
             <div key={key} className="flex items-center gap-1.5 bg-secondary/50 px-2 py-1 rounded text-xs border border-border/50">
               <kbd className="font-mono text-muted-foreground uppercase text-[10px] bg-background px-1 rounded shadow-sm">{key}</kbd>
@@ -334,6 +334,33 @@ export default function CatalogFixer() {
       ) : (
         <div className="py-20 text-center border border-dashed border-border rounded-xl bg-card">
           <p className="text-muted-foreground">No uncategorized products found.</p>
+        </div>
+      )}
+
+      {products.length > 0 && products[activeIndex] && (
+        <div className="md:hidden fixed bottom-0 left-0 right-0 bg-background border-t border-border p-3 z-50 shadow-[0_-4px_10px_rgba(0,0,0,0.05)]">
+          <div className="max-w-7xl mx-auto flex flex-col gap-3">
+            <div className="flex justify-between items-center text-xs">
+              <span className="font-medium truncate mr-4 text-foreground">{products[activeIndex].Title}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button onClick={handleUndo} className="p-1.5 rounded bg-secondary text-secondary-foreground" title="Undo"><Undo className="w-4 h-4" /></button>
+                <button onClick={handleRedo} className="p-1.5 rounded bg-secondary text-secondary-foreground" title="Redo"><Redo className="w-4 h-4" /></button>
+                <button onClick={() => handleMarkRejected(products[activeIndex])} className="px-2 py-1.5 bg-destructive/10 text-destructive rounded font-medium flex items-center gap-1"><X className="w-3.5 h-3.5" /> Reject</button>
+                <button onClick={() => handleMarkBroken(products[activeIndex])} className="px-2 py-1.5 bg-destructive text-destructive-foreground rounded font-medium flex items-center gap-1"><Trash className="w-3.5 h-3.5" /> Delete</button>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-1.5 pb-1">
+              {Object.values(categoryShortcuts).map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => handleFixCategory(products[activeIndex], cat)}
+                  className="py-2 px-1 bg-primary/10 hover:bg-primary/20 text-primary text-[11px] rounded-md font-semibold leading-none active:scale-95 transition-transform truncate"
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>

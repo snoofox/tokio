@@ -128,7 +128,7 @@ func upsert(db *gorm.DB, item product) error {
 
 	var old models.Product
 	isNew := db.Unscoped().
-		Select("title, gender, category, currency, price, deleted_at").
+		Select("title, gender, category, currency, price, deleted_at, status").
 		Where("id = ?", item.ID).
 		First(&old).Error != nil
 
@@ -184,7 +184,7 @@ func upsert(db *gorm.DB, item product) error {
 		return err
 	}
 
-	if old.Title != item.Title {
+	if old.Title != item.Title && old.Status != "Rejected" && old.Status != "Published" {
 		db.Model(&models.Product{}).Where("id = ?", item.ID).Updates(map[string]interface{}{
 			"embedded_at": nil,
 			"status":      "Pending",

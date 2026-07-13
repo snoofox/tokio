@@ -247,7 +247,7 @@ func UpdateProduct(ctx *gin.Context) {
 	}
 
 	if len(upd) > 0 {
-		if err := db.Unscoped().Model(&p).Updates(upd).Error; err != nil {
+		if err := db.Unscoped().Model(&p).Select("status", "category", "url", "title", "brand", "price", "currency", "color", "fabric", "fit", "gender", "desc", "caption", "tags", "images", "available").Updates(upd).Error; err != nil {
 			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update product"})
 			return
 		}
@@ -257,7 +257,7 @@ func UpdateProduct(ctx *gin.Context) {
 		if *in.Restore {
 			db.Unscoped().Model(&p).Update("deleted_at", nil)
 		} else {
-			db.Unscoped().Model(&p).Update("deleted_at", time.Now())
+			db.Delete(&p)
 		}
 	}
 

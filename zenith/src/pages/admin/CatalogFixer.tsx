@@ -89,7 +89,7 @@ export default function CatalogFixer() {
 
   const updateProductMutation = useMutation({
     mutationFn: async ({ id, category, status, restore }: { id: string; category?: string; status?: string; restore?: boolean }) => {
-      const res = await http.patch(`/admin/products/${id}`, { category, status, restore });
+      const res = await http.patch(`/admin/products/${encodeURIComponent(id)}`, { category, status, restore });
       return res.data;
     },
     onMutate: async ({ id }) => {
@@ -126,7 +126,7 @@ export default function CatalogFixer() {
 
   const undoProductMutation = useMutation({
     mutationFn: async ({ product }: { product: Product }) => {
-      const res = await http.patch(`/admin/products/${product.ID}`, { category: "Uncategorized", status: "NeedsReview", restore: true });
+      const res = await http.patch(`/admin/products/${encodeURIComponent(product.ID)}`, { category: "Uncategorized", status: "NeedsReview", restore: true });
       return res.data;
     },
     onMutate: async ({ product }) => {
@@ -282,7 +282,16 @@ export default function CatalogFixer() {
         <>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
             {products.map((p, idx) => {
-              const imgUrl = p.Images && p.Images.length > 0 ? p.Images[0] : "";
+              let imgUrl = p.Images && p.Images.length > 0 ? p.Images[0] : "";
+              if (imgUrl && (imgUrl.includes("shopify.com") || imgUrl.includes("myshopify.com"))) {
+                try {
+                  const u = new URL(imgUrl);
+                  if (!/_\d+x\d*\.(png|jpg|jpeg|webp|gif)$/i.test(u.pathname)) {
+                    u.pathname = u.pathname.replace(/\.(png|jpg|jpeg|webp|gif)$/i, (match) => `_250x${match}`);
+                  }
+                  imgUrl = u.toString();
+                } catch (e) {}
+              }
               const isActive = idx === activeIndex;
               return (
                 <div

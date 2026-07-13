@@ -63,7 +63,6 @@ CATEGORY_MAP = {
     "Tops": "top garment",
     "Bottoms": "bottom garment",
     "Dresses": "dress",
-    "Sets": "multi-piece coordinated set",
     "Outerwear": "outerwear garment",
     "Footwear": "footwear item",
     "Bags": "bag or carry-all",

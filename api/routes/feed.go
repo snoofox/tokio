@@ -157,7 +157,7 @@ func Feed(ctx *gin.Context) {
 		})
 	} else {
 		q = q.Clauses(clause.OrderBy{
-			Expression: clause.Expr{SQL: "md5(p.id::text || ?::text || CURRENT_DATE::text)", Vars: []any{uid}},
+			Expression: clause.Expr{SQL: "md5(p.id::text || ?::text || CURRENT_DATE::text)", Vars: []any{ctx.GetString("uid")}},
 		})
 	}
 

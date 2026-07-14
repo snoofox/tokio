@@ -13,6 +13,7 @@ interface Product {
   Price: number;
   Currency: string;
   Category: string;
+  Gender: string;
   Images: string[];
 }
 
@@ -20,6 +21,10 @@ const categoryShortcuts: Record<string, string> = {
   "1": "Tops", "2": "Bottoms", "3": "Dresses", "4": "Outerwear",
   "5": "Footwear", "6": "Bags", "7": "Jewellery", "8": "Headwear",
   "9": "Activewear", "0": "Ethnicwear", "q": "Innerwear", "w": "Accessories"
+};
+
+const genderShortcuts: Record<string, string> = {
+  "m": "male", "f": "female", "o": "other"
 };
 
 interface PageData {
@@ -35,6 +40,7 @@ type HistoryAction = {
   product: Product;
   newCategory?: string;
   newStatus?: string;
+  newGender?: string;
   wasRestored: boolean;
 };
 
@@ -68,6 +74,7 @@ export default function CatalogFixer() {
 
   const activeIndexRef = useRef(0);
   const [activeIndex, _setActiveIndex] = useState(0);
+  const [mode, setMode] = useState<"category" | "gender">("category");
   const updateActiveIndex = useCallback((next: number) => {
     activeIndexRef.current = next;
     _setActiveIndex(next);
@@ -82,14 +89,14 @@ export default function CatalogFixer() {
     feedbackTimeout.current = setTimeout(() => setFeedback(null), isError ? 3000 : 1500);
   }, []);
 
-  const recordAction = useCallback((product: Product, newCategory: string | undefined, newStatus: string | undefined, wasRestored: boolean) => {
-    historyRef.current.past.push({ product, newCategory, newStatus, wasRestored });
+  const recordAction = useCallback((product: Product, newCategory: string | undefined, newGender: string | undefined, newStatus: string | undefined, wasRestored: boolean) => {
+    historyRef.current.past.push({ product, newCategory, newGender, newStatus, wasRestored });
     historyRef.current.future = [];
   }, []);
 
   const updateProductMutation = useMutation({
-    mutationFn: async ({ id, category, status, restore }: { id: string; category?: string; status?: string; restore?: boolean }) => {
-      const res = await http.patch(`/admin/products/${encodeURIComponent(id)}`, { category, status, restore });
+    mutationFn: async ({ id, category, gender, status, restore }: { id: string; category?: string; gender?: string; status?: string; restore?: boolean }) => {
+      const res = await http.patch(`/admin/products/${encodeURIComponent(id)}`, { category, gender, status, restore });
       return res.data;
     },
     onMutate: async ({ id }) => {
@@ -157,19 +164,25 @@ export default function CatalogFixer() {
   });
 
   const handleFixCategory = useCallback((p: Product, category: string) => {
-    recordAction(p, category, "Published", true);
+    recordAction(p, category, undefined, "Published", true);
     updateProductMutation.mutate({ id: p.ID, category, status: "Published", restore: true });
     showFeedback(`Categorized as ${category}`);
   }, [recordAction, showFeedback, updateProductMutation.mutate]);
 
+  const handleFixGender = useCallback((p: Product, gender: string) => {
+    recordAction(p, undefined, gender, "Published", true);
+    updateProductMutation.mutate({ id: p.ID, gender, status: "Published", restore: true });
+    showFeedback(`Gender set to ${gender}`);
+  }, [recordAction, showFeedback, updateProductMutation.mutate]);
+
   const handleMarkRejected = useCallback((p: Product) => {
-    recordAction(p, undefined, "Rejected", false);
+    recordAction(p, undefined, undefined, "Rejected", false);
     updateProductMutation.mutate({ id: p.ID, status: "Rejected", restore: false });
     showFeedback("Marked as Rejected");
   }, [recordAction, showFeedback, updateProductMutation.mutate]);
 
   const handleMarkBroken = useCallback((p: Product) => {
-    recordAction(p, undefined, undefined, false);
+    recordAction(p, undefined, undefined, undefined, false);
     updateProductMutation.mutate({ id: p.ID, restore: false });
     showFeedback("Deleted");
   }, [recordAction, showFeedback, updateProductMutation.mutate]);
@@ -189,7 +202,7 @@ export default function CatalogFixer() {
     if (future.length === 0) return;
     const action = future.pop()!;
     past.push(action);
-    updateProductMutation.mutate({ id: action.product.ID, category: action.newCategory, status: action.newStatus, restore: action.wasRestored }, {
+    updateProductMutation.mutate({ id: action.product.ID, category: action.newCategory, gender: action.newGender, status: action.newStatus, restore: action.wasRestored }, {
       onSuccess: () => showFeedback("Redo successful")
     });
   }, [showFeedback, updateProductMutation.mutate]);
@@ -237,8 +250,18 @@ export default function CatalogFixer() {
           }
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { handleRedo(); return; }
 
-          const cat = categoryShortcuts[e.key.toLowerCase()];
-          if (cat && activeProduct) handleFixCategory(activeProduct, cat);
+          if (e.key === 'v') {
+            setMode(m => m === 'category' ? 'gender' : 'category');
+            return;
+          }
+
+          if (mode === 'category') {
+            const cat = categoryShortcuts[e.key.toLowerCase()];
+            if (cat && activeProduct) { handleFixCategory(activeProduct, cat); return; }
+          } else {
+            const gen = genderShortcuts[e.key.toLowerCase()];
+            if (gen && activeProduct) { handleFixGender(activeProduct, gen); return; }
+          }
           break;
         }
       }
@@ -246,22 +269,29 @@ export default function CatalogFixer() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [queryClient, updateActiveIndex, handleFixCategory, handleMarkRejected, handleMarkBroken, handleUndo, handleRedo]);
+  }, [queryClient, updateActiveIndex, handleFixCategory, handleFixGender, handleMarkRejected, handleMarkBroken, handleUndo, handleRedo, mode]);
 
   return (
     <div className="space-y-6 pb-64 md:pb-6">
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-4 text-xs text-muted-foreground w-full flex-wrap">
+          <span className="hidden md:flex items-center gap-1 text-primary"><kbd className="bg-primary/20 text-primary px-1.5 py-0.5 rounded border border-primary/30">v</kbd> Mode: {mode === 'category' ? 'Category' : 'Gender'}</span>
           <span className="hidden md:flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">hjkl</kbd> or arrows to Navigate</span>
           <span className="hidden md:flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">DEL</kbd> Reject</span>
           <span className="hidden md:flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">B</kbd> Delete</span>
           <span className="ml-auto md:ml-auto font-semibold text-primary w-full md:w-auto text-right">Pending: {pendingCount}</span>
         </div>
         <div className="hidden md:flex flex-wrap gap-2">
-          {Object.entries(categoryShortcuts).map(([key, cat]) => (
+          {mode === 'category' && Object.entries(categoryShortcuts).map(([key, cat]) => (
             <div key={key} className="flex items-center gap-1.5 bg-secondary/50 px-2 py-1 rounded text-xs border border-border/50">
               <kbd className="font-mono text-muted-foreground uppercase text-[10px] bg-background px-1 rounded shadow-sm">{key}</kbd>
               <span className="font-medium text-secondary-foreground">{cat}</span>
+            </div>
+          ))}
+          {mode === 'gender' && Object.entries(genderShortcuts).map(([key, gen]) => (
+            <div key={key} className="flex items-center gap-1.5 bg-secondary/50 px-2 py-1 rounded text-xs border border-border/50">
+              <kbd className="font-mono text-muted-foreground uppercase text-[10px] bg-background px-1 rounded shadow-sm">{key}</kbd>
+              <span className="font-medium text-secondary-foreground capitalize">{gen}</span>
             </div>
           ))}
         </div>
@@ -314,8 +344,13 @@ export default function CatalogFixer() {
                         No Image
                       </div>
                     )}
-                    <div className="absolute top-1 right-1 bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded">
-                      {p.Currency} {p.Price}
+                    <div className="absolute top-1 right-1 flex items-center gap-1">
+                      <div className="bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded capitalize">
+                        {p.Gender ? p.Gender.charAt(0) : '?'}
+                      </div>
+                      <div className="bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded">
+                        {p.Currency} {p.Price}
+                      </div>
                     </div>
                   </div>
 
@@ -358,13 +393,22 @@ export default function CatalogFixer() {
               </div>
             </div>
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-1.5 pb-1">
-              {Object.values(categoryShortcuts).map((cat) => (
+              {mode === 'category' && Object.values(categoryShortcuts).map((cat) => (
                 <button
                   key={cat}
                   onClick={() => handleFixCategory(products[activeIndex], cat)}
                   className="py-2 px-1 bg-primary/10 hover:bg-primary/20 text-primary text-[11px] rounded-md font-semibold leading-none active:scale-95 transition-transform truncate"
                 >
                   {cat}
+                </button>
+              ))}
+              {mode === 'gender' && Object.values(genderShortcuts).map((gen) => (
+                <button
+                  key={gen}
+                  onClick={() => handleFixGender(products[activeIndex], gen)}
+                  className="py-2 px-1 bg-primary/10 hover:bg-primary/20 text-primary text-[11px] rounded-md font-semibold leading-none active:scale-95 transition-transform capitalize truncate"
+                >
+                  {gen}
                 </button>
               ))}
             </div>

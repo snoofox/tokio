@@ -26,8 +26,8 @@ type User struct {
 	Caption   string              `gorm:"type:text" json:"Caption"`
 	Plan      *UserPlan           `gorm:"foreignKey:UserID" json:"Plan,omitempty"`
 	Stats     *UserStats          `json:"Stats,omitempty" gorm:"-"`
-	ImgEmbedding pgvector.HalfVector `gorm:"type:halfvec(512)" json:"-"`
-	TxtEmbedding pgvector.HalfVector `gorm:"type:halfvec(512)" json:"-"`
+	ImgEmbedding *pgvector.HalfVector `gorm:"type:halfvec(512)" json:"-"`
+	TxtEmbedding *pgvector.HalfVector `gorm:"type:halfvec(512)" json:"-"`
 }
 
 type UserStats struct {

@@ -143,17 +143,17 @@ func Feed(ctx *gin.Context) {
 		q = q.Where("p.price < p.avg_price")
 	}
 
-	if len(user.ImgEmbedding.Slice()) > 0 && len(user.TxtEmbedding.Slice()) > 0 {
+	if user.ImgEmbedding != nil && user.TxtEmbedding != nil {
 		q = q.Clauses(clause.OrderBy{
-			Expression: clause.Expr{SQL: "(p.img_embedding <=> ?) + (p.txt_embedding <=> ?)", Vars: []any{user.ImgEmbedding, user.TxtEmbedding}},
+			Expression: clause.Expr{SQL: "(p.img_embedding <=> ?) + (p.txt_embedding <=> ?)", Vars: []any{*user.ImgEmbedding, *user.TxtEmbedding}},
 		})
-	} else if len(user.ImgEmbedding.Slice()) > 0 {
+	} else if user.ImgEmbedding != nil {
 		q = q.Clauses(clause.OrderBy{
-			Expression: clause.Expr{SQL: "p.img_embedding <=> ?", Vars: []any{user.ImgEmbedding}},
+			Expression: clause.Expr{SQL: "p.img_embedding <=> ?", Vars: []any{*user.ImgEmbedding}},
 		})
-	} else if len(user.TxtEmbedding.Slice()) > 0 {
+	} else if user.TxtEmbedding != nil {
 		q = q.Clauses(clause.OrderBy{
-			Expression: clause.Expr{SQL: "p.txt_embedding <=> ?", Vars: []any{user.TxtEmbedding}},
+			Expression: clause.Expr{SQL: "p.txt_embedding <=> ?", Vars: []any{*user.TxtEmbedding}},
 		})
 	} else {
 		q = q.Clauses(clause.OrderBy{

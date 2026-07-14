@@ -10,12 +10,14 @@ export function parseJSON<T>(v: unknown): T | undefined {
   }
 }
 
-export function parseGender(v: unknown): "male" | "female" | "other" {
-  const s = String(v || "").toLowerCase();
-  if (s.startsWith("m") || s.includes("boy")) return "male";
-  if (s.startsWith("w") || s.startsWith("f") || s.includes("girl"))
-    return "female";
-  return "other";
+export function parseGender(v: unknown): "male" | "female" | "unisex" | "kids" | "other" {
+  if (typeof v !== "string") return "unisex";
+  const s = v.toLowerCase();
+  if (s.startsWith("m")) return "male";
+  if (s.startsWith("f") || s.includes("wom") || s === "women") return "female";
+  if (s.startsWith("u") || s.includes("neutral")) return "unisex";
+  if (s.startsWith("k") || s === "kids") return "kids";
+  return "unisex";
 }
 
 export function parseQuery(q: string): string {

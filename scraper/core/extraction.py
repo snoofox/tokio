@@ -61,8 +61,6 @@ GENDER_TAGS = {
         "female",
         "feminine",
         "femme",
-        "girls",
-        "girl",
         "ladies",
         "lady",
     },
@@ -74,10 +72,21 @@ GENDER_TAGS = {
         "men's",
         "male",
         "masculine",
-        "boys",
-        "boy",
         "gents",
         "gentleman",
+    },
+    "unisex": {
+        "unisex",
+        "gender-neutral",
+        "genderless",
+    },
+    "kids": {
+        "kids",
+        "kid",
+        "children",
+        "child",
+        "childrens",
+        "toddler",
     },
 }
 

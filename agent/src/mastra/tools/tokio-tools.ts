@@ -32,7 +32,7 @@ export const search = createTool({
     minPrice: z.number().int().optional(),
     maxPrice: z.number().int().optional(),
     gender: z
-      .enum(["male", "female", "other"])
+      .enum(["male", "female", "unisex", "kids"])
       .optional()
       .describe(
         "Target gender for the clothing. If omitted, defaults to the user's gender.",

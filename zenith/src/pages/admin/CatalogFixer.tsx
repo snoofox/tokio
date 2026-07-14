@@ -10,14 +10,26 @@ import { AxiosError } from "axios";
 
 interface Product {
   ID: string;
+  createdAt: string;
+  updatedAt: string;
   URL: string;
   Title: string;
   Brand: string;
   Price: number;
+  CompareAtPrice?: number;
+  AvgPrice?: number;
   Currency: string;
-  Category: string;
+  Color: string;
+  Fabric: string;
+  Fit: string;
   Gender: string;
+  Category: string;
+  Status: string;
+  Confidence?: number;
+  Desc: string;
+  Tags: string[];
   Images: string[];
+  Available: boolean;
 }
 
 interface PageData { products: Product[]; total: number; pages: number; page: number; }
@@ -491,7 +503,7 @@ function SearchTab() {
   const [activeIdx, _setActiveIdx] = useState(0);
   const [toast, setToast] = useState<{ msg: string; err: boolean } | null>(null);
   const toastTimer = useRef<NodeJS.Timeout>();
-  
+
   type SearchHistoryEntry = { product: Product; oldBody: any; newBody: any }[];
   const history = useRef<{ past: SearchHistoryEntry[]; future: SearchHistoryEntry[] }>({ past: [], future: [] });
 
@@ -509,7 +521,7 @@ function SearchTab() {
     queryKey: searchKey,
     queryFn: () => http.get("/admin/products", {
       params: {
-        page: params.pg, limit: 24,
+        page: params.pg, limit: 24, categorized: true,
         ...(params.st && { status: params.st }),
         ...(params.gn && { gender: params.gn }),
         ...(params.ct && { category: params.ct }),
@@ -546,9 +558,9 @@ function SearchTab() {
     qc.setQueryData<PageData>(searchKey, prev => {
       if (!prev) return prev;
       let newProducts = [...prev.products];
-      
+
       action.forEach(({ product, body }) => {
-        const remove = body.restore === false || 
+        const remove = body.restore === false ||
           body.status === "Rejected" ||
           (params.st && body.status && body.status !== params.st) ||
           (params.gn && body.gender && body.gender !== params.gn) ||
@@ -570,10 +582,10 @@ function SearchTab() {
     const action = history.current.past.pop();
     if (!action) return;
     history.current.future.push(action);
-    
+
     const undoAction = action.map(a => ({ product: a.product, body: a.oldBody }));
     applyHistoryCache(undoAction);
-    
+
     Promise.all(undoAction.map(a => http.patch(`/admin/products/${encodeURIComponent(a.product.ID)}`, a.body)))
       .then(() => flash("Undid last action"))
       .catch(() => flash("Undo failed", true));
@@ -583,10 +595,10 @@ function SearchTab() {
     const action = history.current.future.pop();
     if (!action) return;
     history.current.past.push(action);
-    
+
     const redoAction = action.map(a => ({ product: a.product, body: a.newBody }));
     applyHistoryCache(redoAction);
-    
+
     Promise.all(redoAction.map(a => http.patch(`/admin/products/${encodeURIComponent(a.product.ID)}`, a.body)))
       .then(() => flash("Redid action"))
       .catch(() => flash("Redo failed", true));
@@ -603,14 +615,14 @@ function SearchTab() {
 
     const prevCache = qc.getQueryData<PageData>(searchKey);
     const affectedProducts = prevCache?.products.filter(p => ids.includes(p.ID)) ?? [];
-    
+
     const oldStates = affectedProducts.map(p => ({
       product: p,
       oldBody: {
         ...(body.category !== undefined && { category: p.Category }),
         ...(body.gender !== undefined && { gender: p.Gender }),
         ...(body.status !== undefined && { status: p.Status }),
-        ...(body.restore !== undefined && { restore: p.DeletedAt ? false : true }),
+        ...(body.restore !== undefined && { restore: true }),
       },
       newBody: body
     }));
@@ -671,7 +683,7 @@ function SearchTab() {
   useHotkeys("x", () => bulkPatch({ gender: "unisex" }, "→ unisex"));
   useHotkeys("c", () => bulkPatch({ gender: "kids" }, "→ kids"));
   useHotkeys("o", () => bulkPatch({ gender: "other" }, "→ other"));
-  useHotkeys("backspace, delete", () => bulkPatch({ status: "Rejected" }, "Rejected"));
+  useHotkeys("backspace, delete", () => bulkPatch({ status: "Rejected", restore: false }, "Rejected"));
   useHotkeys("b", () => bulkPatch({ restore: false }, "Deleted"));
 
   const active = products[activeIdx];
@@ -756,11 +768,11 @@ function SearchTab() {
                 onClick={() => setParams({ pg: params.pg - 1 })}
                 className="px-3 py-1.5 bg-secondary text-secondary-foreground text-xs rounded font-medium disabled:opacity-50 transition-opacity"
               >Prev</button>
-              
+
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
                 Page
-                <input 
-                  type="number" 
+                <input
+                  type="number"
                   value={params.pg || ""}
                   onChange={e => {
                     const val = parseInt(e.target.value);

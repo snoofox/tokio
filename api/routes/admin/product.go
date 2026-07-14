@@ -84,6 +84,8 @@ func GetProducts(ctx *gin.Context) {
 	}
 	if st := ctx.Query("status"); st != "" {
 		q = q.Where("status = ?", st)
+	} else {
+		q = q.Where("status != ?", "Rejected")
 	}
 	if a := ctx.Query("available"); a != "" {
 		q = q.Where("available = ?", a == "true")
@@ -92,6 +94,11 @@ func GetProducts(ctx *gin.Context) {
 		q = q.Where("caption IS NOT NULL AND caption != ''")
 	} else if hc == "false" {
 		q = q.Where("caption IS NULL OR caption = ''")
+	}
+	if c := ctx.Query("categorized"); c == "true" {
+		q = q.Where("category IS NOT NULL AND category != ''")
+	} else if c == "false" {
+		q = q.Where("category IS NULL OR category = ''")
 	}
 
 	var ps []models.Product

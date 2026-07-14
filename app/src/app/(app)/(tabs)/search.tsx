@@ -139,7 +139,7 @@ export default function Search() {
     "Innerwear",
     "Accessories",
   ];
-  const genders = ["All", "male", "female"];
+  const genders = ["All", "male", "female", "unisex", "kids"];
 
   const [focused, setFocused] = useState(false);
 
@@ -490,7 +490,7 @@ export default function Search() {
                         variant={isSelected ? "bodyBold" : "body"}
                         fontSize={16}
                         textTransform={
-                          label === value && ["male", "female", "All"].includes(value)
+                          label === value && ["male", "female", "unisex", "kids", "All"].includes(value)
                             ? "capitalize"
                             : "none"
                         }

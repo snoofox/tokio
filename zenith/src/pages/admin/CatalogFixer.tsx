@@ -31,7 +31,7 @@ const CATEGORIES = [
   "Jewellery", "Headwear", "Activewear", "Ethnicwear", "Innerwear", "Accessories",
 ] as const;
 
-const GENDERS = ["male", "female", "other"] as const;
+const GENDERS = ["male", "female", "unisex", "kids", "other"] as const;
 const STATUSES = ["NeedsReview", "Published", "Rejected", "Pending"] as const;
 
 // Literal values — stale closure on what gets sent is impossible.
@@ -354,6 +354,8 @@ function ReviewTab() {
   // ── gender shortcuts ──
   useHotkeys("m", () => applyToTargets(p => applyGender(p, "male"),   "→ male"),   { enabled: mode === "gender" });
   useHotkeys("f", () => applyToTargets(p => applyGender(p, "female"), "→ female"), { enabled: mode === "gender" });
+  useHotkeys("x", () => applyToTargets(p => applyGender(p, "unisex"), "→ unisex"), { enabled: mode === "gender" });
+  useHotkeys("c", () => applyToTargets(p => applyGender(p, "kids"),   "→ kids"),   { enabled: mode === "gender" });
   useHotkeys("o", () => applyToTargets(p => applyGender(p, "other"),  "→ other"),  { enabled: mode === "gender" });
 
   const active = products[idx];
@@ -666,6 +668,8 @@ function SearchTab() {
   useHotkeys("w", () => bulkPatch({ category: "Accessories" }, "→ Accessories"));
   useHotkeys("m", () => bulkPatch({ gender: "male" }, "→ male"));
   useHotkeys("f", () => bulkPatch({ gender: "female" }, "→ female"));
+  useHotkeys("x", () => bulkPatch({ gender: "unisex" }, "→ unisex"));
+  useHotkeys("c", () => bulkPatch({ gender: "kids" }, "→ kids"));
   useHotkeys("o", () => bulkPatch({ gender: "other" }, "→ other"));
   useHotkeys("backspace, delete", () => bulkPatch({ status: "Rejected" }, "Rejected"));
   useHotkeys("b", () => bulkPatch({ restore: false }, "Deleted"));

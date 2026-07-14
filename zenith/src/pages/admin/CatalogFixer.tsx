@@ -489,6 +489,9 @@ function SearchTab() {
   const [activeIdx, _setActiveIdx] = useState(0);
   const [toast, setToast] = useState<{ msg: string; err: boolean } | null>(null);
   const toastTimer = useRef<NodeJS.Timeout>();
+  
+  type SearchHistoryEntry = { product: Product; oldBody: any; newBody: any }[];
+  const history = useRef<{ past: SearchHistoryEntry[]; future: SearchHistoryEntry[] }>({ past: [], future: [] });
 
   const setActiveIdx = useCallback((n: number) => { activeIdxRef.current = n; _setActiveIdx(n); }, []);
 
@@ -500,7 +503,7 @@ function SearchTab() {
 
   const searchKey = ["admin", "products", "search", params.st, params.gn, params.ct, params.sq, params.pg] as const;
 
-  const { data, isLoading, isFetching } = useQuery<PageData, Error>({
+  const { data, isLoading, isFetching, refetch } = useQuery<PageData, Error>({
     queryKey: searchKey,
     queryFn: () => http.get("/admin/products", {
       params: {
@@ -517,6 +520,17 @@ function SearchTab() {
   const total = data?.total ?? 0;
   const totalPages = data?.pages ?? 1;
 
+  // Auto-fetch next page or jump to previous page if current page is emptied
+  useEffect(() => {
+    if (products.length === 0 && !isLoading && !isFetching) {
+      if (params.pg < totalPages) {
+        refetch();
+      } else if (params.pg > 1) {
+        setParams({ pg: params.pg - 1 });
+      }
+    }
+  }, [products.length, isLoading, isFetching, params.pg, totalPages, refetch, setParams]);
+
   // Reset selection + active index on new search or page change
   useEffect(() => { setActiveIdx(0); setSelected(new Set()); }, [params.sq, params.st, params.gn, params.ct, params.pg, setActiveIdx]);
 
@@ -526,41 +540,58 @@ function SearchTab() {
     setDraft(e); setParams({ ...e, pg: 1 });
   }, [setParams]);
 
-  const updateCache = useCallback((ids: string[], body: any) => {
+  const applyHistoryCache = useCallback((action: { product: Product; body: any }[]) => {
     qc.setQueryData<PageData>(searchKey, prev => {
       if (!prev) return prev;
+      let newProducts = [...prev.products];
       
-      const remove = body.restore === false || 
-        body.status === "Rejected" ||
-        (params.st && body.status && body.status !== params.st) ||
-        (params.gn && body.gender && body.gender !== params.gn) ||
-        (params.ct && body.category && body.category !== params.ct);
+      action.forEach(({ product, body }) => {
+        const remove = body.restore === false || 
+          body.status === "Rejected" ||
+          (params.st && body.status && body.status !== params.st) ||
+          (params.gn && body.gender && body.gender !== params.gn) ||
+          (params.ct && body.category && body.category !== params.ct);
 
-      return {
-        ...prev,
-        products: remove
-          ? prev.products.filter(p => !ids.includes(p.ID))
-          : prev.products.map(p => ids.includes(p.ID) ? { ...p, ...body } : p)
-      };
+        const idx = newProducts.findIndex(p => p.ID === product.ID);
+        if (remove) {
+          if (idx >= 0) newProducts.splice(idx, 1);
+        } else {
+          if (idx >= 0) newProducts[idx] = { ...newProducts[idx], ...body };
+          else newProducts.unshift({ ...product, ...body });
+        }
+      });
+      return { ...prev, products: newProducts };
     });
   }, [qc, searchKey, params.st, params.gn, params.ct]);
 
-  const singlePatch = useMutation({
-    mutationFn: ({ id, ...body }: { id: string; category?: string; gender?: string; status?: string }) =>
-      http.patch(`/admin/products/${encodeURIComponent(id)}`, body).then(r => r.data),
-    onMutate: ({ id, ...body }) => {
-      const prev = qc.getQueryData<PageData>(searchKey);
-      updateCache([id], body);
-      return { prev };
-    },
-    onError: (err: AxiosError<{ error: string }>, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData<PageData>(searchKey, ctx.prev);
-      flash(err.response?.data?.error || "Update failed", true);
-    },
-  });
+  const undo = useCallback(() => {
+    const action = history.current.past.pop();
+    if (!action) return;
+    history.current.future.push(action);
+    
+    const undoAction = action.map(a => ({ product: a.product, body: a.oldBody }));
+    applyHistoryCache(undoAction);
+    
+    Promise.all(undoAction.map(a => http.patch(`/admin/products/${encodeURIComponent(a.product.ID)}`, a.body)))
+      .then(() => flash("Undid last action"))
+      .catch(() => flash("Undo failed", true));
+  }, [applyHistoryCache, flash]);
 
-  const bulkPatch = useCallback((body: { category?: string; gender?: string; status?: string; restore?: boolean }, label?: string) => {
-    let ids = [...selected];
+  const redo = useCallback(() => {
+    const action = history.current.future.pop();
+    if (!action) return;
+    history.current.past.push(action);
+    
+    const redoAction = action.map(a => ({ product: a.product, body: a.newBody }));
+    applyHistoryCache(redoAction);
+    
+    Promise.all(redoAction.map(a => http.patch(`/admin/products/${encodeURIComponent(a.product.ID)}`, a.body)))
+      .then(() => flash("Redid action"))
+      .catch(() => flash("Redo failed", true));
+  }, [applyHistoryCache, flash]);
+
+  const bulkPatch = useCallback((body: { category?: string; gender?: string; status?: string; restore?: boolean }, label?: string, forceIds?: string[]) => {
+    let ids = forceIds || [...selected];
     if (ids.length === 0) {
       const items = qc.getQueryData<PageData>(searchKey)?.products ?? [];
       const one = items[activeIdxRef.current];
@@ -568,19 +599,36 @@ function SearchTab() {
     }
     if (!ids.length) return;
 
-    const prev = qc.getQueryData<PageData>(searchKey);
-    updateCache(ids, body);
+    const prevCache = qc.getQueryData<PageData>(searchKey);
+    const affectedProducts = prevCache?.products.filter(p => ids.includes(p.ID)) ?? [];
+    
+    const oldStates = affectedProducts.map(p => ({
+      product: p,
+      oldBody: {
+        ...(body.category !== undefined && { category: p.Category }),
+        ...(body.gender !== undefined && { gender: p.Gender }),
+        ...(body.status !== undefined && { status: p.Status }),
+        ...(body.restore !== undefined && { restore: p.DeletedAt ? false : true }),
+      },
+      newBody: body
+    }));
+    history.current.past.push(oldStates);
+    history.current.future = [];
+
+    const fwdAction = affectedProducts.map(p => ({ product: p, body }));
+    applyHistoryCache(fwdAction);
 
     Promise.all(ids.map(id => http.patch(`/admin/products/${encodeURIComponent(id)}`, body)))
       .then(() => {
         flash(ids.length > 1 ? `Updated ${ids.length}` : (label || "Updated"));
-        if (selected.size > 0) setSelected(new Set());
+        if (!forceIds && selected.size > 0) setSelected(new Set());
       })
       .catch((err: AxiosError<{ error: string }>) => {
-        if (prev) qc.setQueryData<PageData>(searchKey, prev);
+        if (prevCache) qc.setQueryData<PageData>(searchKey, prevCache);
+        history.current.past.pop(); // Revert history
         flash(err.response?.data?.error || "Bulk update failed", true);
       });
-  }, [selected, qc, searchKey, flash, updateCache]);
+  }, [selected, qc, searchKey, flash, applyHistoryCache]);
 
   const toggleSelect = useCallback((id: string) =>
     setSelected(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; }), []);
@@ -598,6 +646,10 @@ function SearchTab() {
 
   useHotkeys("ctrl+a, meta+a", e => { e.preventDefault(); selectAll(); });
   useHotkeys("escape",         () => setSelected(new Set()), { enabled: selected.size > 0 });
+
+  useHotkeys("u", undo, { ignoreModifiers: true });
+  useHotkeys("ctrl+z, meta+z", undo);
+  useHotkeys("ctrl+shift+z, meta+shift+z, ctrl+y, meta+y", redo);
 
   // ── shortcuts apply to selection if any, else focused card ──
   useHotkeys("1", () => bulkPatch({ category: "Tops" }, "→ Tops"));
@@ -741,13 +793,13 @@ function SearchTab() {
             </div>
             <div className="flex gap-1.5 overflow-x-auto pb-1">
               {CATEGORIES.map(cat => (
-                <button key={cat} onClick={() => singlePatch.mutate({ id: active.ID, category: cat })}
+                <button key={cat} onClick={() => bulkPatch({ category: cat }, undefined, [active.ID])}
                   className="py-1.5 px-2 bg-primary/10 hover:bg-primary/20 text-primary text-[11px] rounded font-semibold shrink-0 active:scale-95 transition-transform">{cat}</button>
               ))}
             </div>
             <div className="flex gap-1.5">
               {GENDERS.map(gen => (
-                <button key={gen} onClick={() => singlePatch.mutate({ id: active.ID, gender: gen })}
+                <button key={gen} onClick={() => bulkPatch({ gender: gen }, undefined, [active.ID])}
                   className="py-1.5 px-3 bg-secondary text-secondary-foreground text-[11px] rounded font-semibold capitalize active:scale-95 transition-transform">{gen}</button>
               ))}
             </div>

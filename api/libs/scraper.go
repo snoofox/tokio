@@ -175,7 +175,7 @@ func upsert(db *gorm.DB, item product) error {
 		Columns: []clause.Column{{Name: "id"}},
 		DoUpdates: clause.AssignmentColumns([]string{
 			"url", "title", "brand", "price", "compare_at_price", "avg_price", "currency",
-			"color", "fabric", "fit", "gender", "desc", "tags",
+			"color", "fabric", "fit", "desc", "tags",
 			"images", "available", "fetch_at", "updated_at", "store_id",
 		}),
 	}).Omit("ImgEmbedding", "TxtEmbedding").Create(&p).Error

@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { NuqsAdapter } from "nuqs/adapters/react-router/v6";
 import { AuthProvider } from "@/lib/auth";
 import Login from "./pages/Login";
 import AdminLayout from "./components/AdminLayout";
@@ -29,6 +30,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
+        <NuqsAdapter>
         <AuthProvider>
           <Routes>
             <Route path="/" element={<Navigate to="/admin" replace />} />
@@ -50,6 +52,7 @@ const App = () => (
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>
+        </NuqsAdapter>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

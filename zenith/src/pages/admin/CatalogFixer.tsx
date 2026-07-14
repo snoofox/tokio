@@ -1,9 +1,12 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { useInfiniteQuery, useMutation, useQueryClient, InfiniteData } from "@tanstack/react-query";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient, InfiniteData } from "@tanstack/react-query";
+import { useHotkeys } from "react-hotkeys-hook";
+import { useQueryStates, useQueryState, parseAsString, parseAsInteger } from "nuqs";
 import http from "@/lib/http";
-import { Loader2, Undo, Redo, Trash, X } from "lucide-react";
-
+import { Loader2, Undo, Redo, Trash, X, Search } from "lucide-react";
 import { AxiosError } from "axios";
+
+// ─── types ────────────────────────────────────────────────────────────────────
 
 interface Product {
   ID: string;
@@ -17,362 +20,417 @@ interface Product {
   Images: string[];
 }
 
-const categoryShortcuts: Record<string, string> = {
-  "1": "Tops", "2": "Bottoms", "3": "Dresses", "4": "Outerwear",
-  "5": "Footwear", "6": "Bags", "7": "Jewellery", "8": "Headwear",
-  "9": "Activewear", "0": "Ethnicwear", "q": "Innerwear", "w": "Accessories"
+interface PageData { products: Product[]; total: number; pages: number; page: number; }
+type Pages = InfiniteData<PageData>;
+type HistoryItem = { product: Product; category?: string; gender?: string; status?: string; restore: boolean; };
+
+// ─── constants ────────────────────────────────────────────────────────────────
+
+const CATEGORIES = [
+  "Tops", "Bottoms", "Dresses", "Outerwear", "Footwear", "Bags",
+  "Jewellery", "Headwear", "Activewear", "Ethnicwear", "Innerwear", "Accessories",
+] as const;
+
+const GENDERS = ["male", "female", "other"] as const;
+const STATUSES = ["NeedsReview", "Published", "Rejected", "Pending"] as const;
+
+// Literal values — stale closure on what gets sent is impossible.
+const CAT_KEYS: Record<string, typeof CATEGORIES[number]> = {
+  "1": "Tops",      "2": "Bottoms",    "3": "Dresses",    "4": "Outerwear",
+  "5": "Footwear",  "6": "Bags",       "7": "Jewellery",  "8": "Headwear",
+  "9": "Activewear","0": "Ethnicwear", "q": "Innerwear",  "w": "Accessories",
 };
 
-const genderShortcuts: Record<string, string> = {
-  "m": "male", "f": "female", "o": "other"
-};
+const REVIEW_KEY = ["admin", "products", "review"] as const;
 
-interface PageData {
-  products: Product[];
-  total: number;
-  pages: number;
-  page: number;
+// ─── helpers ──────────────────────────────────────────────────────────────────
+
+function thumbUrl(p: Product): string {
+  let url = p.Images?.[0] ?? "";
+  if (url && (url.includes("shopify.com") || url.includes("myshopify.com"))) {
+    try {
+      const u = new URL(url);
+      if (!/_\d+x\d*\.(png|jpg|jpeg|webp|gif)$/i.test(u.pathname))
+        u.pathname = u.pathname.replace(/\.(png|jpg|jpeg|webp|gif)$/i, m => `_250x${m}`);
+      url = u.toString();
+    } catch (_) { /* malformed — use as-is */ }
+  }
+  return url;
 }
 
-type InfiniteProducts = InfiniteData<PageData>;
+const BROKEN_IMG = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="%23999" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
 
-type HistoryAction = {
-  product: Product;
-  newCategory?: string;
-  newStatus?: string;
-  newGender?: string;
-  wasRestored: boolean;
-};
+// ─── skeleton card ──────────────────────────────────────────────────────────
 
-const QUERY_KEY = ["admin", "products", "fixer"];
+function SkeletonCard() {
+  return (
+    <div className="bg-card border border-border rounded flex flex-col animate-pulse">
+      <div className="aspect-square bg-muted" />
+      <div className="p-2 flex flex-col gap-2">
+        <div className="h-3 bg-muted rounded w-5/6" />
+        <div className="h-2.5 bg-muted rounded w-1/2" />
+        <div className="flex gap-1 mt-0.5">
+          <div className="h-4 bg-muted rounded w-16" />
+          <div className="h-4 bg-muted rounded w-10" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
-const fetchPage = async (page: number): Promise<PageData> => {
-  const res = await http.get("/admin/products", {
-    params: { status: "NeedsReview", page, limit: 12 },
-  });
-  return res.data;
-};
+// ─── shared card ──────────────────────────────────────────────────────────────
 
-export default function CatalogFixer() {
-  const queryClient = useQueryClient();
+function Card({ p, active, selected, onClick, onSelect }: {
+  p: Product; active: boolean; selected: boolean;
+  onClick(e: React.MouseEvent): void; onSelect(): void;
+}) {
+  return (
+    <div
+      className={`bg-card border rounded flex flex-col cursor-pointer relative transition-colors select-none ${
+        active    ? "border-primary ring-2 ring-primary/50"
+        : selected ? "border-blue-500 ring-2 ring-blue-500/40"
+        : "border-border"
+      }`}
+      onClick={onClick}
+      onAuxClick={e => { e.preventDefault(); onSelect(); }}
+    >
+      <div className="aspect-square bg-secondary/30 relative overflow-hidden">
+        <img
+          src={thumbUrl(p) || BROKEN_IMG}
+          alt={p.Title}
+          className="w-full h-full object-cover"
+          onError={e => { (e.target as HTMLImageElement).src = BROKEN_IMG; }}
+        />
+        <div className="absolute top-1 right-1">
+          <span className="bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded">{p.Currency} {Math.round(p.Price)}</span>
+        </div>
+      </div>
+      <div className="p-2 flex-1 flex flex-col gap-1">
+        <h3 className="font-medium text-foreground text-xs leading-tight" title={p.Title}>{p.Title}</h3>
+        <p className="text-[10px] text-muted-foreground truncate">{p.Brand || "Unknown Brand"}</p>
+        <div className="flex gap-1 flex-wrap mt-0.5">
+          {p.Category
+            ? <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">{p.Category}</span>
+            : <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground italic">No category</span>
+          }
+          {p.Gender
+            ? <span className="text-[10px] px-1.5 py-0.5 rounded bg-secondary text-secondary-foreground capitalize font-medium">{p.Gender}</span>
+            : <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground italic">No gender</span>
+          }
+        </div>
+      </div>
+    </div>
+  );
+}
 
-  const {
-    data,
-    isLoading,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  } = useInfiniteQuery<PageData, Error, InfiniteProducts, typeof QUERY_KEY, number>({
-    queryKey: QUERY_KEY,
-    queryFn: ({ pageParam }) => fetchPage(pageParam),
-    initialPageParam: 1,
-    getNextPageParam: (last, allPages) => last.products.length > 0 ? allPages.length + 1 : undefined,
-  });
+// ─── tab button ───────────────────────────────────────────────────────────────
 
-  const products = Array.from(new Map(data?.pages.flatMap(p => p.products).map(p => [p.ID, p])).values());
-  const pendingCount = data?.pages[0]?.total ?? 0;
+function TabBtn({ active, onClick, children }: { active: boolean; onClick(): void; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+      active ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+    }`}>
+      {children}
+    </button>
+  );
+}
 
-  const activeIndexRef = useRef(0);
-  const [activeIndex, _setActiveIndex] = useState(0);
+// ─── filter select ────────────────────────────────────────────────────────────
+
+function FilterSelect({ label, value, options, onChange }: {
+  label: string; value: string; options: readonly string[]; onChange(v: string): void;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="text-[10px] text-muted-foreground uppercase tracking-wide">{label}</label>
+      <select
+        className="bg-secondary/50 border border-border rounded text-xs px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary"
+        value={value}
+        onChange={e => onChange(e.target.value)}
+      >
+        <option value="">Any {label}</option>
+        {options.map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// REVIEW TAB
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function ReviewTab() {
+  const qc = useQueryClient();
+  const idxRef = useRef(0);
+  const [idx, _setIdx] = useState(0);
   const [mode, setMode] = useState<"category" | "gender">("category");
-  const updateActiveIndex = useCallback((next: number) => {
-    activeIndexRef.current = next;
-    _setActiveIndex(next);
-  }, []);
-  const historyRef = useRef<{ past: HistoryAction[], future: HistoryAction[] }>({ past: [], future: [] });
-  const [feedback, setFeedback] = useState<{ msg: string, isError: boolean } | null>(null);
-  const feedbackTimeout = useRef<NodeJS.Timeout>();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const history = useRef<{ past: HistoryItem[]; future: HistoryItem[] }>({ past: [], future: [] });
+  const [toast, setToast] = useState<{ msg: string; err: boolean } | null>(null);
+  const toastTimer = useRef<NodeJS.Timeout>();
 
-  const showFeedback = useCallback((msg: string, isError = false) => {
-    setFeedback({ msg, isError });
-    if (feedbackTimeout.current) clearTimeout(feedbackTimeout.current);
-    feedbackTimeout.current = setTimeout(() => setFeedback(null), isError ? 3000 : 1500);
-  }, []);
+  const setIdx = useCallback((n: number) => { idxRef.current = n; _setIdx(n); }, []);
 
-  const recordAction = useCallback((product: Product, newCategory: string | undefined, newGender: string | undefined, newStatus: string | undefined, wasRestored: boolean) => {
-    historyRef.current.past.push({ product, newCategory, newGender, newStatus, wasRestored });
-    historyRef.current.future = [];
+  const flash = useCallback((msg: string, err = false) => {
+    setToast({ msg, err });
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), err ? 3000 : 1500);
   }, []);
 
-  const updateProductMutation = useMutation({
-    mutationFn: async ({ id, category, gender, status, restore }: { id: string; category?: string; gender?: string; status?: string; restore?: boolean }) => {
-      const res = await http.patch(`/admin/products/${encodeURIComponent(id)}`, { category, gender, status, restore });
-      return res.data;
-    },
-    onMutate: async ({ id }) => {
-      await queryClient.cancelQueries({ queryKey: QUERY_KEY });
-      const previousData = queryClient.getQueryData<InfiniteProducts>(QUERY_KEY);
+  const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } =
+    useInfiniteQuery<PageData, Error, Pages, typeof REVIEW_KEY, number>({
+      queryKey: REVIEW_KEY,
+      queryFn: ({ pageParam }) =>
+        http.get("/admin/products", { params: { status: "NeedsReview", page: pageParam, limit: 12 } }).then(r => r.data),
+      initialPageParam: 1,
+      // Use server-reported page count — unaffected by optimistic cache mutations.
+      getNextPageParam: (last, all) => all.length < last.pages ? all.length + 1 : undefined,
+    });
 
-      if (previousData) {
-        const updated: InfiniteProducts = {
-          ...previousData,
-          pages: previousData.pages.map((page, idx) => ({
-            ...page,
-            products: page.products.filter(p => p.ID !== id),
-            total: Math.max(0, page.total - (idx === 0 ? 1 : 0)),
-          })),
-        };
-        queryClient.setQueryData<InfiniteProducts>(QUERY_KEY, updated);
+  const products = Array.from(
+    new Map(data?.pages.flatMap(pg => pg.products).map(p => [p.ID, p])).values()
+  );
+  const pending = data?.pages[0]?.total ?? 0;
 
-        const remaining = updated.pages.flatMap(p => p.products);
-        updateActiveIndex(Math.max(0, Math.min(activeIndexRef.current, remaining.length - 1)));
+  const removeFromCache = useCallback((id: string) => {
+    const prev = qc.getQueryData<Pages>(REVIEW_KEY);
+    if (!prev) return prev;
+    const updated: Pages = {
+      ...prev,
+      pages: prev.pages.map((pg, i) => ({
+        ...pg,
+        products: pg.products.filter(p => p.ID !== id),
+        total: Math.max(0, pg.total - (i === 0 ? 1 : 0)),
+      })),
+    };
+    qc.setQueryData<Pages>(REVIEW_KEY, updated);
+    const rem = updated.pages.flatMap(pg => pg.products);
+    setIdx(Math.max(0, Math.min(idxRef.current, rem.length - 1)));
+    // Preload next page when running low — hasNextPage/isFetchingNextPage are in deps so fresh
+    if (rem.length < 8 && hasNextPage && !isFetchingNextPage) fetchNextPage();
+    return prev;
+  }, [qc, hasNextPage, isFetchingNextPage, fetchNextPage, setIdx]);
 
-        if (remaining.length < 8 && hasNextPage && !isFetchingNextPage) {
-          fetchNextPage();
-        }
-      }
-      return { previousData };
-    },
-    onError: (err: AxiosError<{ error: string }>, _vars, context) => {
-      if (context?.previousData) {
-        queryClient.setQueryData<InfiniteProducts>(QUERY_KEY, context.previousData);
-      }
-      showFeedback(err.response?.data?.error || "Failed to update product", true);
+  const patch = useMutation({
+    mutationFn: ({ id, ...body }: { id: string; category?: string; gender?: string; status?: string; restore?: boolean }) =>
+      http.patch(`/admin/products/${encodeURIComponent(id)}`, body).then(r => r.data),
+    onMutate: ({ id }) => { const prev = removeFromCache(id); return { prev }; },
+    onError: (err: AxiosError<{ error: string }>, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData<Pages>(REVIEW_KEY, ctx.prev);
+      flash(err.response?.data?.error || "Failed to update", true);
     },
   });
 
-  const undoProductMutation = useMutation({
-    mutationFn: async ({ product }: { product: Product }) => {
-      const res = await http.patch(`/admin/products/${encodeURIComponent(product.ID)}`, { category: "Uncategorized", status: "NeedsReview", restore: true });
-      return res.data;
-    },
-    onMutate: async ({ product }) => {
-      await queryClient.cancelQueries({ queryKey: QUERY_KEY });
-      const previousData = queryClient.getQueryData<InfiniteProducts>(QUERY_KEY);
-
-      if (previousData && previousData.pages.length > 0) {
-        const alreadyPresent = previousData.pages.some(page => page.products.some(p => p.ID === product.ID));
-        if (!alreadyPresent) {
-          queryClient.setQueryData<InfiniteProducts>(QUERY_KEY, {
-            ...previousData,
+  const restoreMutation = useMutation({
+    mutationFn: ({ product }: { product: Product }) =>
+      http.patch(`/admin/products/${encodeURIComponent(product.ID)}`, { category: "Uncategorized", status: "NeedsReview", restore: true }).then(r => r.data),
+    onMutate: ({ product }) => {
+      const prev = qc.getQueryData<Pages>(REVIEW_KEY);
+      if (prev?.pages.length) {
+        const already = prev.pages.some(pg => pg.products.some(p => p.ID === product.ID));
+        if (!already) {
+          qc.setQueryData<Pages>(REVIEW_KEY, {
+            ...prev,
             pages: [
-              { ...previousData.pages[0], total: previousData.pages[0].total + 1, products: [product, ...previousData.pages[0].products] },
-              ...previousData.pages.slice(1),
+              { ...prev.pages[0], total: prev.pages[0].total + 1, products: [product, ...prev.pages[0].products] },
+              ...prev.pages.slice(1),
             ],
           });
         }
-        updateActiveIndex(0);
+        setIdx(0);
       }
-      return { previousData };
+      return { prev };
     },
-    onError: (err: AxiosError<{ error: string }>, _vars, context) => {
-      if (context?.previousData) {
-        queryClient.setQueryData<InfiniteProducts>(QUERY_KEY, context.previousData);
-      }
-      showFeedback(err.response?.data?.error || "Failed to undo", true);
+    onError: (err: AxiosError<{ error: string }>, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData<Pages>(REVIEW_KEY, ctx.prev);
+      flash(err.response?.data?.error || "Failed to undo", true);
     },
   });
 
-  const handleFixCategory = useCallback((p: Product, category: string) => {
-    recordAction(p, category, undefined, "Published", true);
-    updateProductMutation.mutate({ id: p.ID, category, status: "Published", restore: true });
-    showFeedback(`Categorized as ${category}`);
-  }, [recordAction, showFeedback, updateProductMutation.mutate]);
+  // Apply to a single product (or the focused one when nothing selected)
+  const applyCategory = useCallback((p: Product, cat: typeof CATEGORIES[number]) => {
+    history.current.past.push({ product: p, category: cat, status: "Published", restore: true });
+    history.current.future = [];
+    patch.mutate({ id: p.ID, category: cat, status: "Published", restore: true });
+  }, [patch]);
 
-  const handleFixGender = useCallback((p: Product, gender: string) => {
-    recordAction(p, undefined, gender, "Published", true);
-    updateProductMutation.mutate({ id: p.ID, gender, status: "Published", restore: true });
-    showFeedback(`Gender set to ${gender}`);
-  }, [recordAction, showFeedback, updateProductMutation.mutate]);
+  const applyGender = useCallback((p: Product, gen: typeof GENDERS[number]) => {
+    history.current.past.push({ product: p, gender: gen, status: "Published", restore: true });
+    history.current.future = [];
+    patch.mutate({ id: p.ID, gender: gen, status: "Published", restore: true });
+  }, [patch]);
 
-  const handleMarkRejected = useCallback((p: Product) => {
-    recordAction(p, undefined, undefined, "Rejected", false);
-    updateProductMutation.mutate({ id: p.ID, status: "Rejected", restore: false });
-    showFeedback("Marked as Rejected");
-  }, [recordAction, showFeedback, updateProductMutation.mutate]);
+  const reject = useCallback((p: Product) => {
+    history.current.past.push({ product: p, status: "Rejected", restore: false });
+    history.current.future = [];
+    patch.mutate({ id: p.ID, status: "Rejected", restore: false });
+  }, [patch]);
 
-  const handleMarkBroken = useCallback((p: Product) => {
-    recordAction(p, undefined, undefined, undefined, false);
-    updateProductMutation.mutate({ id: p.ID, restore: false });
-    showFeedback("Deleted");
-  }, [recordAction, showFeedback, updateProductMutation.mutate]);
+  const del = useCallback((p: Product) => {
+    history.current.past.push({ product: p, restore: false });
+    history.current.future = [];
+    patch.mutate({ id: p.ID, restore: false });
+  }, [patch]);
 
-  const handleUndo = useCallback(() => {
-    const { past, future } = historyRef.current;
-    if (past.length === 0) return;
-    const action = past.pop()!;
-    future.push(action);
-    undoProductMutation.mutate({ product: action.product }, {
-      onSuccess: () => showFeedback("Undo successful")
-    });
-  }, [showFeedback, undoProductMutation.mutate]);
+  const undo = useCallback(() => {
+    const { past, future } = history.current;
+    if (!past.length) return;
+    const item = past.pop()!;
+    future.push(item);
+    restoreMutation.mutate({ product: item.product }, { onSuccess: () => flash("Undo") });
+  }, [restoreMutation, flash]);
 
-  const handleRedo = useCallback(() => {
-    const { past, future } = historyRef.current;
-    if (future.length === 0) return;
-    const action = future.pop()!;
-    past.push(action);
-    updateProductMutation.mutate({ id: action.product.ID, category: action.newCategory, gender: action.newGender, status: action.newStatus, restore: action.wasRestored }, {
-      onSuccess: () => showFeedback("Redo successful")
-    });
-  }, [showFeedback, updateProductMutation.mutate]);
+  const redo = useCallback(() => {
+    const { past, future } = history.current;
+    if (!future.length) return;
+    const item = future.pop()!;
+    past.push(item);
+    patch.mutate(
+      { id: item.product.ID, category: item.category, gender: item.gender, status: item.status, restore: item.restore },
+      { onSuccess: () => flash("Redo") }
+    );
+  }, [patch, flash]);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  // Returns the target products for the current action:
+  // if anything selected → all selected items; otherwise → just the focused one.
+  const targets = useCallback((): Product[] => {
+    const items = qc.getQueryData<Pages>(REVIEW_KEY)?.pages.flatMap(pg => pg.products) ?? [];
+    if (selected.size > 0) return items.filter(p => selected.has(p.ID));
+    const one = items[idxRef.current];
+    return one ? [one] : [];
+  }, [qc, selected]);
 
-      const current = queryClient.getQueryData<InfiniteProducts>(QUERY_KEY);
-      const items = current?.pages.flatMap(p => p.products) ?? [];
-      if (items.length === 0) return;
+  const applyToTargets = useCallback((fn: (p: Product) => void, label: string) => {
+    const ts = targets();
+    if (!ts.length) return;
+    ts.forEach(fn);
+    flash(ts.length > 1 ? `${label} × ${ts.length}` : label);
+    setSelected(new Set());
+  }, [targets, flash]);
 
-      const activeProduct = items[activeIndexRef.current];
+  const toggleSelect = useCallback((id: string) =>
+    setSelected(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; }), []);
 
-      switch (e.key) {
-        case "ArrowRight":
-        case "l":
-          updateActiveIndex(Math.min(activeIndexRef.current + 1, items.length - 1));
-          break;
-        case "ArrowLeft":
-        case "h":
-          updateActiveIndex(Math.max(activeIndexRef.current - 1, 0));
-          break;
-        case "ArrowDown":
-        case "j":
-          updateActiveIndex(Math.min(activeIndexRef.current + 6, items.length - 1));
-          break;
-        case "ArrowUp":
-        case "k":
-          updateActiveIndex(Math.max(activeIndexRef.current - 6, 0));
-          break;
-        case "Backspace":
-        case "Delete":
-          if (activeProduct) handleMarkRejected(activeProduct);
-          break;
-        case "b":
-          if (activeProduct) handleMarkBroken(activeProduct);
-          break;
-        default: {
-          if (e.key === 'u' && !e.ctrlKey && !e.metaKey) { handleUndo(); return; }
-          if (e.key === 'r' && !e.ctrlKey && !e.metaKey) { handleRedo(); return; }
-          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-            if (e.shiftKey) handleRedo(); else handleUndo();
-            return;
-          }
-          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { handleRedo(); return; }
+  const selectAll = useCallback(() =>
+    setSelected(prev => prev.size === products.length ? new Set() : new Set(products.map(p => p.ID))),
+  [products]);
 
-          if (e.key === 'v') {
-            setMode(m => m === 'category' ? 'gender' : 'category');
-            return;
-          }
+  // ── navigation (no selection) ──
+  const itemCount = () => qc.getQueryData<Pages>(REVIEW_KEY)?.pages.flatMap(pg => pg.products).length ?? 0;
+  useHotkeys("ArrowRight, l", () => setIdx(Math.min(idxRef.current + 1, itemCount() - 1)), { preventDefault: true });
+  useHotkeys("ArrowLeft, h",  () => setIdx(Math.max(idxRef.current - 1, 0)),               { preventDefault: true });
+  useHotkeys("ArrowDown, j",  () => setIdx(Math.min(idxRef.current + 6, itemCount() - 1)), { preventDefault: true });
+  useHotkeys("ArrowUp, k",    () => setIdx(Math.max(idxRef.current - 6, 0)),               { preventDefault: true });
 
-          if (mode === 'category') {
-            const cat = categoryShortcuts[e.key.toLowerCase()];
-            if (cat && activeProduct) { handleFixCategory(activeProduct, cat); return; }
-          } else {
-            const gen = genderShortcuts[e.key.toLowerCase()];
-            if (gen && activeProduct) { handleFixGender(activeProduct, gen); return; }
-          }
-          break;
-        }
-      }
-    };
+  // ── mode / select-all ──
+  useHotkeys("v",              () => setMode(m => m === "category" ? "gender" : "category"));
+  useHotkeys("ctrl+a, meta+a", e => { e.preventDefault(); selectAll(); });
+  useHotkeys("escape",         () => setSelected(new Set()), { enabled: selected.size > 0 });
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [queryClient, updateActiveIndex, handleFixCategory, handleFixGender, handleMarkRejected, handleMarkBroken, handleUndo, handleRedo, mode]);
+  // ── undo / redo ──
+  useHotkeys("u", undo, { ignoreModifiers: true });
+  useHotkeys("r", redo, { ignoreModifiers: true });
+  useHotkeys("ctrl+z, meta+z", undo);
+  useHotkeys("ctrl+shift+z, meta+shift+z, ctrl+y, meta+y", redo);
+
+  // ── reject / delete ──
+  useHotkeys("backspace, delete", () => applyToTargets(reject, "Rejected"));
+  useHotkeys("b",                 () => applyToTargets(del,    "Deleted"));
+
+  // ── category shortcuts — literal strings, apply to full selection when set ──
+  useHotkeys("1", () => applyToTargets(p => applyCategory(p, "Tops"),       "→ Tops"),        { enabled: mode === "category" });
+  useHotkeys("2", () => applyToTargets(p => applyCategory(p, "Bottoms"),    "→ Bottoms"),     { enabled: mode === "category" });
+  useHotkeys("3", () => applyToTargets(p => applyCategory(p, "Dresses"),    "→ Dresses"),     { enabled: mode === "category" });
+  useHotkeys("4", () => applyToTargets(p => applyCategory(p, "Outerwear"),  "→ Outerwear"),   { enabled: mode === "category" });
+  useHotkeys("5", () => applyToTargets(p => applyCategory(p, "Footwear"),   "→ Footwear"),    { enabled: mode === "category" });
+  useHotkeys("6", () => applyToTargets(p => applyCategory(p, "Bags"),       "→ Bags"),        { enabled: mode === "category" });
+  useHotkeys("7", () => applyToTargets(p => applyCategory(p, "Jewellery"),  "→ Jewellery"),   { enabled: mode === "category" });
+  useHotkeys("8", () => applyToTargets(p => applyCategory(p, "Headwear"),   "→ Headwear"),    { enabled: mode === "category" });
+  useHotkeys("9", () => applyToTargets(p => applyCategory(p, "Activewear"), "→ Activewear"),  { enabled: mode === "category" });
+  useHotkeys("0", () => applyToTargets(p => applyCategory(p, "Ethnicwear"), "→ Ethnicwear"),  { enabled: mode === "category" });
+  useHotkeys("q", () => applyToTargets(p => applyCategory(p, "Innerwear"),  "→ Innerwear"),   { enabled: mode === "category" });
+  useHotkeys("w", () => applyToTargets(p => applyCategory(p, "Accessories"),"→ Accessories"), { enabled: mode === "category" });
+
+  // ── gender shortcuts ──
+  useHotkeys("m", () => applyToTargets(p => applyGender(p, "male"),   "→ male"),   { enabled: mode === "gender" });
+  useHotkeys("f", () => applyToTargets(p => applyGender(p, "female"), "→ female"), { enabled: mode === "gender" });
+  useHotkeys("o", () => applyToTargets(p => applyGender(p, "other"),  "→ other"),  { enabled: mode === "gender" });
+
+  const active = products[idx];
 
   return (
-    <div className="space-y-6 pb-64 md:pb-6">
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-4 text-xs text-muted-foreground w-full flex-wrap">
-          <span className="hidden md:flex items-center gap-1 text-primary"><kbd className="bg-primary/20 text-primary px-1.5 py-0.5 rounded border border-primary/30">v</kbd> Mode: {mode === 'category' ? 'Category' : 'Gender'}</span>
-          <span className="hidden md:flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">hjkl</kbd> or arrows to Navigate</span>
-          <span className="hidden md:flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">DEL</kbd> Reject</span>
-          <span className="hidden md:flex items-center gap-1"><kbd className="bg-muted px-1.5 py-0.5 rounded border">B</kbd> Delete</span>
-          <span className="ml-auto md:ml-auto font-semibold text-primary w-full md:w-auto text-right">Pending: {pendingCount}</span>
-        </div>
-        <div className="hidden md:flex flex-wrap gap-2">
-          {mode === 'category' && Object.entries(categoryShortcuts).map(([key, cat]) => (
-            <div key={key} className="flex items-center gap-1.5 bg-secondary/50 px-2 py-1 rounded text-xs border border-border/50">
-              <kbd className="font-mono text-muted-foreground uppercase text-[10px] bg-background px-1 rounded shadow-sm">{key}</kbd>
-              <span className="font-medium text-secondary-foreground">{cat}</span>
-            </div>
-          ))}
-          {mode === 'gender' && Object.entries(genderShortcuts).map(([key, gen]) => (
-            <div key={key} className="flex items-center gap-1.5 bg-secondary/50 px-2 py-1 rounded text-xs border border-border/50">
-              <kbd className="font-mono text-muted-foreground uppercase text-[10px] bg-background px-1 rounded shadow-sm">{key}</kbd>
-              <span className="font-medium text-secondary-foreground capitalize">{gen}</span>
-            </div>
-          ))}
-        </div>
-        <div className="h-6 flex items-center justify-center">
-          {feedback && (
-            <span className={`text-sm font-medium px-3 py-1 rounded-full animate-in fade-in slide-in-from-top-1 zoom-in-95 duration-200 ${feedback.isError ? 'text-destructive bg-destructive/10' : 'text-primary bg-primary/10'}`}>
-              {feedback.msg}
-            </span>
-          )}
+    <div className="space-y-3">
+      {/* header: counts + mode + toast */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <span className="text-xs font-semibold text-primary">Pending: {pending}</span>
+        <span className={`text-[11px] px-2 py-0.5 rounded-full border font-medium ${
+          mode === "category"
+            ? "bg-primary/10 text-primary border-primary/30"
+            : "bg-secondary text-secondary-foreground border-border"
+        }`}>
+          {mode === "category" ? "Category mode" : "Gender mode"}
+        </span>
+        {selected.size > 0 && (
+          <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-400 font-medium">
+            {selected.size} selected
+          </span>
+        )}
+        {toast && (
+          <span className={`text-xs font-medium px-2.5 py-1 rounded-full animate-in fade-in zoom-in-95 duration-150 ml-auto ${
+            toast.err ? "text-destructive bg-destructive/10" : "text-primary bg-primary/10"
+          }`}>{toast.msg}</span>
+        )}
+      </div>
+
+      {/* category key legend — always visible */}
+      <div className="flex flex-wrap gap-1.5">
+        {Object.entries(CAT_KEYS).map(([key, cat]) => (
+          <div key={key} className={`flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] transition-colors ${
+            mode === "category" ? "bg-secondary/50 border-border/60" : "bg-muted/40 border-border/30 opacity-50"
+          }`}>
+            <kbd className="font-mono text-[10px] text-muted-foreground">{key}</kbd>
+            <span className="text-secondary-foreground font-medium">{cat}</span>
+          </div>
+        ))}
+        <div className="ml-auto flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <kbd className="bg-muted px-1 rounded border border-border text-[10px]">v</kbd> mode
+          <span className="opacity-40">·</span>
+          <kbd className="bg-muted px-1 rounded border border-border text-[10px]">ctrl+a</kbd> select all
         </div>
       </div>
 
+      {/* grid */}
       {isLoading ? (
-        <div className="py-20 flex justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          {Array.from({ length: 12 }).map((_, i) => <SkeletonCard key={i} />)}
         </div>
       ) : products.length > 0 ? (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {products.map((p, idx) => {
-              let imgUrl = p.Images && p.Images.length > 0 ? p.Images[0] : "";
-              if (imgUrl && (imgUrl.includes("shopify.com") || imgUrl.includes("myshopify.com"))) {
-                try {
-                  const u = new URL(imgUrl);
-                  if (!/_\d+x\d*\.(png|jpg|jpeg|webp|gif)$/i.test(u.pathname)) {
-                    u.pathname = u.pathname.replace(/\.(png|jpg|jpeg|webp|gif)$/i, (match) => `_250x${match}`);
+            {products.map((p, i) => (
+              <Card
+                key={p.ID} p={p} active={i === idx} selected={selected.has(p.ID)}
+                onClick={(e) => {
+                  if (e.ctrlKey || e.metaKey) {
+                    toggleSelect(p.ID);
+                    setIdx(i);
+                  } else if (e.shiftKey) {
+                    const min = Math.min(idx, i);
+                    const max = Math.max(idx, i);
+                    const n = new Set(selected);
+                    for (let j = min; j <= max; j++) n.add(products[j].ID);
+                    setSelected(n);
+                    setIdx(i);
+                  } else {
+                    if (selected.size > 0) setSelected(new Set());
+                    setIdx(i);
                   }
-                  imgUrl = u.toString();
-                } catch (e) {}
-              }
-              const isActive = idx === activeIndex;
-              return (
-                <div
-                  key={p.ID}
-                  className={`bg-card border rounded flex flex-col transition-colors cursor-pointer ${isActive ? 'border-primary ring-2 ring-primary/50' : 'border-border'}`}
-                  onClick={() => updateActiveIndex(idx)}
-                >
-                  <div className="aspect-square bg-secondary/30 relative">
-                    {imgUrl ? (
-                      <img
-                        src={imgUrl}
-                        alt={p.Title}
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="%23999" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
-                        }}
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">
-                        No Image
-                      </div>
-                    )}
-                    <div className="absolute top-1 right-1 flex items-center gap-1">
-                      <div className="bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded capitalize">
-                        {p.Gender ? p.Gender.charAt(0) : '?'}
-                      </div>
-                      <div className="bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded">
-                        {p.Currency} {p.Price}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="p-2 space-y-1 flex-1 flex flex-col">
-                    <div>
-                      <h3 className="font-medium text-foreground text-xs leading-tight" title={p.Title}>
-                        {p.Title}
-                      </h3>
-                      <p className="text-[10px] text-muted-foreground truncate mt-0.5">
-                        {p.Brand || "Unknown Brand"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+                }}
+                onSelect={() => toggleSelect(p.ID)}
+              />
+            ))}
           </div>
-          {isFetchingNextPage && (
-            <div className="flex justify-center py-2">
-              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-            </div>
-          )}
+          {isFetchingNextPage && <div className="flex justify-center py-2"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>}
         </>
       ) : (
         <div className="py-20 text-center border border-dashed border-border rounded-xl bg-card">
@@ -380,41 +438,341 @@ export default function CatalogFixer() {
         </div>
       )}
 
-      {products.length > 0 && products[activeIndex] && (
+      {/* mobile action bar */}
+      {active && (
         <div className="md:hidden fixed bottom-0 left-0 right-0 bg-background border-t border-border p-3 z-50 shadow-[0_-4px_10px_rgba(0,0,0,0.05)]">
           <div className="max-w-7xl mx-auto flex flex-col gap-3">
             <div className="flex justify-between items-center text-xs">
-              <span className="font-medium truncate mr-4 text-foreground">{products[activeIndex].Title}</span>
+              <span className="font-medium truncate mr-4">{active.Title}</span>
               <div className="flex items-center gap-2 shrink-0">
-                <button onClick={handleUndo} className="p-1.5 rounded bg-secondary text-secondary-foreground" title="Undo"><Undo className="w-4 h-4" /></button>
-                <button onClick={handleRedo} className="p-1.5 rounded bg-secondary text-secondary-foreground" title="Redo"><Redo className="w-4 h-4" /></button>
-                <button onClick={() => handleMarkRejected(products[activeIndex])} className="px-2 py-1.5 bg-destructive/10 text-destructive rounded font-medium flex items-center gap-1"><X className="w-3.5 h-3.5" /> Reject</button>
-                <button onClick={() => handleMarkBroken(products[activeIndex])} className="px-2 py-1.5 bg-destructive text-destructive-foreground rounded font-medium flex items-center gap-1"><Trash className="w-3.5 h-3.5" /> Delete</button>
+                <button onClick={undo} className="p-1.5 rounded bg-secondary text-secondary-foreground"><Undo className="w-4 h-4" /></button>
+                <button onClick={redo} className="p-1.5 rounded bg-secondary text-secondary-foreground"><Redo className="w-4 h-4" /></button>
+                <button onClick={() => applyToTargets(reject, "Rejected")} className="px-2 py-1.5 bg-destructive/10 text-destructive rounded font-medium flex items-center gap-1"><X className="w-3.5 h-3.5" /> Reject</button>
+                <button onClick={() => applyToTargets(del, "Deleted")}     className="px-2 py-1.5 bg-destructive text-destructive-foreground rounded font-medium flex items-center gap-1"><Trash className="w-3.5 h-3.5" /> Delete</button>
               </div>
             </div>
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-1.5 pb-1">
-              {mode === 'category' && Object.values(categoryShortcuts).map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => handleFixCategory(products[activeIndex], cat)}
-                  className="py-2 px-1 bg-primary/10 hover:bg-primary/20 text-primary text-[11px] rounded-md font-semibold leading-none active:scale-95 transition-transform truncate"
-                >
-                  {cat}
-                </button>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 pb-1">
+              {mode === "category" && CATEGORIES.map(cat => (
+                <button key={cat} onClick={() => applyToTargets(p => applyCategory(p, cat), `→ ${cat}`)}
+                  className="py-2 px-1 bg-primary/10 hover:bg-primary/20 text-primary text-[11px] rounded-md font-semibold leading-none active:scale-95 transition-transform truncate">{cat}</button>
               ))}
-              {mode === 'gender' && Object.values(genderShortcuts).map((gen) => (
-                <button
-                  key={gen}
-                  onClick={() => handleFixGender(products[activeIndex], gen)}
-                  className="py-2 px-1 bg-primary/10 hover:bg-primary/20 text-primary text-[11px] rounded-md font-semibold leading-none active:scale-95 transition-transform capitalize truncate"
-                >
-                  {gen}
-                </button>
+              {mode === "gender" && GENDERS.map(gen => (
+                <button key={gen} onClick={() => applyToTargets(p => applyGender(p, gen), `→ ${gen}`)}
+                  className="py-2 px-1 bg-primary/10 hover:bg-primary/20 text-primary text-[11px] rounded-md font-semibold leading-none active:scale-95 transition-transform capitalize">{gen}</button>
               ))}
             </div>
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SEARCH TAB — filters persisted in URL via nuqs
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const filterParsers = {
+  sq: parseAsString.withDefault(""),
+  st: parseAsString.withDefault(""),
+  gn: parseAsString.withDefault(""),
+  ct: parseAsString.withDefault(""),
+  pg: parseAsInteger.withDefault(1),
+};
+
+function SearchTab() {
+  const qc = useQueryClient();
+  const [params, setParams] = useQueryStates(filterParsers, { history: "push", shallow: true });
+  const [draft, setDraft] = useState({ sq: params.sq, st: params.st, gn: params.gn, ct: params.ct });
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const activeIdxRef = useRef(0);
+  const [activeIdx, _setActiveIdx] = useState(0);
+  const [toast, setToast] = useState<{ msg: string; err: boolean } | null>(null);
+  const toastTimer = useRef<NodeJS.Timeout>();
+
+  const setActiveIdx = useCallback((n: number) => { activeIdxRef.current = n; _setActiveIdx(n); }, []);
+
+  const flash = useCallback((msg: string, err = false) => {
+    setToast({ msg, err });
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), err ? 3000 : 1500);
+  }, []);
+
+  const searchKey = ["admin", "products", "search", params.st, params.gn, params.ct, params.sq, params.pg] as const;
+
+  const { data, isLoading, isFetching } = useQuery<PageData, Error>({
+    queryKey: searchKey,
+    queryFn: () => http.get("/admin/products", {
+      params: {
+        page: params.pg, limit: 24,
+        ...(params.st && { status: params.st }),
+        ...(params.gn && { gender: params.gn }),
+        ...(params.ct && { category: params.ct }),
+        ...(params.sq && { search: params.sq }),
+      },
+    }).then(r => r.data),
+  });
+
+  const products = data?.products ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = data?.pages ?? 1;
+
+  // Reset selection + active index on new search or page change
+  useEffect(() => { setActiveIdx(0); setSelected(new Set()); }, [params.sq, params.st, params.gn, params.ct, params.pg, setActiveIdx]);
+
+  const commit = useCallback(() => setParams({ ...draft, pg: 1 }), [draft, setParams]);
+  const clear = useCallback(() => {
+    const e = { sq: "", st: "", gn: "", ct: "" };
+    setDraft(e); setParams({ ...e, pg: 1 });
+  }, [setParams]);
+
+  const updateCache = useCallback((ids: string[], body: any) => {
+    qc.setQueryData<PageData>(searchKey, prev => {
+      if (!prev) return prev;
+      
+      const remove = body.restore === false || 
+        body.status === "Rejected" ||
+        (params.st && body.status && body.status !== params.st) ||
+        (params.gn && body.gender && body.gender !== params.gn) ||
+        (params.ct && body.category && body.category !== params.ct);
+
+      return {
+        ...prev,
+        products: remove
+          ? prev.products.filter(p => !ids.includes(p.ID))
+          : prev.products.map(p => ids.includes(p.ID) ? { ...p, ...body } : p)
+      };
+    });
+  }, [qc, searchKey, params.st, params.gn, params.ct]);
+
+  const singlePatch = useMutation({
+    mutationFn: ({ id, ...body }: { id: string; category?: string; gender?: string; status?: string }) =>
+      http.patch(`/admin/products/${encodeURIComponent(id)}`, body).then(r => r.data),
+    onMutate: ({ id, ...body }) => {
+      const prev = qc.getQueryData<PageData>(searchKey);
+      updateCache([id], body);
+      return { prev };
+    },
+    onError: (err: AxiosError<{ error: string }>, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData<PageData>(searchKey, ctx.prev);
+      flash(err.response?.data?.error || "Update failed", true);
+    },
+  });
+
+  const bulkPatch = useCallback((body: { category?: string; gender?: string; status?: string; restore?: boolean }, label?: string) => {
+    let ids = [...selected];
+    if (ids.length === 0) {
+      const items = qc.getQueryData<PageData>(searchKey)?.products ?? [];
+      const one = items[activeIdxRef.current];
+      if (one) ids = [one.ID];
+    }
+    if (!ids.length) return;
+
+    const prev = qc.getQueryData<PageData>(searchKey);
+    updateCache(ids, body);
+
+    Promise.all(ids.map(id => http.patch(`/admin/products/${encodeURIComponent(id)}`, body)))
+      .then(() => {
+        flash(ids.length > 1 ? `Updated ${ids.length}` : (label || "Updated"));
+        if (selected.size > 0) setSelected(new Set());
+      })
+      .catch((err: AxiosError<{ error: string }>) => {
+        if (prev) qc.setQueryData<PageData>(searchKey, prev);
+        flash(err.response?.data?.error || "Bulk update failed", true);
+      });
+  }, [selected, qc, searchKey, flash, updateCache]);
+
+  const toggleSelect = useCallback((id: string) =>
+    setSelected(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; }), []);
+
+  const selectAll = useCallback(() =>
+    setSelected(prev => prev.size === products.length ? new Set() : new Set(products.map(p => p.ID))),
+  [products]);
+
+  // ── navigation ──
+  const itemCount = () => qc.getQueryData<PageData>(searchKey)?.products.length ?? 0;
+  useHotkeys("ArrowRight, l", () => setActiveIdx(Math.min(activeIdxRef.current + 1, itemCount() - 1)), { preventDefault: true });
+  useHotkeys("ArrowLeft, h",  () => setActiveIdx(Math.max(activeIdxRef.current - 1, 0)),               { preventDefault: true });
+  useHotkeys("ArrowDown, j",  () => setActiveIdx(Math.min(activeIdxRef.current + 6, itemCount() - 1)), { preventDefault: true });
+  useHotkeys("ArrowUp, k",    () => setActiveIdx(Math.max(activeIdxRef.current - 6, 0)),               { preventDefault: true });
+
+  useHotkeys("ctrl+a, meta+a", e => { e.preventDefault(); selectAll(); });
+  useHotkeys("escape",         () => setSelected(new Set()), { enabled: selected.size > 0 });
+
+  // ── shortcuts apply to selection if any, else focused card ──
+  useHotkeys("1", () => bulkPatch({ category: "Tops" }, "→ Tops"));
+  useHotkeys("2", () => bulkPatch({ category: "Bottoms" }, "→ Bottoms"));
+  useHotkeys("3", () => bulkPatch({ category: "Dresses" }, "→ Dresses"));
+  useHotkeys("4", () => bulkPatch({ category: "Outerwear" }, "→ Outerwear"));
+  useHotkeys("5", () => bulkPatch({ category: "Footwear" }, "→ Footwear"));
+  useHotkeys("6", () => bulkPatch({ category: "Bags" }, "→ Bags"));
+  useHotkeys("7", () => bulkPatch({ category: "Jewellery" }, "→ Jewellery"));
+  useHotkeys("8", () => bulkPatch({ category: "Headwear" }, "→ Headwear"));
+  useHotkeys("9", () => bulkPatch({ category: "Activewear" }, "→ Activewear"));
+  useHotkeys("0", () => bulkPatch({ category: "Ethnicwear" }, "→ Ethnicwear"));
+  useHotkeys("q", () => bulkPatch({ category: "Innerwear" }, "→ Innerwear"));
+  useHotkeys("w", () => bulkPatch({ category: "Accessories" }, "→ Accessories"));
+  useHotkeys("m", () => bulkPatch({ gender: "male" }, "→ male"));
+  useHotkeys("f", () => bulkPatch({ gender: "female" }, "→ female"));
+  useHotkeys("o", () => bulkPatch({ gender: "other" }, "→ other"));
+  useHotkeys("backspace, delete", () => bulkPatch({ status: "Rejected" }, "Rejected"));
+  useHotkeys("b", () => bulkPatch({ restore: false }, "Deleted"));
+
+  const active = products[activeIdx];
+  const hasFilters = params.st || params.gn || params.ct || params.sq;
+
+  return (
+    <div className="space-y-4">
+      {/* filter bar */}
+      <div className="flex flex-wrap gap-2 items-end">
+        <div className="flex flex-col gap-1">
+          <label className="text-[10px] text-muted-foreground uppercase tracking-wide">Keyword</label>
+          <div className="relative">
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+            <input
+              className="bg-secondary/50 border border-border rounded text-xs pl-7 pr-2 py-1.5 w-48 focus:outline-none focus:ring-1 focus:ring-primary"
+              placeholder="title / brand / category…"
+              value={draft.sq}
+              onChange={e => setDraft(d => ({ ...d, sq: e.target.value }))}
+              onKeyDown={e => e.key === "Enter" && commit()}
+            />
+          </div>
+        </div>
+        <FilterSelect label="Status"   value={draft.st} options={STATUSES}   onChange={v => setDraft(d => ({ ...d, st: v }))} />
+        <FilterSelect label="Gender"   value={draft.gn} options={GENDERS}    onChange={v => setDraft(d => ({ ...d, gn: v }))} />
+        <FilterSelect label="Category" value={draft.ct} options={CATEGORIES} onChange={v => setDraft(d => ({ ...d, ct: v }))} />
+        <button onClick={commit} className="px-3 py-1.5 bg-primary text-primary-foreground text-xs rounded font-semibold hover:bg-primary/90 transition-colors self-end">Search</button>
+        <button onClick={clear}  className="px-3 py-1.5 bg-secondary text-secondary-foreground text-xs rounded font-semibold hover:bg-secondary/80 transition-colors self-end">Clear</button>
+        <div className="self-end ml-auto flex items-center gap-3 text-xs text-muted-foreground">
+          {selected.size > 0 && (
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-400 font-medium">
+              {selected.size} selected — use 1-9/q/w, m/f/o, DEL, or b
+            </span>
+          )}
+          {total > 0 && <span>{total} results</span>}
+        </div>
+      </div>
+
+      {/* toast */}
+      {toast && (
+        <div className="h-5 flex items-center">
+          <span className={`text-xs font-medium px-2.5 py-1 rounded-full animate-in fade-in duration-200 ${
+            toast.err ? "text-destructive bg-destructive/10" : "text-primary bg-primary/10"
+          }`}>{toast.msg}</span>
+        </div>
+      )}
+
+      {/* grid */}
+      {isLoading ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          {Array.from({ length: 24 }).map((_, i) => <SkeletonCard key={i} />)}
+        </div>
+      ) : products.length > 0 ? (
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+            {products.map((p, i) => (
+              <Card
+                key={p.ID} p={p} active={i === activeIdx} selected={selected.has(p.ID)}
+                onClick={(e) => {
+                  if (e.ctrlKey || e.metaKey) {
+                    toggleSelect(p.ID);
+                    setActiveIdx(i);
+                  } else if (e.shiftKey) {
+                    const min = Math.min(activeIdx, i);
+                    const max = Math.max(activeIdx, i);
+                    const n = new Set(selected);
+                    for (let j = min; j <= max; j++) n.add(products[j].ID);
+                    setSelected(n);
+                    setActiveIdx(i);
+                  } else {
+                    if (selected.size > 0) setSelected(new Set());
+                    setActiveIdx(i);
+                  }
+                }}
+                onSelect={() => toggleSelect(p.ID)}
+              />
+            ))}
+          </div>
+          {totalPages > 1 && (
+            <div className="flex justify-center items-center gap-2 pt-6 pb-2">
+              <button
+                disabled={params.pg <= 1}
+                onClick={() => setParams({ pg: params.pg - 1 })}
+                className="px-3 py-1.5 bg-secondary text-secondary-foreground text-xs rounded font-medium disabled:opacity-50 transition-opacity"
+              >Prev</button>
+              
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
+                Page
+                <input 
+                  type="number" 
+                  value={params.pg || ""}
+                  onChange={e => {
+                    const val = parseInt(e.target.value);
+                    if (!isNaN(val) && val >= 1 && val <= totalPages) setParams({ pg: val });
+                  }}
+                  className="w-12 text-center bg-secondary/50 border border-border rounded py-1 focus:outline-none focus:ring-1 focus:ring-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                of {totalPages}
+              </div>
+
+              <button
+                disabled={params.pg >= totalPages}
+                onClick={() => setParams({ pg: params.pg + 1 })}
+                className="px-3 py-1.5 bg-secondary text-secondary-foreground text-xs rounded font-medium disabled:opacity-50 transition-opacity"
+              >Next</button>
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="py-20 text-center border border-dashed border-border rounded-xl bg-card">
+          <p className="text-muted-foreground">
+            {hasFilters ? "No products match these filters." : "Use the filters above to search products."}
+          </p>
+        </div>
+      )}
+
+      {/* mobile quick-patch for focused product when nothing selected */}
+      {active && selected.size === 0 && (
+        <div className="md:hidden fixed bottom-0 left-0 right-0 bg-background border-t border-border p-3 z-50 shadow-[0_-4px_10px_rgba(0,0,0,0.05)]">
+          <div className="max-w-7xl mx-auto flex flex-col gap-2">
+            <div className="flex justify-between items-center text-xs">
+              <span className="font-medium truncate mr-4">{active.Title}</span>
+              <span className="text-muted-foreground shrink-0">{active.Category || "—"} · {active.Gender || "—"}</span>
+            </div>
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {CATEGORIES.map(cat => (
+                <button key={cat} onClick={() => singlePatch.mutate({ id: active.ID, category: cat })}
+                  className="py-1.5 px-2 bg-primary/10 hover:bg-primary/20 text-primary text-[11px] rounded font-semibold shrink-0 active:scale-95 transition-transform">{cat}</button>
+              ))}
+            </div>
+            <div className="flex gap-1.5">
+              {GENDERS.map(gen => (
+                <button key={gen} onClick={() => singlePatch.mutate({ id: active.ID, gender: gen })}
+                  className="py-1.5 px-3 bg-secondary text-secondary-foreground text-[11px] rounded font-semibold capitalize active:scale-95 transition-transform">{gen}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ROOT
+// ═══════════════════════════════════════════════════════════════════════════════
+
+export default function CatalogFixer() {
+  const [tab, setTab] = useQueryState("tab", parseAsString.withDefault("review"));
+  return (
+    <div className="space-y-6 pb-64 md:pb-6">
+      <div className="flex gap-1 border-b border-border">
+        <TabBtn active={tab === "review"} onClick={() => setTab("review")}>Review Queue</TabBtn>
+        <TabBtn active={tab === "search"} onClick={() => setTab("search")}>
+          <Search className="w-3.5 h-3.5 inline mr-1.5" />Search &amp; Fix
+        </TabBtn>
+      </div>
+      {tab === "review" ? <ReviewTab /> : <SearchTab />}
     </div>
   );
 }

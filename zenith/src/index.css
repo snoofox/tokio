@@ -115,4 +115,12 @@
   .zen-shadow-md {
     box-shadow: var(--zen-shadow-md);
   }
+  
+}
+
+.selection-area {
+  background: rgba(100, 150, 255, 0.15) !important;
+  border: 1px solid rgba(100, 150, 255, 0.6) !important;
+  border-radius: 4px;
+  z-index: 9999 !important;
 }

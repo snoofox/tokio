@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import SelectionArea, { SelectionEvent } from "@viselect/react";
 import {
   useInfiniteQuery,
   useQuery,
@@ -154,7 +155,8 @@ function Card({
 }) {
   return (
     <div
-      className={`bg-card border rounded flex flex-col cursor-pointer relative transition-colors select-none ${
+      data-key={p.ID}
+      className={`selectable bg-card border rounded flex flex-col cursor-pointer relative transition-colors select-none ${
         active
           ? "border-primary ring-2 ring-primary/50"
           : selected
@@ -525,7 +527,9 @@ function ReviewTab() {
     (fn: (p: Product) => void, label: string) => {
       const ts = targets();
       if (!ts.length) return;
-      ts.forEach(fn);
+      ts.forEach((p, i) => {
+        setTimeout(() => fn(p), i * 40);
+      });
       flash(ts.length > 1 ? `${label} × ${ts.length}` : label);
       setSelected(new Set());
     },
@@ -764,33 +768,57 @@ function ReviewTab() {
         </div>
       ) : products.length > 0 ? (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {products.map((p, i) => (
-              <Card
-                key={p.ID}
-                p={p}
-                active={i === idx}
-                selected={selected.has(p.ID)}
-                onClick={(e) => {
-                  if (e.ctrlKey || e.metaKey) {
-                    toggleSelect(p.ID);
-                    setIdx(i);
-                  } else if (e.shiftKey) {
-                    const min = Math.min(idx, i);
-                    const max = Math.max(idx, i);
-                    const n = new Set(selected);
-                    for (let j = min; j <= max; j++) n.add(products[j].ID);
-                    setSelected(n);
-                    setIdx(i);
-                  } else {
-                    if (selected.size > 0) setSelected(new Set());
-                    setIdx(i);
-                  }
-                }}
-                onSelect={() => toggleSelect(p.ID)}
-              />
-            ))}
-          </div>
+          <SelectionArea
+            className="container select-none"
+            onStart={({ event, selection }: SelectionEvent) => {
+              if (!event?.ctrlKey && !event?.metaKey) {
+                selection.clearSelection();
+                setSelected(new Set());
+              }
+            }}
+            onMove={({ store: { changed: { added, removed } } }: SelectionEvent) => {
+              setSelected((prev) => {
+                const next = new Set(prev);
+                added.forEach((el: Element) => next.add(el.getAttribute("data-key") as string));
+                removed.forEach((el: Element) => next.delete(el.getAttribute("data-key") as string));
+                return next;
+              });
+            }}
+            selectables=".selectable"
+            features={{
+              touch: false,
+              range: true,
+              singleTap: { allow: false, intersect: "native" },
+            }}
+          >
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+              {products.map((p, i) => (
+                <Card
+                  key={p.ID}
+                  p={p}
+                  active={i === idx}
+                  selected={selected.has(p.ID)}
+                  onClick={(e) => {
+                    if (e.ctrlKey || e.metaKey) {
+                      toggleSelect(p.ID);
+                      setIdx(i);
+                    } else if (e.shiftKey) {
+                      const min = Math.min(idx, i);
+                      const max = Math.max(idx, i);
+                      const n = new Set(selected);
+                      for (let j = min; j <= max; j++) n.add(products[j].ID);
+                      setSelected(n);
+                      setIdx(i);
+                    } else {
+                      if (selected.size > 0) setSelected(new Set());
+                      setIdx(i);
+                    }
+                  }}
+                  onSelect={() => toggleSelect(p.ID)}
+                />
+              ))}
+            </div>
+          </SelectionArea>
           {isFetchingNextPage && (
             <div className="flex justify-center py-2">
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
@@ -1031,11 +1059,21 @@ function SearchTab() {
     applyHistoryCache(undoAction);
 
     Promise.all(
-      undoAction.map((a) =>
-        http.patch(
-          `/admin/products/${encodeURIComponent(a.product.ID)}`,
-          a.body,
-        ),
+      undoAction.map(
+        (a, i) =>
+          new Promise((resolve, reject) => {
+            setTimeout(
+              () =>
+                http
+                  .patch(
+                    `/admin/products/${encodeURIComponent(a.product.ID)}`,
+                    a.body,
+                  )
+                  .then(resolve)
+                  .catch(reject),
+              i * 40,
+            );
+          }),
       ),
     )
       .then(() => flash("Undid last action"))
@@ -1054,11 +1092,21 @@ function SearchTab() {
     applyHistoryCache(redoAction);
 
     Promise.all(
-      redoAction.map((a) =>
-        http.patch(
-          `/admin/products/${encodeURIComponent(a.product.ID)}`,
-          a.body,
-        ),
+      redoAction.map(
+        (a, i) =>
+          new Promise((resolve, reject) => {
+            setTimeout(
+              () =>
+                http
+                  .patch(
+                    `/admin/products/${encodeURIComponent(a.product.ID)}`,
+                    a.body,
+                  )
+                  .then(resolve)
+                  .catch(reject),
+              i * 40,
+            );
+          }),
       ),
     )
       .then(() => flash("Redid action"))
@@ -1105,8 +1153,18 @@ function SearchTab() {
       applyHistoryCache(fwdAction);
 
       Promise.all(
-        ids.map((id) =>
-          http.patch(`/admin/products/${encodeURIComponent(id)}`, body),
+        ids.map(
+          (id, i) =>
+            new Promise((resolve, reject) => {
+              setTimeout(
+                () =>
+                  http
+                    .patch(`/admin/products/${encodeURIComponent(id)}`, body)
+                    .then(resolve)
+                    .catch(reject),
+                i * 40,
+              );
+            }),
         ),
       )
         .then(() => {
@@ -1307,33 +1365,57 @@ function SearchTab() {
         </div>
       ) : products.length > 0 ? (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {products.map((p, i) => (
-              <Card
-                key={p.ID}
-                p={p}
-                active={i === activeIdx}
-                selected={selected.has(p.ID)}
-                onClick={(e) => {
-                  if (e.ctrlKey || e.metaKey) {
-                    toggleSelect(p.ID);
-                    setActiveIdx(i);
-                  } else if (e.shiftKey) {
-                    const min = Math.min(activeIdx, i);
-                    const max = Math.max(activeIdx, i);
-                    const n = new Set(selected);
-                    for (let j = min; j <= max; j++) n.add(products[j].ID);
-                    setSelected(n);
-                    setActiveIdx(i);
-                  } else {
-                    if (selected.size > 0) setSelected(new Set());
-                    setActiveIdx(i);
-                  }
-                }}
-                onSelect={() => toggleSelect(p.ID)}
-              />
-            ))}
-          </div>
+          <SelectionArea
+            className="container select-none"
+            onStart={({ event, selection }: SelectionEvent) => {
+              if (!event?.ctrlKey && !event?.metaKey) {
+                selection.clearSelection();
+                setSelected(new Set());
+              }
+            }}
+            onMove={({ store: { changed: { added, removed } } }: SelectionEvent) => {
+              setSelected((prev) => {
+                const next = new Set(prev);
+                added.forEach((el: Element) => next.add(el.getAttribute("data-key") as string));
+                removed.forEach((el: Element) => next.delete(el.getAttribute("data-key") as string));
+                return next;
+              });
+            }}
+            selectables=".selectable"
+            features={{
+              touch: false,
+              range: true,
+              singleTap: { allow: false, intersect: "native" },
+            }}
+          >
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+              {products.map((p, i) => (
+                <Card
+                  key={p.ID}
+                  p={p}
+                  active={i === activeIdx}
+                  selected={selected.has(p.ID)}
+                  onClick={(e) => {
+                    if (e.ctrlKey || e.metaKey) {
+                      toggleSelect(p.ID);
+                      setActiveIdx(i);
+                    } else if (e.shiftKey) {
+                      const min = Math.min(activeIdx, i);
+                      const max = Math.max(activeIdx, i);
+                      const n = new Set(selected);
+                      for (let j = min; j <= max; j++) n.add(products[j].ID);
+                      setSelected(n);
+                      setActiveIdx(i);
+                    } else {
+                      if (selected.size > 0) setSelected(new Set());
+                      setActiveIdx(i);
+                    }
+                  }}
+                  onSelect={() => toggleSelect(p.ID)}
+                />
+              ))}
+            </div>
+          </SelectionArea>
           {totalPages > 1 && (
             <div className="flex justify-center items-center gap-2 pt-6 pb-2">
               <button

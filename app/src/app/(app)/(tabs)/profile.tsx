@@ -309,7 +309,7 @@ export default function ProfileScreen() {
                     backgroundColor="card"
                   >
                     <Link href="/(app)/wallet" asChild>
-                      <MenuItem icon="account-balance-wallet" label="Wallet & Credits" />
+                      <MenuItem icon="account-balance-wallet" label="Wallet" />
                     </Link>
                     <Separator />
                     <MenuItem

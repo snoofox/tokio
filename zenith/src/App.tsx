@@ -20,6 +20,7 @@ import Packs from "./pages/admin/Packs";
 import Payments from "./pages/admin/Payments";
 import Notifications from "./pages/admin/Notifications";
 import CatalogFixer from "./pages/admin/CatalogFixer";
+import Credits from "./pages/admin/Credits";
 import NotFound from "./pages/NotFound";
 
 const App = () => (
@@ -44,6 +45,7 @@ const App = () => (
                 <Route path="settings" element={<Settings />} />
                 <Route path="packs" element={<Packs />} />
                 <Route path="payments" element={<Payments />} />
+                <Route path="credits" element={<Credits />} />
                 <Route path="notifications" element={<Notifications />} />
                 <Route path="catalog-fixer" element={<CatalogFixer />} />
               </Route>

@@ -32,7 +32,7 @@ func GetCredits(ctx *gin.Context) {
 		return
 	}
 
-	var txs []models.Transaction
+	txs := make([]models.Transaction, 0)
 	db.Where("user_id = ?", uid).Order("created_at desc").Limit(50).Find(&txs)
 
 	ctx.JSON(http.StatusOK, gin.H{"balance": w.Balance, "transactions": txs})

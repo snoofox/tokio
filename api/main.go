@@ -208,6 +208,9 @@ func main() {
 		adminAPI.DELETE("/settings/:key", admin.DeleteSetting)
 
 		adminAPI.GET("/payment-history", admin.GetPaymentHistory)
+		adminAPI.GET("/credits/analytics", admin.GetCreditAnalytics)
+		adminAPI.GET("/credits/transactions", admin.GetCreditTransactions)
+		adminAPI.POST("/credits/grant", admin.GrantCredits)
 		adminAPI.POST("/notify", admin.SendNotification(fcm))
 	}
 

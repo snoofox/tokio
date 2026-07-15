@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ScrollView, View, ActivityIndicator, Platform, useWindowDimensions } from "react-native";
+import { ScrollView, ActivityIndicator, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "@shopify/restyle";
@@ -11,18 +11,28 @@ import getCurrencySymbol from "@/utils/symbol";
 import { Box, Text } from "@/components/ui/primitives";
 import { ScreenHeader } from "@/components/ui/header";
 import { Button } from "@/components/ui/button";
+import { DesktopContainer } from "@/components/ui/container";
 import { toast } from "@/libs/toast";
 import http from "@/libs/http";
 import { Pack, CreditsResponse, AnyError } from "@/types/api";
 import { MaterialIcons } from "@expo/vector-icons";
+import { useLayout } from "@/hooks/use-layout";
+
 
 export default function WalletScreen() {
   const theme = useTheme<Theme>();
   const c = theme.colors;
+  const { isDesktop } = useLayout();
   const [purchasingPackId, setPurchasingPackId] = useState<number | null>(null);
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= 768;
   const queryClient = useQueryClient();
+
+  const cardShadow = {
+    shadowColor: c.shadow,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 2,
+  };
 
   const packsQuery = useQuery<Pack[], AnyError>({ queryKey: ["/credits/packs"] });
   const creditsQuery = useQuery<CreditsResponse, AnyError>({ queryKey: ["/credits"] });
@@ -43,11 +53,10 @@ export default function WalletScreen() {
         await finishTransaction({ purchase });
         setPurchasingPackId(null);
         toast.success("Credits added successfully!");
-        packsQuery.refetch();
-        creditsQuery.refetch();
         queryClient.invalidateQueries({ queryKey: ["/credits"] });
       } catch (err) {
         console.error(err);
+        setPurchasingPackId(null);
         toast.error("Failed to verify purchase.");
       }
     },
@@ -74,271 +83,194 @@ export default function WalletScreen() {
     }
   };
 
-  const sortedPacks = packsQuery.data ? [...packsQuery.data].sort((a, b) => a.Price - b.Price) : [];
-  const popId =
-    sortedPacks.length >= 2 ? sortedPacks[Math.min(1, sortedPacks.length - 1)].ID : null;
+  const sortedPacks = [...(packsQuery.data ?? [])].sort((a, b) => a.Price - b.Price);
+
+  const txs = creditsQuery.data?.transactions ?? [];
 
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: c.background }}
       edges={["bottom", "left", "right"]}
     >
-      <ScreenHeader showBackButton title="Wallet" />
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: 120 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <Box width="100%" maxWidth={1200} alignSelf="center" paddingHorizontal="xl">
-          {/* Balance Section */}
-          <Box marginBottom="xxl" alignItems="center" paddingTop="l">
+      <Box flex={1} backgroundColor="background">
+        <DesktopContainer maxWidth={600}>
+          <ScreenHeader showBackButton />
+          <ScrollView
+            contentContainerStyle={{ padding: theme.spacing.l, paddingBottom: 120 }}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Digital Card (Balance) */}
             <Box
               backgroundColor="card"
-              padding="xxl"
               borderRadius="l"
               borderWidth={1}
+              borderTopWidth={4}
               borderColor="border"
-              alignItems="center"
-              width="100%"
-              maxWidth={400}
+              borderTopColor="primary"
+              padding="xxl"
+              marginBottom="xl"
+              style={cardShadow}
             >
-              <Text
-                variant="captionBold"
-                color="mutedForeground"
-                textTransform="uppercase"
-                letterSpacing={2}
-                marginBottom="s"
-              >
-                Current Balance
-              </Text>
-              <Text variant="header" fontSize={64} lineHeight={72}>
+              <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="xl">
+                <Text variant="bodySemiBold" color="mutedForeground" style={{ textTransform: "uppercase", letterSpacing: 1 }}>
+                  Current Balance
+                </Text>
+                <Box backgroundColor="muted" padding="s" borderRadius="full">
+                  <MaterialIcons name="account-balance-wallet" size={24} color={c.primary} />
+                </Box>
+              </Box>
+
+              <Text variant="header" fontSize={72} lineHeight={80} color="foreground">
                 {creditsQuery.data?.balance ?? 0}
               </Text>
-              <Text variant="bodySemiBold" color="mutedForeground" marginTop="xs">
-                Credits
-              </Text>
             </Box>
-          </Box>
 
-          {/* Packs Section */}
-          <Box marginBottom="xxl">
-            <Text
-              variant="subheader"
-              fontSize={24}
-              marginBottom="xl"
-              textAlign={isDesktop ? "center" : "left"}
-            >
-              Top up your wallet
-            </Text>
+            {/* Packs Section */}
+            <Box marginBottom="xl">
+              <Text variant="subheader" fontSize={20} marginBottom="m">
+                Top Up
+              </Text>
 
-            {packsQuery.isPending ? (
-              <Box paddingVertical="xl" alignItems="center">
-                <ActivityIndicator color={c.primary} size="large" />
-              </Box>
-            ) : packsQuery.isError ? (
-              <Box backgroundColor="destructive" padding="l" borderRadius="m" marginBottom="l">
-                <Text color="destructiveForeground">Unable to load packs.</Text>
-                <Button
-                  label="Retry"
-                  variant="outline"
-                  onPress={() => packsQuery.refetch()}
-                  marginTop="m"
-                />
-              </Box>
-            ) : (
-              <Box
-                flexDirection={isDesktop ? "row" : "column"}
-                flexWrap="wrap"
-                gap="xxl"
-                justifyContent="center"
-                alignItems="center"
-                width="100%"
-              >
-                {sortedPacks.map((pack, i) => {
-                  const isPop = pack.ID === popId;
-                  const rotation = isDesktop
-                    ? isPop
-                      ? "2deg"
-                      : i % 2 === 0
-                        ? "-1deg"
-                        : "1deg"
-                    : "0deg";
+              {Platform.OS === "web" && (
+                <Box
+                  backgroundColor="muted"
+                  padding="m"
+                  borderRadius="m"
+                  marginBottom="m"
+                  flexDirection="row"
+                  alignItems="center"
+                  gap="m"
+                >
+                  <MaterialIcons name="info-outline" size={24} color={c.mutedForeground} />
+                  <Box flex={1}>
+                    <Text variant="body" color="mutedForeground">
+                      Purchasing credits is currently only available on the mobile app.
+                    </Text>
+                  </Box>
+                </Box>
+              )}
 
-                  return (
-                    <Box
-                      key={pack.ID}
-                      width={isDesktop ? 340 : "100%"}
-                      maxWidth={400}
-                      backgroundColor="card"
-                      borderWidth={1}
-                      borderColor={isPop ? "primary" : "border"}
-                      borderRadius="m"
-                      shadowColor="primary"
-                      shadowOffset={{ width: 0, height: 8 }}
-                      shadowOpacity={0.06}
-                      shadowRadius={24}
-                      elevation={4}
-                      style={{
-                        transform: [{ rotate: rotation }],
-                        zIndex: isPop ? 10 : 1,
-                      }}
-                    >
-                      <Box alignItems="center" height={32} paddingTop="m">
-                        <View
-                          style={{
-                            width: 12,
-                            height: 12,
-                            borderRadius: 6,
-                            backgroundColor: c.background,
-                            borderWidth: 1,
-                            borderColor: c.border,
-                          }}
-                        />
-                      </Box>
-
-                      {isPop && (
-                        <Box
-                          position="absolute"
-                          top={30}
-                          right={-12}
-                          backgroundColor="primary"
-                          paddingHorizontal="m"
-                          paddingVertical="xs"
-                          borderRadius="s"
-                          shadowColor="primary"
-                          shadowOffset={{ width: 0, height: 4 }}
-                          shadowOpacity={0.3}
-                          shadowRadius={8}
-                          style={{ transform: [{ rotate: "8deg" }] }}
-                        >
-                          <Text
-                            variant="captionBold"
-                            color="primaryForeground"
-                            textTransform="uppercase"
-                            letterSpacing={1}
+              {packsQuery.isPending && !packsQuery.data ? (
+                <Box paddingVertical="xl" alignItems="center">
+                  <ActivityIndicator color={c.primary} />
+                </Box>
+              ) : (
+                <Box gap="m">
+                  {sortedPacks.map((pack) => {
+                    return (
+                      <Box
+                        key={pack.ID}
+                        backgroundColor="card"
+                        borderWidth={1}
+                        borderColor="border"
+                        borderRadius="m"
+                        padding="m"
+                        flexDirection="row"
+                        alignItems="center"
+                        justifyContent="space-between"
+                      >
+                        <Box flexDirection="row" alignItems="center" gap="m" flex={1}>
+                          <Box
+                            width={44}
+                            height={44}
+                            borderRadius="m"
+                            backgroundColor="muted"
+                            alignItems="center"
+                            justifyContent="center"
                           >
-                            Popular
-                          </Text>
-                        </Box>
-                      )}
-
-                      <Box padding="xl">
-                        <Text
-                          variant="captionBold"
-                          textAlign="center"
-                          textTransform="uppercase"
-                          letterSpacing={2}
-                          color="mutedForeground"
-                          marginBottom="l"
-                        >
-                          {pack.Name}
-                        </Text>
-
-                        <Box alignItems="center" marginBottom="s">
-                          <Text variant="header" fontSize={56} lineHeight={64}>
-                            {getCurrencySymbol(pack.Currency)}
-                            {pack.Price}
-                          </Text>
-                        </Box>
-
-                        <Text
-                          variant="body"
-                          color="mutedForeground"
-                          textAlign="center"
-                          fontSize={15}
-                          lineHeight={22}
-                          minHeight={44}
-                          fontStyle="italic"
-                          marginBottom="xl"
-                        >
-                          {`Get ${pack.Credits} credits to spend on premium features.`}
-                        </Text>
-
-                        <Box marginBottom="xl">
-                          <Box height={1} backgroundColor="border" marginBottom="xl" />
-                          <Box flexDirection="row" alignItems="center" justifyContent="center">
-                            <Text variant="bodyBold" fontSize={18} color="foreground">
-                              +{pack.Credits} Credits
-                            </Text>
+                            <MaterialIcons name="star-outline" size={24} color={c.foreground} />
+                          </Box>
+                          <Box flex={1}>
+                            <Box flexDirection="row" alignItems="center" gap="s">
+                              <Text variant="bodyBold" fontSize={16}>{pack.Credits} Credits</Text>
+                            </Box>
+                            <Text variant="bodyMedium" color="mutedForeground" marginTop="xs" numberOfLines={1}>{pack.Name}</Text>
                           </Box>
                         </Box>
 
-                        <Button
-                          label="Acquire"
-                          variant={isPop ? "primary" : "outline"}
-                          disabled={purchasingPackId !== null}
-                          isLoading={purchasingPackId === pack.ID}
-                          onPress={() => handlePurchase(pack)}
-                          block
-                        />
+                        <Box paddingLeft="m" flexShrink={0}>
+                          <Button
+                            label={`${getCurrencySymbol(pack.Currency)}${pack.Price}`}
+                            variant="outline"
+                            disabled={purchasingPackId !== null || Platform.OS === 'web'}
+                            isLoading={purchasingPackId === pack.ID}
+                            onPress={() => handlePurchase(pack)}
+                          />
+                        </Box>
                       </Box>
-                    </Box>
-                  );
-                })}
-              </Box>
-            )}
-          </Box>
+                    );
+                  })}
+                </Box>
+              )}
+            </Box>
 
-          {/* Transactions Section */}
-          <Box marginTop="xxl" maxWidth={800} alignSelf="center" width="100%">
-            <Text variant="subheader" fontSize={24} marginBottom="l">
-              Recent Activity
-            </Text>
-            {creditsQuery.isPending ? (
-              <ActivityIndicator color={c.primary} />
-            ) : creditsQuery.data?.transactions?.length === 0 ? (
-              <Box padding="xl" alignItems="center" backgroundColor="card" borderRadius="m">
-                <Text variant="body" color="mutedForeground">
-                  No transactions yet.
-                </Text>
-              </Box>
-            ) : (
-              <Box>
-                {creditsQuery.data?.transactions.map((tx) => (
-                  <Box
-                    key={tx.ID}
-                    flexDirection="row"
-                    justifyContent="space-between"
-                    alignItems="center"
-                    padding="m"
-                    borderBottomWidth={1}
-                    borderBottomColor="border"
-                  >
-                    <Box flexDirection="row" alignItems="center" gap="m">
+            {/* Transactions Section */}
+            <Box>
+              <Text variant="subheader" fontSize={20} marginBottom="m">
+                Activity
+              </Text>
+
+              {creditsQuery.isPending && !creditsQuery.data ? (
+                <Box paddingVertical="xl" alignItems="center">
+                  <ActivityIndicator color={c.primary} />
+                </Box>
+              ) : txs.length === 0 ? (
+                <Box paddingVertical="xl" alignItems="center" backgroundColor="card" borderRadius="m" borderWidth={1} borderColor="border">
+                  <Text variant="body" color="mutedForeground">
+                    No transactions yet.
+                  </Text>
+                </Box>
+              ) : (
+                <Box backgroundColor="card" borderRadius="m" borderWidth={1} borderColor="border" overflow="hidden">
+                  {txs.map((tx, idx) => {
+                    const isPositive = tx.Delta > 0;
+                    return (
                       <Box
-                        width={40}
-                        height={40}
-                        borderRadius="full"
-                        backgroundColor={tx.Delta > 0 ? "primary" : "muted"}
+                        key={tx.ID}
+                        flexDirection="row"
+                        justifyContent="space-between"
                         alignItems="center"
-                        justifyContent="center"
+                        padding="m"
+                        borderBottomWidth={idx < txs.length - 1 ? 1 : 0}
+                        borderBottomColor="border"
                       >
-                        <MaterialIcons
-                          name={tx.Delta > 0 ? "add" : "remove"}
-                          size={20}
-                          color={tx.Delta > 0 ? c.primaryForeground : c.mutedForeground}
-                        />
-                      </Box>
-                      <Box>
-                        <Text variant="bodyBold" textTransform="capitalize">
-                          {tx.Kind}
+                        <Box flexDirection="row" alignItems="center" gap="m">
+                          <Box
+                            width={36}
+                            height={36}
+                            borderRadius="full"
+                            backgroundColor="muted"
+                            alignItems="center"
+                            justifyContent="center"
+                          >
+                            <MaterialIcons
+                              name={isPositive ? "arrow-upward" : "arrow-downward"}
+                              size={18}
+                              color={isPositive ? c.primary : c.foreground}
+                            />
+                          </Box>
+                          <Box>
+                            <Text variant="bodySemiBold" textTransform="capitalize">
+                              {tx.Kind}
+                            </Text>
+                            <Text variant="caption" color="mutedForeground" marginTop="xs">
+                              {new Date(tx.CreatedAt).toLocaleDateString()}
+                            </Text>
+                          </Box>
+                        </Box>
+                        <Text variant="bodyBold" fontSize={16} color={isPositive ? "primary" : "foreground"}>
+                          {isPositive ? "+" : ""}{tx.Delta}
                         </Text>
-                        <Text variant="caption" color="mutedForeground">
-                          {new Date(tx.CreatedAt).toLocaleDateString()} &middot;{" "}
-                          {tx.Ref || "system"}
-                        </Text>
                       </Box>
-                    </Box>
-                    <Text variant="bodyBold" color={tx.Delta > 0 ? "primary" : "foreground"}>
-                      {tx.Delta > 0 ? "+" : ""}
-                      {tx.Delta}
-                    </Text>
-                  </Box>
-                ))}
-              </Box>
-            )}
-          </Box>
-        </Box>
-      </ScrollView>
+                    );
+                  })}
+                </Box>
+              )}
+            </Box>
+          </ScrollView>
+        </DesktopContainer>
+      </Box>
     </SafeAreaView>
   );
 }
+

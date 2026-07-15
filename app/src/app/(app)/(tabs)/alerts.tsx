@@ -697,7 +697,8 @@ export default function AlertsScreen() {
                         >
                           <MaterialIcons name="lock-outline" size={16} color={c.primary} />
                           <Text variant="caption" color="mutedForeground" flex={1}>
-                            Requires a credit deposit. You only pay if the price actually drops! Cancel anytime to get a full refund.
+                            Requires a credit deposit. You only pay if the price actually drops!
+                            Cancel anytime to get a full refund.
                           </Text>
                         </Box>
 

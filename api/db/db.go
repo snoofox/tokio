@@ -31,11 +31,10 @@ func InitDB() (*gorm.DB, error) {
 		&models.Product{},
 		&models.Event{},
 		&models.Feature{},
-		&models.PlanLimit{},
-		&models.UserUsage{},
+		&models.Pack{},
+		&models.Wallet{},
+		&models.Transaction{},
 		&models.WardrobeItem{},
-		&models.Plan{},
-		&models.UserPlan{},
 		&models.PaymentHistory{},
 		&models.PriceHistory{},
 		&models.PriceAlert{},
@@ -44,19 +43,20 @@ func InitDB() (*gorm.DB, error) {
 		&models.Session{},
 		&models.PasswordResetToken{},
 		&models.ScraperEvent{},
+		&models.Setting{},
 	); err != nil {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}
 
 	ftsSQL := `
-	ALTER TABLE products 
+	ALTER TABLE products
 	ADD COLUMN IF NOT EXISTS fts_document tsvector GENERATED ALWAYS AS (
 		CASE
 			WHEN (deleted_at IS NOT NULL) THEN NULL::tsvector
 			ELSE (
-				setweight(to_tsvector('english'::regconfig, COALESCE(title, '')), 'A') || 
-				setweight(to_tsvector('english'::regconfig, COALESCE(brand, '')), 'A') || 
-				setweight(to_tsvector('english'::regconfig, COALESCE(category, '') || ' ' || COALESCE(color, '') || ' ' || COALESCE(fabric, '')), 'B') || 
+				setweight(to_tsvector('english'::regconfig, COALESCE(title, '')), 'A') ||
+				setweight(to_tsvector('english'::regconfig, COALESCE(brand, '')), 'A') ||
+				setweight(to_tsvector('english'::regconfig, COALESCE(category, '') || ' ' || COALESCE(color, '') || ' ' || COALESCE(fabric, '')), 'B') ||
 				setweight(to_tsvector('english'::regconfig, COALESCE(caption, '')), 'D')
 			)
 		END

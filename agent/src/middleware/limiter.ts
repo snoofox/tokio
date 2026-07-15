@@ -11,69 +11,22 @@ export const rateLimitMiddleware = (featureKey: string): MiddlewareHandler => {
       return c.json({ error: "unauthorized" }, 401);
     }
 
-    const getMessage = (reason: "gated" | "quota_exceeded") => {
-      switch (featureKey) {
-        case "deep_search":
-          return reason === "gated"
-            ? {
-                title: "Premium Feature",
-                description:
-                  "Deep search is exclusively available on premium plans. Upgrade to get access.",
-              }
-            : {
-                title: "Search Limit Reached",
-                description:
-                  "You've reached your limit for deep searches. Wait until tomorrow or upgrade your plan.",
-              };
-        case "chat":
-          return reason === "gated"
-            ? {
-                title: "Premium Feature",
-                description:
-                  "AI styling chat is exclusively available on premium plans. Upgrade to get access.",
-              }
-            : {
-                title: "Chat Limit Reached",
-                description:
-                  "You've reached your limit for chat messages. Wait until tomorrow or upgrade your plan.",
-              };
-        default:
-          return reason === "gated"
-            ? {
-                title: "Premium Feature",
-                description:
-                  "This feature is exclusively available on premium plans. Upgrade to get access.",
-              }
-            : {
-                title: "Limit Reached",
-                description:
-                  "You've reached the usage limit for this feature. Wait until tomorrow or upgrade your plan.",
-              };
-      }
-    };
-
     try {
-      const feature = await getFeatureLimit(uid, featureKey);
-      if (!feature || !feature.is_enabled) {
-        if (cfg.isDebug)
-          console.log(
-            `[limiter] feature gated or missing, returning 402. uid=${uid}, featureKey=${featureKey}, is_enabled=${feature?.is_enabled}`,
-          );
-        return c.json(getMessage("gated"), 402);
-      }
-
-      const allowed = await consume(
-        uid,
-        feature.id,
-        feature.limit,
-        feature.reset_interval,
-      );
+      const allowed = await spendCredits(uid, featureKey);
       if (!allowed) {
         if (cfg.isDebug)
           console.log(
-            `[limiter] quota exceeded, returning 402. uid=${uid}, featureKey=${featureKey}, limit=${feature.limit}, interval=${feature.reset_interval}`,
+            `[limiter] not enough credits, returning 402. uid=${uid}, featureKey=${featureKey}`,
           );
-        return c.json(getMessage("quota_exceeded"), 402);
+
+        return c.json(
+          {
+            title: "Not Enough Credits",
+            description:
+              "You don't have enough credits for this action. Please top up your balance.",
+          },
+          402,
+        );
       }
 
       await next();
@@ -85,70 +38,39 @@ export const rateLimitMiddleware = (featureKey: string): MiddlewareHandler => {
   };
 };
 
-async function getFeatureLimit(uid: number, featureKey: string) {
-  const [row] = await sql`
-    SELECT f.id, f.reset_interval, pl."limit", pl.is_enabled
-    FROM features f
-    JOIN plan_limits pl ON pl.feature_id = f.id
-    WHERE f.key = ${featureKey}
-      AND f.active = true
-      AND f.deleted_at IS NULL
-      AND pl.deleted_at IS NULL
-      AND pl.plan_id = COALESCE(
-        (SELECT plan_id FROM user_plans
-         WHERE user_id = ${uid} AND status = 'active' AND current_period_end > NOW()
-         AND deleted_at IS NULL
-         ORDER BY current_period_end DESC
-         LIMIT 1),
-        (SELECT id FROM plans WHERE is_default = true AND active = true AND deleted_at IS NULL LIMIT 1)
-      )
-    LIMIT 1
-  `;
-  return row ?? null;
-}
-
-async function consume(
-  uid: number,
-  featureId: number,
-  limit: string | number,
-  interval: string,
-): Promise<boolean> {
-  const numLimit = Number(limit);
-
+async function spendCredits(uid: number, featureKey: string): Promise<boolean> {
   return sql.begin(async (tx): Promise<boolean> => {
-    const [usage] = await tx`
-      INSERT INTO user_usages (user_id, feature_id, count, reset_at)
-      VALUES (${uid}, ${featureId}, 0, NOW() - INTERVAL '1 day')
-      ON CONFLICT (user_id, feature_id) DO UPDATE
-      SET user_id = EXCLUDED.user_id
-      RETURNING count, reset_at
+    const [feat] = await tx`
+      SELECT id, cost_per_use
+      FROM features
+      WHERE key = ${featureKey} AND active = true AND deleted_at IS NULL
+      LIMIT 1
     `;
 
-    const expired = new Date() > new Date(usage.reset_at);
-    const count = expired ? 0 : Number(usage.count);
+    if (!feat) return false;
 
-    if (count >= numLimit) return false;
+    const [wallet] = await tx`
+      SELECT id, balance
+      FROM wallets
+      WHERE user_id = ${uid} AND deleted_at IS NULL
+      FOR UPDATE
+    `;
 
-    const newCount = count + 1;
-    const resetAt =
-      count === 0 || expired ? nextReset(interval) : usage.reset_at;
+    if (!wallet || wallet.balance < feat.cost_per_use) {
+      return false;
+    }
 
     await tx`
-      UPDATE user_usages
-      SET count = ${newCount}, reset_at = ${resetAt}
-      WHERE user_id = ${uid} AND feature_id = ${featureId}
+      UPDATE wallets
+      SET balance = balance - ${feat.cost_per_use}
+      WHERE id = ${wallet.id}
+    `;
+
+    await tx`
+      INSERT INTO transactions (user_id, delta, kind, ref, created_at, updated_at)
+      VALUES (${uid}, ${-feat.cost_per_use}, 'spend', ${featureKey}, NOW(), NOW())
     `;
 
     return true;
   });
-}
-
-function nextReset(interval: string): Date {
-  const now = new Date();
-  switch (interval) {
-    case "never":
-      return new Date(9999, 0, 1);
-    default: // daily
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  }
 }

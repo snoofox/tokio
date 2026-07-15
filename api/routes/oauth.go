@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
@@ -149,6 +150,20 @@ func OAuthCallback(ctx *gin.Context) {
 	ua := ctx.Request.UserAgent()
 	if err := libs.CreateSession(tx, user.ID, refresh, ua); err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "session failed"})
+		return
+	}
+
+	var s models.Setting
+	signupCredits := 0
+	if err := tx.Where("key = ?", "signup_credits").First(&s).Error; err == nil {
+		if n, err := strconv.Atoi(s.Value); err == nil && n >= 0 {
+			signupCredits = n
+		}
+	}
+
+	if err := libs.Grant(tx, user.ID, signupCredits, "grant", "signup_bonus"); err != nil {
+		slog.Error("signup_grant_err", "err", err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "wallet setup failed"})
 		return
 	}
 

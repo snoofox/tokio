@@ -10,19 +10,19 @@ import (
 )
 
 type featureIn struct {
-	Key           string `json:"key" binding:"required"`
-	Name          string `json:"name" binding:"required"`
-	Description   string `json:"description"`
-	ResetInterval string `json:"resetInterval"`
-	Active        *bool  `json:"active"`
+	Key         string `json:"key" binding:"required"`
+	Name        string `json:"name" binding:"required"`
+	Description string `json:"description"`
+	CostPerUse  *int   `json:"costPerUse"`
+	Active      *bool  `json:"active"`
 }
 
 type featureUpd struct {
-	Key           string `json:"key"`
-	Name          string `json:"name"`
-	Description   string `json:"description"`
-	ResetInterval string `json:"resetInterval"`
-	Active        *bool  `json:"active"`
+	Key         string `json:"key"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	CostPerUse  *int   `json:"costPerUse"`
+	Active      *bool  `json:"active"`
 }
 
 func GetFeatures(ctx *gin.Context) {
@@ -57,13 +57,14 @@ func CreateFeature(ctx *gin.Context) {
 	}
 
 	f := models.Feature{
-		Key:           in.Key,
-		Name:          in.Name,
-		Description:   in.Description,
-		ResetInterval: in.ResetInterval,
+		Key:         in.Key,
+		Name:        in.Name,
+		Description: in.Description,
 	}
-	if f.ResetInterval == "" {
-		f.ResetInterval = "daily"
+	if in.CostPerUse != nil {
+		f.CostPerUse = *in.CostPerUse
+	} else {
+		f.CostPerUse = 1
 	}
 	if in.Active != nil {
 		f.Active = *in.Active
@@ -111,8 +112,8 @@ func UpdateFeature(ctx *gin.Context) {
 	if in.Description != "" {
 		upd["description"] = in.Description
 	}
-	if in.ResetInterval != "" {
-		upd["reset_interval"] = in.ResetInterval
+	if in.CostPerUse != nil {
+		upd["cost_per_use"] = *in.CostPerUse
 	}
 	if in.Active != nil {
 		upd["active"] = *in.Active

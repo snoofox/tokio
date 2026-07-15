@@ -106,40 +106,30 @@ export interface Feature {
   Key: string;
   Name: string;
   Description: string;
-  ResetInterval: string;
+  CostPerUse: number;
   Active: boolean;
 }
 
-export interface PlanLimit {
-  ID: number;
-  PlanID: number;
-  FeatureID: number;
-  Feature: Feature;
-  IsEnabled: boolean;
-  Limit: number;
-}
-
-export interface Plan {
+export interface Pack {
   ID: number;
   Name: string;
-  AppleID?: string;
-  GoogleID?: string;
+  Credits: number;
   Price: number;
   Currency: string;
-  Interval: string;
-  Description: string;
-  IsDefault: boolean;
+  AppleID?: string;
+  GoogleID?: string;
   Active: boolean;
-  Limits: PlanLimit[];
 }
 
-export interface UserPlanResponse {
-  subscribed: boolean;
-  subscription?: {
-    ID: number;
-    PlanID: number;
-    Status: string;
-    CurrentPeriodEnd: string;
-    Plan: Plan;
-  };
+export interface CreditTransaction {
+  ID: number;
+  Delta: number;
+  Kind: "purchase" | "spend" | "refund" | "grant";
+  Ref: string;
+  CreatedAt: string;
+}
+
+export interface CreditsResponse {
+  balance: number;
+  transactions: CreditTransaction[];
 }

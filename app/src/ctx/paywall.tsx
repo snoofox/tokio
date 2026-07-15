@@ -27,7 +27,7 @@ import { toast } from "@/libs/toast";
 import http from "@/libs/http";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
 import { paywallEmitter, PaywallOptions } from "@/utils/paywall";
@@ -41,21 +41,21 @@ interface PaywallContextType {
 
 const PaywallContext = createContext<PaywallContextType | undefined>(undefined);
 
-type BackendPlan = {
+type Pack = {
   ID: number;
   Name: string;
   AppleID: string | null;
   GoogleID: string | null;
   Price: number;
+  Credits: number;
   Currency: string;
-  Interval: string;
-  Description: string;
 };
 
 export const PaywallProvider = ({ children }: { children: ReactNode }) => {
   const [options, setOptions] = useState<PaywallOptions>({});
-  const [purchasingPlanId, setPurchasingPlanId] = useState<number | null>(null);
-  const [viewState, setViewState] = useState<"plans" | "success">("plans");
+  const [purchasingPackId, setPurchasingPackId] = useState<number | null>(null);
+  const [viewState, setViewState] = useState<"packs" | "success">("packs");
+  const queryClient = useQueryClient();
 
   const bottomSheetRef = useRef<BottomSheetModal>(null);
   const theme = useTheme<Theme>();
@@ -64,30 +64,31 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
   const { status } = useAuth();
 
   const {
-    data: plans,
-    isLoading: plansLoading,
+    data: packs,
+    isLoading: packsLoading,
     isError,
-  } = useQuery<BackendPlan[]>({
-    queryKey: ["/plans"],
+  } = useQuery<Pack[]>({
+    queryKey: ["/credits/packs"],
     enabled: status === "authenticated",
   });
 
   const { requestPurchase, finishTransaction, fetchProducts } = useIAP({
     onPurchaseSuccess: async (purchase: Purchase) => {
       try {
-        if (!purchasingPlanId) throw new Error("No plan ID selected during purchase");
+        if (!purchasingPackId) throw new Error("No pack ID selected during purchase");
 
-        await http.post("/plans/verify", {
+        await http.post("/credits/purchase", {
           platform: Platform.OS,
           transaction_id: purchase.transactionId || "",
-          plan_id: purchasingPlanId,
+          pack_id: purchasingPackId,
           purchase_token: purchase.purchaseToken,
           package_name: Constants.expoConfig?.android?.package || "com.tokio.app",
         });
 
-        await finishTransaction({ purchase, isConsumable: false });
+        await finishTransaction({ purchase });
         setViewState("success");
-        setPurchasingPlanId(null);
+        setPurchasingPackId(null);
+        queryClient.invalidateQueries({ queryKey: ["/credits"] });
       } catch (err) {
         console.error(err);
         toast.error("Failed to verify purchase.");
@@ -98,11 +99,11 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
   const show = useCallback(
     (opts?: PaywallOptions) => {
       if (opts) setOptions(opts);
-      setViewState("plans");
+      setViewState("packs");
       bottomSheetRef.current?.present();
 
-      if (plans) {
-        const skus = plans
+      if (packs) {
+        const skus = packs
           .map((p) => (Platform.OS === "ios" ? p.AppleID : p.GoogleID))
           .filter(Boolean) as string[];
         if (skus.length > 0) {
@@ -110,7 +111,7 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
         }
       }
     },
-    [plans, fetchProducts],
+    [packs, fetchProducts],
   );
 
   const hide = useCallback(() => {
@@ -121,34 +122,33 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
     return paywallEmitter.subscribe((opts) => show(opts));
   }, [show]);
 
-  const handleUpgrade = async (plan: BackendPlan) => {
+  const handleUpgrade = async (pack: Pack) => {
     try {
-      const sku = Platform.OS === "ios" ? plan.AppleID : plan.GoogleID;
+      const sku = Platform.OS === "ios" ? pack.AppleID : pack.GoogleID;
       if (!sku) {
-        toast.error("Plan not available on this platform");
+        toast.error("Pack not available on this platform");
         return;
       }
 
-      setPurchasingPlanId(plan.ID);
+      setPurchasingPackId(pack.ID);
 
       await requestPurchase({
         request: {
           apple: { sku },
           google: { skus: [sku] },
         },
-        type: "subs",
+        type: "in-app",
       });
     } catch (err) {
       console.error(err);
       toast.error("Could not start purchase");
-      setPurchasingPlanId(null);
+      setPurchasingPackId(null);
     }
   };
 
   const title = options.title ?? "Premium Feature";
   const description =
-    options.description ??
-    "This feature is exclusively available on premium plans. Upgrade to get access.";
+    options.description ?? "This feature costs credits. Top up your wallet to continue.";
 
   return (
     <PaywallContext.Provider value={{ show, hide }}>
@@ -245,7 +245,7 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                 ) : isError ? (
                   <Box padding="m" alignItems="center">
                     <Text variant="bodySemiBold" color="destructive" textAlign="center">
-                      Couldn&apos;t load subscription plans
+                      Couldn&apos;t load credit packs
                     </Text>
                     <Text
                       variant="caption"
@@ -256,9 +256,9 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                       Please check your connection and try again.
                     </Text>
                   </Box>
-                ) : plansLoading ? (
+                ) : packsLoading ? (
                   <Box padding="m" alignItems="center">
-                    <Text variant="body">Loading plans...</Text>
+                    <Text variant="body">Loading packs...</Text>
                   </Box>
                 ) : (
                   <BottomSheetScrollView
@@ -267,12 +267,12 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                     style={{ marginHorizontal: -24 }}
                     contentContainerStyle={{ paddingHorizontal: 24, gap: 16 }}
                   >
-                    {plans
-                      ?.filter((plan) => (Platform.OS === "ios" ? plan.AppleID : plan.GoogleID))
-                      .map((plan) => (
+                    {packs
+                      ?.filter((pack) => (Platform.OS === "ios" ? pack.AppleID : pack.GoogleID))
+                      .map((pack) => (
                         <TouchableOpacity
-                          key={plan.ID}
-                          onPress={() => handleUpgrade(plan)}
+                          key={pack.ID}
+                          onPress={() => handleUpgrade(pack)}
                           activeOpacity={0.8}
                         >
                           <Box
@@ -291,14 +291,14 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                             }}
                           >
                             <Text variant="bodyBold" fontSize={22} marginBottom="xs">
-                              {plan.Name}
+                              {pack.Name}
                             </Text>
                             <Box flexDirection="row" alignItems="baseline" marginBottom="m">
                               <Text variant="header" fontSize={28}>
-                                {plan.Currency} {plan.Price}
+                                {pack.Currency} {pack.Price}
                               </Text>
                               <Text variant="bodySemiBold" color="mutedForeground">
-                                /{plan.Interval}
+                                / {pack.Credits} Credits
                               </Text>
                             </Box>
 
@@ -309,8 +309,7 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                               numberOfLines={3}
                               style={{ minHeight: 66 }}
                             >
-                              {plan.Description ||
-                                "Unlock premium features and get the best experience possible."}
+                              {"Top up your wallet to continue using premium features."}
                             </Text>
 
                             <Box
@@ -320,7 +319,7 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                               alignItems="center"
                             >
                               <Text variant="bodyBold" color="primaryForeground">
-                                Choose {plan.Name}
+                                Buy {pack.Name}
                               </Text>
                             </Box>
                           </Box>

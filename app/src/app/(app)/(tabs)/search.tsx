@@ -490,7 +490,8 @@ export default function Search() {
                         variant={isSelected ? "bodyBold" : "body"}
                         fontSize={16}
                         textTransform={
-                          label === value && ["male", "female", "unisex", "kids", "All"].includes(value)
+                          label === value &&
+                          ["male", "female", "unisex", "kids", "All"].includes(value)
                             ? "capitalize"
                             : "none"
                         }

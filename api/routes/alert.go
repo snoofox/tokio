@@ -27,29 +27,8 @@ func CreatePriceAlert(ctx *gin.Context) {
 		return
 	}
 
-	lim := libs.NewFeatureLimiter(db)
-	usage, err := lim.Consume(uid, "price_alerts")
-	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check usage limit"})
-		return
-	}
-	if !usage.Allowed {
-		title := "Premium Feature"
-		desc := "Price alerts are exclusively available on premium plans. Upgrade to get access."
-		if usage.Reason == "quota_exceeded" {
-			title = "Alert Limit Reached"
-			desc = "You've reached your active price alert limit. Delete an existing alert to make room, or upgrade your plan."
-		}
-		ctx.JSON(http.StatusPaymentRequired, gin.H{
-			"title":       title,
-			"description": desc,
-		})
-		return
-	}
-
 	var p models.Product
 	if err := db.First(&p, "id = ?", pid).Error; err != nil {
-		lim.Rollback(uid, "price_alerts")
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
@@ -59,18 +38,45 @@ func CreatePriceAlert(ctx *gin.Context) {
 	}
 
 	var a models.PriceAlert
-	err = db.Where("user_id = ? AND product_id = ?", uid, pid).First(&a).Error
+	err := db.Where("user_id = ? AND product_id = ?", uid, pid).First(&a).Error
 	switch err {
 	case nil:
+		if !a.IsActive {
+			ledger := libs.NewLedger(db)
+			spent, err := ledger.Spend(uid, "price_alert")
+			if err != nil {
+				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check credits"})
+				return
+			}
+			if !spent {
+				ctx.JSON(http.StatusPaymentRequired, gin.H{
+					"title":       "Not Enough Credits",
+					"description": "You don't have enough credits to create a price alert.",
+				})
+				return
+			}
+		}
 		a.TargetPrice = req.TargetPrice
 		a.IsActive = true
 		if err := db.Save(&a).Error; err != nil {
-			lim.Rollback(uid, "price_alerts")
 			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update"})
 			return
 		}
-		lim.Rollback(uid, "price_alerts")
 	case gorm.ErrRecordNotFound:
+		ledger := libs.NewLedger(db)
+		spent, err := ledger.Spend(uid, "price_alert")
+		if err != nil {
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check credits"})
+			return
+		}
+		if !spent {
+			ctx.JSON(http.StatusPaymentRequired, gin.H{
+				"title":       "Not Enough Credits",
+				"description": "You don't have enough credits to create a price alert.",
+			})
+			return
+		}
+
 		a = models.PriceAlert{
 			UserID:      uid,
 			ProductID:   pid,
@@ -78,19 +84,16 @@ func CreatePriceAlert(ctx *gin.Context) {
 			IsActive:    true,
 		}
 		if err := db.Create(&a).Error; err != nil {
-			lim.Rollback(uid, "price_alerts")
+			ledger.Refund(uid, "price_alert")
 			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create"})
 			return
 		}
 	default:
-		lim.Rollback(uid, "price_alerts")
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"alert": a,
-	})
+	ctx.JSON(http.StatusOK, gin.H{"alert": a})
 }
 
 func GetPriceAlerts(ctx *gin.Context) {
@@ -110,9 +113,7 @@ func GetPriceAlerts(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"alerts": as,
-	})
+	ctx.JSON(http.StatusOK, gin.H{"alerts": as})
 }
 
 func DeletePriceAlert(ctx *gin.Context) {
@@ -125,18 +126,20 @@ func DeletePriceAlert(ctx *gin.Context) {
 		return
 	}
 
-	res := db.Unscoped().Where("id = ? AND user_id = ?", pid, uid).Delete(&models.PriceAlert{})
-	if res.Error != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete"})
-		return
-	}
-	if res.RowsAffected == 0 {
+	var a models.PriceAlert
+	if err := db.Where("id = ? AND user_id = ?", pid, uid).First(&a).Error; err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "alert not found"})
 		return
 	}
 
-	lim := libs.NewFeatureLimiter(db)
-	lim.Rollback(uid, "price_alerts")
+	if err := db.Unscoped().Delete(&a).Error; err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete"})
+		return
+	}
+
+	if a.IsActive {
+		libs.NewLedger(db).Refund(uid, "price_alert")
+	}
 
 	ctx.JSON(http.StatusOK, gin.H{"message": "deleted"})
 }

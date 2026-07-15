@@ -576,6 +576,14 @@ export default function PriceHistoryScreen() {
                     autoFocus
                   />
                 </Box>
+                {!alerts?.IsActive && (
+                  <Box flexDirection="row" alignItems="center" gap="s" marginBottom="l" paddingHorizontal="xs">
+                    <MaterialIcons name="lock-outline" size={16} color={c.primary} />
+                    <Text variant="caption" color="mutedForeground" flex={1}>
+                      Requires a credit deposit. You only pay if the price actually drops! Cancel anytime to get a full refund.
+                    </Text>
+                  </Box>
+                )}
 
                 <Box gap="s">
                   <Button

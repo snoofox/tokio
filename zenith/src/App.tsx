@@ -15,14 +15,12 @@ import UsersPage from "./pages/admin/Users";
 import Regions from "./pages/admin/Regions";
 import Comments from "./pages/admin/Comments";
 import Features from "./pages/admin/Features";
-import PlanLimits from "./pages/admin/PlanLimits";
-import Plans from "./pages/admin/Plans";
+import Settings from "./pages/admin/Settings";
+import Packs from "./pages/admin/Packs";
 import Payments from "./pages/admin/Payments";
 import Notifications from "./pages/admin/Notifications";
 import CatalogFixer from "./pages/admin/CatalogFixer";
 import NotFound from "./pages/NotFound";
-
-
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -31,27 +29,27 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <NuqsAdapter>
-        <AuthProvider>
-          <Routes>
-            <Route path="/" element={<Navigate to="/admin" replace />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/admin" element={<AdminLayout />}>
-              <Route index element={<AdminDashboard />} />
-              <Route path="products" element={<Products />} />
-              <Route path="stores" element={<Stores />} />
-              <Route path="users" element={<UsersPage />} />
-              <Route path="regions" element={<Regions />} />
-              <Route path="comments" element={<Comments />} />
-              <Route path="features" element={<Features />} />
-              <Route path="plan-limits" element={<PlanLimits />} />
-              <Route path="plans" element={<Plans />} />
-              <Route path="payments" element={<Payments />} />
-              <Route path="notifications" element={<Notifications />} />
-              <Route path="catalog-fixer" element={<CatalogFixer />} />
-            </Route>
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </AuthProvider>
+          <AuthProvider>
+            <Routes>
+              <Route path="/" element={<Navigate to="/admin" replace />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<AdminDashboard />} />
+                <Route path="products" element={<Products />} />
+                <Route path="stores" element={<Stores />} />
+                <Route path="users" element={<UsersPage />} />
+                <Route path="regions" element={<Regions />} />
+                <Route path="comments" element={<Comments />} />
+                <Route path="features" element={<Features />} />
+                <Route path="settings" element={<Settings />} />
+                <Route path="packs" element={<Packs />} />
+                <Route path="payments" element={<Payments />} />
+                <Route path="notifications" element={<Notifications />} />
+                <Route path="catalog-fixer" element={<CatalogFixer />} />
+              </Route>
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </AuthProvider>
         </NuqsAdapter>
       </BrowserRouter>
     </TooltipProvider>

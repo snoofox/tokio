@@ -87,18 +87,12 @@ func main() {
 	r.Use(middleware.RateLimitMiddleware())
 	r.TrustedPlatform = gin.PlatformCloudflare
 
-	r.POST("/webhooks/google", func(ctx *gin.Context) {
-		ctx.Set("db", db.WithContext(ctx.Request.Context()))
-		ctx.Set("androidpub", androidPub)
-		routes.GooglePlayWebhook(ctx)
-	})
-
-	r.Use(timeout.New(
+	timeoutMw := timeout.New(
 		timeout.WithTimeout(30*time.Second),
 		timeout.WithResponse(func(ctx *gin.Context) {
 			ctx.JSON(http.StatusGatewayTimeout, gin.H{"error": "Request timeout"})
 		}),
-	))
+	)
 	r.Use(func(ctx *gin.Context) {
 		ctx.Set("db", db.WithContext(ctx.Request.Context()))
 		ctx.Set("androidpub", androidPub)
@@ -110,7 +104,7 @@ func main() {
 
 	r.Static("/uploads", "./uploads")
 
-	auth := r.Group("/auth")
+	auth := r.Group("/auth", timeoutMw)
 	{
 		auth.POST("/login", routes.Login)
 		auth.POST("/register", routes.Register)
@@ -128,9 +122,9 @@ func main() {
 		auth.DELETE("/me", middleware.AuthMiddleware, routes.DeleteMe)
 	}
 
-	r.GET("/regions", routes.GetRegions)
+	r.GET("/regions", timeoutMw, routes.GetRegions)
 
-	protected := r.Group("/")
+	protected := r.Group("/", timeoutMw)
 	protected.Use(middleware.AuthMiddleware)
 	protected.Use(middleware.RequireVerify)
 	{
@@ -152,13 +146,19 @@ func main() {
 		protected.GET("/wardrobe", routes.GetWardrobeItems)
 		protected.POST("/wardrobe", routes.AddWardrobeItem)
 		protected.DELETE("/wardrobe/:id", routes.DeleteWardrobeItem)
-		protected.POST("/api/tryon", routes.TryOn)
-		protected.GET("/plans", routes.GetPlans)
-		protected.GET("/plan", routes.GetUserPlan)
-		protected.POST("/plans/verify", routes.VerifyPurchase)
+		protected.GET("/credits", routes.GetCredits)
+		protected.GET("/credits/packs", routes.GetPacks)
+		protected.POST("/credits/purchase", routes.PurchasePack)
 	}
 
-	adminAPI := r.Group("/admin")
+	longProtected := r.Group("/")
+	longProtected.Use(middleware.AuthMiddleware)
+	longProtected.Use(middleware.RequireVerify)
+	{
+		longProtected.POST("/api/tryon", routes.TryOn)
+	}
+
+	adminAPI := r.Group("/admin", timeoutMw)
 	adminAPI.Use(middleware.AuthMiddleware)
 	adminAPI.Use(middleware.RequireVerify)
 	adminAPI.Use(func(ctx *gin.Context) {
@@ -198,15 +198,14 @@ func main() {
 		adminAPI.PATCH("/features/:id", admin.UpdateFeature)
 		adminAPI.DELETE("/features/:id", admin.DeleteFeature)
 
-		adminAPI.GET("/plan-limits", admin.GetPlanLimits)
-		adminAPI.POST("/plan-limits", admin.CreatePlanLimit)
-		adminAPI.PATCH("/plan-limits/:id", admin.UpdatePlanLimit)
-		adminAPI.DELETE("/plan-limits/:id", admin.DeletePlanLimit)
+		adminAPI.GET("/packs", admin.GetPacks)
+		adminAPI.POST("/packs", admin.CreatePack)
+		adminAPI.PATCH("/packs/:id", admin.UpdatePack)
+		adminAPI.DELETE("/packs/:id", admin.DeletePack)
 
-		adminAPI.GET("/plans", admin.GetPlans)
-		adminAPI.POST("/plans", admin.CreatePlan)
-		adminAPI.PATCH("/plans/:id", admin.UpdatePlan)
-		adminAPI.DELETE("/plans/:id", admin.DeletePlan)
+		adminAPI.GET("/settings", admin.GetSettings)
+		adminAPI.PUT("/settings", admin.UpsertSetting)
+		adminAPI.DELETE("/settings/:key", admin.DeleteSetting)
 
 		adminAPI.GET("/payment-history", admin.GetPaymentHistory)
 		adminAPI.POST("/notify", admin.SendNotification(fcm))

@@ -140,7 +140,7 @@ export default function AlertsScreen() {
   const renderItem = ({ item }: { item: AlertResponse }) => {
     const p = item.Product;
     if (!p) return null;
-    const isTriggered = p.Price <= item.TargetPrice;
+    const isTriggered = !item.IsActive || p.Price <= item.TargetPrice;
 
     return (
       <Box
@@ -211,13 +211,22 @@ export default function AlertsScreen() {
                 ) : (
                   <Box
                     backgroundColor="accent"
-                    width={32}
-                    height={32}
-                    borderRadius="full"
+                    px="s"
+                    py="xs"
+                    borderRadius="s"
+                    flexDirection="row"
                     alignItems="center"
-                    justifyContent="center"
+                    gap="xs"
                   >
-                    <MaterialIcons name="notifications-active" size={16} color={c.primary} />
+                    <MaterialIcons name="lock" size={12} color={c.primary} />
+                    <Text
+                      variant="captionExtraBold"
+                      color="primary"
+                      fontSize={10}
+                      letterSpacing={0.5}
+                    >
+                      CREDITS LOCKED
+                    </Text>
                   </Box>
                 )}
               </Box>
@@ -678,6 +687,18 @@ export default function AlertsScreen() {
                             onChangeText={setTargetPrice}
                             autoFocus
                           />
+                        </Box>
+                        <Box
+                          flexDirection="row"
+                          alignItems="center"
+                          gap="s"
+                          marginBottom="l"
+                          paddingHorizontal="xs"
+                        >
+                          <MaterialIcons name="lock-outline" size={16} color={c.primary} />
+                          <Text variant="caption" color="mutedForeground" flex={1}>
+                            Requires a credit deposit. You only pay if the price actually drops! Cancel anytime to get a full refund.
+                          </Text>
                         </Box>
 
                         <Box gap="s">

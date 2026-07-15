@@ -308,8 +308,8 @@ export default function ProfileScreen() {
                     paddingVertical="xs"
                     backgroundColor="card"
                   >
-                    <Link href="/(app)/plans" asChild>
-                      <MenuItem icon="star" label="Subscription & Plans" />
+                    <Link href="/(app)/wallet" asChild>
+                      <MenuItem icon="account-balance-wallet" label="Wallet & Credits" />
                     </Link>
                     <Separator />
                     <MenuItem
@@ -442,7 +442,7 @@ export default function ProfileScreen() {
                 <Box>
                   <Text variant="body" marginBottom="m">
                     This is permanent and cannot be undone. You&apos;ll lose all your data,
-                    including any active premium features.
+                    including your remaining credit balance.
                   </Text>
                   <Text variant="body" marginBottom="m">
                     Please type{" "}

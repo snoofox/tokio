@@ -17,7 +17,6 @@ import (
 	"gorm.io/gorm"
 )
 
-
 func ForgotPassword(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 	var in struct {
@@ -59,7 +58,7 @@ func ForgotPassword(ctx *gin.Context) {
 	}
 
 	cfg := config.Get()
-	
+
 	payload := map[string]any{
 		"from":    "Tokio <no-reply@trytokio.in>",
 		"to":      []string{user.Email},
@@ -140,7 +139,8 @@ func ForgotPassword(ctx *gin.Context) {
 	req.Header.Set("Authorization", "Bearer "+cfg.ResendAPIKey)
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
+	client := &http.Client{Timeout: 1 * time.Minute}
+	resp, err := client.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
 		status := 0
 		if resp != nil {
@@ -207,4 +207,3 @@ func ResetPassword(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{"message": "password reset successfully"})
 }
-

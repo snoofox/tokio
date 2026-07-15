@@ -3,8 +3,9 @@ package libs
 import (
 	"bytes"
 	"encoding/json"
-	"net/http"
 	"log/slog"
+	"net/http"
+	"time"
 
 	"api/config"
 	"api/models"
@@ -35,7 +36,7 @@ func GenCaption(db *gorm.DB, uid uint, pics []string) {
 	req.Header.Set("Modal-Key", cfg.ModalKey)
 	req.Header.Set("Modal-Secret", cfg.ModalSecret)
 
-	client := &http.Client{}
+	client := &http.Client{Timeout: 10 * time.Minute}
 	resp, err := client.Do(req)
 	if err != nil {
 		slog.Error("caption_req_err", "uid", uid, "err", err)
@@ -56,7 +57,7 @@ func GenCaption(db *gorm.DB, uid uint, pics []string) {
 		slog.Error("caption_decode_err", "uid", uid, "err", err)
 		return
 	}
-	
+
 	if res.Error != "" {
 		slog.Error("caption_model_err", "uid", uid, "err", res.Error)
 		return

@@ -17,7 +17,6 @@ type Event struct {
 	Action    string `gorm:"not null;uniqueIndex:idx_uniq_event,priority:3;index:idx_user_action,priority:2"`
 }
 
-
 type WardrobeItem struct {
 	gorm.Model
 	UserID   uint   `gorm:"not null;index"`
@@ -25,4 +24,12 @@ type WardrobeItem struct {
 	Image    string `gorm:"not null"`
 	Title    string `gorm:"not null"`
 	Category string `gorm:"index"`
+}
+
+// Setting is a key/value store for runtime-tunable config (e.g. signup_credits).
+// Generic so new knobs don't require schema changes.
+type Setting struct {
+	gorm.Model
+	Key   string `gorm:"not null;uniqueIndex"`
+	Value string `gorm:"not null"`
 }

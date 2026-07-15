@@ -77,13 +77,25 @@ func GetProducts(ctx *gin.Context) {
 		q = q.Where("title ILIKE ? OR brand ILIKE ? OR category ILIKE ?", "%"+s+"%", "%"+s+"%", "%"+s+"%")
 	}
 	if g := ctx.Query("gender"); g != "" {
-		q = q.Where("gender = ?", g)
+		if strings.HasPrefix(g, "-") {
+			q = q.Where("gender != ?", strings.TrimPrefix(g, "-"))
+		} else {
+			q = q.Where("gender = ?", g)
+		}
 	}
 	if cat := ctx.Query("category"); cat != "" {
-		q = q.Where("category = ?", cat)
+		if strings.HasPrefix(cat, "-") {
+			q = q.Where("category != ?", strings.TrimPrefix(cat, "-"))
+		} else {
+			q = q.Where("category = ?", cat)
+		}
 	}
 	if st := ctx.Query("status"); st != "" {
-		q = q.Where("status = ?", st)
+		if strings.HasPrefix(st, "-") {
+			q = q.Where("status != ?", strings.TrimPrefix(st, "-"))
+		} else {
+			q = q.Where("status = ?", st)
+		}
 	} else {
 		q = q.Where("status != ?", "Rejected")
 	}

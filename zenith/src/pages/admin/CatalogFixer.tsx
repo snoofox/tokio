@@ -266,11 +266,20 @@ function FilterSelect({
         onChange={(e) => onChange(e.target.value)}
       >
         <option value="">Any {label}</option>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
+        <optgroup label="Include">
+          {options.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </optgroup>
+        <optgroup label="Exclude">
+          {options.map((o) => (
+            <option key={`-${o}`} value={`-${o}`}>
+              Not {o}
+            </option>
+          ))}
+        </optgroup>
       </select>
     </div>
   );

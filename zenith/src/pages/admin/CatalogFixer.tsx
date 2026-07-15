@@ -881,6 +881,7 @@ const filterParsers = {
   gn: parseAsString.withDefault(""),
   ct: parseAsString.withDefault(""),
   pg: parseAsInteger.withDefault(1),
+  lm: parseAsInteger.withDefault(24),
 };
 
 function SearchTab() {
@@ -894,6 +895,7 @@ function SearchTab() {
     st: params.st,
     gn: params.gn,
     ct: params.ct,
+    lm: params.lm,
   });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const activeIdxRef = useRef(0);
@@ -929,7 +931,8 @@ function SearchTab() {
     params.ct,
     params.sq,
     params.pg,
-  ] as const, [params.st, params.gn, params.ct, params.sq, params.pg]);
+    params.lm,
+  ] as const, [params.st, params.gn, params.ct, params.sq, params.pg, params.lm]);
 
   const { data, isLoading, isFetching, refetch } = useQuery<PageData, Error>({
     queryKey: searchKey,
@@ -938,7 +941,7 @@ function SearchTab() {
         .get("/admin/products", {
           params: {
             page: params.pg,
-            limit: 24,
+            limit: params.lm,
             categorized: true,
             ...(params.st && { status: params.st }),
             ...(params.gn && { gender: params.gn }),
@@ -983,7 +986,7 @@ function SearchTab() {
     [draft, setParams],
   );
   const clear = useCallback(() => {
-    const e = { sq: "", st: "", gn: "", ct: "" };
+    const e = { sq: "", st: "", gn: "", ct: "", lm: 24 };
     setDraft(e);
     setParams({ ...e, pg: 1 });
   }, [setParams]);
@@ -1244,6 +1247,20 @@ function SearchTab() {
           options={CATEGORIES}
           onChange={(v) => setDraft((d) => ({ ...d, ct: v }))}
         />
+        <div className="flex flex-col gap-1">
+          <label className="text-[10px] text-muted-foreground uppercase tracking-wide">
+            Limit
+          </label>
+          <input
+            type="number"
+            min="1"
+            max="1000"
+            className="bg-secondary/50 border border-border rounded text-xs px-2 py-1.5 w-16 focus:outline-none focus:ring-1 focus:ring-primary"
+            value={draft.lm}
+            onChange={(e) => setDraft((d) => ({ ...d, lm: parseInt(e.target.value) || 24 }))}
+            onKeyDown={(e) => e.key === "Enter" && commit()}
+          />
+        </div>
         <button
           onClick={commit}
           className="px-3 py-1.5 bg-primary text-primary-foreground text-xs rounded font-semibold hover:bg-primary/90 transition-colors self-end"

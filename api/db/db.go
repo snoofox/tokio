@@ -14,7 +14,8 @@ func InitDB() (*gorm.DB, error) {
 	cfg := config.Get()
 
 	db, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Error),
+		Logger:         logger.Default.LogMode(logger.Error),
+		TranslateError: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)

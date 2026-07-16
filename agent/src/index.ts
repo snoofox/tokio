@@ -526,6 +526,11 @@ app.post(
         return c.json({ error: "threadId required" }, 400);
       }
 
+      if (!body.inputData) {
+        if (cfg.isDebug) console.log("[/api/workflow/deep-search] inputData required");
+        return c.json({ error: "inputData required" }, 400);
+      }
+
       const inputData = {
         ...body.inputData,
         gender: parseGender(body.inputData.gender),

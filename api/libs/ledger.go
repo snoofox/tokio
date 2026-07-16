@@ -62,7 +62,7 @@ func (l *Ledger) Refund(uid uint, featureKey string) error {
 	db := l.db.WithContext(context.Background())
 
 	var feat models.Feature
-	if err := db.Where("key = ? AND active = ?", featureKey, true).First(&feat).Error; err != nil {
+	if err := db.Where("key = ?", featureKey).First(&feat).Error; err != nil {
 		return err
 	}
 

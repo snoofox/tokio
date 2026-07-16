@@ -92,10 +92,16 @@ GENDER_TAGS = {
 
 
 def _extract_gender_heuristic(tokens: set[str], default: str | None = None) -> str:
-    has = {g for g, terms in GENDER_TAGS.items() if terms & tokens}
-    if len(has) == 1:
-        return has.pop()
-    return default if default else "other"
+    scores = {g: len(terms & tokens) for g, terms in GENDER_TAGS.items()}
+    total = sum(scores.values())
+
+    if total > 0:
+        best_gender = max(scores, key=lambda k: scores[k])
+        confidence = scores[best_gender] / total
+        if confidence >= 0.9:
+            return best_gender
+
+    return default if default else "unknown"
 
 
 def extract_gender(product: dict, cfg: StoreConfig | None = None) -> str:
@@ -104,9 +110,7 @@ def extract_gender(product: dict, cfg: StoreConfig | None = None) -> str:
         if val:
             return str(val).strip().lower()
     tokens = _tokenize(_get_search_text(product))
-    return _extract_gender_heuristic(
-        tokens, default=cfg.default_gender if cfg else None
-    )
+    return _extract_gender_heuristic(tokens, default=cfg.default_gender if cfg else None)
 
 
 # ── fabric ────────────────────────────────────────────────────────────

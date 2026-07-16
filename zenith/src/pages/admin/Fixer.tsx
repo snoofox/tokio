@@ -18,8 +18,6 @@ import http from "@/lib/http";
 import { Loader2, Undo, Redo, Trash, X, Search } from "lucide-react";
 import { AxiosError } from "axios";
 
-// ─── types ────────────────────────────────────────────────────────────────────
-
 interface Product {
   ID: string;
   createdAt: string;
@@ -59,8 +57,6 @@ type HistoryItem = {
   restore: boolean;
 };
 
-// ─── constants ────────────────────────────────────────────────────────────────
-
 const CATEGORIES = [
   "Tops",
   "Bottoms",
@@ -76,10 +72,9 @@ const CATEGORIES = [
   "Accessories",
 ] as const;
 
-const GENDERS = ["male", "female", "unisex", "kids", "other"] as const;
+const GENDERS = ["male", "female", "unisex", "kids", "unknown"] as const;
 const STATUSES = ["NeedsReview", "Published", "Rejected", "Pending"] as const;
 
-// Literal values — stale closure on what gets sent is impossible.
 const CAT_KEYS: Record<string, (typeof CATEGORIES)[number]> = {
   "1": "Tops",
   "2": "Bottoms",
@@ -96,8 +91,6 @@ const CAT_KEYS: Record<string, (typeof CATEGORIES)[number]> = {
 };
 
 const REVIEW_KEY = ["admin", "products", "review"] as const;
-
-// ─── helpers ──────────────────────────────────────────────────────────────────
 
 function thumbUrl(p: Product): string {
   let url = p.Images?.[0] ?? "";
@@ -120,8 +113,6 @@ function thumbUrl(p: Product): string {
 const BROKEN_IMG =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="%23999" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
 
-// ─── skeleton card ──────────────────────────────────────────────────────────
-
 function SkeletonCard() {
   return (
     <div className="bg-card border border-border rounded flex flex-col animate-pulse">
@@ -137,8 +128,6 @@ function SkeletonCard() {
     </div>
   );
 }
-
-// ─── shared card ──────────────────────────────────────────────────────────────
 
 function Card({
   p,
@@ -219,8 +208,6 @@ function Card({
   );
 }
 
-// ─── tab button ───────────────────────────────────────────────────────────────
-
 function TabBtn({
   active,
   onClick,
@@ -243,8 +230,6 @@ function TabBtn({
     </button>
   );
 }
-
-// ─── filter select ────────────────────────────────────────────────────────────
 
 function FilterSelect({
   label,
@@ -286,10 +271,6 @@ function FilterSelect({
     </div>
   );
 }
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// REVIEW TAB
-// ═══════════════════════════════════════════════════════════════════════════════
 
 function ReviewTab() {
   const qc = useQueryClient();
@@ -560,7 +541,6 @@ function ReviewTab() {
     [products],
   );
 
-  // ── navigation (no selection) ──
   const itemCount = () =>
     qc.getQueryData<Pages>(REVIEW_KEY)?.pages.flatMap((pg) => pg.products)
       .length ?? 0;
@@ -689,7 +669,7 @@ function ReviewTab() {
   );
   useHotkeys(
     "o",
-    () => applyToTargets((p) => applyGender(p, "other"), "→ other"),
+    () => applyToTargets((p) => applyGender(p, "unknown"), "→ unknown"),
     { enabled: mode === "gender" },
   );
 
@@ -776,11 +756,19 @@ function ReviewTab() {
                 setSelected(new Set());
               }
             }}
-            onMove={({ store: { changed: { added, removed } } }: SelectionEvent) => {
+            onMove={({
+              store: {
+                changed: { added, removed },
+              },
+            }: SelectionEvent) => {
               setSelected((prev) => {
                 const next = new Set(prev);
-                added.forEach((el: Element) => next.add(el.getAttribute("data-key") as string));
-                removed.forEach((el: Element) => next.delete(el.getAttribute("data-key") as string));
+                added.forEach((el: Element) =>
+                  next.add(el.getAttribute("data-key") as string),
+                );
+                removed.forEach((el: Element) =>
+                  next.delete(el.getAttribute("data-key") as string),
+                );
                 return next;
               });
             }}
@@ -899,10 +887,6 @@ function ReviewTab() {
   );
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// SEARCH TAB — filters persisted in URL via nuqs
-// ═══════════════════════════════════════════════════════════════════════════════
-
 const filterParsers = {
   sq: parseAsString.withDefault(""),
   st: parseAsString.withDefault(""),
@@ -933,7 +917,11 @@ function SearchTab() {
   );
   const toastTimer = useRef<NodeJS.Timeout>();
 
-  type SearchHistoryEntry = { product: Product; oldBody: Record<string, unknown>; newBody: Record<string, unknown> }[];
+  type SearchHistoryEntry = {
+    product: Product;
+    oldBody: Record<string, unknown>;
+    newBody: Record<string, unknown>;
+  }[];
   const history = useRef<{
     past: SearchHistoryEntry[];
     future: SearchHistoryEntry[];
@@ -950,17 +938,21 @@ function SearchTab() {
     toastTimer.current = setTimeout(() => setToast(null), err ? 3000 : 1500);
   }, []);
 
-  const searchKey = useMemo(() => [
-    "admin",
-    "products",
-    "search",
-    params.st,
-    params.gn,
-    params.ct,
-    params.sq,
-    params.pg,
-    params.lm,
-  ] as const, [params.st, params.gn, params.ct, params.sq, params.pg, params.lm]);
+  const searchKey = useMemo(
+    () =>
+      [
+        "admin",
+        "products",
+        "search",
+        params.st,
+        params.gn,
+        params.ct,
+        params.sq,
+        params.pg,
+        params.lm,
+      ] as const,
+    [params.st, params.gn, params.ct, params.sq, params.pg, params.lm],
+  );
 
   const { data, isLoading, isFetching, refetch } = useQuery<PageData, Error>({
     queryKey: searchKey,
@@ -1259,7 +1251,7 @@ function SearchTab() {
   useHotkeys("f", () => bulkPatch({ gender: "female" }, "→ female"));
   useHotkeys("x", () => bulkPatch({ gender: "unisex" }, "→ unisex"));
   useHotkeys("c", () => bulkPatch({ gender: "kids" }, "→ kids"));
-  useHotkeys("o", () => bulkPatch({ gender: "other" }, "→ other"));
+  useHotkeys("o", () => bulkPatch({ gender: "unknown" }, "→ unknown"));
   useHotkeys("backspace, delete", () =>
     bulkPatch({ status: "Rejected", restore: false }, "Rejected"),
   );
@@ -1315,7 +1307,9 @@ function SearchTab() {
             max="1000"
             className="bg-secondary/50 border border-border rounded text-xs px-2 py-1.5 w-16 focus:outline-none focus:ring-1 focus:ring-primary"
             value={draft.lm}
-            onChange={(e) => setDraft((d) => ({ ...d, lm: parseInt(e.target.value) || 24 }))}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, lm: parseInt(e.target.value) || 24 }))
+            }
             onKeyDown={(e) => e.key === "Enter" && commit()}
           />
         </div>
@@ -1373,11 +1367,19 @@ function SearchTab() {
                 setSelected(new Set());
               }
             }}
-            onMove={({ store: { changed: { added, removed } } }: SelectionEvent) => {
+            onMove={({
+              store: {
+                changed: { added, removed },
+              },
+            }: SelectionEvent) => {
               setSelected((prev) => {
                 const next = new Set(prev);
-                added.forEach((el: Element) => next.add(el.getAttribute("data-key") as string));
-                removed.forEach((el: Element) => next.delete(el.getAttribute("data-key") as string));
+                added.forEach((el: Element) =>
+                  next.add(el.getAttribute("data-key") as string),
+                );
+                removed.forEach((el: Element) =>
+                  next.delete(el.getAttribute("data-key") as string),
+                );
                 return next;
               });
             }}
@@ -1503,12 +1505,7 @@ function SearchTab() {
     </div>
   );
 }
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// ROOT
-// ═══════════════════════════════════════════════════════════════════════════════
-
-export default function CatalogFixer() {
+export default function Fixer() {
   const [tab, setTab] = useQueryState(
     "tab",
     parseAsString.withDefault("review"),
@@ -1517,11 +1514,11 @@ export default function CatalogFixer() {
     <div className="space-y-6 pb-64 md:pb-6">
       <div className="flex gap-1 border-b border-border">
         <TabBtn active={tab === "review"} onClick={() => setTab("review")}>
-          Review Queue
+          Review
         </TabBtn>
         <TabBtn active={tab === "search"} onClick={() => setTab("search")}>
           <Search className="w-3.5 h-3.5 inline mr-1.5" />
-          Search &amp; Fix
+          Search
         </TabBtn>
       </div>
       {tab === "review" ? <ReviewTab /> : <SearchTab />}

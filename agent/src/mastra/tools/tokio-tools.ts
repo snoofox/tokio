@@ -67,7 +67,7 @@ export const search = createTool({
   ) => {
     const currency = String(requestContext?.get("userCurrency") || "USD");
     const targetGender =
-      gender || String(requestContext?.get("userGender") || "other");
+      gender || String(requestContext?.get("userGender") || "unisex");
     const embedServiceUrl = process.env.EMBED_SERVICE_URL;
     if (!embedServiceUrl) {
       if (cfg.isDebug) console.error(

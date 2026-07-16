@@ -397,7 +397,7 @@ const UsersPage = () => {
                 <SelectContent>
                   <SelectItem value="male">Male</SelectItem>
                   <SelectItem value="female">Female</SelectItem>
-                  <SelectItem value="other">Other</SelectItem>
+                  <SelectItem value="unisex">Unisex</SelectItem>
                 </SelectContent>
               </Select>
             </div>

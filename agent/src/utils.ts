@@ -10,8 +10,8 @@ export function parseJSON<T>(v: unknown): T | undefined {
   }
 }
 
-export function parseGender(v: unknown): "male" | "female" | "unisex" | "kids" | "other" {
-  if (typeof v !== "string") return "unisex";
+export function parseGender(v: unknown): "male" | "female" | "unisex" | "kids" {
+  if (typeof v !== "string" || v === "unknown") return "unisex";
   const s = v.toLowerCase();
   if (s.startsWith("m")) return "male";
   if (s.startsWith("f") || s.includes("wom") || s === "women") return "female";

@@ -33,8 +33,8 @@ func NormalizeGender(g string) string {
 		return "unisex"
 	case "kids", "kid", "k":
 		return "kids"
-	case "other":
-		return "other"
+	case "unknown":
+		return "unknown"
 	case "all":
 		return "All"
 	default:

@@ -125,9 +125,9 @@ func Search(ctx *gin.Context) {
 	}
 
 	var aggs []struct {
-		Brand  string
-		Color  string
-		Fabric string
+		Brand  *string
+		Color  *string
+		Fabric *string
 		Count  int
 	}
 
@@ -140,12 +140,12 @@ func Search(ctx *gin.Context) {
 
 	var facets FacetsResponse
 	for _, row := range aggs {
-		if row.Brand != "" {
-			facets.Brands = append(facets.Brands, Facet{Name: row.Brand, Count: row.Count})
-		} else if row.Color != "" {
-			facets.Colors = append(facets.Colors, Facet{Name: row.Color, Count: row.Count})
-		} else if row.Fabric != "" {
-			facets.Fabrics = append(facets.Fabrics, Facet{Name: row.Fabric, Count: row.Count})
+		if row.Brand != nil {
+			facets.Brands = append(facets.Brands, Facet{Name: *row.Brand, Count: row.Count})
+		} else if row.Color != nil {
+			facets.Colors = append(facets.Colors, Facet{Name: *row.Color, Count: row.Count})
+		} else if row.Fabric != nil {
+			facets.Fabrics = append(facets.Fabrics, Facet{Name: *row.Fabric, Count: row.Count})
 		}
 	}
 

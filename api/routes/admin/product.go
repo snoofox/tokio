@@ -3,6 +3,7 @@ package admin
 import (
 	"api/models"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -120,8 +121,6 @@ func GetProducts(ctx *gin.Context) {
 		return
 	}
 
-
-
 	ctx.JSON(http.StatusOK, gin.H{"products": ps, "page": res.Page, "total": res.Total, "pages": res.Pages})
 }
 
@@ -183,8 +182,6 @@ func CreateProduct(ctx *gin.Context) {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create product"})
 		return
 	}
-
-
 
 	ctx.JSON(http.StatusCreated, gin.H{"product": p})
 }
@@ -276,7 +273,12 @@ func UpdateProduct(ctx *gin.Context) {
 		if *in.Restore {
 			db.Unscoped().Model(&p).Update("deleted_at", nil)
 		} else {
-			db.Delete(&p)
+			if err := purgeProduct(db, id); err != nil {
+				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete product"})
+				return
+			}
+			ctx.JSON(http.StatusOK, gin.H{"message": "product deleted"})
+			return
 		}
 	}
 
@@ -289,10 +291,52 @@ func DeleteProduct(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 	id := ctx.Param("id")
 
-	if err := db.Delete(&models.Product{}, "id = ?", id).Error; err != nil {
+	if err := purgeProduct(db, id); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
+			return
+		}
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete product"})
 		return
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{"message": "product deleted"})
+}
+
+func purgeProduct(db *gorm.DB, id string) error {
+	res := db.Unscoped().Model(&models.Product{}).Where("id = ?", id).Updates(map[string]any{
+		"deleted_at":       time.Now(),
+		"url":              "",
+		"title":            "",
+		"brand":            "",
+		"price":            0,
+		"compare_at_price": nil,
+		"avg_price":        nil,
+		"currency":         "",
+		"color":            "",
+		"fabric":           "",
+		"fit":              "",
+		"gender":           "",
+		"category":         "",
+		"status":           "",
+		"confidence":       nil,
+		"desc":             "",
+		"caption":          "",
+		"tags":             nil,
+		"images":           nil,
+		"available":        false,
+		"embedded_at":      nil,
+		"retry_after":      nil,
+		"retry_count":      0,
+		"img_embedding":    nil,
+		"txt_embedding":    nil,
+		"store_id":         nil,
+	})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

@@ -367,19 +367,19 @@ function ReviewTab() {
   });
 
   const restoreMutation = useMutation({
-    mutationFn: ({ product }: { product: Product }) =>
+    mutationFn: (item: HistoryItem) =>
       http
-        .patch(`/admin/products/${encodeURIComponent(product.ID)}`, {
-          category: "Uncategorized",
-          status: "NeedsReview",
+        .patch(`/admin/products/${encodeURIComponent(item.product.ID)}`, {
+          category: item.product.Category || "Uncategorized",
+          status: item.product.Status || "NeedsReview",
           restore: true,
         })
         .then((r) => r.data),
-    onMutate: ({ product }) => {
+    onMutate: (item) => {
       const prev = qc.getQueryData<Pages>(REVIEW_KEY);
       if (prev?.pages.length) {
         const already = prev.pages.some((pg) =>
-          pg.products.some((p) => p.ID === product.ID),
+          pg.products.some((p) => p.ID === item.product.ID),
         );
         if (!already) {
           qc.setQueryData<Pages>(REVIEW_KEY, {
@@ -388,7 +388,7 @@ function ReviewTab() {
               {
                 ...prev.pages[0],
                 total: prev.pages[0].total + 1,
-                products: [product, ...prev.pages[0].products],
+                products: [item.product, ...prev.pages[0].products],
               },
               ...prev.pages.slice(1),
             ],
@@ -458,7 +458,6 @@ function ReviewTab() {
 
   const del = useCallback(
     (p: Product) => {
-      history.current.past.push({ product: p, restore: false });
       history.current.future = [];
       patch.mutate({ id: p.ID, restore: false });
     },
@@ -467,11 +466,14 @@ function ReviewTab() {
 
   const undo = useCallback(() => {
     const { past, future } = history.current;
-    if (!past.length) return;
+    if (!past.length) {
+      flash("Nothing to undo", true);
+      return;
+    }
     const item = past.pop()!;
     future.push(item);
     restoreMutation.mutate(
-      { product: item.product },
+      item,
       { onSuccess: () => flash("Undo") },
     );
   }, [restoreMutation, flash]);
@@ -580,8 +582,14 @@ function ReviewTab() {
   useHotkeys("ctrl+shift+z, meta+shift+z, ctrl+y, meta+y", redo);
 
   // ── reject / delete ──
-  useHotkeys("backspace, delete", () => applyToTargets(reject, "Rejected"));
-  useHotkeys("b", () => applyToTargets(del, "Deleted"));
+  useHotkeys("backspace, delete", (e) => {
+    if (document.activeElement?.tagName === "INPUT") return;
+    applyToTargets(reject, "Rejected");
+  });
+  useHotkeys("b", (e) => {
+    if (document.activeElement?.tagName === "INPUT") return;
+    applyToTargets(del, "Deleted");
+  });
 
   // ── category shortcuts — literal strings, apply to full selection when set ──
   useHotkeys(
@@ -979,9 +987,7 @@ function SearchTab() {
   // Auto-fetch next page or jump to previous page if current page is emptied
   useEffect(() => {
     if (products.length === 0 && !isLoading && !isFetching) {
-      if (params.pg < totalPages) {
-        refetch();
-      } else if (params.pg > 1) {
+      if (params.pg > 1) {
         setParams({ pg: params.pg - 1 });
       }
     }
@@ -1041,8 +1047,13 @@ function SearchTab() {
 
   const undo = useCallback(() => {
     const action = history.current.past.pop();
-    if (!action) return;
+    if (!action) {
+      flash("Nothing to undo", true);
+      return;
+    }
     history.current.future.push(action);
+
+    const prevCache = qc.getQueryData<PageData>(searchKey);
 
     const undoAction = action.map((a) => ({
       product: a.product,
@@ -1069,13 +1080,19 @@ function SearchTab() {
       ),
     )
       .then(() => flash("Undid last action"))
-      .catch(() => flash("Undo failed", true));
-  }, [applyHistoryCache, flash]);
+      .catch(() => {
+        if (prevCache) qc.setQueryData<PageData>(searchKey, prevCache);
+        history.current.past.push(history.current.future.pop()!);
+        flash("Undo failed", true);
+      });
+  }, [applyHistoryCache, flash, qc, searchKey]);
 
   const redo = useCallback(() => {
     const action = history.current.future.pop();
     if (!action) return;
     history.current.past.push(action);
+
+    const prevCache = qc.getQueryData<PageData>(searchKey);
 
     const redoAction = action.map((a) => ({
       product: a.product,
@@ -1102,8 +1119,12 @@ function SearchTab() {
       ),
     )
       .then(() => flash("Redid action"))
-      .catch(() => flash("Redo failed", true));
-  }, [applyHistoryCache, flash]);
+      .catch(() => {
+        if (prevCache) qc.setQueryData<PageData>(searchKey, prevCache);
+        history.current.future.push(history.current.past.pop()!);
+        flash("Redo failed", true);
+      });
+  }, [applyHistoryCache, flash, qc, searchKey]);
 
   const bulkPatch = useCallback(
     (
@@ -1138,7 +1159,10 @@ function SearchTab() {
         },
         newBody: body,
       }));
-      history.current.past.push(oldStates);
+      const isPurge = body.restore === false && !body.status;
+      if (!isPurge) {
+        history.current.past.push(oldStates);
+      }
       history.current.future = [];
 
       const fwdAction = affectedProducts.map((p) => ({ product: p, body }));
@@ -1165,7 +1189,7 @@ function SearchTab() {
         })
         .catch((err: AxiosError<{ error: string }>) => {
           if (prevCache) qc.setQueryData<PageData>(searchKey, prevCache);
-          history.current.past.pop(); // Revert history
+          if (!isPurge) history.current.past.pop(); // Revert history
           flash(err.response?.data?.error || "Bulk update failed", true);
         });
     },
@@ -1252,10 +1276,14 @@ function SearchTab() {
   useHotkeys("x", () => bulkPatch({ gender: "unisex" }, "→ unisex"));
   useHotkeys("c", () => bulkPatch({ gender: "kids" }, "→ kids"));
   useHotkeys("o", () => bulkPatch({ gender: "unknown" }, "→ unknown"));
-  useHotkeys("backspace, delete", () =>
-    bulkPatch({ status: "Rejected", restore: false }, "Rejected"),
-  );
-  useHotkeys("b", () => bulkPatch({ restore: false }, "Deleted"));
+  useHotkeys("backspace, delete", (e) => {
+    if (document.activeElement?.tagName === "INPUT") return;
+    bulkPatch({ status: "Rejected", restore: false }, "Rejected");
+  });
+  useHotkeys("b", (e) => {
+    if (document.activeElement?.tagName === "INPUT") return;
+    bulkPatch({ restore: false }, "Deleted");
+  });
 
   const active = products[activeIdx];
   const hasFilters = params.st || params.gn || params.ct || params.sq;

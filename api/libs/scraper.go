@@ -5,6 +5,7 @@ import (
 	"api/models"
 	"api/utils"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/url"
 	"strings"
@@ -127,22 +128,21 @@ func upsert(db *gorm.DB, item product) error {
 	}
 
 	var old models.Product
-	isNew := db.Unscoped().
+	err := db.Unscoped().
 		Select("title, gender, category, currency, price, deleted_at, status").
 		Where("id = ?", item.ID).
-		First(&old).Error != nil
+		First(&old).Error
 
-	if !isNew && old.DeletedAt.Valid {
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	isNew := errors.Is(err, gorm.ErrRecordNotFound)
+
+	if !isNew && (old.DeletedAt.Valid || old.Status == "Rejected") {
 		return nil
 	}
 
-	var avgPrice *float64
-	db.Model(&models.PriceHistory{}).Where("product_id = ?", item.ID).Select("AVG(price)").Scan(&avgPrice)
-	if avgPrice == nil {
-		avg := item.Price
-		avgPrice = &avg
-	}
-
+	avgPrice := item.Price
 	p := models.Product{
 		ID:             item.ID,
 		URL:            item.URL,
@@ -150,7 +150,7 @@ func upsert(db *gorm.DB, item product) error {
 		Brand:          item.Brand,
 		Price:          item.Price,
 		CompareAtPrice: item.CompareAtPrice,
-		AvgPrice:       avgPrice,
+		AvgPrice:       &avgPrice,
 		Currency:       item.Currency,
 		Color:          item.Color,
 		Fabric:         item.Fabric,
@@ -163,7 +163,6 @@ func upsert(db *gorm.DB, item product) error {
 		StoreID:        store.ID,
 	}
 
-
 	if b, err := json.Marshal(item.Tags); err == nil {
 		p.Tags = datatypes.JSON(b)
 	}
@@ -171,7 +170,7 @@ func upsert(db *gorm.DB, item product) error {
 		p.Images = datatypes.JSON(b)
 	}
 
-	err := db.Clauses(clause.OnConflict{
+	err = db.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "id"}},
 		DoUpdates: clause.AssignmentColumns([]string{
 			"url", "title", "brand", "price", "compare_at_price", "avg_price", "currency",
@@ -180,15 +179,27 @@ func upsert(db *gorm.DB, item product) error {
 		}),
 	}).Omit("ImgEmbedding", "TxtEmbedding").Create(&p).Error
 
-	if err != nil || isNew {
+	if err != nil {
 		return err
 	}
 
-	if old.Title != item.Title && old.Status != "Rejected" && old.Status != "Published" {
-		db.Model(&models.Product{}).Where("id = ?", item.ID).Updates(map[string]interface{}{
-			"embedded_at": nil,
-			"status":      "Pending",
-		})
+	if !isNew {
+		var newAvg *float64
+		db.Model(&models.PriceHistory{}).Where("product_id = ?", item.ID).Select("AVG(price)").Scan(&newAvg)
+
+		updates := map[string]any{}
+		if newAvg != nil {
+			updates["avg_price"] = *newAvg
+		}
+
+		if old.Title != item.Title && old.Status != "Rejected" && old.Status != "Published" {
+			updates["embedded_at"] = nil
+			updates["status"] = "Pending"
+		}
+
+		if len(updates) > 0 {
+			db.Model(&models.Product{}).Where("id = ?", item.ID).Updates(updates)
+		}
 	}
 
 	return nil

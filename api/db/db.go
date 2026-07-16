@@ -82,7 +82,7 @@ func InitDB() (*gorm.DB, error) {
 	CREATE OR REPLACE FUNCTION record_price_history()
 	RETURNS TRIGGER AS $$
 	BEGIN
-		IF (TG_OP = 'INSERT') OR (OLD.price IS DISTINCT FROM NEW.price) OR (OLD.available IS DISTINCT FROM NEW.available) THEN
+		IF NEW.deleted_at IS NULL AND ((TG_OP = 'INSERT') OR (OLD.price IS DISTINCT FROM NEW.price) OR (OLD.available IS DISTINCT FROM NEW.available)) THEN
 			INSERT INTO price_history (product_id, price, compare_at_price, available, seen_at, created_at, updated_at)
 			VALUES (NEW.id, NEW.price, NEW.compare_at_price, NEW.available, NOW(), NOW(), NOW());
 		END IF;
@@ -93,8 +93,18 @@ func InitDB() (*gorm.DB, error) {
 	CREATE OR REPLACE FUNCTION notify_price_drop()
 	RETURNS TRIGGER AS $$
 	BEGIN
-		IF (TG_OP = 'UPDATE' AND OLD.price > NEW.price) THEN
+		IF NEW.deleted_at IS NULL AND (TG_OP = 'UPDATE' AND OLD.price > NEW.price) THEN
 			PERFORM pg_notify('price_drop', json_build_object('id', NEW.id, 'price', NEW.price, 'currency', NEW.currency, 'title', NEW.title)::text);
+		END IF;
+		RETURN NEW;
+	END;
+	$$ LANGUAGE plpgsql;
+
+	CREATE OR REPLACE FUNCTION clean_price_history()
+	RETURNS TRIGGER AS $$
+	BEGIN
+		IF (NEW.deleted_at IS NOT NULL OR NEW.status = 'Rejected') THEN
+			DELETE FROM price_history WHERE product_id = NEW.id;
 		END IF;
 		RETURN NEW;
 	END;
@@ -114,6 +124,13 @@ func InitDB() (*gorm.DB, error) {
 			AFTER UPDATE ON products
 			FOR EACH ROW
 			EXECUTE FUNCTION notify_price_drop();
+		END IF;
+
+		IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trig_clean_price_history') THEN
+			CREATE TRIGGER trig_clean_price_history
+			AFTER UPDATE ON products
+			FOR EACH ROW
+			EXECUTE FUNCTION clean_price_history();
 		END IF;
 	END $$;
 	`

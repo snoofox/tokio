@@ -13,7 +13,7 @@ import (
 type userUpd struct {
 	Name     string  `json:"name"`
 	Role     string  `json:"role"`
-	Region   string  `json:"region"`
+	Currency string  `json:"currency"`
 	Age      *uint8  `json:"age"`
 	Gender   string  `json:"gender"`
 	Caption  *string `json:"caption"`
@@ -95,8 +95,8 @@ func UpdateUser(ctx *gin.Context) {
 	if in.Role != "" {
 		upd["role"] = in.Role
 	}
-	if in.Region != "" {
-		upd["region"] = in.Region
+	if in.Currency != "" {
+		upd["currency"] = in.Currency
 	}
 	if in.Age != nil {
 		upd["age"] = *in.Age

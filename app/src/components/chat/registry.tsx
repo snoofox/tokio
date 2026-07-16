@@ -24,7 +24,7 @@ export interface WorkflowDefinition {
   onSend: (
     userMsg: Message,
     threadId: string,
-    user: { Region?: string; Gender?: string } | null | undefined,
+    user: { Currency?: string; Gender?: string } | null | undefined,
   ) => Promise<ContentBlock | null>;
 }
 

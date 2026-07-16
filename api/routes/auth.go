@@ -62,7 +62,7 @@ func Register(ctx *gin.Context) {
 		Password string `json:"password" binding:"required,min=8"`
 		Age      uint8  `json:"age" binding:"required,min=13,max=120"`
 		Gender   string `json:"gender" binding:"required"`
-		Region   string `json:"region" binding:"required"`
+		Currency string `json:"currency" binding:"required"`
 	}
 	if err := ctx.ShouldBindJSON(&in); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok {
@@ -95,7 +95,7 @@ func Register(ctx *gin.Context) {
 		Provider: "email",
 		Age:      in.Age,
 		Gender:   gender,
-		Region:   in.Region,
+		Currency: in.Currency,
 	}
 	tx := db.Begin()
 	defer tx.Rollback()

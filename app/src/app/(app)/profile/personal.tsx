@@ -34,7 +34,7 @@ const profileSchema = z.object({
     .min(13, "You must be at least 13 years old")
     .max(120, "Please enter a valid age"),
   Gender: z.enum(["male", "female", "other"], { message: "Gender is required" }),
-  Region: z.string().min(1, "Region is required"),
+  Currency: z.string().min(1, "Currency is required"),
 });
 
 type UpdateError =
@@ -80,7 +80,7 @@ function PersonalForm({ user }: { user: User }) {
   const [name, setName] = useState(user.Name ?? "");
   const [age, setAge] = useState(user.Age?.toString() ?? "");
   const [gender, setGender] = useState(user.Gender ?? "");
-  const [region, setRegion] = useState(user.Region ?? "");
+  const [currency, setCurrency] = useState(user.Currency ?? "");
   const [avatar, setAvatar] = useState(user.Avatar ?? "");
   const [pics, setPics] = useState<string[]>(() => {
     if (!user.Pics) return [];
@@ -99,7 +99,7 @@ function PersonalForm({ user }: { user: User }) {
         Name: payload.Name,
         Age: payload.Age,
         Gender: payload.Gender,
-        Region: payload.Region,
+        Currency: payload.Currency,
       });
       if (!parsed.success) {
         const fields: Record<string, string> = {};
@@ -489,8 +489,8 @@ function PersonalForm({ user }: { user: User }) {
               >
                 <Select
                   label="CURRENCY / REGION"
-                  value={region}
-                  onValueChange={setRegion}
+                  value={currency}
+                  onValueChange={setCurrency}
                   options={regions.map((r) => ({ label: r.Code, value: r.Code }))}
                   placeholder="Select your region"
                   marginBottom="s"
@@ -609,7 +609,7 @@ function PersonalForm({ user }: { user: User }) {
                     Name: name,
                     Age: parseInt(age, 10),
                     Gender: gender,
-                    Region: region,
+                    Currency: currency,
                     Avatar: avatar,
                     Pics: pics,
                   })

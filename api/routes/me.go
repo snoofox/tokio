@@ -63,7 +63,7 @@ func Me(ctx *gin.Context) {
 		"Role":      user.Role,
 		"Age":       user.Age,
 		"Gender":    displayGender,
-		"Region":    user.Region,
+		"Currency":  user.Currency,
 		"Notify":    user.Notify,
 		"Verified":  user.Verified,
 		"Avatar":    user.Avatar,
@@ -92,7 +92,7 @@ func UpdateMe(ctx *gin.Context) {
 		Name   string   `json:"name"`
 		Age    uint8    `json:"age"`
 		Gender string   `json:"gender"`
-		Region string   `json:"region"`
+		Currency string   `json:"currency"`
 		Notify *bool    `json:"notify"`
 		Avatar string   `json:"avatar"`
 		Pics   []string `json:"pics"`
@@ -115,8 +115,8 @@ func UpdateMe(ctx *gin.Context) {
 		}
 		user.Gender = gender
 	}
-	if in.Region != "" {
-		user.Region = in.Region
+	if in.Currency != "" {
+		user.Currency = in.Currency
 	}
 	if in.Notify != nil {
 		user.Notify = *in.Notify
@@ -159,7 +159,7 @@ func UpdateMe(ctx *gin.Context) {
 		"Role":      user.Role,
 		"Age":       user.Age,
 		"Gender":    user.Gender,
-		"Region":    user.Region,
+		"Currency":  user.Currency,
 		"Notify":    user.Notify,
 		"Verified":  user.Verified,
 		"Avatar":    user.Avatar,

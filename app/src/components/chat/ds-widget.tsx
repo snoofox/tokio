@@ -391,7 +391,7 @@ workflowRegistry.register({
       threadId,
       inputData: {
         userPrompt: userMsg.content.find((b) => b.type === "text")?.text ?? "",
-        currency: user?.Region,
+        currency: user?.Currency,
         gender: user?.Gender,
       },
     });

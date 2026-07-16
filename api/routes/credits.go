@@ -54,7 +54,7 @@ func GetPacks(ctx *gin.Context) {
 	}
 
 	var packs []models.Pack
-	if err := db.Where("active = ? AND currency = ?", true, user.Region).Find(&packs).Error; err != nil {
+	if err := db.Where("active = ? AND currency = ?", true, user.Currency).Find(&packs).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch packs"})
 		return
 	}

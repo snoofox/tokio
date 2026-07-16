@@ -27,7 +27,7 @@ func OAuthCallback(ctx *gin.Context) {
 		Token  string  `json:"token" binding:"required"`
 		Age    *uint8  `json:"age"`
 		Gender *string `json:"gender"`
-		Region *string `json:"region"`
+		Currency *string `json:"currency"`
 	}
 
 	if err := ctx.ShouldBindJSON(&in); err != nil {
@@ -91,7 +91,7 @@ func OAuthCallback(ctx *gin.Context) {
 		return
 	}
 
-	if in.Age == nil || in.Gender == nil || in.Region == nil {
+	if in.Age == nil || in.Gender == nil || in.Currency == nil {
 		ctx.JSON(http.StatusUnprocessableEntity, gin.H{
 			"error":   "registration_required",
 			"message": "User does not exist, additional demographic information is required.",
@@ -128,7 +128,7 @@ func OAuthCallback(ctx *gin.Context) {
 		Provider: provider,
 		Age:      *in.Age,
 		Gender:   gender,
-		Region:   *in.Region,
+		Currency: *in.Currency,
 		Verified: true,
 	}
 

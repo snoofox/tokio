@@ -6,7 +6,7 @@ export interface User {
   Pics: string[] | string;
   Age: number;
   Gender: string;
-  Region: string;
+  Currency: string;
   Notify: boolean;
   Verified: boolean;
   Stats?: {

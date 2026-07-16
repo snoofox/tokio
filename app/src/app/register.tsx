@@ -40,11 +40,11 @@ const profileSchema = z.object({
     .min(13, "You must be at least 13 years old")
     .max(120, "Please enter a valid age"),
   gender: z.enum(["male", "female", "other"], { message: "Gender is required" }),
-  region: z.string().min(1, "Region is required"),
+  currency: z.string().min(1, "Currency is required"),
 });
 
 type Step = "account" | "profile" | "photos";
-type FormField = "name" | "email" | "password" | "age" | "gender" | "region";
+type FormField = "name" | "email" | "password" | "age" | "gender" | "currency";
 type FieldErrors = Partial<Record<FormField, string>>;
 
 type RegisterResponse = { tokens: TokenPair; user: User };
@@ -56,7 +56,7 @@ interface FormData {
   password: string;
   age: string;
   gender: "male" | "female" | "other" | "";
-  region: string;
+  currency: string;
   pics: string[];
 }
 
@@ -85,7 +85,7 @@ export default function Register() {
     password: "",
     age: "",
     gender: "",
-    region: "",
+    currency: "",
     pics: [],
   });
 
@@ -134,11 +134,15 @@ export default function Register() {
       const result = profileSchema.safeParse({
         age: isNaN(ageNum) ? undefined : ageNum,
         gender: form.gender,
-        region: form.region,
+        currency: form.currency,
       });
       if (!result.success) {
         const flat = z.flattenError(result.error).fieldErrors;
-        setFieldErrors({ age: flat.age?.[0], gender: flat.gender?.[0], region: flat.region?.[0] });
+        setFieldErrors({
+          age: flat.age?.[0],
+          gender: flat.gender?.[0],
+          currency: flat.currency?.[0],
+        });
         return;
       }
       setStep("photos");
@@ -211,7 +215,7 @@ export default function Register() {
 
         if (!isNaN(ageNum)) payload.age = ageNum;
         if (form.gender) payload.gender = form.gender;
-        if (form.region) payload.region = form.region;
+        if (form.currency) payload.currency = form.currency;
 
         const endpoint = googleToken ? "/auth/oauth/google/callback" : "/auth/register";
         const { data: tokens } = await http.post<TokenPair>(endpoint, payload, {
@@ -471,15 +475,15 @@ export default function Register() {
 
                   <Select
                     label="Region"
-                    value={form.region}
+                    value={form.currency}
                     onValueChange={(val) => {
-                      update("region", val);
-                      validate("region", profileSchema.shape.region, val);
+                      update("currency", val);
+                      validate("currency", profileSchema.shape.currency, val);
                     }}
                     options={regions.map((r) => ({ label: r.Name, value: r.Code }))}
                     placeholder="Choose your region"
                     marginBottom={regionsError ? "s" : "xxl"}
-                    error={fieldErrors.region ? [fieldErrors.region] : undefined}
+                    error={fieldErrors.currency ? [fieldErrors.currency] : undefined}
                   />
                   {regionsError && (
                     <Box

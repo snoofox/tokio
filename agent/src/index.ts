@@ -434,7 +434,7 @@ app.post(
     }
 
     const [user] = await sql`
-      SELECT name, gender, region, age, caption FROM users WHERE id = ${uid} LIMIT 1
+      SELECT name, gender, currency, age, caption FROM users WHERE id = ${uid} LIMIT 1
     `;
 
     const ctx = new RequestContext();
@@ -442,7 +442,7 @@ app.post(
     ctx.set("threadId", threadId);
     ctx.set("userName", user?.name);
     ctx.set("userGender", parseGender(user?.gender));
-    ctx.set("userCurrency", user?.region);
+    ctx.set("userCurrency", user?.currency);
     ctx.set("userAge", user?.age);
     ctx.set("userCaption", user?.caption);
     ctx.set("sharedProduct", sharedProduct);

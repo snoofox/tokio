@@ -44,7 +44,7 @@ interface User {
   Email: string;
   Name: string;
   Role: string;
-  Region: string;
+  Currency: string;
   Age: number;
   Gender: string;
   Caption: string;
@@ -194,7 +194,7 @@ const UsersPage = () => {
                   Role
                 </TableHead>
                 <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">
-                  Region
+                  Currency
                 </TableHead>
                 <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">
                   Gender
@@ -231,7 +231,7 @@ const UsersPage = () => {
                       {u.Role}
                     </span>
                   </TableCell>
-                  <TableCell className="text-sm py-3">{u.Region}</TableCell>
+                  <TableCell className="text-sm py-3">{u.Currency}</TableCell>
                   <TableCell className="text-sm py-3">{u.Gender}</TableCell>
                   <TableCell className="text-sm py-3">{u.Age}</TableCell>
                   <TableCell className="text-sm py-3">
@@ -312,7 +312,7 @@ const UsersPage = () => {
               const body: Record<string, string | number | boolean | undefined> = {
                 name: formData.Name,
                 role: formData.Role,
-                region: formData.Region,
+                currency: formData.Currency,
                 gender: formData.Gender,
                 caption: formData.Caption,
               };
@@ -358,16 +358,16 @@ const UsersPage = () => {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs uppercase text-muted-foreground">
-                Region
-              </Label>
-              <Input
-                className="h-10 bg-card"
-                value={formData.Region || ""}
-                onChange={(e) =>
-                  setFormData({ ...formData, Region: e.target.value })
-                }
+            <div className="flex flex-col gap-2">
+                <Label htmlFor="currency" className="text-sm font-medium">
+                  Currency
+                </Label>
+                <Input
+                  id="currency"
+                  value={formData.Currency || ""}
+                  onChange={(e) =>
+                    setFormData({ ...formData, Currency: e.target.value })
+                  }
               />
             </div>
             <div className="space-y-1.5">

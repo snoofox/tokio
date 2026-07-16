@@ -987,7 +987,9 @@ function SearchTab() {
   // Auto-fetch next page or jump to previous page if current page is emptied
   useEffect(() => {
     if (products.length === 0 && !isLoading && !isFetching) {
-      if (params.pg > 1) {
+      if (params.pg < totalPages) {
+        refetch();
+      } else if (params.pg > 1) {
         setParams({ pg: params.pg - 1 });
       }
     }

@@ -9,10 +9,18 @@ import { Label } from "@/components/ui/label";
 import http from "@/lib/http";
 
 const Login = () => {
-  const { authenticate } = useAuth();
+  const { authenticate, status } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
+  if (status === "loading") {
+    return <div className="min-h-screen bg-background" />;
+  }
+
+  if (status === "authenticated") {
+    return <Navigate to="/admin" replace />;
+  }
 
   const loginMutation = useMutation<TokenPair, AxiosError<{ error: string }>, void>({
     mutationFn: async () => {

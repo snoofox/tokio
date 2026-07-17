@@ -319,7 +319,6 @@ func purgeProduct(db *gorm.DB, id string) error {
 		"gender":           "",
 		"category":         "",
 		"status":           "",
-		"confidence":       nil,
 		"desc":             "",
 		"caption":          "",
 		"tags":             nil,

@@ -29,6 +29,8 @@ try:
     MODELS_DIR = os.path.join(os.path.dirname(__file__), "models")
     clf = joblib.load(os.path.join(MODELS_DIR, "category_model.joblib"))
     le = joblib.load(os.path.join(MODELS_DIR, "label_encoder.joblib"))
+    gender_clf = joblib.load(os.path.join(MODELS_DIR, "gender_model.joblib"))
+    gender_le = joblib.load(os.path.join(MODELS_DIR, "gender_label_encoder.joblib"))
 except Exception as e:
     log.error(f"Failed to load classification models: {e}")
     raise
@@ -41,7 +43,7 @@ def log_fail(id_val: str, reason: str, typ: str = "product") -> None:
     )
 
 
-def _mark_product_failed(pid: str, conn: psycopg2.extensions.connection) -> None:
+def _snooze(pid: str, conn: psycopg2.extensions.connection) -> None:
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT retry_count FROM products WHERE id = %s", [pid])
@@ -80,125 +82,144 @@ def process_product(
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT title, images FROM products WHERE id = %s",
+                "SELECT title, images, gender FROM products WHERE id = %s",
                 [pid],
             )
             row = cur.fetchone()
-            if not row:
-                log_fail(pid, "not found in db")
-                return
 
-            title, imgs_json = row
+        if not row:
+            log_fail(pid, "not found in db")
+            return
 
-            imgs = (
-                imgs_json
-                if isinstance(imgs_json, list)
-                else json.loads(imgs_json)
-                if imgs_json
-                else []
-            )
-            if isinstance(imgs, str):
-                imgs = [imgs]
-            if not imgs or not isinstance(imgs, list):
-                log_fail(pid, "no images")
-                _mark_product_failed(pid, conn)
-                return
+        title, imgs_json, scraper_gender = row
 
-            url: str = imgs[0]
-            img_bytes = _fetch_image(url)
+        if isinstance(imgs_json, list):
+            imgs = imgs_json
+        elif imgs_json:
+            try:
+                imgs = json.loads(imgs_json)
+            except json.JSONDecodeError:
+                imgs = [imgs_json]
+        else:
+            imgs = []
 
-            req_payload = {"text": title, "image_bytes": img_bytes}
-            req_id = pid.encode("utf-8")
-            zmq_sock.send_multipart([req_id, msgpack.packb(req_payload)])
+        if isinstance(imgs, str):
+            imgs = [imgs]
 
-            # Use poller for short recv timeout
-            poller = zmq.Poller()
-            poller.register(zmq_sock, zmq.POLLIN)
+        if not imgs or not isinstance(imgs, list):
+            log_fail(pid, "no images")
+            _snooze(pid, conn)
+            return
 
-            res_bytes = None
-            start_time = time.time()
-            # Loop to discard stale responses from previous timeouts
-            while True:
-                remaining_ms = int((300.0 - (time.time() - start_time)) * 1000)
-                if remaining_ms <= 0:
+        url: str = imgs[0]
+        img_bytes = _fetch_image(url)
+
+        req_payload = {"text": title, "image_bytes": img_bytes}
+        req_id = str(pid).encode("utf-8")
+        zmq_sock.send_multipart([req_id, msgpack.packb(req_payload)])
+
+        # Use poller for short recv timeout
+        poller = zmq.Poller()
+        poller.register(zmq_sock, zmq.POLLIN)
+
+        res_bytes = None
+        start_time = time.time()
+        # Loop to discard stale responses from previous timeouts
+        while True:
+            remaining_ms = int((300.0 - (time.time() - start_time)) * 1000)
+            if remaining_ms <= 0:
+                break
+
+            socks = dict(poller.poll(remaining_ms))
+            if zmq_sock in socks:
+                parts = zmq_sock.recv_multipart()
+                if len(parts) == 2 and parts[0] == req_id:
+                    res_bytes = parts[1]
                     break
-
-                socks = dict(poller.poll(remaining_ms))
-                if zmq_sock in socks:
-                    parts = zmq_sock.recv_multipart()
-                    if len(parts) == 2 and parts[0] == req_id:
-                        res_bytes = parts[1]
-                        break
-                else:
-                    break
-
-            if res_bytes is None:
-                raise Exception("Timeout waiting for inference")
-
-            res = msgpack.unpackb(res_bytes)
-
-            if res.get("error"):
-                raise Exception(f"Inference error: {res['error']}")
-
-            img_vec = res.get("image")
-            txt_vec = res.get("text")
-
-            if not img_vec or not txt_vec:
-                raise Exception("Missing vectors in response")
-
-            # Predict the true category using combined embeddings
-            X = np.array([img_vec + txt_vec], dtype=np.float32)
-            probs = clf.predict_proba(X)[0]
-            max_prob = np.max(probs)
-
-            img_vec_str = json.dumps(img_vec)
-            txt_vec_str = json.dumps(txt_vec)
-
-            if max_prob < 0.85:
-                predicted_category = "Uncategorized"
-                log.info(
-                    f"pid={pid} low confidence ({max_prob:.2f}), marking NeedsReview"
-                )
-
-                with conn.cursor() as cur2:
-                    cur2.execute(
-                        "UPDATE products SET category = %s, status = 'NeedsReview', confidence = %s, img_embedding = %s, txt_embedding = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
-                        [
-                            predicted_category,
-                            float(max_prob),
-                            img_vec_str,
-                            txt_vec_str,
-                            pid,
-                        ],
-                    )
             else:
-                pred_idx = np.argmax(probs)
-                predicted_category = le.inverse_transform([pred_idx])[0]
+                break
 
-                with conn.cursor() as cur2:
-                    cur2.execute(
-                        "UPDATE products SET category = %s, status = 'Published', confidence = %s, img_embedding = %s, txt_embedding = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
-                        [
-                            predicted_category,
-                            float(max_prob),
-                            img_vec_str,
-                            txt_vec_str,
-                            pid,
-                        ],
-                    )
+        if res_bytes is None:
+            raise Exception("Timeout waiting for inference")
 
-    except psycopg2.Error as e:
+        res = msgpack.unpackb(res_bytes)
+
+        if res.get("error"):
+            raise Exception(f"Inference error: {res['error']}")
+
+        img_vec = res.get("image")
+        txt_vec = res.get("text")
+
+        if not img_vec or not txt_vec:
+            raise Exception("Missing vectors in response")
+
+        X = np.array([img_vec + txt_vec], dtype=np.float32)
+        probs = clf.predict_proba(X)[0]
+        max_prob = np.max(probs)
+
+        gender_probs = gender_clf.predict_proba(X)[0]
+        gender_max_prob = np.max(gender_probs)
+        gender_pred_idx = np.argmax(gender_probs)
+        predicted_gender = gender_le.inverse_transform([gender_pred_idx])[0]
+
+        img_vec_str = json.dumps(img_vec)
+        txt_vec_str = json.dumps(txt_vec)
+
+        status = "Published"
+        if max_prob < 0.85:
+            predicted_category = "Uncategorized"
+            status = "NeedsReview"
+            log.info(
+                f"pid={pid} low category confidence ({max_prob:.2f}), marking NeedsReview"
+            )
+        else:
+            pred_idx = np.argmax(probs)
+            predicted_category = le.inverse_transform([pred_idx])[0]
+
+        final_gender = scraper_gender
+
+        # Trust model if very confident, else trust scraper, else review
+        if gender_max_prob > 0.95:
+            final_gender = predicted_gender
+        else:
+            if not scraper_gender or scraper_gender.lower() == "unknown":
+                status = "NeedsReview"
+                final_gender = "unknown"
+                log.info(
+                    f"pid={pid} both model ({gender_max_prob:.2f}) and scraper uncertain about gender, marking NeedsReview"
+                )
+            else:
+                final_gender = scraper_gender
+
+        with conn.cursor() as cur2:
+            cur2.execute(
+                "UPDATE products SET category = %s, gender = %s, status = %s, img_embedding = %s, txt_embedding = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
+                [
+                    predicted_category,
+                    final_gender,
+                    status,
+                    img_vec_str,
+                    txt_vec_str,
+                    pid,
+                ],
+            )
+
+    except psycopg2.OperationalError as e:
         raise e
-    except httpx.HTTPStatusError as e:
+    except psycopg2.Error as e:
         conn.rollback()
-        log.warning(f"HTTP error fetching image for product {pid}: {e}")
-        _mark_product_failed(pid, conn)
-        conn.commit()
+        log.error(f"Database rejection for product {pid}: {e}", exc_info=True)
+        _snooze(pid, conn)
+    except httpx.HTTPError as e:
+        log.warning(f"HTTP error fetching image for product {pid}: {e}", exc_info=True)
+        _snooze(pid, conn)
     except Exception as e:
-        log_fail(pid, str(e))
-        conn.rollback()
-        _mark_product_failed(pid, conn)
-        conn.commit()
+        log.error(
+            "product failed",
+            extra={"extra_data": {"type": "product", "id": pid, "reason": str(e)}},
+            exc_info=True,
+        )
+        _snooze(pid, conn)
 
 
 def start_poller(shutdown_event: threading.Event | MpEvent | None = None) -> None:
@@ -257,15 +278,17 @@ def start_poller(shutdown_event: threading.Event | MpEvent | None = None) -> Non
             try:
                 conn = psycopg2.connect(cast(str, DATABASE_URL))
                 conn.autocommit = False
+                continue
             except Exception as conn_err:
                 log.error(
                     "Reconnection failed",
                     extra={"extra_data": {"error": str(conn_err)}},
+                    exc_info=True,
                 )
         except Exception as e:
-            log.error(f"Unexpected loop error: {e}")
+            log.error(f"Unexpected loop error: {e}", exc_info=True)
 
-        if event_to_check.wait(60):  # poll every 60s if no work
+        if event_to_check.wait(120):  # poll every 120s if no work
             break
 
     zmq_sock.setsockopt(zmq.LINGER, 0)

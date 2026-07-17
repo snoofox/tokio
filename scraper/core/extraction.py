@@ -23,11 +23,11 @@ def _tokenize(text: str) -> set[str]:
 
 
 def _search_layers(product: dict) -> tuple[str, str, str]:
-    tags = product.get("tags", [])
+    tags = product.get("tags") or []
     if isinstance(tags, str):
         tags = [t.strip() for t in tags.split(",")]
     tag_text = " ".join(tags).lower()
-    title = product.get("title", "").lower()
+    title = (product.get("title") or "").lower()
     body = re.sub(r"<[^>]+>", "", product.get("body_html") or "").lower()
     return tag_text, title, body
 
@@ -36,17 +36,15 @@ def _best_hit(hits: set[str]) -> str | None:
     if not hits:
         return None
     ranked = sorted(hits, key=len, reverse=True)
-    if len(ranked) == 1 or len(ranked[0]) > len(ranked[1]):
-        return ranked[0]
-    return None
+    return ranked[0]
 
 
 def _get_search_text(product: dict) -> str:
-    tags = product.get("tags", [])
+    tags = product.get("tags") or []
     if isinstance(tags, str):
         tags = [t.strip() for t in tags.split(",")]
     body = re.sub(r"<[^>]+>", "", product.get("body_html") or "")
-    return " ".join([*tags, product.get("title", ""), body]).lower()
+    return " ".join([*tags, (product.get("title") or ""), body]).lower()
 
 
 # ── gender ────────────────────────────────────────────────────────────
@@ -55,38 +53,27 @@ GENDER_TAGS = {
     "female": {
         "women",
         "womens",
-        "woman",
         "womenswear",
-        "women's",
         "female",
-        "feminine",
-        "femme",
         "ladies",
-        "lady",
     },
     "male": {
         "men",
         "mens",
-        "man",
         "menswear",
-        "men's",
         "male",
-        "masculine",
-        "gents",
-        "gentleman",
     },
     "unisex": {
         "unisex",
-        "gender-neutral",
+        "gender neutral",
         "genderless",
     },
     "kids": {
         "kids",
-        "kid",
         "children",
-        "child",
         "childrens",
         "toddler",
+        "toddlers",
     },
 }
 
@@ -346,7 +333,7 @@ _FABRIC_SPECIFICITY: dict[str, int] = {
 _FABRIC_ANCHOR = re.compile(
     r"(?:fabric|material|made (?:of|from)|crafted from|composition)[^.]{0,40}"
 )
-_BLEND_RE = re.compile(r"(\d+)\s*%\s*([a-z]+)")
+_BLEND_RE = re.compile(r"(\d+)\s*%\s*(?:[a-z]+\s+)?([a-z]+)")
 
 
 def _best_fabric(hits: set[str]) -> str | None:
@@ -355,14 +342,7 @@ def _best_fabric(hits: set[str]) -> str | None:
     ranked = sorted(
         hits, key=lambda t: (_FABRIC_SPECIFICITY.get(t, 1), len(t)), reverse=True
     )
-    if len(ranked) == 1:
-        return ranked[0]
-    if (_FABRIC_SPECIFICITY.get(ranked[0], 1), len(ranked[0])) > (
-        _FABRIC_SPECIFICITY.get(ranked[1], 1),
-        len(ranked[1]),
-    ):
-        return ranked[0]
-    return None
+    return ranked[0]
 
 
 def _extract_blend(body: str) -> str | None:

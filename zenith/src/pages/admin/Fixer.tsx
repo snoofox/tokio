@@ -35,7 +35,6 @@ interface Product {
   Gender: string;
   Category: string;
   Status: string;
-  Confidence?: number;
   Desc: string;
   Tags: string[];
   Images: string[];

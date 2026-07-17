@@ -70,8 +70,6 @@ class ProductResponse(BaseModel):
 class PriceHistoryCreate(BaseModel):
     product_id: str
     price: float
-    compare_at_price: float | None = None
-    available: bool = False
 
 
 class PriceHistoryResponse(BaseModel):
@@ -80,6 +78,4 @@ class PriceHistoryResponse(BaseModel):
     id: int
     product_id: str
     price: float
-    compare_at_price: float | None = None
-    available: bool
     seen_at: datetime

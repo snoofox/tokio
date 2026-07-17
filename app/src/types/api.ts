@@ -77,8 +77,6 @@ export interface PriceHistory {
   ID: number;
   ProductID: string;
   Price: number;
-  CompareAtPrice?: number;
-  Available: boolean;
   SeenAt: string;
 }
 

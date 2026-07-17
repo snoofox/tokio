@@ -57,8 +57,6 @@ type PriceHistory struct {
 	ProductID      string    `gorm:"not null;index"`
 	Product        Product   `gorm:"foreignKey:ProductID"`
 	Price          float64   `gorm:"type:real;not null"`
-	CompareAtPrice *float64  `gorm:"type:real"`
-	Available      bool      `gorm:"not null"`
 	SeenAt         time.Time `gorm:"not null;default:now()"`
 }
 

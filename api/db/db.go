@@ -83,8 +83,8 @@ func InitDB() (*gorm.DB, error) {
 	RETURNS TRIGGER AS $$
 	BEGIN
 		IF NEW.deleted_at IS NULL AND ((TG_OP = 'INSERT') OR (OLD.price IS DISTINCT FROM NEW.price)) THEN
-			INSERT INTO price_history (product_id, price, compare_at_price, available, seen_at, created_at, updated_at)
-			VALUES (NEW.id, NEW.price, NEW.compare_at_price, NEW.available, NOW(), NOW(), NOW());
+			INSERT INTO price_history (product_id, price, seen_at, created_at, updated_at)
+			VALUES (NEW.id, NEW.price, NOW(), NOW(), NOW());
 		END IF;
 		RETURN NEW;
 	END;

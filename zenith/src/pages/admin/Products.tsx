@@ -109,7 +109,7 @@ const Products = () => {
     }],
   });
 
-  const { data: priceHistory, isLoading: isLoadingHistory } = useQuery<{ Price: number; CompareAtPrice: number | null; SeenAt: string }[]>({
+  const { data: priceHistory, isLoading: isLoadingHistory } = useQuery<{ Price: number; SeenAt: string }[]>({
     queryKey: [`/product/${historyId}/price-history`],
     enabled: !!historyId,
   });
@@ -481,7 +481,7 @@ const Products = () => {
                   <YAxis fontSize={12} />
                   <RechartsTooltip />
                   <Line type="stepAfter" dataKey="Price" stroke="#2563eb" strokeWidth={2} dot={false} />
-                  <Line type="stepAfter" dataKey="CompareAtPrice" stroke="#93c5fd" strokeWidth={2} dot={false} strokeDasharray="5 5" />
+
                 </LineChart>
               </ResponsiveContainer>
             )}

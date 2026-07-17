@@ -72,6 +72,7 @@ func main() {
 	sched := libs.NewEmbedScheduler(db)
 
 	r := gin.Default()
+	r.UseRawPath = true
 
 	r.Use(cors.New(cors.Config{
 		AllowOriginFunc: func(origin string) bool {

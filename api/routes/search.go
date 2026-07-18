@@ -2,6 +2,7 @@ package routes
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -80,7 +81,7 @@ func Search(ctx *gin.Context) {
 		bq = bq.Where("p.fts_document @@ websearch_to_tsquery('english', ?)", q)
 	}
 	if cat != "" && cat != "All" {
-		bq = bq.Where("p.category ILIKE ?", cat)
+		bq = bq.Where("p.category = ?", cat)
 	}
 	if gen != "" && gen != "All" {
 		bq = bq.Where("p.gender = ?", gen)
@@ -133,10 +134,12 @@ func Search(ctx *gin.Context) {
 
 	lq := bq.Session(&gorm.Session{}).Limit(1000)
 
-	db.Table("(?) as p", lq).
+	if err := db.Table("(?) as p", lq).
 		Select("p.brand, p.color, p.fabric, count(*) as count").
 		Group("GROUPING SETS ((p.brand), (p.color), (p.fabric))").
-		Scan(&aggs)
+		Scan(&aggs).Error; err != nil {
+		slog.Error("failed to compute search facets", "err", err)
+	}
 
 	var facets FacetsResponse
 	for _, row := range aggs {

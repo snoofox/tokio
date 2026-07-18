@@ -72,6 +72,7 @@ CATEGORY_MAP = {
     "Ethnicwear": "ethnic or traditional garment",
     "Innerwear": "innerwear or intimate garment",
     "Accessories": "fashion accessory",
+    "Sets": "matching co-ord set or outfit set",
 }
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ const fashionCategories = [
   "Ethnicwear",
   "Innerwear",
   "Accessories",
+  "Sets",
 ] as const;
 
 export const search = createTool({

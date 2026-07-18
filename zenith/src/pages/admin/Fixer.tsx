@@ -1,21 +1,17 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import SelectionArea, { SelectionEvent } from "@viselect/react";
 import {
-  useInfiniteQuery,
   useQuery,
-  useMutation,
   useQueryClient,
-  InfiniteData,
 } from "@tanstack/react-query";
 import { useHotkeys } from "react-hotkeys-hook";
 import {
   useQueryStates,
-  useQueryState,
   parseAsString,
   parseAsInteger,
 } from "nuqs";
 import http from "@/lib/http";
-import { Loader2, Undo, Redo, Trash, X, Search } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { AxiosError } from "axios";
 
 interface Product {
@@ -47,14 +43,8 @@ interface PageData {
   pages: number;
   page: number;
 }
-type Pages = InfiniteData<PageData>;
-type HistoryItem = {
-  product: Product;
-  category?: string;
-  gender?: string;
-  status?: string;
-  restore: boolean;
-};
+
+
 
 const CATEGORIES = [
   "Tops",
@@ -69,6 +59,7 @@ const CATEGORIES = [
   "Ethnicwear",
   "Innerwear",
   "Accessories",
+  "Sets",
   "Uncategorized",
 ] as const;
 
@@ -88,9 +79,10 @@ const CAT_KEYS: Record<string, (typeof CATEGORIES)[number]> = {
   "0": "Ethnicwear",
   q: "Innerwear",
   w: "Accessories",
+  e: "Sets",
 };
 
-const REVIEW_KEY = ["admin", "products", "review"] as const;
+
 
 function thumbUrl(p: Product): string {
   let url = p.Images?.[0] ?? "";
@@ -208,28 +200,7 @@ function Card({
   );
 }
 
-function TabBtn({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick(): void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-        active
-          ? "border-primary text-primary"
-          : "border-transparent text-muted-foreground hover:text-foreground"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
+
 
 function FilterSelect({
   label,
@@ -272,628 +243,6 @@ function FilterSelect({
   );
 }
 
-function ReviewTab() {
-  const qc = useQueryClient();
-  const idxRef = useRef(0);
-  const [idx, _setIdx] = useState(0);
-  const [mode, setMode] = useState<"category" | "gender">("category");
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const history = useRef<{ past: HistoryItem[]; future: HistoryItem[] }>({
-    past: [],
-    future: [],
-  });
-  const [toast, setToast] = useState<{ msg: string; err: boolean } | null>(
-    null,
-  );
-  const toastTimer = useRef<NodeJS.Timeout>();
-
-  const setIdx = useCallback((n: number) => {
-    idxRef.current = n;
-    _setIdx(n);
-  }, []);
-
-  const flash = useCallback((msg: string, err = false) => {
-    setToast({ msg, err });
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), err ? 3000 : 1500);
-  }, []);
-
-  const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useInfiniteQuery<PageData, Error, Pages, typeof REVIEW_KEY, number>({
-      queryKey: REVIEW_KEY,
-      queryFn: ({ pageParam }) =>
-        http
-          .get("/admin/products", {
-            params: { status: "NeedsReview", page: pageParam, limit: 12 },
-          })
-          .then((r) => r.data),
-      initialPageParam: 1,
-      // Use server-reported page count — unaffected by optimistic cache mutations.
-      getNextPageParam: (last, all) =>
-        all.length < last.pages ? all.length + 1 : undefined,
-    });
-
-  const products = Array.from(
-    new Map(
-      data?.pages.flatMap((pg) => pg.products).map((p) => [p.ID, p]),
-    ).values(),
-  );
-  const pending = data?.pages[0]?.total ?? 0;
-
-  const removeFromCache = useCallback(
-    (id: string) => {
-      const prev = qc.getQueryData<Pages>(REVIEW_KEY);
-      if (!prev) return prev;
-      const updated: Pages = {
-        ...prev,
-        pages: prev.pages.map((pg, i) => ({
-          ...pg,
-          products: pg.products.filter((p) => p.ID !== id),
-          total: Math.max(0, pg.total - (i === 0 ? 1 : 0)),
-        })),
-      };
-      qc.setQueryData<Pages>(REVIEW_KEY, updated);
-      const rem = updated.pages.flatMap((pg) => pg.products);
-      setIdx(Math.max(0, Math.min(idxRef.current, rem.length - 1)));
-      // Preload next page when running low — hasNextPage/isFetchingNextPage are in deps so fresh
-      if (rem.length < 8 && hasNextPage && !isFetchingNextPage) fetchNextPage();
-      return prev;
-    },
-    [qc, hasNextPage, isFetchingNextPage, fetchNextPage, setIdx],
-  );
-
-  const patch = useMutation({
-    mutationFn: ({
-      id,
-      ...body
-    }: {
-      id: string;
-      category?: string;
-      gender?: string;
-      status?: string;
-      restore?: boolean;
-    }) =>
-      http
-        .patch(`/admin/products/${encodeURIComponent(id)}`, body)
-        .then((r) => r.data),
-    onMutate: ({ id }) => {
-      const prev = removeFromCache(id);
-      return { prev };
-    },
-    onError: (err: AxiosError<{ error: string }>, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData<Pages>(REVIEW_KEY, ctx.prev);
-      flash(err.response?.data?.error || "Failed to update", true);
-    },
-  });
-
-  const restoreMutation = useMutation({
-    mutationFn: (item: HistoryItem) =>
-      http
-        .patch(`/admin/products/${encodeURIComponent(item.product.ID)}`, {
-          category: item.product.Category || "Uncategorized",
-          status: item.product.Status || "NeedsReview",
-          restore: true,
-        })
-        .then((r) => r.data),
-    onMutate: (item) => {
-      const prev = qc.getQueryData<Pages>(REVIEW_KEY);
-      if (prev?.pages.length) {
-        const already = prev.pages.some((pg) =>
-          pg.products.some((p) => p.ID === item.product.ID),
-        );
-        if (!already) {
-          qc.setQueryData<Pages>(REVIEW_KEY, {
-            ...prev,
-            pages: [
-              {
-                ...prev.pages[0],
-                total: prev.pages[0].total + 1,
-                products: [item.product, ...prev.pages[0].products],
-              },
-              ...prev.pages.slice(1),
-            ],
-          });
-        }
-        setIdx(0);
-      }
-      return { prev };
-    },
-    onError: (err: AxiosError<{ error: string }>, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData<Pages>(REVIEW_KEY, ctx.prev);
-      flash(err.response?.data?.error || "Failed to undo", true);
-    },
-  });
-
-  // Apply to a single product (or the focused one when nothing selected)
-  const applyCategory = useCallback(
-    (p: Product, cat: (typeof CATEGORIES)[number]) => {
-      history.current.past.push({
-        product: p,
-        category: cat,
-        status: "Published",
-        restore: true,
-      });
-      history.current.future = [];
-      patch.mutate({
-        id: p.ID,
-        category: cat,
-        status: "Published",
-        restore: true,
-      });
-    },
-    [patch],
-  );
-
-  const applyGender = useCallback(
-    (p: Product, gen: (typeof GENDERS)[number]) => {
-      history.current.past.push({
-        product: p,
-        gender: gen,
-        status: "Published",
-        restore: true,
-      });
-      history.current.future = [];
-      patch.mutate({
-        id: p.ID,
-        gender: gen,
-        status: "Published",
-        restore: true,
-      });
-    },
-    [patch],
-  );
-
-  const reject = useCallback(
-    (p: Product) => {
-      history.current.past.push({
-        product: p,
-        status: "Rejected",
-        restore: false,
-      });
-      history.current.future = [];
-      patch.mutate({ id: p.ID, status: "Rejected", restore: false });
-    },
-    [patch],
-  );
-
-  const del = useCallback(
-    (p: Product) => {
-      history.current.future = [];
-      patch.mutate({ id: p.ID, restore: false });
-    },
-    [patch],
-  );
-
-  const undo = useCallback(() => {
-    const { past, future } = history.current;
-    if (!past.length) {
-      flash("Nothing to undo", true);
-      return;
-    }
-    const item = past.pop()!;
-    future.push(item);
-    restoreMutation.mutate(
-      item,
-      { onSuccess: () => flash("Undo") },
-    );
-  }, [restoreMutation, flash]);
-
-  const redo = useCallback(() => {
-    const { past, future } = history.current;
-    if (!future.length) return;
-    const item = future.pop()!;
-    past.push(item);
-    patch.mutate(
-      {
-        id: item.product.ID,
-        category: item.category,
-        gender: item.gender,
-        status: item.status,
-        restore: item.restore,
-      },
-      { onSuccess: () => flash("Redo") },
-    );
-  }, [patch, flash]);
-
-  // Returns the target products for the current action:
-  // if anything selected → all selected items; otherwise → just the focused one.
-  const targets = useCallback((): Product[] => {
-    const items =
-      qc.getQueryData<Pages>(REVIEW_KEY)?.pages.flatMap((pg) => pg.products) ??
-      [];
-    if (selected.size > 0) return items.filter((p) => selected.has(p.ID));
-    const one = items[idxRef.current];
-    return one ? [one] : [];
-  }, [qc, selected]);
-
-  const applyToTargets = useCallback(
-    (fn: (p: Product) => void, label: string) => {
-      const ts = targets();
-      if (!ts.length) return;
-      ts.forEach((p, i) => {
-        setTimeout(() => fn(p), i * 40);
-      });
-      flash(ts.length > 1 ? `${label} × ${ts.length}` : label);
-      setSelected(new Set());
-    },
-    [targets, flash],
-  );
-
-  const toggleSelect = useCallback(
-    (id: string) =>
-      setSelected((prev) => {
-        const n = new Set(prev);
-        if (n.has(id)) {
-          n.delete(id);
-        } else {
-          n.add(id);
-        }
-        return n;
-      }),
-    [],
-  );
-
-  const selectAll = useCallback(
-    () =>
-      setSelected((prev) =>
-        prev.size === products.length
-          ? new Set()
-          : new Set(products.map((p) => p.ID)),
-      ),
-    [products],
-  );
-
-  const itemCount = () =>
-    qc.getQueryData<Pages>(REVIEW_KEY)?.pages.flatMap((pg) => pg.products)
-      .length ?? 0;
-  useHotkeys(
-    "ArrowRight, l",
-    () => setIdx(Math.min(idxRef.current + 1, itemCount() - 1)),
-    { preventDefault: true },
-  );
-  useHotkeys("ArrowLeft, h", () => setIdx(Math.max(idxRef.current - 1, 0)), {
-    preventDefault: true,
-  });
-  useHotkeys(
-    "ArrowDown, j",
-    () => setIdx(Math.min(idxRef.current + 6, itemCount() - 1)),
-    { preventDefault: true },
-  );
-  useHotkeys("ArrowUp, k", () => setIdx(Math.max(idxRef.current - 6, 0)), {
-    preventDefault: true,
-  });
-
-  // ── mode / select-all ──
-  useHotkeys("v", () =>
-    setMode((m) => (m === "category" ? "gender" : "category")),
-  );
-  useHotkeys("ctrl+a, meta+a", (e) => {
-    e.preventDefault();
-    selectAll();
-  });
-  useHotkeys("escape", () => setSelected(new Set()), {
-    enabled: selected.size > 0,
-  });
-
-  // ── undo / redo ──
-  useHotkeys("u", undo, { ignoreModifiers: true });
-  useHotkeys("r", redo, { ignoreModifiers: true });
-  useHotkeys("ctrl+z, meta+z", undo);
-  useHotkeys("ctrl+shift+z, meta+shift+z, ctrl+y, meta+y", redo);
-
-  // ── reject / delete ──
-  useHotkeys("backspace, delete", (e) => {
-    if (document.activeElement?.tagName === "INPUT") return;
-    applyToTargets(reject, "Rejected");
-  });
-  useHotkeys("b", (e) => {
-    if (document.activeElement?.tagName === "INPUT") return;
-    applyToTargets(del, "Deleted");
-  });
-
-  // ── category shortcuts — literal strings, apply to full selection when set ──
-  useHotkeys(
-    "1",
-    () => applyToTargets((p) => applyCategory(p, "Tops"), "→ Tops"),
-    { enabled: mode === "category" },
-  );
-  useHotkeys(
-    "2",
-    () => applyToTargets((p) => applyCategory(p, "Bottoms"), "→ Bottoms"),
-    { enabled: mode === "category" },
-  );
-  useHotkeys(
-    "3",
-    () => applyToTargets((p) => applyCategory(p, "Dresses"), "→ Dresses"),
-    { enabled: mode === "category" },
-  );
-  useHotkeys(
-    "4",
-    () => applyToTargets((p) => applyCategory(p, "Outerwear"), "→ Outerwear"),
-    { enabled: mode === "category" },
-  );
-  useHotkeys(
-    "5",
-    () => applyToTargets((p) => applyCategory(p, "Footwear"), "→ Footwear"),
-    { enabled: mode === "category" },
-  );
-  useHotkeys(
-    "6",
-    () => applyToTargets((p) => applyCategory(p, "Bags"), "→ Bags"),
-    { enabled: mode === "category" },
-  );
-  useHotkeys(
-    "7",
-    () => applyToTargets((p) => applyCategory(p, "Jewellery"), "→ Jewellery"),
-    { enabled: mode === "category" },
-  );
-  useHotkeys(
-    "8",
-    () => applyToTargets((p) => applyCategory(p, "Headwear"), "→ Headwear"),
-    { enabled: mode === "category" },
-  );
-  useHotkeys(
-    "9",
-    () => applyToTargets((p) => applyCategory(p, "Activewear"), "→ Activewear"),
-    { enabled: mode === "category" },
-  );
-  useHotkeys(
-    "0",
-    () => applyToTargets((p) => applyCategory(p, "Ethnicwear"), "→ Ethnicwear"),
-    { enabled: mode === "category" },
-  );
-  useHotkeys(
-    "q",
-    () => applyToTargets((p) => applyCategory(p, "Innerwear"), "→ Innerwear"),
-    { enabled: mode === "category" },
-  );
-  useHotkeys(
-    "w",
-    () =>
-      applyToTargets((p) => applyCategory(p, "Accessories"), "→ Accessories"),
-    { enabled: mode === "category" },
-  );
-
-  // ── gender shortcuts ──
-  useHotkeys(
-    "m",
-    () => applyToTargets((p) => applyGender(p, "male"), "→ male"),
-    { enabled: mode === "gender" },
-  );
-  useHotkeys(
-    "f",
-    () => applyToTargets((p) => applyGender(p, "female"), "→ female"),
-    { enabled: mode === "gender" },
-  );
-  useHotkeys(
-    "x",
-    () => applyToTargets((p) => applyGender(p, "unisex"), "→ unisex"),
-    { enabled: mode === "gender" },
-  );
-  useHotkeys(
-    "c",
-    () => applyToTargets((p) => applyGender(p, "kids"), "→ kids"),
-    { enabled: mode === "gender" },
-  );
-  useHotkeys(
-    "o",
-    () => applyToTargets((p) => applyGender(p, "unknown"), "→ unknown"),
-    { enabled: mode === "gender" },
-  );
-
-  const active = products[idx];
-
-  return (
-    <div className="space-y-3">
-      {/* header: counts + mode + toast */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <span className="text-xs font-semibold text-primary">
-          Pending: {pending}
-        </span>
-        <span
-          className={`text-[11px] px-2 py-0.5 rounded-full border font-medium ${
-            mode === "category"
-              ? "bg-primary/10 text-primary border-primary/30"
-              : "bg-secondary text-secondary-foreground border-border"
-          }`}
-        >
-          {mode === "category" ? "Category mode" : "Gender mode"}
-        </span>
-        {selected.size > 0 && (
-          <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-400 font-medium">
-            {selected.size} selected
-          </span>
-        )}
-        {toast && (
-          <span
-            className={`text-xs font-medium px-2.5 py-1 rounded-full animate-in fade-in zoom-in-95 duration-150 ml-auto ${
-              toast.err
-                ? "text-destructive bg-destructive/10"
-                : "text-primary bg-primary/10"
-            }`}
-          >
-            {toast.msg}
-          </span>
-        )}
-      </div>
-
-      {/* category key legend — always visible */}
-      <div className="flex flex-wrap gap-1.5">
-        {Object.entries(CAT_KEYS).map(([key, cat]) => (
-          <div
-            key={key}
-            className={`flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] transition-colors ${
-              mode === "category"
-                ? "bg-secondary/50 border-border/60"
-                : "bg-muted/40 border-border/30 opacity-50"
-            }`}
-          >
-            <kbd className="font-mono text-[10px] text-muted-foreground">
-              {key}
-            </kbd>
-            <span className="text-secondary-foreground font-medium">{cat}</span>
-          </div>
-        ))}
-        <div className="ml-auto flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <kbd className="bg-muted px-1 rounded border border-border text-[10px]">
-            v
-          </kbd>{" "}
-          mode
-          <span className="opacity-40">·</span>
-          <kbd className="bg-muted px-1 rounded border border-border text-[10px]">
-            ctrl+a
-          </kbd>{" "}
-          select all
-        </div>
-      </div>
-
-      {/* grid */}
-      {isLoading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-          {Array.from({ length: 12 }).map((_, i) => (
-            <SkeletonCard key={i} />
-          ))}
-        </div>
-      ) : products.length > 0 ? (
-        <>
-          <SelectionArea
-            className="container select-none"
-            onStart={({ event, selection }: SelectionEvent) => {
-              if (!event?.ctrlKey && !event?.metaKey) {
-                selection.clearSelection();
-                setSelected(new Set());
-              }
-            }}
-            onMove={({
-              store: {
-                changed: { added, removed },
-              },
-            }: SelectionEvent) => {
-              setSelected((prev) => {
-                const next = new Set(prev);
-                added.forEach((el: Element) =>
-                  next.add(el.getAttribute("data-key") as string),
-                );
-                removed.forEach((el: Element) =>
-                  next.delete(el.getAttribute("data-key") as string),
-                );
-                return next;
-              });
-            }}
-            selectables=".selectable"
-            features={{
-              touch: false,
-              range: true,
-              singleTap: { allow: false, intersect: "native" },
-            }}
-          >
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-              {products.map((p, i) => (
-                <Card
-                  key={p.ID}
-                  p={p}
-                  active={i === idx}
-                  selected={selected.has(p.ID)}
-                  onClick={(e) => {
-                    if (e.ctrlKey || e.metaKey) {
-                      toggleSelect(p.ID);
-                      setIdx(i);
-                    } else if (e.shiftKey) {
-                      const min = Math.min(idx, i);
-                      const max = Math.max(idx, i);
-                      const n = new Set(selected);
-                      for (let j = min; j <= max; j++) n.add(products[j].ID);
-                      setSelected(n);
-                      setIdx(i);
-                    } else {
-                      if (selected.size > 0) setSelected(new Set());
-                      setIdx(i);
-                    }
-                  }}
-                  onSelect={() => toggleSelect(p.ID)}
-                />
-              ))}
-            </div>
-          </SelectionArea>
-          {isFetchingNextPage && (
-            <div className="flex justify-center py-2">
-              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="py-20 text-center border border-dashed border-border rounded-xl bg-card">
-          <p className="text-muted-foreground">
-            No uncategorized products found.
-          </p>
-        </div>
-      )}
-
-      {/* mobile action bar */}
-      {active && (
-        <div className="md:hidden fixed bottom-0 left-0 right-0 bg-background border-t border-border p-3 z-50 shadow-[0_-4px_10px_rgba(0,0,0,0.05)]">
-          <div className="max-w-7xl mx-auto flex flex-col gap-3">
-            <div className="flex justify-between items-center text-xs">
-              <span className="font-medium truncate mr-4">{active.Title}</span>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  onClick={undo}
-                  className="p-1.5 rounded bg-secondary text-secondary-foreground"
-                >
-                  <Undo className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={redo}
-                  className="p-1.5 rounded bg-secondary text-secondary-foreground"
-                >
-                  <Redo className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => applyToTargets(reject, "Rejected")}
-                  className="px-2 py-1.5 bg-destructive/10 text-destructive rounded font-medium flex items-center gap-1"
-                >
-                  <X className="w-3.5 h-3.5" /> Reject
-                </button>
-                <button
-                  onClick={() => applyToTargets(del, "Deleted")}
-                  className="px-2 py-1.5 bg-destructive text-destructive-foreground rounded font-medium flex items-center gap-1"
-                >
-                  <Trash className="w-3.5 h-3.5" /> Delete
-                </button>
-              </div>
-            </div>
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 pb-1">
-              {mode === "category" &&
-                CATEGORIES.map((cat) => (
-                  <button
-                    key={cat}
-                    onClick={() =>
-                      applyToTargets((p) => applyCategory(p, cat), `→ ${cat}`)
-                    }
-                    className="py-2 px-1 bg-primary/10 hover:bg-primary/20 text-primary text-[11px] rounded-md font-semibold leading-none active:scale-95 transition-transform truncate"
-                  >
-                    {cat}
-                  </button>
-                ))}
-              {mode === "gender" &&
-                GENDERS.map((gen) => (
-                  <button
-                    key={gen}
-                    onClick={() =>
-                      applyToTargets((p) => applyGender(p, gen), `→ ${gen}`)
-                    }
-                    className="py-2 px-1 bg-primary/10 hover:bg-primary/20 text-primary text-[11px] rounded-md font-semibold leading-none active:scale-95 transition-transform capitalize"
-                  >
-                    {gen}
-                  </button>
-                ))}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 const filterParsers = {
   sq: parseAsString.withDefault(""),
@@ -1027,7 +376,7 @@ function SearchTab() {
 
         action.forEach(({ product, body }) => {
           const remove =
-            body.restore === false ||
+            body.action === "delete" ||
             body.status === "Rejected" ||
             (params.st && body.status && body.status !== params.st) ||
             (params.gn && body.gender && body.gender !== params.gn) ||
@@ -1134,7 +483,7 @@ function SearchTab() {
         category?: string;
         gender?: string;
         status?: string;
-        restore?: boolean;
+        action?: "delete";
       },
       label?: string,
       forceIds?: string[],
@@ -1157,12 +506,11 @@ function SearchTab() {
           ...(body.category !== undefined && { category: p.Category }),
           ...(body.gender !== undefined && { gender: p.Gender }),
           ...(body.status !== undefined && { status: p.Status }),
-          ...(body.restore !== undefined && { restore: true }),
         },
         newBody: body,
       }));
-      const isPurge = body.restore === false && !body.status;
-      if (!isPurge) {
+      const isDelete = body.action === "delete";
+      if (!isDelete) {
         history.current.past.push(oldStates);
       }
       history.current.future = [];
@@ -1170,7 +518,7 @@ function SearchTab() {
       const fwdAction = affectedProducts.map((p) => ({ product: p, body }));
       applyHistoryCache(fwdAction);
 
-      Promise.all(
+      Promise.allSettled(
         ids.map(
           (id, i) =>
             new Promise((resolve, reject) => {
@@ -1184,16 +532,46 @@ function SearchTab() {
               );
             }),
         ),
-      )
-        .then(() => {
+      ).then((results) => {
+        const failedIds = results
+          .map((r, i) => (r.status === "rejected" ? ids[i] : null))
+          .filter(Boolean) as string[];
+
+        if (failedIds.length === 0) {
           flash(ids.length > 1 ? `Updated ${ids.length}` : label || "Updated");
           if (!forceIds && selected.size > 0) setSelected(new Set());
-        })
-        .catch((err: AxiosError<{ error: string }>) => {
-          if (prevCache) qc.setQueryData<PageData>(searchKey, prevCache);
-          if (!isPurge) history.current.past.pop(); // Revert history
-          flash(err.response?.data?.error || "Bulk update failed", true);
-        });
+        } else {
+          // Revert only the failed ones in the cache
+          const failedOldStates = oldStates.filter((s) =>
+            failedIds.includes(s.product.ID),
+          );
+          applyHistoryCache(
+            failedOldStates.map((s) => ({
+              product: s.product,
+              body: s.oldBody,
+            })),
+          );
+
+          // Fix history stack if it was pushed
+          if (!isDelete && history.current.past.length > 0) {
+            const last = history.current.past.pop() || [];
+            const successfulOldStates = last.filter(
+              (s) => !failedIds.includes(s.product.ID),
+            );
+            if (successfulOldStates.length > 0) {
+              history.current.past.push(successfulOldStates);
+            }
+          }
+
+          // Flash error
+          const firstErr = results.find(
+            (r) => r.status === "rejected",
+          ) as PromiseRejectedResult;
+          const msg =
+            firstErr?.reason?.response?.data?.error || "Update partially failed";
+          flash(`${failedIds.length} failed: ${msg}`, true);
+        }
+      });
     },
     [selected, qc, searchKey, flash, applyHistoryCache],
   );
@@ -1270,9 +648,8 @@ function SearchTab() {
   useHotkeys("9", () => bulkPatch({ category: "Activewear" }, "→ Activewear"));
   useHotkeys("0", () => bulkPatch({ category: "Ethnicwear" }, "→ Ethnicwear"));
   useHotkeys("q", () => bulkPatch({ category: "Innerwear" }, "→ Innerwear"));
-  useHotkeys("w", () =>
-    bulkPatch({ category: "Accessories" }, "→ Accessories"),
-  );
+  useHotkeys("w", () => bulkPatch({ category: "Accessories" }, "→ Accessories"));
+  useHotkeys("e", () => bulkPatch({ category: "Sets" }, "→ Sets"));
   useHotkeys("m", () => bulkPatch({ gender: "male" }, "→ male"));
   useHotkeys("f", () => bulkPatch({ gender: "female" }, "→ female"));
   useHotkeys("x", () => bulkPatch({ gender: "unisex" }, "→ unisex"));
@@ -1280,11 +657,11 @@ function SearchTab() {
   useHotkeys("o", () => bulkPatch({ gender: "unknown" }, "→ unknown"));
   useHotkeys("backspace, delete", (e) => {
     if (document.activeElement?.tagName === "INPUT") return;
-    bulkPatch({ status: "Rejected", restore: false }, "Rejected");
+    bulkPatch({ status: "Rejected" }, "Rejected");
   });
   useHotkeys("b", (e) => {
     if (document.activeElement?.tagName === "INPUT") return;
-    bulkPatch({ restore: false }, "Deleted");
+    bulkPatch({ action: "delete" }, "Deleted");
   });
 
   const active = products[activeIdx];
@@ -1358,10 +735,27 @@ function SearchTab() {
         <div className="self-end ml-auto flex items-center gap-3 text-xs text-muted-foreground">
           {selected.size > 0 && (
             <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-400 font-medium">
-              {selected.size} selected — use 1-9/q/w, m/f/o, DEL, or b
+              {selected.size} selected — use 1-9/q/w/e, m/f/o, DEL, or b
             </span>
           )}
           {total > 0 && <span>{total} results</span>}
+        </div>
+      </div>
+
+      {/* category key legend */}
+      <div className="flex flex-wrap gap-1.5">
+        {Object.entries(CAT_KEYS).map(([key, cat]) => (
+          <div
+            key={key}
+            className="flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] bg-secondary/50 border-border/60"
+          >
+            <kbd className="font-mono text-[10px] text-muted-foreground">{key}</kbd>
+            <span className="text-secondary-foreground font-medium">{cat}</span>
+          </div>
+        ))}
+        <div className="ml-auto flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <kbd className="bg-muted px-1 rounded border border-border text-[10px]">ctrl+a</kbd>{" "}
+          select all
         </div>
       </div>
 
@@ -1536,22 +930,9 @@ function SearchTab() {
   );
 }
 export default function Fixer() {
-  const [tab, setTab] = useQueryState(
-    "tab",
-    parseAsString.withDefault("review"),
-  );
   return (
     <div className="space-y-6 pb-64 md:pb-6">
-      <div className="flex gap-1 border-b border-border">
-        <TabBtn active={tab === "review"} onClick={() => setTab("review")}>
-          Review
-        </TabBtn>
-        <TabBtn active={tab === "search"} onClick={() => setTab("search")}>
-          <Search className="w-3.5 h-3.5 inline mr-1.5" />
-          Search
-        </TabBtn>
-      </div>
-      {tab === "review" ? <ReviewTab /> : <SearchTab />}
+      <SearchTab />
     </div>
   );
 }

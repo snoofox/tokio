@@ -21,6 +21,7 @@ ALLOWED_CATEGORIES = {
     "Ethnicwear",
     "Innerwear",
     "Accessories",
+    "Sets",
     "Garbage",
 }
 

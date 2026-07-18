@@ -45,6 +45,7 @@ const FASHION_CATEGORIES = [
   "Ethnicwear",
   "Innerwear",
   "Accessories",
+  "Sets",
 ];
 
 export default function Wardrobe() {

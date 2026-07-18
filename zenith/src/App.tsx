@@ -9,7 +9,6 @@ import { AuthProvider } from "@/lib/auth";
 import Login from "./pages/Login";
 import AdminLayout from "./components/AdminLayout";
 import AdminDashboard from "./pages/admin/Dashboard";
-import Products from "./pages/admin/Products";
 import Stores from "./pages/admin/Stores";
 import UsersPage from "./pages/admin/Users";
 import Regions from "./pages/admin/Regions";
@@ -36,7 +35,7 @@ const App = () => (
               <Route path="/login" element={<Login />} />
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<AdminDashboard />} />
-                <Route path="products" element={<Products />} />
+                <Route path="products" element={<Fixer />} />
                 <Route path="stores" element={<Stores />} />
                 <Route path="users" element={<UsersPage />} />
                 <Route path="regions" element={<Regions />} />
@@ -47,7 +46,6 @@ const App = () => (
                 <Route path="payments" element={<Payments />} />
                 <Route path="credits" element={<Credits />} />
                 <Route path="notifications" element={<Notifications />} />
-                <Route path="fixer" element={<Fixer />} />
               </Route>
               <Route path="*" element={<NotFound />} />
             </Routes>

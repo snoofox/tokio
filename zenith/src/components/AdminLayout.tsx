@@ -12,7 +12,6 @@ import {
   Bell,
   Building2,
   X,
-  Wand2,
   Settings,
   PackagePlus,
   Coins,
@@ -34,7 +33,6 @@ const navItems = [
   { to: "/admin/payments", label: "Payments", icon: Receipt },
   { to: "/admin/credits", label: "Credits", icon: Coins },
   { to: "/admin/notifications", label: "Notifications", icon: Bell },
-  { to: "/admin/fixer", label: "Fixer", icon: Wand2 },
 ];
 
 const AdminLayout = () => {

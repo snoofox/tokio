@@ -52,7 +52,7 @@ type productUpd struct {
 	Tags      []string `json:"tags"`
 	Images    []string `json:"images"`
 	Available *bool    `json:"available"`
-	Restore   *bool    `json:"restore"`
+	Action    *string  `json:"action"`
 }
 
 func toJSONB(items []string) datatypes.JSON {
@@ -269,10 +269,8 @@ func UpdateProduct(ctx *gin.Context) {
 		}
 	}
 
-	if in.Restore != nil {
-		if *in.Restore {
-			db.Unscoped().Model(&p).Update("deleted_at", nil)
-		} else {
+	if in.Action != nil {
+		if *in.Action == "delete" {
 			if err := purgeProduct(db, id); err != nil {
 				ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete product"})
 				return

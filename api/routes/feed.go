@@ -42,7 +42,7 @@ func ProductDetails(ctx *gin.Context) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		productErr = db.Unscoped().Preload("Store").First(&p, "id = ?", pid).Error
+		productErr = db.Preload("Store").First(&p, "id = ?", pid).Error
 	}()
 	go func() {
 		defer wg.Done()

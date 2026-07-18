@@ -138,6 +138,7 @@ export default function Search() {
     "Ethnicwear",
     "Innerwear",
     "Accessories",
+    "Sets",
   ];
   const genders = ["All", "male", "female", "unisex", "kids"];
 

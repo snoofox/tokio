@@ -69,6 +69,7 @@ const CATEGORIES = [
   "Ethnicwear",
   "Innerwear",
   "Accessories",
+  "Uncategorized",
 ] as const;
 
 const GENDERS = ["male", "female", "unisex", "kids", "unknown"] as const;

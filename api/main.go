@@ -44,21 +44,25 @@ func main() {
 		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
 		return
 	}
+	fmt.Fprintln(os.Stderr, "loaded config")
 
 	db, err := db.InitDB()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
 		return
 	}
+	fmt.Fprintln(os.Stderr, "db initialized")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
+	fmt.Fprintln(os.Stderr, "before firebase init")
 	fb, err := firebase.NewApp(ctx, nil, option.WithAuthCredentialsJSON(option.ServiceAccount, []byte(cfg.FirebaseServiceAccount)))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize Firebase app: %v\n", err)
 		return
 	}
+	fmt.Fprintln(os.Stderr, "after firebase init")
 
 	fcm, err := fb.Messaging(context.Background())
 	if err != nil {
@@ -69,16 +73,20 @@ func main() {
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel2()
 
+	fmt.Fprintln(os.Stderr, "before firebase init")
 	androidPub, err := androidpublisher.NewService(ctx2, option.WithAuthCredentialsJSON(option.ServiceAccount, []byte(cfg.FirebaseServiceAccount)))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize Android Publisher client: %v\n", err)
 		return
 	}
+	fmt.Fprintln(os.Stderr, "after androidpub init")
 
 	sched := libs.NewEmbedScheduler(db)
+	fmt.Fprintln(os.Stderr, "after sched init")
 
 	r := gin.Default()
 	r.UseRawPath = true
+	fmt.Fprintln(os.Stderr, "after r default")
 
 	r.Use(cors.New(cors.Config{
 		AllowOriginFunc: func(origin string) bool {

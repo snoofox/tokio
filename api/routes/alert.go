@@ -132,8 +132,13 @@ func DeletePriceAlert(ctx *gin.Context) {
 		return
 	}
 
-	if err := db.Unscoped().Delete(&a).Error; err != nil {
+	res := db.Unscoped().Delete(&a)
+	if res.Error != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete"})
+		return
+	}
+	if res.RowsAffected == 0 {
+		ctx.JSON(http.StatusConflict, gin.H{"error": "alert already deleted"})
 		return
 	}
 

@@ -101,7 +101,7 @@ async def main() -> None:
     scheduler_task = asyncio.create_task(scheduler_run(queue, stop_event))
 
     logger.info("scraper_started")
-    await asyncio.gather(crawler_task, scheduler_task, return_exceptions=True)
+    await asyncio.gather(crawler_task, scheduler_task)
 
     logger.info("shutting_down")
     db = SessionLocal()

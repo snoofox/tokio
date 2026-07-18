@@ -3,8 +3,8 @@ from collections.abc import AsyncIterator
 import httpx
 from tenacity import (
     AsyncRetrying,
+    RetryCallState,
     retry_if_exception,
-    stop_after_attempt,
     wait_exponential,
 )
 
@@ -155,13 +155,30 @@ def process_products(
 
 
 async def _fetch_pages(client: httpx.AsyncClient, url: str) -> AsyncIterator[dict]:
-    base = url if "limit=" in url else f"{url}?limit=250"
+    sep = "&" if "?" in url else "?"
+    base = url if "limit=" in url else f"{url}{sep}limit=250"
     page = 1
+
+    def should_stop(rs: RetryCallState) -> bool:
+        err = rs.outcome.exception() if rs.outcome else None
+        if isinstance(err, httpx.HTTPStatusError) and err.response.status_code == 429:
+            return False
+        return rs.attempt_number >= 3
+
+    def get_wait(rs: RetryCallState) -> float:
+        err = rs.outcome.exception() if rs.outcome else None
+        if isinstance(err, httpx.HTTPStatusError) and err.response.status_code == 429:
+            v = err.response.headers.get("retry-after")
+            if v and v.isdigit():
+                return float(v)
+            return float(min(2**rs.attempt_number, 60))
+        return float(wait_exponential(min=1, max=10)(rs))
+
     while True:
         r: httpx.Response | None = None
         async for attempt in AsyncRetrying(
-            stop=stop_after_attempt(2),
-            wait=wait_exponential(min=1, max=10),
+            stop=should_stop,
+            wait=get_wait,
             retry=retry_if_exception(
                 lambda e: isinstance(e, (httpx.HTTPStatusError, httpx.RequestError))
             ),
@@ -177,7 +194,11 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str) -> AsyncIterator[dic
                         )
                         break
                     raise e
+
         assert r is not None
+        if r.status_code in [400, 404] and page > 1:
+            break
+
         body = r.json()
         if not body.get("products"):
             break

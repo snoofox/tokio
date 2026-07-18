@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator
+from datetime import datetime, timezone
 from urllib.parse import urlparse
-from urllib.robotparser import RobotFileParser
 
 import httpx
 from tenacity import (
@@ -19,23 +19,7 @@ from scraper.db.store import mark_done
 
 logger = get_logger(__name__)
 
-_robots_cache: dict[str, RobotFileParser | None] = {}
 USER_AGENT = "TokioBot/1.0"
-
-
-async def _get_robots(client: httpx.AsyncClient, domain: str) -> RobotFileParser | None:
-    if domain in _robots_cache:
-        return _robots_cache[domain]
-    rp = RobotFileParser()
-    try:
-        r = await client.get(f"https://{domain}/robots.txt")
-        r.raise_for_status()
-        rp.parse(r.text.splitlines())
-    except Exception:
-        rp = None
-    _robots_cache[domain] = rp
-    return rp
-
 
 @retry(
     stop=stop_after_attempt(4),
@@ -65,11 +49,6 @@ async def crawl(jobs: list[tuple[str, int]]) -> AsyncIterator[list[dict]]:
             logger.info("crawling_url", url=url)
             try:
                 domain = urlparse(url).netloc
-
-                rp = await _get_robots(client, domain)
-                if rp and not rp.can_fetch(USER_AGENT, url):
-                    logger.info("robots_blocked", domain=domain, url=url)
-                    continue
 
                 db = SessionLocal()
                 try:
@@ -112,6 +91,7 @@ async def crawl(jobs: list[tuple[str, int]]) -> AsyncIterator[list[dict]]:
                         s = db.query(Store).filter(Store.id == store_id).first()
                         if s:
                             s.status = "active"
+                            s.last_crawled = datetime.now(timezone.utc)
                             db.commit()
                     finally:
                         db.close()

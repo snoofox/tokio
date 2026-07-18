@@ -6,6 +6,7 @@ import (
 	"api/utils"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/url"
 	"strings"
@@ -87,16 +88,20 @@ func drain(db *gorm.DB) {
 					case "product":
 						var item product
 						if err := json.Unmarshal(env.Data, &item); err == nil {
+							spName := fmt.Sprintf("sp_%d", ev.ID)
+							tx.SavePoint(spName)
 							if err := upsert(tx, item); err != nil {
 								slog.Error("upsert_product_err", "id", item.ID, "err", err)
+								tx.RollbackTo(spName)
 							}
 						} else {
 							slog.Error("decode_product_err", "err", err)
 						}
 					}
 				}
-				// Always delete the event so it never blocks the queue
-				tx.Delete(&ev)
+				if err := tx.Delete(&ev).Error; err != nil {
+					slog.Error("delete_event_err", "id", ev.ID, "err", err)
+				}
 			}
 			return nil
 		})
@@ -185,7 +190,9 @@ func upsert(db *gorm.DB, item product) error {
 
 	if !isNew {
 		var newAvg *float64
-		db.Model(&models.PriceHistory{}).Where("product_id = ?", item.ID).Select("AVG(price)").Scan(&newAvg)
+		if err := db.Model(&models.PriceHistory{}).Where("product_id = ?", item.ID).Select("AVG(price)").Scan(&newAvg).Error; err != nil {
+			return err
+		}
 
 		updates := map[string]any{}
 		if newAvg != nil {
@@ -198,7 +205,9 @@ func upsert(db *gorm.DB, item product) error {
 		}
 
 		if len(updates) > 0 {
-			db.Model(&models.Product{}).Where("id = ?", item.ID).Updates(updates)
+			if err := db.Model(&models.Product{}).Where("id = ?", item.ID).Updates(updates).Error; err != nil {
+				return err
+			}
 		}
 	}
 

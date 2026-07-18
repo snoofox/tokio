@@ -15,6 +15,9 @@ type pageRes struct {
 
 func paginate(ctx *gin.Context, q *gorm.DB, dst any) (pageRes, error) {
 	pg, _ := strconv.Atoi(ctx.DefaultQuery("page", "1"))
+	if pg < 1 {
+		pg = 1
+	}
 	l, err := strconv.Atoi(ctx.DefaultQuery("limit", "20"))
 	if err != nil || l <= 0 {
 		l = 20
@@ -22,7 +25,9 @@ func paginate(ctx *gin.Context, q *gorm.DB, dst any) (pageRes, error) {
 	off := (pg - 1) * l
 
 	var total int64
-	q.Count(&total)
+	if err := q.Count(&total).Error; err != nil {
+		return pageRes{}, err
+	}
 
 	if err := q.Offset(off).Limit(l).Order("id desc").Find(dst).Error; err != nil {
 		return pageRes{}, err

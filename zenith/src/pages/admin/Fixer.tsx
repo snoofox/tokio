@@ -11,7 +11,7 @@ import {
   parseAsInteger,
 } from "nuqs";
 import http from "@/lib/http";
-import { Loader2, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { AxiosError } from "axios";
 
 interface Product {
@@ -274,10 +274,11 @@ function SearchTab() {
   );
   const toastTimer = useRef<NodeJS.Timeout>();
 
+  type PatchBody = { category?: string; gender?: string; status?: string; action?: "delete" };
   type SearchHistoryEntry = {
     product: Product;
-    oldBody: Record<string, unknown>;
-    newBody: Record<string, unknown>;
+    oldBody: PatchBody;
+    newBody: PatchBody;
   }[];
   const history = useRef<{
     past: SearchHistoryEntry[];
@@ -385,12 +386,16 @@ function SearchTab() {
         const newProducts = [...prev.products];
 
         action.forEach(({ product, body }) => {
+          const matchesFilter = (val: string, param: string) => {
+            if (param.startsWith("-")) return val !== param.substring(1);
+            return val === param;
+          };
+
           const remove =
             body.action === "delete" ||
-            body.status === "Rejected" ||
-            (params.st && body.status && body.status !== params.st) ||
-            (params.gn && body.gender && body.gender !== params.gn) ||
-            (params.ct && body.category && body.category !== params.ct);
+            (params.st && body.status && !matchesFilter(body.status, params.st)) ||
+            (params.gn && body.gender && !matchesFilter(body.gender, params.gn)) ||
+            (params.ct && body.category && !matchesFilter(body.category, params.ct));
 
           const idx = newProducts.findIndex((p) => p.ID === product.ID);
           if (remove) {
@@ -456,7 +461,8 @@ function SearchTab() {
         );
 
         const successfulItems = action.filter((_, i) => !failedIdxs.includes(i));
-        history.current.future.pop();
+        const stackIdx = history.current.future.indexOf(action);
+        if (stackIdx !== -1) history.current.future.splice(stackIdx, 1);
         if (successfulItems.length > 0) history.current.future.push(successfulItems);
         if (failedItems.length > 0) history.current.past.push(failedItems);
 
@@ -507,7 +513,8 @@ function SearchTab() {
         );
 
         const successfulItems = action.filter((_, i) => !failedIdxs.includes(i));
-        history.current.past.pop();
+        const stackIdx = history.current.past.indexOf(action);
+        if (stackIdx !== -1) history.current.past.splice(stackIdx, 1);
         if (successfulItems.length > 0) history.current.past.push(successfulItems);
         if (failedItems.length > 0) history.current.future.push(failedItems);
 
@@ -591,17 +598,19 @@ function SearchTab() {
             })),
           );
 
-          // Fix history stack safely by mutating the reference
+          // Fix history stack safely by replacing the reference (NO IN-PLACE MUTATION)
           if (!isDelete) {
             const successfulOldStates = oldStates.filter(
               (s) => !failedIds.includes(s.product.ID),
             );
-            oldStates.length = 0;
-            oldStates.push(...successfulOldStates);
-            if (oldStates.length === 0) {
-              history.current.past = history.current.past.filter(
-                (a) => a !== oldStates,
-              );
+            
+            const pastIdx = history.current.past.indexOf(oldStates);
+            if (pastIdx !== -1) {
+              if (successfulOldStates.length > 0) {
+                history.current.past[pastIdx] = successfulOldStates;
+              } else {
+                history.current.past.splice(pastIdx, 1);
+              }
             }
           }
 
@@ -610,7 +619,7 @@ function SearchTab() {
             (r) => r.status === "rejected",
           ) as PromiseRejectedResult;
           const msg =
-            firstErr?.reason?.response?.data?.error || "Update partially failed";
+            (firstErr?.reason as AxiosError<{ error: string }>)?.response?.data?.error || "Update partially failed";
           flash(`${failedIds.length} failed: ${msg}`, true);
         }
       });

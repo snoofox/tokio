@@ -51,7 +51,10 @@ func main() {
 		return
 	}
 
-	fb, err := firebase.NewApp(context.Background(), nil, option.WithAuthCredentialsJSON(option.ServiceAccount, []byte(cfg.FirebaseServiceAccount)))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	fb, err := firebase.NewApp(ctx, nil, option.WithAuthCredentialsJSON(option.ServiceAccount, []byte(cfg.FirebaseServiceAccount)))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize Firebase app: %v\n", err)
 		return
@@ -63,7 +66,10 @@ func main() {
 		return
 	}
 
-	androidPub, err := androidpublisher.NewService(context.Background(), option.WithAuthCredentialsJSON(option.ServiceAccount, []byte(cfg.FirebaseServiceAccount)))
+	ctx2, cancel2 := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel2()
+
+	androidPub, err := androidpublisher.NewService(ctx2, option.WithAuthCredentialsJSON(option.ServiceAccount, []byte(cfg.FirebaseServiceAccount)))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: Failed to initialize Android Publisher client: %v\n", err)
 		return

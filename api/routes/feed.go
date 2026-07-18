@@ -15,16 +15,16 @@ import (
 )
 
 type FeedProduct struct {
-	ID          string `json:"ID"`
-	Title       string `json:"Title"`
-	Brand       string `json:"Brand"`
-	StoreName   string `json:"StoreName"`
-	StoreDomain string `json:"StoreDomain"`
-	Price       string `json:"Price"`
-	Currency    string `json:"Currency"`
-	Category    string `json:"Category"`
-	Fabric      string `json:"Fabric"`
-	Image       string `json:"Image"`
+	ID          string  `json:"ID"`
+	Title       string  `json:"Title"`
+	Brand       string  `json:"Brand"`
+	StoreName   string  `json:"StoreName"`
+	StoreDomain string  `json:"StoreDomain"`
+	Price       float64 `json:"Price"`
+	Currency    string  `json:"Currency"`
+	Category    string  `json:"Category"`
+	Fabric      string  `json:"Fabric"`
+	Image       string  `json:"Image"`
 }
 
 func ProductDetails(ctx *gin.Context) {
@@ -58,7 +58,6 @@ func ProductDetails(ctx *gin.Context) {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
-
 
 	ctx.JSON(http.StatusOK, gin.H{"product": p, "user_action": act})
 }
@@ -167,8 +166,6 @@ func Feed(ctx *gin.Context) {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "db query failed"})
 		return
 	}
-
-
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"page":     page,

@@ -369,7 +369,17 @@ function SearchTab() {
   }, [setParams]);
 
   const applyHistoryCache = useCallback(
-    (action: { product: Product; body: Record<string, unknown> }[]) => {
+    (
+      action: {
+        product: Product;
+        body: {
+          category?: string;
+          gender?: string;
+          status?: string;
+          action?: "delete";
+        };
+      }[],
+    ) => {
       qc.setQueryData<PageData>(searchKey, (prev) => {
         if (!prev) return prev;
         const newProducts = [...prev.products];
@@ -386,8 +396,13 @@ function SearchTab() {
           if (remove) {
             if (idx >= 0) newProducts.splice(idx, 1);
           } else {
-            if (idx >= 0) newProducts[idx] = { ...newProducts[idx], ...body };
-            else newProducts.unshift({ ...product, ...body });
+            const mergedUpdates: Partial<Product> = {};
+            if (body.category !== undefined) mergedUpdates.Category = body.category;
+            if (body.gender !== undefined) mergedUpdates.Gender = body.gender;
+            if (body.status !== undefined) mergedUpdates.Status = body.status;
+
+            if (idx >= 0) newProducts[idx] = { ...newProducts[idx], ...mergedUpdates };
+            else newProducts.unshift({ ...product, ...mergedUpdates } as Product);
           }
         });
         return { ...prev, products: newProducts };
@@ -404,15 +419,13 @@ function SearchTab() {
     }
     history.current.future.push(action);
 
-    const prevCache = qc.getQueryData<PageData>(searchKey);
-
     const undoAction = action.map((a) => ({
       product: a.product,
       body: a.oldBody,
     }));
     applyHistoryCache(undoAction);
 
-    Promise.all(
+    Promise.allSettled(
       undoAction.map(
         (a, i) =>
           new Promise((resolve, reject) => {
@@ -429,21 +442,33 @@ function SearchTab() {
             );
           }),
       ),
-    )
-      .then(() => flash("Undid last action"))
-      .catch(() => {
-        if (prevCache) qc.setQueryData<PageData>(searchKey, prevCache);
-        history.current.past.push(history.current.future.pop()!);
-        flash("Undo failed", true);
-      });
-  }, [applyHistoryCache, flash, qc, searchKey]);
+    ).then((results) => {
+      const failedIdxs = results
+        .map((r, i) => (r.status === "rejected" ? i : -1))
+        .filter((i) => i !== -1);
+
+      if (failedIdxs.length === 0) {
+        flash("Undid last action");
+      } else {
+        const failedItems = failedIdxs.map((i) => action[i]);
+        applyHistoryCache(
+          failedItems.map((a) => ({ product: a.product, body: a.newBody })),
+        );
+
+        const successfulItems = action.filter((_, i) => !failedIdxs.includes(i));
+        history.current.future.pop();
+        if (successfulItems.length > 0) history.current.future.push(successfulItems);
+        if (failedItems.length > 0) history.current.past.push(failedItems);
+
+        flash(`Undo partially failed (${failedIdxs.length} errors)`, true);
+      }
+    });
+  }, [applyHistoryCache, flash]);
 
   const redo = useCallback(() => {
     const action = history.current.future.pop();
     if (!action) return;
     history.current.past.push(action);
-
-    const prevCache = qc.getQueryData<PageData>(searchKey);
 
     const redoAction = action.map((a) => ({
       product: a.product,
@@ -451,7 +476,7 @@ function SearchTab() {
     }));
     applyHistoryCache(redoAction);
 
-    Promise.all(
+    Promise.allSettled(
       redoAction.map(
         (a, i) =>
           new Promise((resolve, reject) => {
@@ -468,14 +493,28 @@ function SearchTab() {
             );
           }),
       ),
-    )
-      .then(() => flash("Redid action"))
-      .catch(() => {
-        if (prevCache) qc.setQueryData<PageData>(searchKey, prevCache);
-        history.current.future.push(history.current.past.pop()!);
-        flash("Redo failed", true);
-      });
-  }, [applyHistoryCache, flash, qc, searchKey]);
+    ).then((results) => {
+      const failedIdxs = results
+        .map((r, i) => (r.status === "rejected" ? i : -1))
+        .filter((i) => i !== -1);
+
+      if (failedIdxs.length === 0) {
+        flash("Redid action");
+      } else {
+        const failedItems = failedIdxs.map((i) => action[i]);
+        applyHistoryCache(
+          failedItems.map((a) => ({ product: a.product, body: a.oldBody })),
+        );
+
+        const successfulItems = action.filter((_, i) => !failedIdxs.includes(i));
+        history.current.past.pop();
+        if (successfulItems.length > 0) history.current.past.push(successfulItems);
+        if (failedItems.length > 0) history.current.future.push(failedItems);
+
+        flash(`Redo partially failed (${failedIdxs.length} errors)`, true);
+      }
+    });
+  }, [applyHistoryCache, flash]);
 
   const bulkPatch = useCallback(
     (
@@ -552,14 +591,17 @@ function SearchTab() {
             })),
           );
 
-          // Fix history stack if it was pushed
-          if (!isDelete && history.current.past.length > 0) {
-            const last = history.current.past.pop() || [];
-            const successfulOldStates = last.filter(
+          // Fix history stack safely by mutating the reference
+          if (!isDelete) {
+            const successfulOldStates = oldStates.filter(
               (s) => !failedIds.includes(s.product.ID),
             );
-            if (successfulOldStates.length > 0) {
-              history.current.past.push(successfulOldStates);
+            oldStates.length = 0;
+            oldStates.push(...successfulOldStates);
+            if (oldStates.length === 0) {
+              history.current.past = history.current.past.filter(
+                (a) => a !== oldStates,
+              );
             }
           }
 

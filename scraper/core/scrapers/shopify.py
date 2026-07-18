@@ -155,7 +155,8 @@ def process_products(
 
 
 async def _fetch_pages(client: httpx.AsyncClient, url: str) -> AsyncIterator[dict]:
-    base = url if "limit=" in url else f"{url}?limit=250"
+    sep = "&" if "?" in url else "?"
+    base = url if "limit=" in url else f"{url}{sep}limit=250"
     page = 1
 
     def should_stop(rs: RetryCallState) -> bool:

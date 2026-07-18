@@ -21,6 +21,10 @@ func InitDB() (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)
 	}
 
+	if err := db.Exec("SET lock_timeout = '2min'").Error; err != nil {
+		return nil, fmt.Errorf("failed to set lock_timeout: %w", err)
+	}
+
 	if err := db.Exec("CREATE EXTENSION IF NOT EXISTS vector").Error; err != nil {
 		return nil, fmt.Errorf("failed to create vector extension: %w", err)
 	}
@@ -71,10 +75,12 @@ func InitDB() (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to create fts_document index: %w", err)
 	}
 
-	if err := db.Exec("CREATE INDEX IF NOT EXISTS idx_products_img_embedding ON products USING hnsw (img_embedding halfvec_cosine_ops)").Error; err != nil {
+	// CONCURRENTLY: don't block scraper/embed writes while building
+	// each runs as its own autocommit statement, so no explicit transaction wraps it
+	if err := db.Exec("CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_products_img_embedding ON products USING hnsw (img_embedding halfvec_cosine_ops)").Error; err != nil {
 		return nil, fmt.Errorf("failed to create products img_embedding index: %w", err)
 	}
-	if err := db.Exec("CREATE INDEX IF NOT EXISTS idx_products_txt_embedding ON products USING hnsw (txt_embedding halfvec_cosine_ops)").Error; err != nil {
+	if err := db.Exec("CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_products_txt_embedding ON products USING hnsw (txt_embedding halfvec_cosine_ops)").Error; err != nil {
 		return nil, fmt.Errorf("failed to create products txt_embedding index: %w", err)
 	}
 

@@ -275,6 +275,7 @@ function SearchTab() {
     null,
   );
   const toastTimer = useRef<NodeJS.Timeout>();
+  const [showShortcuts, setShowShortcuts] = useState(false);
 
   type PatchBody = { category?: string; gender?: string; status?: string; action?: "delete" };
   type SearchHistoryEntry = {
@@ -718,6 +719,18 @@ function SearchTab() {
     if (document.activeElement?.tagName === "INPUT") return;
     bulkPatch({ action: "delete" }, "Deleted");
   });
+  useHotkeys("p", (e) => {
+    if (document.activeElement?.tagName === "INPUT") return;
+    bulkPatch({ status: "Published" }, "Published");
+  });
+  useHotkeys("r", (e) => {
+    if (document.activeElement?.tagName === "INPUT") return;
+    bulkPatch({ status: "NeedsReview" }, "NeedsReview");
+  });
+  useHotkeys("shift+/, ?", (e) => {
+    if (document.activeElement?.tagName === "INPUT") return;
+    setShowShortcuts((prev) => !prev);
+  });
 
   const active = products[activeIdx];
   const hasFilters = params.st || params.gn || params.ct || params.sq;
@@ -805,7 +818,7 @@ function SearchTab() {
         <div className="self-end ml-auto flex items-center gap-3 text-xs text-muted-foreground">
           {selected.size > 0 && (
             <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-400 font-medium">
-              {selected.size} selected — use 1-9/q/w/e, m/f/o, DEL, or b
+              {selected.size} selected — press ? for shortcuts
             </span>
           )}
           {total > 0 && <span>{total} results</span>}
@@ -992,6 +1005,39 @@ function SearchTab() {
                   {gen}
                 </button>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showShortcuts && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm" onClick={() => setShowShortcuts(false)}>
+          <div className="bg-card border border-border rounded-lg shadow-lg p-6 max-w-md w-full" onClick={e => e.stopPropagation()}>
+            <h2 className="text-lg font-semibold mb-4">Keyboard Shortcuts</h2>
+            <div className="grid grid-cols-2 gap-y-2 text-sm">
+              <div className="font-medium text-muted-foreground">Category</div>
+              <div><kbd>1</kbd>-<kbd>0</kbd>, <kbd>q</kbd>, <kbd>w</kbd>, <kbd>e</kbd></div>
+              
+              <div className="font-medium text-muted-foreground">Gender</div>
+              <div><kbd>m</kbd> (male), <kbd>f</kbd> (female), <kbd>x</kbd> (unisex), <kbd>c</kbd> (kids), <kbd>o</kbd> (unknown)</div>
+              
+              <div className="font-medium text-muted-foreground">Status</div>
+              <div><kbd>p</kbd> (Publish), <kbd>r</kbd> (Needs Review), <kbd>Del</kbd> (Reject)</div>
+              
+              <div className="font-medium text-muted-foreground">Action</div>
+              <div><kbd>b</kbd> (Delete)</div>
+              
+              <div className="font-medium text-muted-foreground">Selection</div>
+              <div><kbd>Ctrl+A</kbd> (Select All), <kbd>Esc</kbd> (Clear)</div>
+              
+              <div className="font-medium text-muted-foreground">History</div>
+              <div><kbd>u</kbd> (Undo), <kbd>Ctrl+Y</kbd> (Redo)</div>
+              
+              <div className="font-medium text-muted-foreground">Navigation</div>
+              <div>Arrow Keys, <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd></div>
+            </div>
+            <div className="mt-6 text-right">
+              <button className="px-4 py-2 bg-primary text-primary-foreground rounded text-sm font-semibold hover:bg-primary/90 transition-colors" onClick={() => setShowShortcuts(false)}>Close</button>
             </div>
           </div>
         </div>

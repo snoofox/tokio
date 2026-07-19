@@ -78,7 +78,11 @@ func GetProducts(ctx *gin.Context) {
 		q = q.Where("title ILIKE ? OR brand ILIKE ? OR category ILIKE ?", "%"+s+"%", "%"+s+"%", "%"+s+"%")
 	}
 	if ex := ctx.Query("exclude"); ex != "" {
-		q = q.Where("title NOT ILIKE ? AND brand NOT ILIKE ? AND category NOT ILIKE ?", "%"+ex+"%", "%"+ex+"%", "%"+ex+"%")
+		for _, kw := range strings.Split(ex, ",") {
+			if kw = strings.TrimSpace(kw); kw != "" {
+				q = q.Where("title NOT ILIKE ? AND brand NOT ILIKE ? AND category NOT ILIKE ?", "%"+kw+"%", "%"+kw+"%", "%"+kw+"%")
+			}
+		}
 	}
 	if g := ctx.Query("gender"); g != "" {
 		if val, ok := strings.CutPrefix(g, "-"); ok {

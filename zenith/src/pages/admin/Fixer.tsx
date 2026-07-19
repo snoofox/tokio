@@ -749,7 +749,7 @@ function SearchTab() {
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
             <input
               className="bg-secondary/50 border border-border rounded text-xs pl-7 pr-2 py-1.5 w-48 focus:outline-none focus:ring-1 focus:ring-primary"
-              placeholder="exclude keyword…"
+              placeholder="exclude (comma sep)…"
               value={draft.eq}
               onChange={(e) => setDraft((d) => ({ ...d, eq: e.target.value }))}
               onKeyDown={(e) => e.key === "Enter" && commit()}

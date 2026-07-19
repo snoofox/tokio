@@ -19,3 +19,14 @@ func RateLimitMiddleware() gin.HandlerFunc {
 	middleware := mgin.NewMiddleware(instance)
 	return middleware
 }
+
+func AuthRateLimitMiddleware() gin.HandlerFunc {
+	rate := limiter.Rate{
+		Period: 1 * time.Minute,
+		Limit:  10,
+	}
+	store := memory.NewStore()
+	instance := limiter.New(store, rate)
+	middleware := mgin.NewMiddleware(instance)
+	return middleware
+}

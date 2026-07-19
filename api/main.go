@@ -95,7 +95,8 @@ func main() {
 		MaxAge:           12 * time.Hour,
 	}))
 
-	r.Use(middleware.RateLimitMiddleware())
+	rateLimiter := middleware.RateLimitMiddleware()
+	authRateLimiter := middleware.AuthRateLimitMiddleware()
 	r.TrustedPlatform = gin.PlatformCloudflare
 
 	timeoutMw := timeout.New(
@@ -115,7 +116,7 @@ func main() {
 
 	r.Static("/uploads", "./uploads")
 
-	auth := r.Group("/auth", timeoutMw)
+	auth := r.Group("/auth", timeoutMw, authRateLimiter)
 	{
 		auth.POST("/login", routes.Login)
 		auth.POST("/register", routes.Register)
@@ -133,9 +134,9 @@ func main() {
 		auth.DELETE("/me", middleware.AuthMiddleware, routes.DeleteMe)
 	}
 
-	r.GET("/regions", timeoutMw, routes.GetRegions)
+	r.GET("/regions", timeoutMw, rateLimiter, routes.GetRegions)
 
-	protected := r.Group("/", timeoutMw)
+	protected := r.Group("/", timeoutMw, rateLimiter)
 	protected.Use(middleware.AuthMiddleware)
 	protected.Use(middleware.RequireVerify)
 	{
@@ -162,7 +163,7 @@ func main() {
 		protected.POST("/credits/purchase", routes.PurchasePack)
 	}
 
-	longProtected := r.Group("/")
+	longProtected := r.Group("/", rateLimiter)
 	longProtected.Use(middleware.AuthMiddleware)
 	longProtected.Use(middleware.RequireVerify)
 	{

@@ -77,23 +77,26 @@ func GetProducts(ctx *gin.Context) {
 	if s := ctx.Query("search"); s != "" {
 		q = q.Where("title ILIKE ? OR brand ILIKE ? OR category ILIKE ?", "%"+s+"%", "%"+s+"%", "%"+s+"%")
 	}
+	if ex := ctx.Query("exclude"); ex != "" {
+		q = q.Where("title NOT ILIKE ? AND brand NOT ILIKE ? AND category NOT ILIKE ?", "%"+ex+"%", "%"+ex+"%", "%"+ex+"%")
+	}
 	if g := ctx.Query("gender"); g != "" {
-		if strings.HasPrefix(g, "-") {
-			q = q.Where("gender != ?", strings.TrimPrefix(g, "-"))
+		if val, ok := strings.CutPrefix(g, "-"); ok {
+			q = q.Where("gender != ?", val)
 		} else {
 			q = q.Where("gender = ?", g)
 		}
 	}
 	if cat := ctx.Query("category"); cat != "" {
-		if strings.HasPrefix(cat, "-") {
-			q = q.Where("category != ?", strings.TrimPrefix(cat, "-"))
+		if val, ok := strings.CutPrefix(cat, "-"); ok {
+			q = q.Where("category != ?", val)
 		} else {
 			q = q.Where("category = ?", cat)
 		}
 	}
 	if st := ctx.Query("status"); st != "" {
-		if strings.HasPrefix(st, "-") {
-			q = q.Where("status != ?", strings.TrimPrefix(st, "-"))
+		if val, ok := strings.CutPrefix(st, "-"); ok {
+			q = q.Where("status != ?", val)
 		} else {
 			q = q.Where("status = ?", st)
 		}

@@ -246,6 +246,7 @@ function FilterSelect({
 
 const filterParsers = {
   sq: parseAsString.withDefault(""),
+  eq: parseAsString.withDefault(""),
   st: parseAsString.withDefault(""),
   gn: parseAsString.withDefault(""),
   ct: parseAsString.withDefault(""),
@@ -261,6 +262,7 @@ function SearchTab() {
   });
   const [draft, setDraft] = useState({
     sq: params.sq,
+    eq: params.eq,
     st: params.st,
     gn: params.gn,
     ct: params.ct,
@@ -306,10 +308,11 @@ function SearchTab() {
         params.gn,
         params.ct,
         params.sq,
+        params.eq,
         params.pg,
         params.lm,
       ] as const,
-    [params.st, params.gn, params.ct, params.sq, params.pg, params.lm],
+    [params.st, params.gn, params.ct, params.sq, params.eq, params.pg, params.lm],
   );
 
   const { data, isLoading, isFetching, refetch } = useQuery<PageData, Error>({
@@ -325,6 +328,7 @@ function SearchTab() {
             ...(params.gn && { gender: params.gn }),
             ...(params.ct && { category: params.ct }),
             ...(params.sq && { search: params.sq }),
+            ...(params.eq && { exclude: params.eq }),
           },
         })
         .then((r) => r.data),
@@ -357,14 +361,14 @@ function SearchTab() {
   useEffect(() => {
     setActiveIdx(0);
     setSelected(new Set());
-  }, [params.sq, params.st, params.gn, params.ct, params.pg, setActiveIdx]);
+  }, [params.sq, params.eq, params.st, params.gn, params.ct, params.pg, setActiveIdx]);
 
   const commit = useCallback(
     () => setParams({ ...draft, pg: 1 }),
     [draft, setParams],
   );
   const clear = useCallback(() => {
-    const e = { sq: "", st: "", gn: "", ct: "", lm: 24 };
+    const e = { sq: "", eq: "", st: "", gn: "", ct: "", lm: 24 };
     setDraft(e);
     setParams({ ...e, pg: 1 });
   }, [setParams]);
@@ -733,6 +737,21 @@ function SearchTab() {
               placeholder="title / brand / category…"
               value={draft.sq}
               onChange={(e) => setDraft((d) => ({ ...d, sq: e.target.value }))}
+              onKeyDown={(e) => e.key === "Enter" && commit()}
+            />
+          </div>
+        </div>
+        <div className="flex flex-col gap-1">
+          <label className="text-[10px] text-muted-foreground uppercase tracking-wide">
+            Exclude Keyword
+          </label>
+          <div className="relative">
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+            <input
+              className="bg-secondary/50 border border-border rounded text-xs pl-7 pr-2 py-1.5 w-48 focus:outline-none focus:ring-1 focus:ring-primary"
+              placeholder="exclude keyword…"
+              value={draft.eq}
+              onChange={(e) => setDraft((d) => ({ ...d, eq: e.target.value }))}
               onKeyDown={(e) => e.key === "Enter" && commit()}
             />
           </div>

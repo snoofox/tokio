@@ -41,7 +41,11 @@ with open(INPUT_FILE) as f:
         rec = json.loads(line)
         payload = rec.get("payload") or {}
         category = payload.get("category")
+        status = payload.get("status")
         vector = rec.get("vector")
+
+        if status == "Rejected":
+            category = "Garbage"
 
         if not category or category not in ALLOWED_CATEGORIES:
             continue
@@ -71,7 +75,7 @@ X_train, X_test, y_train, y_test = train_test_split(
 
 print(f"\nTraining on {len(X_train)}, testing on {len(X_test)}...")
 
-weights = {"Activewear": 4, "Headwear": 3, "Jewellery": 2}
+weights = {"Activewear": 4, "Headwear": 3, "Jewellery": 2, "Sets": 4}
 class_weight = {int(le.transform([k])[0]): v for k, v in weights.items()}
 
 clf = LogisticRegression(

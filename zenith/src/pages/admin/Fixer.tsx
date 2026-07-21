@@ -60,6 +60,7 @@ const CATEGORIES = [
   "Innerwear",
   "Accessories",
   "Sets",
+  "Garbage",
   "Uncategorized",
 ] as const;
 
@@ -713,7 +714,7 @@ function SearchTab() {
   useHotkeys("o", () => bulkPatch({ gender: "unknown" }, "→ unknown"));
   useHotkeys("backspace, delete", (e) => {
     if (document.activeElement?.tagName === "INPUT") return;
-    bulkPatch({ status: "Rejected" }, "Rejected");
+    bulkPatch({ status: "Rejected", category: "Garbage" }, "Rejected");
   });
   useHotkeys("b", (e) => {
     if (document.activeElement?.tagName === "INPUT") return;

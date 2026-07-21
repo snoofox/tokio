@@ -165,6 +165,9 @@ def process_product(
         img_vec_str = json.dumps(img_vec)
         txt_vec_str = json.dumps(txt_vec)
 
+        pred_idx = np.argmax(probs)
+        predicted_category = le.inverse_transform([pred_idx])[0]
+
         status = "Published"
         if max_prob < 0.85:
             predicted_category = "Uncategorized"
@@ -172,9 +175,8 @@ def process_product(
             log.info(
                 f"pid={pid} low category confidence ({max_prob:.2f}), marking NeedsReview"
             )
-        else:
-            pred_idx = np.argmax(probs)
-            predicted_category = le.inverse_transform([pred_idx])[0]
+        elif predicted_category == "Garbage":
+            status = "Rejected"
 
         final_gender = scraper_gender
 

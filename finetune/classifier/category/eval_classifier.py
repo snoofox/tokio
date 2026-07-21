@@ -40,7 +40,11 @@ def main():
             rec = json.loads(line)
             payload = rec.get("payload") or {}
             category = payload.get("category")
+            status = payload.get("status")
             vector = rec.get("vector")
+
+            if status == "Rejected":
+                category = "Garbage"
 
             if not category or category not in ALLOWED_CATEGORIES:
                 continue

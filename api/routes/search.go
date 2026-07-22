@@ -44,9 +44,10 @@ type Facet struct {
 }
 
 type FacetsResponse struct {
-	Brands  []Facet `json:"brands"`
-	Colors  []Facet `json:"colors"`
-	Fabrics []Facet `json:"fabrics"`
+	Brands     []Facet `json:"brands"`
+	Colors     []Facet `json:"colors"`
+	Fabrics    []Facet `json:"fabrics"`
+	Currencies []Facet `json:"currencies"`
 }
 
 func Search(ctx *gin.Context) {
@@ -62,6 +63,7 @@ func Search(ctx *gin.Context) {
 	color := ctx.DefaultQuery("color", ctx.PostForm("color"))
 	fabric := ctx.DefaultQuery("fabric", ctx.PostForm("fabric"))
 	sale := ctx.DefaultQuery("sale", ctx.PostForm("sale"))
+	currency := ctx.DefaultQuery("currency", ctx.PostForm("currency"))
 
 	page, _ := strconv.Atoi(ctx.DefaultQuery("page", "1"))
 	if page < 1 {
@@ -104,21 +106,24 @@ func Search(ctx *gin.Context) {
 	if sale == "true" {
 		bq = bq.Where("p.avg_price IS NOT NULL AND p.price < p.avg_price")
 	}
+	if currency != "" && currency != "All" {
+		bq = bq.Where("p.currency = ?", currency)
+	}
+
+	switch srt {
+	case "price_asc":
+		bq = bq.Order("p.price asc")
+	case "price_desc":
+		bq = bq.Order("p.price desc")
+	case "newest":
+		bq = bq.Order("p.created_at desc")
+	default:
+		bq = bq.Order("p.created_at desc")
+	}
 
 	pq := bq.Session(&gorm.Session{}).
 		Select("p.id, p.title, p.brand, s.name as store_name, s.domain as store_domain, p.price, p.currency, p.category, p.fabric, COALESCE(p.images->>0, '') as image").
 		Joins("LEFT JOIN stores s ON p.store_id = s.id")
-
-	switch srt {
-	case "price_asc":
-		pq = pq.Order("p.price asc")
-	case "price_desc":
-		pq = pq.Order("p.price desc")
-	case "newest":
-		pq = pq.Order("p.created_at desc")
-	default:
-		pq = pq.Order("p.created_at desc")
-	}
 
 	if err := pq.Limit(limit).Offset(off).Scan(&rows).Error; err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "search failed"})
@@ -126,29 +131,32 @@ func Search(ctx *gin.Context) {
 	}
 
 	var aggs []struct {
-		Brand  *string
-		Color  *string
-		Fabric *string
-		Count  int
+		Brand    *string
+		Color    *string
+		Fabric   *string
+		Currency *string
+		Count    int
 	}
 
-	lq := bq.Session(&gorm.Session{}).Limit(1000)
+	lq := bq.Session(&gorm.Session{}).Select("p.brand, p.color, p.fabric, p.currency").Limit(1000)
 
 	if err := db.Table("(?) as p", lq).
-		Select("p.brand, p.color, p.fabric, count(*) as count").
-		Group("GROUPING SETS ((p.brand), (p.color), (p.fabric))").
+		Select("p.brand, p.color, p.fabric, p.currency, count(*) as count").
+		Group("GROUPING SETS ((p.brand), (p.color), (p.fabric), (p.currency))").
 		Scan(&aggs).Error; err != nil {
 		slog.Error("failed to compute search facets", "err", err)
 	}
 
 	var facets FacetsResponse
 	for _, row := range aggs {
-		if row.Brand != nil {
+		if row.Brand != nil && *row.Brand != "" {
 			facets.Brands = append(facets.Brands, Facet{Name: *row.Brand, Count: row.Count})
-		} else if row.Color != nil {
+		} else if row.Color != nil && *row.Color != "" {
 			facets.Colors = append(facets.Colors, Facet{Name: *row.Color, Count: row.Count})
-		} else if row.Fabric != nil {
+		} else if row.Fabric != nil && *row.Fabric != "" {
 			facets.Fabrics = append(facets.Fabrics, Facet{Name: *row.Fabric, Count: row.Count})
+		} else if row.Currency != nil && *row.Currency != "" {
+			facets.Currencies = append(facets.Currencies, Facet{Name: *row.Currency, Count: row.Count})
 		}
 	}
 

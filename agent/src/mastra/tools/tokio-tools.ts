@@ -22,8 +22,7 @@ const fashionCategories = [
 
 export const search = createTool({
   id: "search",
-  description:
-    "Search products using keywords and optional filters like gender and price range.",
+  description: "Search products using keywords and optional filters",
   inputSchema: z.object({
     keyword: z
       .string()
@@ -36,7 +35,13 @@ export const search = createTool({
       .enum(["male", "female", "unisex", "kids"])
       .optional()
       .describe(
-        "Target gender for the clothing. If omitted, defaults to the user's gender.",
+        "Target gender for the products. If omitted, defaults to the user's gender.",
+      ),
+    currency: z
+      .enum(["All", "USD", "INR"])
+      .optional()
+      .describe(
+        "Target currency for the products. If omitted, defaults to the user's currency.",
       ),
   }),
   outputSchema: z.array(
@@ -63,17 +68,19 @@ export const search = createTool({
     };
   },
   execute: async (
-    { keyword, minPrice, maxPrice, gender },
+    { keyword, minPrice, maxPrice, gender, currency: argCurrency },
     { requestContext },
   ) => {
-    const currency = String(requestContext?.get("userCurrency") || "USD");
+    const currency =
+      argCurrency || String(requestContext?.get("userCurrency") || "All");
     const targetGender =
-      gender || String(requestContext?.get("userGender") || "unisex");
+      gender || String(requestContext?.get("userGender") || "All");
     const embedServiceUrl = process.env.EMBED_SERVICE_URL;
     if (!embedServiceUrl) {
-      if (cfg.isDebug) console.error(
-        "[searchTool] aborting: EMBED_SERVICE_URL environment variable is missing",
-      );
+      if (cfg.isDebug)
+        console.error(
+          "[searchTool] aborting: EMBED_SERVICE_URL environment variable is missing",
+        );
       return [];
     }
 
@@ -84,24 +91,26 @@ export const search = createTool({
     });
 
     if (!embedRes.ok) {
-      if (cfg.isDebug) console.error(
-        `[searchTool] embedding failed: embed service returned status ${embedRes.status}`,
-      );
+      if (cfg.isDebug)
+        console.error(
+          `[searchTool] embedding failed: embed service returned status ${embedRes.status}`,
+        );
       return [];
     }
 
     const embedData = (await embedRes.json()) as { text: number[] | null };
     if (!embedData.text) {
-      if (cfg.isDebug) console.error(
-        "[searchTool] embedding failed: embed service returned empty vector",
-      );
+      if (cfg.isDebug)
+        console.error(
+          "[searchTool] embedding failed: embed service returned empty vector",
+        );
       return [];
     }
 
     const vecStr = `[${embedData.text.join(",")}]`;
 
     const conditions = [sql`p.deleted_at IS NULL`, sql`p.status = 'Published'`];
-    if (currency) {
+    if (currency && currency !== "All") {
       conditions.push(sql`p.currency = ${currency}`);
     }
     if (targetGender) {
@@ -193,7 +202,8 @@ export const search = createTool({
         ).slice(0, 1),
       }));
     } catch (err) {
-      if (cfg.isDebug) console.error("[searchTool] postgres query failed:", err);
+      if (cfg.isDebug)
+        console.error("[searchTool] postgres query failed:", err);
       return [];
     }
   },

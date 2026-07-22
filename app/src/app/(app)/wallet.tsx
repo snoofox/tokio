@@ -18,7 +18,6 @@ import { Pack, CreditsResponse, AnyError } from "@/types/api";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useLayout } from "@/hooks/use-layout";
 
-
 export default function WalletScreen() {
   const theme = useTheme<Theme>();
   const c = theme.colors;
@@ -111,8 +110,17 @@ export default function WalletScreen() {
               marginBottom="xl"
               style={cardShadow}
             >
-              <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="xl">
-                <Text variant="bodySemiBold" color="mutedForeground" style={{ textTransform: "uppercase", letterSpacing: 1 }}>
+              <Box
+                flexDirection="row"
+                justifyContent="space-between"
+                alignItems="center"
+                marginBottom="xl"
+              >
+                <Text
+                  variant="bodySemiBold"
+                  color="mutedForeground"
+                  style={{ textTransform: "uppercase", letterSpacing: 1 }}
+                >
                   Current Balance
                 </Text>
                 <Box backgroundColor="muted" padding="s" borderRadius="full">
@@ -182,9 +190,18 @@ export default function WalletScreen() {
                           </Box>
                           <Box flex={1}>
                             <Box flexDirection="row" alignItems="center" gap="s">
-                              <Text variant="bodyBold" fontSize={16}>{pack.Credits} Credits</Text>
+                              <Text variant="bodyBold" fontSize={16}>
+                                {pack.Credits} Credits
+                              </Text>
                             </Box>
-                            <Text variant="bodyMedium" color="mutedForeground" marginTop="xs" numberOfLines={1}>{pack.Name}</Text>
+                            <Text
+                              variant="bodyMedium"
+                              color="mutedForeground"
+                              marginTop="xs"
+                              numberOfLines={1}
+                            >
+                              {pack.Name}
+                            </Text>
                           </Box>
                         </Box>
 
@@ -192,7 +209,7 @@ export default function WalletScreen() {
                           <Button
                             label={`${getCurrencySymbol(pack.Currency)}${pack.Price}`}
                             variant="outline"
-                            disabled={purchasingPackId !== null || Platform.OS === 'web'}
+                            disabled={purchasingPackId !== null || Platform.OS === "web"}
                             isLoading={purchasingPackId === pack.ID}
                             onPress={() => handlePurchase(pack)}
                           />
@@ -215,13 +232,26 @@ export default function WalletScreen() {
                   <ActivityIndicator color={c.primary} />
                 </Box>
               ) : txs.length === 0 ? (
-                <Box paddingVertical="xl" alignItems="center" backgroundColor="card" borderRadius="m" borderWidth={1} borderColor="border">
+                <Box
+                  paddingVertical="xl"
+                  alignItems="center"
+                  backgroundColor="card"
+                  borderRadius="m"
+                  borderWidth={1}
+                  borderColor="border"
+                >
                   <Text variant="body" color="mutedForeground">
                     No transactions yet.
                   </Text>
                 </Box>
               ) : (
-                <Box backgroundColor="card" borderRadius="m" borderWidth={1} borderColor="border" overflow="hidden">
+                <Box
+                  backgroundColor="card"
+                  borderRadius="m"
+                  borderWidth={1}
+                  borderColor="border"
+                  overflow="hidden"
+                >
                   {txs.map((tx, idx) => {
                     const isPositive = tx.Delta > 0;
                     return (
@@ -258,8 +288,13 @@ export default function WalletScreen() {
                             </Text>
                           </Box>
                         </Box>
-                        <Text variant="bodyBold" fontSize={16} color={isPositive ? "primary" : "foreground"}>
-                          {isPositive ? "+" : ""}{tx.Delta}
+                        <Text
+                          variant="bodyBold"
+                          fontSize={16}
+                          color={isPositive ? "primary" : "foreground"}
+                        >
+                          {isPositive ? "+" : ""}
+                          {tx.Delta}
                         </Text>
                       </Box>
                     );
@@ -273,4 +308,3 @@ export default function WalletScreen() {
     </SafeAreaView>
   );
 }
-

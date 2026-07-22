@@ -49,6 +49,7 @@ interface FacetsResponse {
   brands: Facet[];
   colors: Facet[];
   fabrics: Facet[];
+  currencies: Facet[];
 }
 
 const SORT_OPTIONS = [
@@ -77,6 +78,7 @@ export default function Search() {
   const selectedBrand = (params.brand as string) || "";
   const selectedColor = (params.color as string) || "";
   const selectedFabric = (params.fabric as string) || "";
+  const selectedCurrency = (params.currency as string) || user?.Currency || "All";
   const selectedSale = (params.sale as string) === "true";
 
   const [draftFilters, setDraftFilters] = useState({
@@ -88,11 +90,20 @@ export default function Search() {
     brand: selectedBrand,
     color: selectedColor,
     fabric: selectedFabric,
+    currency: selectedCurrency,
     sale: selectedSale,
   });
 
   const [activeView, setActiveView] = useState<
-    "master" | "brands" | "colors" | "fabrics" | "category" | "gender" | "sort" | "price"
+    | "master"
+    | "brands"
+    | "colors"
+    | "fabrics"
+    | "currencies"
+    | "category"
+    | "gender"
+    | "sort"
+    | "price"
   >("master");
 
   const handleOpenFilters = () => {
@@ -105,6 +116,7 @@ export default function Search() {
       brand: selectedBrand,
       color: selectedColor,
       fabric: selectedFabric,
+      currency: selectedCurrency,
       sale: selectedSale,
     });
     setActiveView("master");
@@ -154,6 +166,8 @@ export default function Search() {
   if (selectedBrand) queryParts.push(`brand=${encodeURIComponent(selectedBrand)}`);
   if (selectedColor) queryParts.push(`color=${encodeURIComponent(selectedColor)}`);
   if (selectedFabric) queryParts.push(`fabric=${encodeURIComponent(selectedFabric)}`);
+  if (selectedCurrency && selectedCurrency !== "All")
+    queryParts.push(`currency=${encodeURIComponent(selectedCurrency)}`);
   if (selectedSale) queryParts.push(`sale=true`);
 
   const hasActiveFilters =
@@ -164,6 +178,7 @@ export default function Search() {
     selectedBrand !== "" ||
     selectedColor !== "" ||
     selectedFabric !== "" ||
+    selectedCurrency !== (user?.Currency || "All") ||
     selectedSale ||
     selectedSort !== "relevance";
 
@@ -267,6 +282,7 @@ export default function Search() {
                     {(selectedMinPrice > 0 ||
                       selectedSort !== "relevance" ||
                       selectedGender !== (user?.Gender || "All") ||
+                      selectedCurrency !== (user?.Currency || "All") ||
                       selectedCategory !== "All") && (
                       <Box
                         position="absolute"
@@ -433,6 +449,7 @@ export default function Search() {
                       brand: "",
                       color: "",
                       fabric: "",
+                      currency: user?.Currency || "All",
                       sale: false,
                     };
                     setDraftFilters(cleared);
@@ -713,6 +730,31 @@ export default function Search() {
                         </Box>
                       </Pressable>
                     )}
+
+                    <Pressable onPress={() => setActiveView("currencies")}>
+                      <Box
+                        flexDirection="row"
+                        justifyContent="space-between"
+                        alignItems="center"
+                        paddingVertical="m"
+                      >
+                        <Text variant="bodySemiBold" fontSize={16}>
+                          Currency
+                        </Text>
+                        <Box flexDirection="row" alignItems="center">
+                          {draftFilters.currency !== "All" && (
+                            <Text color="foreground" marginRight="s">
+                              {draftFilters.currency}
+                            </Text>
+                          )}
+                          <MaterialIcons
+                            name="arrow-forward-ios"
+                            size={14}
+                            color={theme.colors.mutedForeground}
+                          />
+                        </Box>
+                      </Box>
+                    </Pressable>
                   </Box>
                 );
               }
@@ -751,7 +793,7 @@ export default function Search() {
                     <Box>
                       {genders.map((g) =>
                         renderOption(g, g, draftFilters.gender, (v) =>
-                          setDraftFilters((p) => ({ ...p, gender: v })),
+                          setDraftFilters((p) => ({ ...p, gender: v || "All" })),
                         ),
                       )}
                     </Box>
@@ -761,7 +803,7 @@ export default function Search() {
                     <Box>
                       {categories.map((c) =>
                         renderOption(c, c, draftFilters.category, (v) =>
-                          setDraftFilters((p) => ({ ...p, category: v })),
+                          setDraftFilters((p) => ({ ...p, category: v || "All" })),
                         ),
                       )}
                     </Box>
@@ -846,6 +888,27 @@ export default function Search() {
                       {facets?.fabrics?.map((f) =>
                         renderOption(`${f.name} (${f.count})`, f.name, draftFilters.fabric, (v) =>
                           setDraftFilters((p) => ({ ...p, fabric: v })),
+                        ),
+                      )}
+                    </Box>
+                  )}
+
+                  {activeView === "currencies" && (
+                    <Box>
+                      {renderOption("All Currencies", "All", draftFilters.currency, (v) =>
+                        setDraftFilters((p) => ({ ...p, currency: v || "All" })),
+                      )}
+                      {draftFilters.currency !== "All" &&
+                        !facets?.currencies?.some((f) => f.name === draftFilters.currency) &&
+                        renderOption(
+                          `${draftFilters.currency} (0)`,
+                          draftFilters.currency,
+                          draftFilters.currency,
+                          (v) => setDraftFilters((p) => ({ ...p, currency: v || "All" })),
+                        )}
+                      {facets?.currencies?.map((f) =>
+                        renderOption(`${f.name} (${f.count})`, f.name, draftFilters.currency, (v) =>
+                          setDraftFilters((p) => ({ ...p, currency: v || "All" })),
                         ),
                       )}
                     </Box>

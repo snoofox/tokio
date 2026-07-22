@@ -20,11 +20,13 @@ Generate 4 short, distinct search queries based on the user's input.
 - Example: "black, leather, bomber jacket".
 - Do not use conversational phrases or abstract concepts.
 - Extract any price constraints into minPrice and maxPrice.
-- Extract gender if explicitly mentioned (e.g. "for my wife" -> female, "for my bf" -> male).
+- Extract gender if explicitly mentioned (e.g. "for my wife" -> female, "for my bf" -> male, "for my child" -> kids).
+- Extract currency if explicitly mentioned (e.g. "in EUR" -> "EUR", "in any currency" -> "All").
+
 </constraints>
 
 <output_format>
-Return a JSON object with a "queries" array of strings, and optional "minPrice", "maxPrice", and "gender" fields.
+Return a JSON object with a "queries" array of strings, and optional "minPrice", "maxPrice", "gender", and "currency" fields.
 </output_format>`,
 });
 
@@ -147,7 +149,7 @@ const discoveryStep = createStep({
             : k === "userGender"
               ? gender
               : undefined,
-        set: () => { },
+        set: () => {},
       } as any);
     reqCtx.set("userCurrency", currency);
     reqCtx.set("userGender", gender);
@@ -200,6 +202,7 @@ const discoveryStep = createStep({
             minPrice: z.number().optional(),
             maxPrice: z.number().optional(),
             gender: z.enum(["male", "female", "unisex", "kids"]).optional(),
+            currency: z.enum(["All", "USD", "INR"]).optional(),
           }),
         },
       },
@@ -212,6 +215,8 @@ const discoveryStep = createStep({
       maxPrice = response.object.maxPrice;
 
     const targetGender = response.object?.gender || gender;
+    const targetCurrency = (response.object?.currency || currency) as
+      "All" | "USD" | "INR";
 
     const newTriedKeywords = [...triedKeywords, ...queries];
 
@@ -221,8 +226,14 @@ const discoveryStep = createStep({
     if (search.execute) {
       const reqs = queries.map((q) =>
         search.execute!(
-          { keyword: q, gender: targetGender, minPrice, maxPrice },
-          { requestContext, observe: (() => { }) as any },
+          {
+            keyword: q,
+            gender: targetGender,
+            minPrice,
+            maxPrice,
+            currency: targetCurrency,
+          },
+          { requestContext, observe: (() => {}) as any },
         ),
       );
       const resArr = await Promise.all(reqs);
@@ -299,7 +310,8 @@ const deepSearchStep = createStep({
         WHERE id = ANY(${productIds}::text[])
       `;
     } catch (err) {
-      if (cfg.isDebug) console.error("[deepSearchStep] picked query failed:", err);
+      if (cfg.isDebug)
+        console.error("[deepSearchStep] picked query failed:", err);
       return { recommendations: [] };
     }
 
@@ -363,14 +375,16 @@ const deepSearchStep = createStep({
     try {
       const qStr = userPrompt ? parseQuery(userPrompt) : "";
 
-      const ftsCte = qStr ? sql`,
+      const ftsCte = qStr
+        ? sql`,
         text_search AS (
           SELECT p.id, ROW_NUMBER() OVER(ORDER BY ts_rank(p.fts_document, websearch_to_tsquery('english', ${qStr})) DESC) as rank
           FROM products p
           WHERE ${[...conds, sql`p.fts_document @@ websearch_to_tsquery('english', ${qStr})`].reduce((acc, c) => sql`${acc} AND ${c}`)}
           ORDER BY rank
           LIMIT 50
-        )` : sql``;
+        )`
+        : sql``;
 
       const ftsUni = qStr ? sql`UNION SELECT id FROM text_search` : sql``;
       const ftsJoin = qStr
@@ -417,7 +431,8 @@ const deepSearchStep = createStep({
         LIMIT 50
       `;
     } catch (err) {
-      if (cfg.isDebug) console.error("[deepSearchStep] final query failed:", err);
+      if (cfg.isDebug)
+        console.error("[deepSearchStep] final query failed:", err);
       return { recommendations: [] };
     }
 

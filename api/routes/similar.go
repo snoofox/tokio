@@ -45,6 +45,11 @@ func SimilarProducts(ctx *gin.Context) {
 		Where("p.deleted_at IS NULL").
 		Where("p.status = ?", "Published")
 
+	uid, _ := utils.GetUID(ctx)
+	if uid != 0 {
+		q = q.Where("NOT EXISTS (SELECT 1 FROM events e WHERE e.user_id = ? AND e.product_id = p.id AND e.action IN ('like','dislike'))", uid)
+	}
+
 	if len(p.ImgEmbedding.Slice()) > 0 && len(p.TxtEmbedding.Slice()) > 0 {
 		q = q.Clauses(clause.OrderBy{
 			Expression: clause.Expr{SQL: "(p.img_embedding <=> ?) + (p.txt_embedding <=> ?)", Vars: []any{p.ImgEmbedding, p.TxtEmbedding}},

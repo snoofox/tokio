@@ -142,6 +142,8 @@ func Feed(ctx *gin.Context) {
 		q = q.Where("p.price < p.avg_price")
 	}
 
+	q = q.Where("NOT EXISTS (SELECT 1 FROM events e WHERE e.user_id = ? AND e.product_id = p.id AND e.action IN ('like','dislike'))", uid)
+
 	if user.ImgEmbedding != nil && user.TxtEmbedding != nil {
 		q = q.Clauses(clause.OrderBy{
 			Expression: clause.Expr{SQL: "(p.img_embedding <=> ?) + (p.txt_embedding <=> ?)", Vars: []any{*user.ImgEmbedding, *user.TxtEmbedding}},

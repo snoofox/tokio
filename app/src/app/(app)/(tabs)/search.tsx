@@ -42,7 +42,6 @@ interface SearchProduct {
 
 interface Facet {
   name: string;
-  count: number;
 }
 
 interface FacetsResponse {

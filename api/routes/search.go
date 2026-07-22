@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"sync"
 
 	"api/utils"
 
@@ -92,7 +93,10 @@ func Search(ctx *gin.Context) {
 	if max, err := strconv.ParseFloat(maxP, 64); err == nil && max > 0 {
 		bq = bq.Where("p.price <= ?", max)
 	}
-	// Clone for facets before applying facet filters so options don't disappear
+	if currency != "" && currency != "All" {
+		bq = bq.Where("p.currency = ?", currency)
+	}
+
 	facetBq := bq.Session(&gorm.Session{})
 
 	if brand != "" {
@@ -106,10 +110,7 @@ func Search(ctx *gin.Context) {
 	}
 	if sale == "true" {
 		bq = bq.Where("p.avg_price IS NOT NULL AND p.price < p.avg_price")
-		facetBq = facetBq.Where("p.avg_price IS NOT NULL AND p.price < p.avg_price") // apply sale to facets too
-	}
-	if currency != "" && currency != "All" {
-		bq = bq.Where("p.currency = ?", currency)
+		facetBq = facetBq.Where("p.avg_price IS NOT NULL AND p.price < p.avg_price")
 	}
 
 	switch srt {
@@ -127,24 +128,38 @@ func Search(ctx *gin.Context) {
 		Select("p.id, p.title, p.brand, s.name as store_name, s.domain as store_domain, p.price, p.currency, p.category, p.fabric, COALESCE(p.images->>0, '') as image").
 		Joins("LEFT JOIN stores s ON p.store_id = s.id")
 
-	if err := pq.Limit(limit).Offset(off).Scan(&rows).Error; err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "search failed"})
-		return
-	}
-
-	var aggs []struct {
-		Brand  *string
-		Color  *string
-		Fabric *string
-	}
-
 	lq := facetBq.Select("p.brand, p.color, p.fabric").Limit(1000)
 
-	if err := db.Table("(?) as p", lq).
-		Select("p.brand, p.color, p.fabric").
-		Group("GROUPING SETS ((p.brand), (p.color), (p.fabric))").
-		Scan(&aggs).Error; err != nil {
-		slog.Error("failed to compute search facets", "err", err)
+	var (
+		rows    []SearchResult
+		aggs    []struct {
+			Brand  *string
+			Color  *string
+			Fabric *string
+		}
+		rowsErr error
+		wg      sync.WaitGroup
+	)
+
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		rowsErr = pq.Limit(limit).Offset(off).Scan(&rows).Error
+	}()
+	go func() {
+		defer wg.Done()
+		if err := db.Table("(?) as p", lq).
+			Select("p.brand, p.color, p.fabric").
+			Group("GROUPING SETS ((p.brand), (p.color), (p.fabric))").
+			Scan(&aggs).Error; err != nil {
+			slog.Error("failed to compute search facets", "err", err)
+		}
+	}()
+	wg.Wait()
+
+	if rowsErr != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "search failed"})
+		return
 	}
 
 	var facets FacetsResponse

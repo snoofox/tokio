@@ -39,15 +39,13 @@ type SearchResponse struct {
 }
 
 type Facet struct {
-	Name  string `json:"name"`
-	Count int    `json:"count"`
+	Name string `json:"name"`
 }
 
 type FacetsResponse struct {
-	Brands     []Facet `json:"brands"`
-	Colors     []Facet `json:"colors"`
-	Fabrics    []Facet `json:"fabrics"`
-	Currencies []Facet `json:"currencies"`
+	Brands  []Facet `json:"brands"`
+	Colors  []Facet `json:"colors"`
+	Fabrics []Facet `json:"fabrics"`
 }
 
 func Search(ctx *gin.Context) {
@@ -94,6 +92,9 @@ func Search(ctx *gin.Context) {
 	if max, err := strconv.ParseFloat(maxP, 64); err == nil && max > 0 {
 		bq = bq.Where("p.price <= ?", max)
 	}
+	// Clone for facets before applying facet filters so options don't disappear
+	facetBq := bq.Session(&gorm.Session{})
+
 	if brand != "" {
 		bq = bq.Where("p.brand = ?", brand)
 	}
@@ -105,6 +106,7 @@ func Search(ctx *gin.Context) {
 	}
 	if sale == "true" {
 		bq = bq.Where("p.avg_price IS NOT NULL AND p.price < p.avg_price")
+		facetBq = facetBq.Where("p.avg_price IS NOT NULL AND p.price < p.avg_price") // apply sale to facets too
 	}
 	if currency != "" && currency != "All" {
 		bq = bq.Where("p.currency = ?", currency)
@@ -131,18 +133,16 @@ func Search(ctx *gin.Context) {
 	}
 
 	var aggs []struct {
-		Brand    *string
-		Color    *string
-		Fabric   *string
-		Currency *string
-		Count    int
+		Brand  *string
+		Color  *string
+		Fabric *string
 	}
 
-	lq := bq.Session(&gorm.Session{}).Select("p.brand, p.color, p.fabric, p.currency").Limit(1000)
+	lq := facetBq.Select("p.brand, p.color, p.fabric").Limit(1000)
 
 	if err := db.Table("(?) as p", lq).
-		Select("p.brand, p.color, p.fabric, p.currency, count(*) as count").
-		Group("GROUPING SETS ((p.brand), (p.color), (p.fabric), (p.currency))").
+		Select("p.brand, p.color, p.fabric").
+		Group("GROUPING SETS ((p.brand), (p.color), (p.fabric))").
 		Scan(&aggs).Error; err != nil {
 		slog.Error("failed to compute search facets", "err", err)
 	}
@@ -150,13 +150,11 @@ func Search(ctx *gin.Context) {
 	var facets FacetsResponse
 	for _, row := range aggs {
 		if row.Brand != nil && *row.Brand != "" {
-			facets.Brands = append(facets.Brands, Facet{Name: *row.Brand, Count: row.Count})
+			facets.Brands = append(facets.Brands, Facet{Name: *row.Brand})
 		} else if row.Color != nil && *row.Color != "" {
-			facets.Colors = append(facets.Colors, Facet{Name: *row.Color, Count: row.Count})
+			facets.Colors = append(facets.Colors, Facet{Name: *row.Color})
 		} else if row.Fabric != nil && *row.Fabric != "" {
-			facets.Fabrics = append(facets.Fabrics, Facet{Name: *row.Fabric, Count: row.Count})
-		} else if row.Currency != nil && *row.Currency != "" {
-			facets.Currencies = append(facets.Currencies, Facet{Name: *row.Currency, Count: row.Count})
+			facets.Fabrics = append(facets.Fabrics, Facet{Name: *row.Fabric})
 		}
 	}
 

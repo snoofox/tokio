@@ -434,7 +434,7 @@ export default function AlertsScreen() {
                       <Text variant="caption" color="mutedForeground" fontSize={12}>
                         {selectedProduct
                           ? selectedProduct.Title
-                          ? "Search or pick from your likes"}
+                          : "Search or pick from your likes"}
                       </Text>
                     </Box>
                     <TouchableOpacity onPress={closeBottomSheet} hitSlop={10}>

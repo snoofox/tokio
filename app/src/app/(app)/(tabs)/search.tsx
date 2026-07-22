@@ -49,7 +49,6 @@ interface FacetsResponse {
   brands: Facet[];
   colors: Facet[];
   fabrics: Facet[];
-  currencies: Facet[];
 }
 
 const SORT_OPTIONS = [
@@ -860,7 +859,7 @@ export default function Search() {
                         setDraftFilters((p) => ({ ...p, brand: v })),
                       )}
                       {facets?.brands?.map((f) =>
-                        renderOption(`${f.name} (${f.count})`, f.name, draftFilters.brand, (v) =>
+                        renderOption(f.name, f.name, draftFilters.brand, (v) =>
                           setDraftFilters((p) => ({ ...p, brand: v })),
                         ),
                       )}
@@ -873,7 +872,7 @@ export default function Search() {
                         setDraftFilters((p) => ({ ...p, color: v })),
                       )}
                       {facets?.colors?.map((f) =>
-                        renderOption(`${f.name} (${f.count})`, f.name, draftFilters.color, (v) =>
+                        renderOption(f.name, f.name, draftFilters.color, (v) =>
                           setDraftFilters((p) => ({ ...p, color: v })),
                         ),
                       )}
@@ -886,7 +885,7 @@ export default function Search() {
                         setDraftFilters((p) => ({ ...p, fabric: v })),
                       )}
                       {facets?.fabrics?.map((f) =>
-                        renderOption(`${f.name} (${f.count})`, f.name, draftFilters.fabric, (v) =>
+                        renderOption(f.name, f.name, draftFilters.fabric, (v) =>
                           setDraftFilters((p) => ({ ...p, fabric: v })),
                         ),
                       )}
@@ -898,16 +897,8 @@ export default function Search() {
                       {renderOption("All Currencies", "All", draftFilters.currency, (v) =>
                         setDraftFilters((p) => ({ ...p, currency: v || "All" })),
                       )}
-                      {draftFilters.currency !== "All" &&
-                        !facets?.currencies?.some((f) => f.name === draftFilters.currency) &&
-                        renderOption(
-                          `${draftFilters.currency} (0)`,
-                          draftFilters.currency,
-                          draftFilters.currency,
-                          (v) => setDraftFilters((p) => ({ ...p, currency: v || "All" })),
-                        )}
-                      {facets?.currencies?.map((f) =>
-                        renderOption(`${f.name} (${f.count})`, f.name, draftFilters.currency, (v) =>
+                      {["USD", "INR"].map((c) =>
+                        renderOption(c, c, draftFilters.currency, (v) =>
                           setDraftFilters((p) => ({ ...p, currency: v || "All" })),
                         ),
                       )}

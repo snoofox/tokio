@@ -166,7 +166,7 @@ export default function Login() {
                     label="Password"
                     value={password}
                     onChangeText={(text) => setPassword(text)}
-                    placeholder=""
+                    placeholder="••••••••"
                     secureTextEntry={secureTextEntry}
                     marginBottom="l"
                     returnKeyType="done"

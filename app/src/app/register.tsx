@@ -382,7 +382,7 @@ export default function Register() {
                       onBlur={() =>
                         validate("password", accountSchema.shape.password, form.password)
                       }
-                      placeholder=""
+                      placeholder="••••••••"
                       secureTextEntry={secureTextEntry}
                       marginBottom="l"
                       returnKeyType="done"

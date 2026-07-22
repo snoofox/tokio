@@ -124,7 +124,7 @@ export default function ResetPassword() {
                     label="New Password"
                     value={password}
                     onChangeText={(text) => setPassword(text)}
-                    placeholder=""
+                    placeholder="••••••••"
                     secureTextEntry={secureTextEntry}
                     marginBottom="l"
                     returnKeyType="done"

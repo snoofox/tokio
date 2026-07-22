@@ -74,7 +74,6 @@ func Search(ctx *gin.Context) {
 	limit := 20
 	off := (page - 1) * limit
 
-	var rows []SearchResult
 
 	bq := db.Table("products as p").Where("p.deleted_at IS NULL").Where("p.status = ?", "Published")
 

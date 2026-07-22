@@ -111,7 +111,7 @@ export default function Login() {
     },
     onError: (err) => {
       if (err.type === "network") {
-        toast.error("No internet connection. Please try again.");
+        toast.error("No internet. Check your connection.");
       }
     },
   });
@@ -142,7 +142,7 @@ export default function Login() {
                   Welcome back
                 </Text>
                 <Text variant="body" color="mutedForeground">
-                  Please enter your details to sign in.
+                  Log in to continue.
                 </Text>
               </Box>
 
@@ -166,7 +166,7 @@ export default function Login() {
                     label="Password"
                     value={password}
                     onChangeText={(text) => setPassword(text)}
-                    placeholder="Your password"
+                    placeholder=""
                     secureTextEntry={secureTextEntry}
                     marginBottom="l"
                     returnKeyType="done"
@@ -207,7 +207,7 @@ export default function Login() {
                 )}
 
                 <Button
-                  label="Sign In"
+                  label="Log In"
                   onPress={mutate}
                   isLoading={isPending}
                   block
@@ -217,7 +217,7 @@ export default function Login() {
                 <Box flexDirection="row" alignItems="center" marginVertical="xl">
                   <Box flex={1} height={1} backgroundColor="muted" />
                   <Text variant="caption" color="mutedForeground" marginHorizontal="m">
-                    OR CONTINUE WITH
+                    Or continue with
                   </Text>
                   <Box flex={1} height={1} backgroundColor="muted" />
                 </Box>

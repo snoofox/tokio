@@ -280,9 +280,9 @@ export default function Register() {
     },
     onError: (err) => {
       if (err.type === "network") {
-        toast.error("No internet connection. Please try again.");
+        toast.error("No internet. Check your connection.");
       } else if (err.type === "server" && err.message === "invalid token") {
-        toast.error("Your Google session expired. Please sign in again.");
+        toast.error("Your Google session expired. Please log in again.");
         router.replace("/login");
       }
     },
@@ -341,16 +341,16 @@ export default function Register() {
                       Create an account
                     </Text>
                     <Text variant="body" color="mutedForeground">
-                      Let&apos;s start with your basic information
+                      Let&apos;s start with the basics.
                     </Text>
                   </Box>
 
                   <Input
-                    label="Full Name"
+                    label="Name"
                     value={form.name}
                     onChangeText={(text) => update("name", text)}
                     onBlur={() => validate("name", accountSchema.shape.name, form.name)}
-                    placeholder="John Doe"
+                    placeholder="e.g. Jamie"
                     autoCapitalize="words"
                     marginBottom="m"
                     returnKeyType="next"
@@ -382,7 +382,7 @@ export default function Register() {
                       onBlur={() =>
                         validate("password", accountSchema.shape.password, form.password)
                       }
-                      placeholder="Your password"
+                      placeholder=""
                       secureTextEntry={secureTextEntry}
                       marginBottom="l"
                       returnKeyType="done"
@@ -408,7 +408,7 @@ export default function Register() {
                       Tell us about yourself
                     </Text>
                     <Text variant="body" color="mutedForeground">
-                      This helps us personalize your experience
+                      Personalize your recommendations.
                     </Text>
                   </Box>
 
@@ -502,7 +502,7 @@ export default function Register() {
                         color={theme.colors.destructive}
                       />
                       <Text variant="body" fontSize={14} color="foreground" flex={1}>
-                        Failed to load regions.
+                        Couldn&apos;t load regions. Tap to retry.
                       </Text>
                       <Button
                         label="Retry"
@@ -523,7 +523,7 @@ export default function Register() {
                       Add a photo
                     </Text>
                     <Text variant="body" color="mutedForeground">
-                      This helps us understand your unique style, and it&apos;s kept 100% private.
+                      For better recommendations. Kept private.
                     </Text>
                   </Box>
 
@@ -595,7 +595,13 @@ export default function Register() {
                 )}
                 <Box flex={1}>
                   <Button
-                    label={step === "photos" ? (form.pics.length > 0 ? "Done!" : "Skip") : "Next"}
+                    label={
+                      step === "photos"
+                        ? form.pics.length > 0
+                          ? "Create account"
+                          : "Skip for now"
+                        : "Next"
+                    }
                     onPress={step === "photos" ? () => handleSubmit() : handleNext}
                     isLoading={isPending}
                     variant="primary"
@@ -609,7 +615,7 @@ export default function Register() {
                   <Box flexDirection="row" alignItems="center" marginVertical="xl">
                     <Box flex={1} height={1} backgroundColor="muted" />
                     <Text variant="caption" color="mutedForeground" marginHorizontal="m">
-                      OR CONTINUE WITH
+                      Or continue with
                     </Text>
                     <Box flex={1} height={1} backgroundColor="muted" />
                   </Box>
@@ -656,7 +662,7 @@ export default function Register() {
                     </Text>
                     <Link href="/login" asChild>
                       <Button
-                        label="Sign In"
+                        label="Log In"
                         variant="link"
                         paddingHorizontal="none"
                         paddingVertical="none"
@@ -669,7 +675,7 @@ export default function Register() {
           </ScrollView>
         </KeyboardAvoidingView>
 
-        <Dialog visible={skipDialog.isOpen} onClose={skipDialog.close} title="Missing Photo?">
+        <Dialog visible={skipDialog.isOpen} onClose={skipDialog.close} title="Skip your photo?">
           <Box alignItems="center" marginBottom="l">
             <Box
               width={60}
@@ -683,18 +689,12 @@ export default function Register() {
               <Ionicons name="camera-outline" size={32} color={theme.colors.primary} />
             </Box>
             <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
-              To get the best AI style and fit suggestions, we recommend uploading a clear picture
-              of yourself.
+              A photo improves your recommendations. You can always add one later.
             </Text>
           </Box>
           <Box gap="m">
-            <Button label="Add Photo" variant="primary" onPress={skipDialog.close} block />
-            <Button
-              label="Skip anyway"
-              variant="outline"
-              onPress={() => handleSubmit(true)}
-              block
-            />
+            <Button label="Add photo" variant="primary" onPress={skipDialog.close} block />
+            <Button label="Skip" variant="outline" onPress={() => handleSubmit(true)} block />
           </Box>
         </Dialog>
       </Box>

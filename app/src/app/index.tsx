@@ -72,19 +72,6 @@ export default function Index() {
           </Text>
         </Text>
 
-        <Box marginTop="l" backgroundColor="secondary" paddingHorizontal="m" paddingVertical="xs">
-          <Text
-            variant="buttonLabel"
-            color="secondaryForeground"
-            style={{
-              textTransform: "lowercase",
-              fontSize: 14,
-              letterSpacing: 0.5,
-            }}
-          >
-            Your style, discovered.
-          </Text>
-        </Box>
       </Animated.View>
 
       <Box position="absolute" bottom={40}>

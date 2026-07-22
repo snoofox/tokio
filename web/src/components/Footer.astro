@@ -3,66 +3,76 @@ const today = new Date();
 ---
 
 <footer class="bg-background border-t border-border py-16">
-	<div class="container mx-auto px-6 md:px-12 lg:px-20">
-		<div class="grid gap-12 md:grid-cols-4">
-			<div class="md:col-span-2 space-y-4">
-				<a href="/" class="flex items-center gap-1">
-					<span
-						class="text-2xl font-black text-foreground tracking-tighter"
-						style="font-family: 'Poppins', sans-serif; font-weight: 900;"
-					>
-						tokio<span class="text-primary">.</span>
-					</span>
-				</a>
-				<p class="text-muted-foreground max-w-sm leading-relaxed">
-					We help you figure out what to wear so you always look good
-					without spending hours thinking about it.
-				</p>
-			</div>
+    <div class="container mx-auto px-6 md:px-12 lg:px-20">
+        <div class="grid gap-12 md:grid-cols-4">
+            <div class="md:col-span-2 space-y-4">
+                <a href="/" class="flex items-center gap-1">
+                    <span
+                        class="text-2xl font-black text-foreground tracking-tighter"
+                        style="font-family: 'Poppins', sans-serif; font-weight: 900;"
+                    >
+                        tokio<span class="text-primary">.</span>
+                    </span>
+                </a>
+                <p class="text-muted-foreground max-w-sm leading-relaxed">
+                    Meet Tokio, your personal AI stylist. Discover clothes that
+                    fit your lifestyle, build a wardrobe you love, and look
+                    great with zero effort.
+                </p>
+            </div>
 
-			<div>
-				<h3 class="font-semibold text-foreground mb-4">Product</h3>
-				<ul class="space-y-3 text-muted-foreground">
-					<li>
-						<a
-							href="#features"
-							class="hover:text-primary transition-colors"
-							>Features</a>
-					</li>
-					<li>
-						<a
-							href="/blog"
-							class="hover:text-primary transition-colors"
-							>Blog</a>
-					</li>
-				</ul>
-			</div>
+            <div>
+                <h3 class="font-semibold text-foreground mb-4">Product</h3>
+                <ul class="space-y-3 text-muted-foreground">
+                    <li>
+                        <a
+                            href="#features"
+                            class="hover:text-primary transition-colors"
+                            >Features</a
+                        >
+                    </li>
+                    <li>
+                        <a
+                            href="/blog"
+                            class="hover:text-primary transition-colors">Blog</a
+                        >
+                    </li>
+                </ul>
+            </div>
 
-			<div>
-				<h3 class="font-semibold text-foreground mb-4">Legal</h3>
-				<ul class="space-y-3 text-muted-foreground">
-					<li>
-						<a href="/privacy-policy" class="hover:text-primary transition-colors"
-							>Privacy</a>
-					</li>
-					<li>
-						<a href="/tos" class="hover:text-primary transition-colors"
-							>Terms</a>
-					</li>
-					<li>
-						<a href="/dmca" class="hover:text-primary transition-colors"
-							>DMCA</a>
-					</li>
-				</ul>
-			</div>
-		</div>
+            <div>
+                <h3 class="font-semibold text-foreground mb-4">Legal</h3>
+                <ul class="space-y-3 text-muted-foreground">
+                    <li>
+                        <a
+                            href="/privacy-policy"
+                            class="hover:text-primary transition-colors"
+                            >Privacy</a
+                        >
+                    </li>
+                    <li>
+                        <a
+                            href="/tos"
+                            class="hover:text-primary transition-colors"
+                            >Terms</a
+                        >
+                    </li>
+                    <li>
+                        <a
+                            href="/dmca"
+                            class="hover:text-primary transition-colors">DMCA</a
+                        >
+                    </li>
+                </ul>
+            </div>
+        </div>
 
-		<div
-			class="border-t border-border mt-12 pt-8 flex flex-col md:flex-row justify-between items-center gap-4"
-		>
-			<p class="text-sm text-muted-foreground">
-				&copy; {today.getFullYear()} Tokio. Your style, discovered.
-			</p>
-		</div>
-	</div>
+        <div
+            class="border-t border-border mt-12 pt-8 flex flex-col md:flex-row justify-between items-center gap-4"
+        >
+            <p class="text-sm text-muted-foreground">
+                &copy; {today.getFullYear()} Tokio. All rights reserved.
+            </p>
+        </div>
+    </div>
 </footer>

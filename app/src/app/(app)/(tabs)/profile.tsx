@@ -143,7 +143,7 @@ export default function ProfileScreen() {
     onError: (err: unknown) => {
       const axiosErr = err as AxiosError<{ error: string }>;
       const msg =
-        axiosErr.response?.data?.error || "Couldn't delete your account. Please try again.";
+        axiosErr.response?.data?.error || "Couldn't delete your account. Try again.";
       toast.error(msg);
     },
   });
@@ -161,7 +161,7 @@ export default function ProfileScreen() {
       if (ctx?.prev) queryClient.setQueryData(["/auth/me"], ctx.prev);
       const axiosErr = err as AxiosError<{ error: string }>;
       toast.error(
-        axiosErr.response?.data?.error || "Couldn't save your changes. Please try again.",
+        axiosErr.response?.data?.error || "Couldn't save that change. Try again.",
       );
     },
   });
@@ -173,7 +173,7 @@ export default function ProfileScreen() {
       try {
         await navigator.share({
           title: "Tokio - AI Stylist",
-          text: "I'm using Tokio for fashion inspiration. Check it out!",
+          text: "I found this app called Tokio. Check it out!",
           url: shareUrl,
         });
       } catch (err) {
@@ -290,7 +290,7 @@ export default function ProfileScreen() {
                 <Box paddingHorizontal="m" marginBottom="l">
                   <Box borderRadius="m" padding="m" backgroundColor="card">
                     <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-                      <StatItem label="Liked" value={user?.Stats?.likes?.toString() || "0"} />
+                      <StatItem label="Likes" value={user?.Stats?.likes?.toString() || "0"} />
                       <Separator orientation="vertical" thickness={1} height={24} />
                       <StatItem label="Comments" value={user?.Stats?.comments?.toString() || "0"} />
                     </Box>
@@ -437,12 +437,11 @@ export default function ProfileScreen() {
                   deleteDialog.close();
                   setDeleteConfirmationText("");
                 }}
-                title="Delete Account"
+                title="Delete your account?"
               >
                 <Box>
                   <Text variant="body" marginBottom="m">
-                    This is permanent and cannot be undone. You&apos;ll lose all your data,
-                    including your remaining credit balance.
+                    This is permanent. You&apos;ll lose all your data, including any remaining credits.
                   </Text>
                   <Text variant="body" marginBottom="m">
                     Please type{" "}
@@ -452,7 +451,7 @@ export default function ProfileScreen() {
                     to confirm.
                   </Text>
                   <Input
-                    placeholder="Type here..."
+                    placeholder="delete my account"
                     value={deleteConfirmationText}
                     onChangeText={setDeleteConfirmationText}
                     autoCapitalize="none"
@@ -469,7 +468,7 @@ export default function ProfileScreen() {
                       }}
                     />
                     <Button
-                      label="Delete"
+                      label="Delete account"
                       variant="primary"
                       flex={1}
                       isLoading={deleteLoading}

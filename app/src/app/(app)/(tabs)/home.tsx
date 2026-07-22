@@ -48,7 +48,7 @@ export default function Home() {
   const { mutate: likeProduct } = useMutation({
     mutationFn: (productId: string) =>
       http.post("/event", { product_id: productId, action: "like" }),
-    onError: () => toast.error("Failed to like product"),
+    onError: () => toast.error("Couldn't like this. Try again."),
   });
 
   const params = useLocalSearchParams();
@@ -198,7 +198,7 @@ export default function Home() {
                       <VoidSvg width={200} height={150} style={{ marginBottom: 24 }} />
                     </Box>
                     <Text variant="header" textAlign="center" marginBottom="s">
-                      No results found
+                      No results
                     </Text>
                     <Text
                       variant="body"
@@ -207,7 +207,7 @@ export default function Home() {
                       lineHeight={22}
                       marginBottom="l"
                     >
-                      Try removing some filters to see more items.
+                      Try clearing a filter.
                     </Text>
                     <TouchableOpacity
                       onPress={() => {
@@ -225,7 +225,7 @@ export default function Home() {
                         borderRadius="m"
                       >
                         <Text variant="buttonLabel" color="primaryForeground">
-                          Clear Filter
+                          Clear filters
                         </Text>
                       </Box>
                     </TouchableOpacity>

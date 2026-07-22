@@ -139,7 +139,7 @@ export default function VerifyScreen() {
                 <MaterialIcons name="check-circle" size={40} color={theme.colors.green} />
               </Box>
               <Text variant="header" fontSize={24} marginBottom="s" textAlign="center">
-                Email Verified!
+                You&apos;re verified.
               </Text>
               <Text
                 variant="body"
@@ -148,10 +148,10 @@ export default function VerifyScreen() {
                 textAlign="center"
                 marginBottom="xl"
               >
-                Your email has been successfully verified.{" "}
+                Your email is confirmed.{" "}
                 {Platform.OS === "web"
-                  ? "Please return to your original device to continue."
-                  : "You can now log in or continue to use the app."}
+                  ? "Head back to your original device to continue."
+                  : "You're all set."}
               </Text>
               {Platform.OS !== "web" && (
                 <Button
@@ -192,11 +192,10 @@ export default function VerifyScreen() {
                 <MaterialIcons name="mark-email-read" size={40} color={theme.colors.primary} />
               </Box>
               <Text variant="header" fontSize={24} marginBottom="s" textAlign="center">
-                Verifying your email...
+                Verifying…
               </Text>
               <Text variant="body" color="mutedForeground" lineHeight={22} textAlign="center">
-                Please wait. Once verified, you can go back to your original device and tap
-                &quot;I&apos;ve already verified&quot;.
+                Hang tight. Once confirmed, return to the app and tap &quot;I&apos;ve already verified&quot;.
               </Text>
               {confirmErr && (
                 <Box
@@ -259,15 +258,15 @@ export default function VerifyScreen() {
               </Box>
 
               <Text variant="header" fontSize={24} marginBottom="s">
-                Verify your email
+                Check your email
               </Text>
 
               <Text variant="body" color="mutedForeground" lineHeight={22} marginBottom="xl">
-                We&apos;ll send a verification link to{" "}
+                We sent a link to{" "}
                 <Text variant="bodyExtraBold" color="foreground">
                   {user?.Email}
                 </Text>
-                . Click the link to verify your email and access your account.
+                . Tap it to confirm your email.
               </Text>
 
               {sent && (
@@ -287,10 +286,10 @@ export default function VerifyScreen() {
                   />
                   <Box flex={1}>
                     <Text variant="bodySemiBold" fontSize={14}>
-                      Verification email sent
+                      Email sent
                     </Text>
                     <Text variant="caption" color="mutedForeground" marginTop="xs">
-                      Check your inbox and spam folder
+                      Check your inbox and spam folder.
                     </Text>
                   </Box>
                 </Box>
@@ -359,10 +358,10 @@ export default function VerifyScreen() {
                     : cooldown > 0
                       ? `Resend in ${cooldown}sec`
                       : sent
-                        ? "Resend Email"
+                        ? "Resend email"
                         : sending
                           ? "Sending..."
-                          : "Send Verification Email"
+                          : "Resend email"
                 }
                 variant="primary"
                 block
@@ -372,7 +371,7 @@ export default function VerifyScreen() {
 
               {cooldown > 0 && (
                 <Text variant="caption" color="mutedForeground" textAlign="center" marginTop="m">
-                  You can request another email in {cooldown} second{cooldown !== 1 ? "s" : ""}
+                Resend available in {cooldown}s
                 </Text>
               )}
 
@@ -401,10 +400,10 @@ export default function VerifyScreen() {
                 lineHeight={18}
                 marginBottom="l"
               >
-                Didn&apos;t receive the email? Check your spam folder or wait a moment to resend.
+                Didn&apos;t get it? Check spam or wait a moment before resending.
               </Text>
               <Button
-                label="Use a different account"
+                label="Log Out"
                 variant="link"
                 onPress={() => logoutEmitter.emit()}
               />

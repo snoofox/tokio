@@ -285,9 +285,9 @@ function PersonalForm({ user }: { user: User }) {
                 <Text
                   variant="captionExtraBold"
                   color="foreground"
-                  style={{ letterSpacing: 1, textTransform: "uppercase" }}
+                  style={{ letterSpacing: 1 }}
                 >
-                  Reference Photo
+                  Your photo
                 </Text>
               </Box>
               <Box
@@ -380,7 +380,7 @@ function PersonalForm({ user }: { user: User }) {
                 <Text
                   variant="captionExtraBold"
                   color="foreground"
-                  style={{ letterSpacing: 1, textTransform: "uppercase" }}
+                  style={{ letterSpacing: 1 }}
                 >
                   Basic Details
                 </Text>
@@ -470,7 +470,7 @@ function PersonalForm({ user }: { user: User }) {
                 <Text
                   variant="captionExtraBold"
                   color="foreground"
-                  style={{ letterSpacing: 1, textTransform: "uppercase" }}
+                  style={{ letterSpacing: 1 }}
                 >
                   Location & Region
                 </Text>
@@ -542,7 +542,7 @@ function PersonalForm({ user }: { user: User }) {
                 <Text
                   variant="captionExtraBold"
                   color="mutedForeground"
-                  style={{ letterSpacing: 1, textTransform: "uppercase" }}
+                  style={{ letterSpacing: 1 }}
                 >
                   Account Information
                 </Text>

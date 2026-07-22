@@ -62,12 +62,12 @@ export default function ResetPassword() {
       }
     },
     onSuccess: () => {
-      toast.success("Password reset successfully!");
+      toast.success("Password updated. Log in with your new password.");
       router.replace("/login");
     },
     onError: (err) => {
       if (err.type === "network") {
-        toast.error("No internet connection. Please try again.");
+        toast.error("No internet. Check your connection.");
       } else if (err.type === "server" && err.message) {
         toast.error(err.message);
       }
@@ -97,16 +97,16 @@ export default function ResetPassword() {
             >
               <Box marginBottom="xl" padding="l">
                 <Text variant="header" marginBottom="s">
-                  Reset Password
+                  Set new password
                 </Text>
                 <Text variant="body" color="mutedForeground">
-                  Enter the 6-digit code we sent to {email}, then choose a new password.
+                  Enter the 6-digit code sent to {email}.
                 </Text>
               </Box>
 
               <Box>
                 <Input
-                  label="Verification Code"
+                  label="Reset Code"
                   value={otp}
                   onChangeText={(text) => setOtp(text)}
                   placeholder="123456"
@@ -124,7 +124,7 @@ export default function ResetPassword() {
                     label="New Password"
                     value={password}
                     onChangeText={(text) => setPassword(text)}
-                    placeholder="Your new password"
+                    placeholder=""
                     secureTextEntry={secureTextEntry}
                     marginBottom="l"
                     returnKeyType="done"
@@ -167,7 +167,7 @@ export default function ResetPassword() {
 
                 <Box marginTop="xl" flexDirection="row" justifyContent="center" alignItems="center">
                   <Button
-                    label="Back to Login"
+                    label="Back to log in"
                     variant="link"
                     onPress={() => router.replace("/login")}
                     paddingHorizontal="none"

@@ -52,12 +52,12 @@ export default function ForgotPassword() {
       }
     },
     onSuccess: () => {
-      toast.success("Reset code sent! Check your email.");
+      toast.success("Reset code sent. Check your inbox.");
       router.push({ pathname: "/reset", params: { email } });
     },
     onError: (err) => {
       if (err.type === "network") {
-        toast.error("No internet connection. Please try again.");
+        toast.error("No internet. Check your connection.");
       } else if (err.type === "server" && err.message) {
         toast.error(err.message);
       }
@@ -87,10 +87,10 @@ export default function ForgotPassword() {
             >
               <Box marginBottom="xl" padding="l">
                 <Text variant="header" marginBottom="s">
-                  Forgot Password
+                  Forgot your password?
                 </Text>
                 <Text variant="body" color="mutedForeground">
-                  Enter your email address and we&apos;ll send you a reset code.
+                  We&apos;ll email you a reset code.
                 </Text>
               </Box>
 
@@ -131,7 +131,7 @@ export default function ForgotPassword() {
                     Remember your password?{" "}
                   </Text>
                   <Button
-                    label="Sign In"
+                    label="Back to log in"
                     variant="link"
                     onPress={() => router.back()}
                     paddingHorizontal="none"

@@ -51,12 +51,12 @@ export default function WalletScreen() {
 
         await finishTransaction({ purchase });
         setPurchasingPackId(null);
-        toast.success("Credits added successfully!");
+        toast.success("Credits added.");
         queryClient.invalidateQueries({ queryKey: ["/credits"] });
       } catch (err) {
         console.error(err);
         setPurchasingPackId(null);
-        toast.error("Failed to verify purchase.");
+        toast.error("Couldn't verify your purchase. Try again.");
       }
     },
   });
@@ -65,7 +65,7 @@ export default function WalletScreen() {
     try {
       const sku = Platform.OS === "ios" ? pack.AppleID : pack.GoogleID;
       if (!sku) {
-        toast.error("Pack not available on this platform");
+        toast.error("This pack isn't available on your device.");
         return;
       }
 
@@ -77,7 +77,7 @@ export default function WalletScreen() {
       });
     } catch (err) {
       console.error(err);
-      toast.error("Could not start purchase");
+      toast.error("Couldn't start purchase. Try again.");
       setPurchasingPackId(null);
     }
   };
@@ -121,7 +121,7 @@ export default function WalletScreen() {
                   color="mutedForeground"
                   style={{ textTransform: "uppercase", letterSpacing: 1 }}
                 >
-                  Current Balance
+                  Available Credits
                 </Text>
                 <Box backgroundColor="muted" padding="s" borderRadius="full">
                   <MaterialIcons name="account-balance-wallet" size={24} color={c.primary} />
@@ -136,7 +136,7 @@ export default function WalletScreen() {
             {/* Packs Section */}
             <Box marginBottom="xl">
               <Text variant="subheader" fontSize={20} marginBottom="m">
-                Top Up
+                Buy Credits
               </Text>
 
               {Platform.OS === "web" && (
@@ -152,7 +152,7 @@ export default function WalletScreen() {
                   <MaterialIcons name="info-outline" size={24} color={c.mutedForeground} />
                   <Box flex={1}>
                     <Text variant="body" color="mutedForeground">
-                      Purchasing credits is currently only available on the mobile app.
+                      Credits can only be purchased on mobile.
                     </Text>
                   </Box>
                 </Box>
@@ -241,7 +241,7 @@ export default function WalletScreen() {
                   borderColor="border"
                 >
                   <Text variant="body" color="mutedForeground">
-                    No transactions yet.
+                  No transactions yet.
                   </Text>
                 </Box>
               ) : (

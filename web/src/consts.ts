@@ -1,2 +1,2 @@
-export const SITE_TITLE = 'Tokio - Your AI Fashion Stylist';
-export const SITE_DESCRIPTION = 'Discover your perfect style with Tokio. Browse thousands of brands, get personalized outfit recommendations from your AI stylist, and never wonder what to wear again.';
+export const SITE_TITLE = 'Tokio — Your personal AI stylist';
+export const SITE_DESCRIPTION = 'Find clothes you\'ll actually wear. Get personalized outfit recommendations and discover your style.';

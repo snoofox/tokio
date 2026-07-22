@@ -116,7 +116,7 @@ export default function AlertsScreen() {
     onError: (err) => {
       const axiosErr = err as AxiosError<{ error: string }>;
       if (axiosErr.response?.status === 402) return;
-      toast.error(axiosErr.response?.data?.error || "Something went wrong");
+      toast.error(axiosErr.response?.data?.error || "Something went wrong. Try again.");
     },
     onSettled: () => closeBottomSheet(),
   });
@@ -225,7 +225,7 @@ export default function AlertsScreen() {
                       fontSize={10}
                       letterSpacing={0.5}
                     >
-                      CREDITS LOCKED
+                      Tracking
                     </Text>
                   </Box>
                 )}
@@ -267,7 +267,7 @@ export default function AlertsScreen() {
             }}
           >
             <Text variant="captionBold" color="destructive">
-              Delete
+              Remove
             </Text>
           </TouchableOpacity>
         </Box>
@@ -377,8 +377,7 @@ export default function AlertsScreen() {
                         marginTop="s"
                         paddingHorizontal="xl"
                       >
-                        Add a product and we&apos;ll notify you when it drops below your target
-                        price.
+                        We&apos;ll notify you when it drops below your target price.
                       </Text>
                       <Box marginTop="xl">
                         <Button
@@ -435,7 +434,7 @@ export default function AlertsScreen() {
                       <Text variant="caption" color="mutedForeground" fontSize={12}>
                         {selectedProduct
                           ? selectedProduct.Title
-                          : "Search or pick from your liked items"}
+                          ? "Search or pick from your likes"}
                       </Text>
                     </Box>
                     <TouchableOpacity onPress={closeBottomSheet} hitSlop={10}>
@@ -489,7 +488,7 @@ export default function AlertsScreen() {
                                 textTransform="uppercase"
                                 marginBottom="s"
                               >
-                                Search Results
+                                Search results
                               </Text>
                               {isLoadingSearch ? (
                                 <ActivityIndicator style={{ marginTop: 20 }} color={c.primary} />
@@ -500,7 +499,7 @@ export default function AlertsScreen() {
                                   textAlign="center"
                                   marginTop="xl"
                                 >
-                                  Failed to load search results
+                                  Couldn&apos;t load results.
                                 </Text>
                               ) : searchResults && searchResults.length > 0 ? (
                                 searchResults.map((p) => (
@@ -537,7 +536,7 @@ export default function AlertsScreen() {
                                   textAlign="center"
                                   marginTop="xl"
                                 >
-                                  No products found for &quot;{searchQuery}&quot;
+                                  No results for &quot;{searchQuery}&quot;.
                                 </Text>
                               )}
                             </Box>
@@ -551,7 +550,7 @@ export default function AlertsScreen() {
                                 textTransform="uppercase"
                                 marginBottom="s"
                               >
-                                From Your Liked Items
+                                From your likes
                               </Text>
                               {isLoadingLikes ? (
                                 <ActivityIndicator style={{ marginTop: 20 }} color={c.primary} />
@@ -562,7 +561,7 @@ export default function AlertsScreen() {
                                   textAlign="center"
                                   marginTop="xl"
                                 >
-                                  Couldn&apos;t load your liked items
+                                  Couldn&apos;t load your liked items.
                                 </Text>
                               ) : likes && likes.length > 0 ? (
                                 likes.map((p) => (
@@ -590,7 +589,7 @@ export default function AlertsScreen() {
                                     textAlign="center"
                                     marginTop="m"
                                   >
-                                    No liked items yet. Like products to find them here quickly.
+                                    Like products to find them here quickly.
                                   </Text>
                                 </Box>
                               )}
@@ -697,8 +696,7 @@ export default function AlertsScreen() {
                         >
                           <MaterialIcons name="lock-outline" size={16} color={c.primary} />
                           <Text variant="caption" color="mutedForeground" flex={1}>
-                            Requires a credit deposit. You only pay if the price actually drops!
-                            Cancel anytime to get a full refund.
+                          Requires 1 credit. Refunded if you cancel.
                           </Text>
                         </Box>
 
@@ -724,7 +722,7 @@ export default function AlertsScreen() {
                           />
                           <Button
                             variant="ghost"
-                            label="Back to Search"
+                            label="Back"
                             onPress={() => setSelectedProduct(null)}
                             block
                           />

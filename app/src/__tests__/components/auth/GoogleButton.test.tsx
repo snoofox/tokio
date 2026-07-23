@@ -1,5 +1,5 @@
 import React from "react";
-import { render, fireEvent, waitFor } from "../../test-utils";
+import { render, fireEvent, waitFor } from "@/__tests__/test-utils";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import * as Google from "expo-auth-session/providers/google";
 

@@ -1,5 +1,5 @@
 import React from "react";
-import { render, fireEvent } from "../../test-utils";
+import { render, fireEvent } from "@/__tests__/test-utils";
 import Await from "@/components/ui/await";
 import { Text } from "react-native";
 
@@ -19,7 +19,7 @@ describe("Await", () => {
       data: null,
     };
     const { getByTestId } = await render(
-      <Await state={state as any}>
+      <Await state={state as never}>
         <Text>Loaded Data</Text>
       </Await>,
     );
@@ -35,7 +35,7 @@ describe("Await", () => {
       data: null,
     };
     const { getByText } = await render(
-      <Await state={state as any} fallback={<Text>Custom Fallback</Text>}>
+      <Await state={state as never} fallback={<Text>Custom Fallback</Text>}>
         <Text>Loaded Data</Text>
       </Await>,
     );
@@ -51,7 +51,7 @@ describe("Await", () => {
       data: "Success!",
     };
     const { getByText } = await render(
-      <Await state={state as any}>{(data) => <Text>{data as string}</Text>}</Await>,
+      <Await state={state as never}>{(data) => <Text>{data as string}</Text>}</Await>,
     );
     expect(getByText("Success!")).toBeTruthy();
   });
@@ -65,7 +65,7 @@ describe("Await", () => {
       data: null,
     };
     const { getByText } = await render(
-      <Await state={state as any}>
+      <Await state={state as never}>
         <Text>Loaded Data</Text>
       </Await>,
     );

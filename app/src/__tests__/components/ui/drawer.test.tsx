@@ -1,6 +1,6 @@
 import React from "react";
 import { Text } from "react-native";
-import { render, fireEvent } from "../../test-utils";
+import { render, fireEvent } from "@/__tests__/test-utils";
 import { Drawer } from "@/components/ui/drawer";
 
 describe("Drawer", () => {

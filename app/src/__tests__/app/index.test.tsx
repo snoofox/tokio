@@ -1,6 +1,6 @@
 import React from "react";
-import { render, waitFor } from "../test-utils";
-import Index from "../../app/index";
+import { render, waitFor } from "@/__tests__/test-utils";
+import Index from "@/app/index";
 import { useAuth } from "@/ctx/auth";
 import { router } from "expo-router";
 

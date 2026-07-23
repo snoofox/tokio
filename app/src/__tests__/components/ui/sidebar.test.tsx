@@ -1,11 +1,11 @@
 import React from "react";
-import { render, fireEvent } from "../../test-utils";
+import { render, fireEvent } from "@/__tests__/test-utils";
 import { Sidebar } from "@/components/ui/sidebar";
 
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
   router: {
-    push: (...args: any[]) => mockPush(...args),
+    push: (...args: unknown[]) => mockPush(...args),
   },
   usePathname: () => "/",
 }));

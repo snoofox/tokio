@@ -1,6 +1,6 @@
 import React from "react";
-import { render, fireEvent, waitFor, act } from "../test-utils";
-import Login from "../../app/login";
+import { render, fireEvent, waitFor, act, cleanup } from "@/__tests__/test-utils";
+import Login from "@/app/login";
 import { useAuth } from "@/ctx/auth";
 import http from "@/libs/http";
 import { router } from "expo-router";
@@ -50,12 +50,47 @@ describe("Login", () => {
     });
   });
 
-  it("renders correctly", async () => {
+  afterEach(async () => {
+    await cleanup();
+  });
+
+  it("shows server error message on failure", async () => {
+    (http.post as jest.Mock).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { data: { error: "Invalid credentials" }, status: 401 },
+    });
+
     const { getByText, getByPlaceholderText } = await render(<Login />);
+
     await waitFor(() => {
-      expect(getByText("Welcome back")).toBeTruthy();
       expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
     });
+
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.changeText(getByPlaceholderText("••••••••"), "validpassword");
+
+    await waitFor(() => {
+      expect(getByPlaceholderText("hello@example.com").props.value).toBe("test@example.com");
+    });
+
+    await fireEvent.press(getByText("Log In"));
+
+    await waitFor(() => {
+      expect(getByText("Invalid credentials")).toBeTruthy();
+    });
+  });
+
+  it("renders correctly", async () => {
+    const { getByText, getByPlaceholderText, debug } = await render(<Login />);
+    try {
+      await waitFor(() => {
+        expect(getByText("Welcome back")).toBeTruthy();
+        expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
+      });
+    } catch (e) {
+      debug();
+      throw e;
+    }
   });
 
   it("shows validation error for invalid credentials", async () => {
@@ -65,50 +100,14 @@ describe("Login", () => {
       expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
     });
 
-    fireEvent.changeText(getByPlaceholderText("hello@example.com"), "not-email");
-    fireEvent.changeText(getByPlaceholderText("••••••••"), "short");
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "not-email");
+    await fireEvent.changeText(getByPlaceholderText("••••••••"), "short");
 
-    await act(async () => {
-      fireEvent.press(getByText("Log In"));
-    });
+    await fireEvent.press(getByText("Log In"));
 
     await waitFor(() => {
       expect(getByText("Invalid email address")).toBeTruthy();
       expect(getByText("Password must be at least 8 characters")).toBeTruthy();
-    });
-
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 10));
-    });
-  });
-
-  it("shows server error message on failure", async () => {
-    (http.post as jest.Mock).mockRejectedValueOnce({
-      isAxiosError: true,
-      response: { data: { error: "Invalid credentials" }, status: 401 },
-    });
-
-    const { getByText, getByPlaceholderText, debug } = await render(<Login />);
-
-    debug();
-
-    await waitFor(() => {
-      expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
-    });
-
-    fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
-    fireEvent.changeText(getByPlaceholderText("••••••••"), "validpassword");
-
-    await waitFor(() => {
-      expect(getByPlaceholderText("hello@example.com").props.value).toBe("test@example.com");
-    });
-
-    await act(async () => {
-      fireEvent.press(getByText("Log In"));
-    });
-
-    await waitFor(() => {
-      expect(getByText("Invalid credentials")).toBeTruthy();
     });
 
     await act(async () => {
@@ -129,23 +128,17 @@ describe("Login", () => {
       expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
     });
 
-    fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
-    fireEvent.changeText(getByPlaceholderText("••••••••"), "validpassword");
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.changeText(getByPlaceholderText("••••••••"), "validpassword");
 
     await waitFor(() => {
       expect(getByPlaceholderText("hello@example.com").props.value).toBe("test@example.com");
     });
 
-    await act(async () => {
-      fireEvent.press(getByText("Log In"));
-    });
+    await fireEvent.press(getByText("Log In"));
 
     await waitFor(() => {
       expect(router.replace).toHaveBeenCalledWith("/(tabs)/home");
-    });
-
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 10));
     });
   });
 });

@@ -1,6 +1,6 @@
 import React from "react";
-import { render, screen } from "../../test-utils";
-import { Input } from "../../../components/ui/input";
+import { render, screen } from "@/__tests__/test-utils";
+import { Input } from "@/components/ui/input";
 
 describe("Input", () => {
   it("renders label and placeholder", async () => {

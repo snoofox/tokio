@@ -1,6 +1,6 @@
 import React from "react";
-import { render } from "../../test-utils";
-import { Separator } from "../../../components/ui/separator";
+import { render } from "@/__tests__/test-utils";
+import { Separator } from "@/components/ui/separator";
 
 describe("Separator", () => {
   it("renders horizontally by default", async () => {

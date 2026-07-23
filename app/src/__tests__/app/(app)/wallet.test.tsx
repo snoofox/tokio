@@ -1,6 +1,7 @@
 import React from "react";
-import { render, screen, waitFor } from "../../../__tests__/test-utils";
-import WalletScreen from "../../../app/(app)/wallet";
+import { render, screen, waitFor } from "@/__tests__/test-utils";
+
+import WalletScreen from "@/app/(app)/wallet";
 import http from "@/libs/http";
 
 jest.mock("@/libs/http", () => ({

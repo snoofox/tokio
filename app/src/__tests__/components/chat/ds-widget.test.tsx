@@ -1,5 +1,4 @@
-import React from "react";
-import { render, waitFor } from "../../test-utils";
+import { render, waitFor } from "@/__tests__/test-utils";
 import "@/components/chat/ds-widget";
 import { widgetRegistry, workflowRegistry } from "@/components/chat/registry";
 
@@ -28,9 +27,9 @@ describe("ds-widget", () => {
       block: { type: "deep_search", products: [] },
       message: { id: "msg-1" },
       onOpen: jest.fn(),
-    } as any;
+    } as never;
 
-    const { getByText } = await render(dsWidget!.renderBubble(mockCtx) as any);
+    const { getByText } = await render(dsWidget!.renderBubble(mockCtx) as React.ReactElement);
     expect(getByText("Deep Search Results")).toBeTruthy();
   });
 
@@ -46,9 +45,9 @@ describe("ds-widget", () => {
       message: { id: "msg-1" },
       onOpen: jest.fn(),
       onClose: jest.fn(),
-    } as any;
+    } as never;
 
-    const { getByText } = await render(dsWidget!.renderModal!(mockCtx) as any);
+    const { getByText } = await render(dsWidget!.renderModal!(mockCtx) as React.ReactElement);
     await waitFor(() => {
       expect(getByText("Pick a product")).toBeTruthy();
     });

@@ -1,5 +1,3 @@
-import "react-native-reanimated";
-import { jest } from "@jest/globals";
 import React from "react";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -12,7 +10,7 @@ jest.mock("expo-router", () => ({
     replace: jest.fn(),
     back: jest.fn(),
   },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: jest.fn().mockReturnValue({}),
   useRouter: () => ({
     push: jest.fn(),
     replace: jest.fn(),
@@ -29,6 +27,7 @@ jest.mock("expo-router", () => ({
     const { Text } = require("react-native");
     return React.createElement(Text, null, `Redirect to ${href}`);
   },
+  Link: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -39,20 +38,39 @@ jest.mock("react-native-safe-area-context", () => ({
 
 jest.mock("@gorhom/bottom-sheet", () => {
   const React = require("react");
-  const { View } = require("react-native");
+  const { forwardRef, useImperativeHandle } = require("react");
+  const MockBottomSheetModal = forwardRef(
+    ({ children }: { children: React.ReactElement }, ref: React.Ref<unknown>) => {
+      useImperativeHandle(ref, () => ({
+        present: jest.fn(),
+        dismiss: jest.fn(),
+        close: jest.fn(),
+        expand: jest.fn(),
+        collapse: jest.fn(),
+        snapToIndex: jest.fn(),
+        snapToPosition: jest.fn(),
+        forceClose: jest.fn(),
+      }));
+      return React.createElement(React.Fragment, null, children);
+    },
+  );
+  MockBottomSheetModal.displayName = "BottomSheetModal";
+
+  const V = ({ children }: { children: React.ReactElement }) =>
+    React.createElement(React.Fragment, null, children);
   return {
     __esModule: true,
-    default: View,
+    default: V,
     BottomSheetModalProvider: ({ children }: { children: React.ReactElement }) => children,
-    BottomSheetModal: View,
-    BottomSheetView: View,
-    BottomSheetTextInput: View,
-    BottomSheetScrollView: View,
+    BottomSheetModal: MockBottomSheetModal,
+    BottomSheetView: V,
+    BottomSheetTextInput: V,
+    BottomSheetScrollView: V,
+    BottomSheetBackdrop: V,
   };
 });
 
 jest.mock("expo-image", () => {
-  const React = require("react");
   const { View } = require("react-native");
   return {
     Image: View,
@@ -66,6 +84,9 @@ jest.mock("@expo/vector-icons", () => {
     Feather: ({ name }: { name: string }) => React.createElement(Text, null, name),
     Ionicons: ({ name }: { name: string }) => React.createElement(Text, null, name),
     MaterialIcons: ({ name }: { name: string }) => React.createElement(Text, null, name),
+    FontAwesome: ({ name }: { name: string }) => React.createElement(Text, null, name),
+    MaterialCommunityIcons: ({ name }: { name: string }) => React.createElement(Text, null, name),
+    AntDesign: ({ name }: { name: string }) => React.createElement(Text, null, name),
   };
 });
 
@@ -96,9 +117,11 @@ jest.mock("@/libs/toast", () => ({
 jest.mock("react-native-keyboard-controller", () => {
   const React = require("react");
   const { View } = require("react-native");
+  const PassThrough = ({ children }: { children: React.ReactElement }) =>
+    React.createElement(View, { style: { flex: 1 } }, children);
   return {
-    KeyboardAvoidingView: ({ children }: { children: React.ReactElement }) =>
-      React.createElement(View, { style: { flex: 1 } }, children),
+    KeyboardAvoidingView: PassThrough,
+    KeyboardStickyView: PassThrough,
   };
 });
 
@@ -116,10 +139,70 @@ jest.mock("@/ctx/theme", () => ({
   ThemeProvider: ({ children }: { children: React.ReactElement }) => children,
 }));
 
-import { notifyManager } from "@tanstack/react-query";
-notifyManager.setNotifyFunction((fn) => fn());
-notifyManager.setBatchNotifyFunction((fn) => fn());
-notifyManager.setScheduler((cb) => cb());
+jest.mock("@shopify/flash-list", () => {
+  const React = require("react");
+
+  const FlashList = React.forwardRef(
+    (
+      {
+        data,
+        renderItem,
+        ...props
+      }: {
+        data?: unknown[];
+        renderItem?: (info: { item: unknown; index: number; target: string }) => React.ReactElement;
+        testID?: string;
+        [key: string]: unknown;
+      },
+      ref: React.Ref<unknown>,
+    ) => {
+      return React.createElement(
+        "RCTScrollView",
+        { ref, testID: props.testID || "flash-list", ...props },
+        data?.map((item: unknown, index: number) => {
+          const element = renderItem ? renderItem({ item, index, target: "Cell" }) : null;
+          return React.createElement("RCTView", { key: index }, element);
+        }),
+      );
+    },
+  );
+
+  FlashList.displayName = "FlashList";
+  return {
+    FlashList,
+    MasonryFlashList: FlashList,
+    FlashListRef: { current: null },
+  };
+});
+
+jest.mock("expo-iap", () => ({
+  useIAP: jest.fn().mockReturnValue({
+    connected: false,
+    products: [],
+    subscriptions: [],
+    getProducts: jest.fn(),
+    requestPurchase: jest.fn(),
+    finishTransaction: jest.fn(),
+    currentPurchase: null,
+    currentPurchaseError: null,
+  }),
+  withIAPContext: <T extends React.ComponentType<unknown>>(Component: T) => Component,
+  initConnection: jest.fn().mockResolvedValue(true),
+  endConnection: jest.fn().mockResolvedValue(undefined),
+  getProducts: jest.fn().mockResolvedValue([]),
+  requestPurchase: jest.fn().mockResolvedValue({}),
+  finishTransaction: jest.fn().mockResolvedValue({}),
+  PurchaseError: class PurchaseError extends Error {},
+  IAPErrorCode: {},
+}));
+
+jest.mock("expo-auth-session/providers/google", () => ({
+  useIdTokenAuthRequest: jest.fn().mockReturnValue([null, null, jest.fn()]),
+}));
+
+jest.mock("expo-web-browser", () => ({
+  maybeCompleteAuthSession: jest.fn(),
+}));
 
 jest.mock("@/ctx/paywall", () => ({
   PaywallProvider: ({ children }: { children: React.ReactElement }) => children,
@@ -128,3 +211,19 @@ jest.mock("@/ctx/paywall", () => ({
     isSubscribed: false,
   }),
 }));
+
+import { notifyManager } from "@tanstack/react-query";
+notifyManager.setNotifyFunction((fn: () => void) => {
+  fn();
+});
+
+const originalConsoleError = console.error;
+console.error = (...args) => {
+  if (typeof args[0] === "string" && args[0].includes("overlapping act() calls")) {
+    return;
+  }
+  if (typeof args[0] === "string" && args[0].includes("not configured to support act(...)")) {
+    return;
+  }
+  originalConsoleError(...args);
+};

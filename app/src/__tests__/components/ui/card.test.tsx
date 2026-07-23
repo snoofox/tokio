@@ -1,6 +1,6 @@
 import React from "react";
-import { render, screen, fireEvent } from "../../test-utils";
-import { ProductCard } from "../../../components/ui/card";
+import { render, screen, fireEvent } from "@/__tests__/test-utils";
+import { ProductCard } from "@/components/ui/card";
 
 jest.mock("../../../utils/symbol", () => {
   return {

@@ -5,7 +5,7 @@ describe("Registry", () => {
     const mockWidget = {
       type: "test_widget",
       renderBubble: jest.fn(),
-    } as any;
+    } as never;
     widgetRegistry.register(mockWidget);
     const retrieved = widgetRegistry.get("test_widget");
     expect(retrieved).toEqual(mockWidget);
@@ -20,7 +20,7 @@ describe("Registry", () => {
       label: "Test Workflow",
       icon: "auto-awesome",
       onSend: jest.fn(),
-    } as any;
+    } as never;
     workflowRegistry.register(mockWorkflow);
     expect(workflowRegistry.get("test_workflow")).toEqual(mockWorkflow);
   });

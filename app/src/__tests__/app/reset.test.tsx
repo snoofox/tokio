@@ -1,6 +1,7 @@
 import React from "react";
-import { render, fireEvent, waitFor } from "../test-utils";
-import ResetPassword from "../../app/reset";
+import { render, fireEvent, waitFor, screen } from "@/__tests__/test-utils";
+import { cleanup } from "@testing-library/react-native";
+import ResetPassword from "@/app/reset";
 import http from "@/libs/http";
 import { router } from "expo-router";
 
@@ -31,8 +32,8 @@ jest.mock("expo-router", () => ({
 }));
 
 describe("ResetPassword", () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
+  afterEach(async () => {
+    await cleanup();
   });
 
   it("renders correctly", async () => {
@@ -50,9 +51,9 @@ describe("ResetPassword", () => {
       expect(getByPlaceholderText("123456")).toBeTruthy();
     });
 
-    fireEvent.changeText(getByPlaceholderText("123456"), "123"); // Invalid length
-    fireEvent.changeText(getByPlaceholderText("••••••••"), "short"); // Invalid length
-    fireEvent.press(getByText("Reset Password"));
+    await fireEvent.changeText(getByPlaceholderText("123456"), "123"); // Invalid length
+    await fireEvent.changeText(getByPlaceholderText("••••••••"), "short"); // Invalid length
+    await fireEvent.press(getByText("Reset Password"));
 
     await waitFor(() => {
       expect(getByText("Code must be exactly 6 digits")).toBeTruthy();
@@ -72,9 +73,9 @@ describe("ResetPassword", () => {
       expect(getByPlaceholderText("123456")).toBeTruthy();
     });
 
-    fireEvent.changeText(getByPlaceholderText("123456"), "123456");
-    fireEvent.changeText(getByPlaceholderText("••••••••"), "validpassword");
-    fireEvent.press(getByText("Reset Password"));
+    await fireEvent.changeText(screen.getByPlaceholderText("123456"), "654321");
+    await fireEvent.changeText(screen.getByPlaceholderText("••••••••"), "newpassword");
+    await fireEvent.press(screen.getByText("Reset Password"));
 
     await waitFor(() => {
       expect(getByText("Invalid OTP")).toBeTruthy();
@@ -90,9 +91,10 @@ describe("ResetPassword", () => {
       expect(getByPlaceholderText("123456")).toBeTruthy();
     });
 
-    fireEvent.changeText(getByPlaceholderText("123456"), "123456");
-    fireEvent.changeText(getByPlaceholderText("••••••••"), "newstrongpassword");
-    fireEvent.press(getByText("Reset Password"));
+    await fireEvent.changeText(getByPlaceholderText("123456"), "123456");
+    await fireEvent.changeText(getByPlaceholderText("••••••••"), "validpassword");
+
+    await fireEvent.press(getByText("Reset Password"));
 
     await waitFor(() => {
       expect(router.replace).toHaveBeenCalledWith("/login");

@@ -16,12 +16,10 @@ import { toast } from "@/libs/toast";
 import http from "@/libs/http";
 import { Pack, CreditsResponse, AnyError } from "@/types/api";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useLayout } from "@/hooks/use-layout";
 
 export default function WalletScreen() {
   const theme = useTheme<Theme>();
   const c = theme.colors;
-  const { isDesktop } = useLayout();
   const [purchasingPackId, setPurchasingPackId] = useState<number | null>(null);
   const queryClient = useQueryClient();
 

@@ -1,8 +1,9 @@
 import React from "react";
-import { render, fireEvent, waitFor, act } from "../test-utils";
-import Register from "../../app/register";
+import { render, fireEvent, waitFor, act } from "@/__tests__/test-utils";
+import Register from "@/app/register";
 import http from "@/libs/http";
 import { useAuth } from "@/ctx/auth";
+import { useLocalSearchParams } from "expo-router";
 
 jest.mock("react-native-keyboard-controller", () => ({
   KeyboardAvoidingView: ({ children }: { children: React.ReactElement }) => <>{children}</>,
@@ -95,7 +96,7 @@ describe("Register", () => {
   });
 
   it.skip("completes registration flow successfully", async () => {
-    const { getByText, getByPlaceholderText, debug } = await render(<Register />);
+    const { getByText, getByPlaceholderText } = await render(<Register />);
 
     await waitFor(() => {
       expect(getByPlaceholderText("e.g. Jamie")).toBeTruthy();
@@ -116,12 +117,7 @@ describe("Register", () => {
 
     // Step 2: Profile
     await waitFor(() => {
-      try {
-        expect(getByText("Tell us about yourself")).toBeTruthy();
-      } catch (e) {
-        debug();
-        throw e;
-      }
+      expect(getByText("Tell us about yourself")).toBeTruthy();
     });
 
     fireEvent.changeText(getByPlaceholderText("25"), "25"); // Age

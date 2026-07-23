@@ -1,5 +1,5 @@
 import React from "react";
-import { render } from "../../test-utils";
+import { render } from "@/__tests__/test-utils";
 import { Shimmer } from "@/components/ui/shimmer";
 
 jest.mock("expo-linear-gradient", () => ({

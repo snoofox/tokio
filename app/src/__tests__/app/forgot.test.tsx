@@ -1,6 +1,7 @@
 import React from "react";
-import { render, fireEvent, waitFor } from "../test-utils";
-import ForgotPassword from "../../app/forgot";
+import { render, fireEvent, waitFor, screen } from "@/__tests__/test-utils";
+import { cleanup } from "@testing-library/react-native";
+import ForgotPassword from "@/app/forgot";
 import http from "@/libs/http";
 import { router } from "expo-router";
 
@@ -31,6 +32,10 @@ jest.mock("expo-router", () => ({
 }));
 
 describe("ForgotPassword", () => {
+  afterEach(async () => {
+    await cleanup();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -44,17 +49,17 @@ describe("ForgotPassword", () => {
   });
 
   it("shows validation error for invalid email", async () => {
-    const { getByText, getByPlaceholderText } = await render(<ForgotPassword />);
+    await render(<ForgotPassword />);
 
     await waitFor(() => {
-      expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
+      expect(screen.getByPlaceholderText("hello@example.com")).toBeTruthy();
     });
 
-    fireEvent.changeText(getByPlaceholderText("hello@example.com"), "not-an-email");
-    fireEvent.press(getByText("Send Reset Code"));
+    await fireEvent.changeText(screen.getByPlaceholderText("hello@example.com"), "not-an-email");
+    await fireEvent.press(screen.getByText("Send Reset Code"));
 
     await waitFor(() => {
-      expect(getByText("Invalid email address")).toBeTruthy();
+      expect(screen.getByText("Invalid email address")).toBeTruthy();
     });
   });
 
@@ -70,8 +75,8 @@ describe("ForgotPassword", () => {
       expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
     });
 
-    fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
-    fireEvent.press(getByText("Send Reset Code"));
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.press(getByText("Send Reset Code"));
 
     await waitFor(() => {
       expect(getByText("User not found")).toBeTruthy();
@@ -87,8 +92,8 @@ describe("ForgotPassword", () => {
       expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
     });
 
-    fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
-    fireEvent.press(getByText("Send Reset Code"));
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.press(getByText("Send Reset Code"));
 
     await waitFor(() => {
       expect(router.push).toHaveBeenCalledWith({

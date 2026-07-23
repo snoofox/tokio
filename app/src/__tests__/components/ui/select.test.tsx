@@ -1,6 +1,6 @@
 import React from "react";
-import { render, screen } from "../../test-utils";
-import { Select } from "../../../components/ui/select";
+import { render, screen } from "@/__tests__/test-utils";
+import { Select } from "@/components/ui/select";
 
 describe("Select", () => {
   const options = [

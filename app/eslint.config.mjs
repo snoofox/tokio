@@ -11,7 +11,7 @@ import jestPlugin from "eslint-plugin-jest";
 export default [
   js.configs.recommended,
   {
-    files: ["**/*.{ts,tsx}"],
+    files: ["**/*.{js,mjs,cjs,ts,tsx}"],
     languageOptions: {
       parser: typescriptParser,
       ecmaVersion: 2020,
@@ -20,6 +20,8 @@ export default [
         ...globals.browser,
         ...globals.node,
         ...globals.jest,
+        ...globals.serviceworker,
+        firebase: "readonly",
         jest: "readonly",
         expect: "readonly",
         it: "readonly",
@@ -52,6 +54,7 @@ export default [
       ...reactHooksPlugin.configs.recommended.rules,
       ...jestPlugin.configs.recommended.rules,
       "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-require-imports": "off",
       "react/react-in-jsx-scope": "off",
       "react/prop-types": "off",
       "prettier/prettier": "error",
@@ -64,12 +67,15 @@ export default [
     },
   },
   {
-    files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
+    files: [
+      "**/__tests__/**/*.{ts,tsx}",
+      "**/*.test.{ts,tsx}",
+      "**/*.spec.{ts,tsx}",
+      "**/setup.ts",
+      "**/test-utils.tsx",
+    ],
     rules: {
-      "@typescript-eslint/no-require-imports": "off",
-      "@typescript-eslint/no-var-requires": "off",
-      "no-undef": "off",
-      "@typescript-eslint/no-unused-vars": "off",
+      "no-undef": "off", // Usually required for test globals if they aren't fully covered
     },
   },
 ];

@@ -1,5 +1,5 @@
 import React from "react";
-import { render, fireEvent } from "../../test-utils";
+import { render, fireEvent } from "@/__tests__/test-utils";
 import { Artifact } from "@/components/chat/artifact";
 
 jest.mock("@/hooks/use-layout", () => ({
@@ -24,7 +24,7 @@ describe("Artifact", () => {
     const products = [
       { id: 1, title: "Product 1" },
       { id: 2, title: "Product 2" },
-    ] as any[];
+    ] as never[];
     const { getByText } = await render(<Artifact onOpen={jest.fn()} products={products} />);
     expect(getByText("2 products • Tap to view products")).toBeTruthy();
   });

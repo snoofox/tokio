@@ -1,7 +1,9 @@
 import React from "react";
-import { render, screen, waitFor } from "../../../../__tests__/test-utils";
-import Search from "../../../../app/(app)/(tabs)/search";
+import { render, screen, waitFor } from "@/__tests__/test-utils";
+
+import Search from "@/app/(app)/(tabs)/search";
 import http from "@/libs/http";
+import { useLocalSearchParams } from "expo-router";
 
 jest.mock("@/libs/http", () => ({
   get: jest.fn(),
@@ -18,6 +20,7 @@ describe("Search Screen", () => {
   });
 
   it("renders search screen and fetches results", async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ q: "Search" });
     (http.get as jest.Mock).mockResolvedValueOnce({
       data: {
         next: false,

@@ -1,6 +1,6 @@
 import React from "react";
-import { render } from "../../test-utils";
-import { Skeleton } from "../../../components/ui/skeleton";
+import { render } from "@/__tests__/test-utils";
+import { Skeleton } from "@/components/ui/skeleton";
 
 describe("Skeleton", () => {
   it("renders correctly with default props", async () => {

@@ -1,6 +1,7 @@
 import React from "react";
-import { render, screen, waitFor } from "../../../../__tests__/test-utils";
-import ProfileScreen from "../../../../app/(app)/(tabs)/profile";
+import { render, screen, waitFor } from "@/__tests__/test-utils";
+
+import ProfileScreen from "@/app/(app)/(tabs)/profile";
 import http from "@/libs/http";
 
 jest.mock("@/libs/http", () => ({

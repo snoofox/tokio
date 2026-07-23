@@ -1,8 +1,8 @@
 import React from "react";
 import { Text } from "react-native";
-import { render, screen } from "../../test-utils";
-import { DesktopContainer } from "../../../components/ui/container";
-import * as layoutHooks from "../../../hooks/use-layout";
+import { render, screen } from "@/__tests__/test-utils";
+import { DesktopContainer } from "@/components/ui/container";
+import * as layoutHooks from "@/hooks/use-layout";
 
 jest.mock("../../../hooks/use-layout", () => ({
   useLayout: jest.fn(),

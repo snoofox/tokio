@@ -1,6 +1,6 @@
 import React from "react";
 import { Text } from "react-native";
-import { render, fireEvent, waitFor } from "../../test-utils";
+import { render, fireEvent, waitFor } from "@/__tests__/test-utils";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 
 describe("DropdownMenu", () => {

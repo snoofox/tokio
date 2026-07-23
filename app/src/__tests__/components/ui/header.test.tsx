@@ -1,6 +1,6 @@
 import React from "react";
 import { Text } from "react-native";
-import { render, fireEvent } from "../../test-utils";
+import { render, fireEvent } from "@/__tests__/test-utils";
 import { ScreenHeader } from "@/components/ui/header";
 import { useRouter } from "expo-router";
 import { useLayout } from "@/hooks/use-layout";

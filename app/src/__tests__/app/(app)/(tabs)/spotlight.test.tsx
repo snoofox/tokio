@@ -1,7 +1,9 @@
 import React from "react";
-import { render, screen, waitFor } from "../../../../__tests__/test-utils";
-import Spotlight from "../../../../app/(app)/(tabs)/spotlight";
+import { render, screen, waitFor } from "@/__tests__/test-utils";
+
+import Spotlight from "@/app/(app)/(tabs)/spotlight";
 import http from "@/libs/http";
+import { useLocalSearchParams } from "expo-router";
 
 jest.mock("@/libs/http", () => ({
   get: jest.fn(),
@@ -19,6 +21,7 @@ describe("Spotlight Screen", () => {
   });
 
   it("renders spotlight screen and chat history", async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ threadId: "123" });
     (http.get as jest.Mock).mockResolvedValueOnce({
       data: {
         title: "Test Chat",

@@ -1,7 +1,6 @@
 import React from "react";
-import { render, screen } from "../../test-utils";
-import { Avatar } from "../../../components/ui/avatar";
-import { View } from "react-native";
+import { render, screen } from "@/__tests__/test-utils";
+import { Avatar } from "@/components/ui/avatar";
 
 describe("Avatar", () => {
   it("renders correctly and applies the size", async () => {

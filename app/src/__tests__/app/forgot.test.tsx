@@ -1,0 +1,100 @@
+import React from "react";
+import { render, fireEvent, waitFor } from "../test-utils";
+import ForgotPassword from "../../app/forgot";
+import http from "@/libs/http";
+import { router } from "expo-router";
+
+jest.mock("react-native-keyboard-controller", () => ({
+  KeyboardAvoidingView: ({ children }: { children: React.ReactElement }) => <>{children}</>,
+}));
+
+jest.mock("@/libs/http", () => ({
+  __esModule: true,
+  default: {
+    post: jest.fn(),
+  },
+}));
+
+jest.mock("@/libs/toast", () => ({
+  toast: {
+    success: jest.fn(),
+    error: jest.fn(),
+  },
+}));
+
+jest.mock("expo-router", () => ({
+  router: {
+    push: jest.fn(),
+    back: jest.fn(),
+  },
+  Link: ({ children }: { children: React.ReactElement }) => <>{children}</>,
+}));
+
+describe("ForgotPassword", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("renders correctly", async () => {
+    const { getByText, getByPlaceholderText } = await render(<ForgotPassword />);
+    await waitFor(() => {
+      expect(getByText("Forgot your password?")).toBeTruthy();
+      expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
+    });
+  });
+
+  it("shows validation error for invalid email", async () => {
+    const { getByText, getByPlaceholderText } = await render(<ForgotPassword />);
+
+    await waitFor(() => {
+      expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
+    });
+
+    fireEvent.changeText(getByPlaceholderText("hello@example.com"), "not-an-email");
+    fireEvent.press(getByText("Send Reset Code"));
+
+    await waitFor(() => {
+      expect(getByText("Invalid email address")).toBeTruthy();
+    });
+  });
+
+  it("shows server error message on failure", async () => {
+    (http.post as jest.Mock).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { data: { error: "User not found" }, status: 404 },
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<ForgotPassword />);
+
+    await waitFor(() => {
+      expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
+    });
+
+    fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    fireEvent.press(getByText("Send Reset Code"));
+
+    await waitFor(() => {
+      expect(getByText("User not found")).toBeTruthy();
+    });
+  });
+
+  it("navigates to /reset on success", async () => {
+    (http.post as jest.Mock).mockResolvedValueOnce({ data: {} });
+
+    const { getByText, getByPlaceholderText } = await render(<ForgotPassword />);
+
+    await waitFor(() => {
+      expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
+    });
+
+    fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    fireEvent.press(getByText("Send Reset Code"));
+
+    await waitFor(() => {
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: "/reset",
+        params: { email: "test@example.com" },
+      });
+    });
+  });
+});

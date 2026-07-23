@@ -46,7 +46,7 @@ export const Shimmer = ({ width = "100%", height = 20, borderRadius = 4, style }
       style={[{ width, height, borderRadius, overflow: "hidden" }, style]}
       backgroundColor="muted"
     >
-      <Animated.View style={[StyleSheet.absoluteFill, animatedStyle]}>
+      <Animated.View testID="shimmer-view" style={[StyleSheet.absoluteFill, animatedStyle]}>
         <LinearGradient
           colors={[
             "transparent",

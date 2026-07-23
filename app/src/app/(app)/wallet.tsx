@@ -241,7 +241,7 @@ export default function WalletScreen() {
                   borderColor="border"
                 >
                   <Text variant="body" color="mutedForeground">
-                  No transactions yet.
+                    No transactions yet.
                   </Text>
                 </Box>
               ) : (

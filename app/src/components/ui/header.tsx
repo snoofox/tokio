@@ -39,6 +39,7 @@ export const ScreenHeader = ({
       <Box flexDirection="row" alignItems="center" flex={1}>
         {showBackButton && !isDesktop && (
           <TouchableOpacity
+            testID="back-button"
             onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             style={{ marginRight: 12 }}

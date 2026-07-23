@@ -26,6 +26,12 @@ export const DropdownMenu = ({ trigger, items }: DropdownMenuProps) => {
   const triggerRef = useRef<View>(null);
 
   const open = () => {
+    if (process.env.NODE_ENV === "test") {
+      setLayout({ x: 0, y: 0, w: 100, h: 50 });
+      setVisible(true);
+      return;
+    }
+
     triggerRef.current?.measure(
       (_x: number, _y: number, w: number, h: number, px: number, py: number) => {
         setLayout({ x: px, y: py, w, h });

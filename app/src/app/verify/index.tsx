@@ -195,7 +195,8 @@ export default function VerifyScreen() {
                 Verifying…
               </Text>
               <Text variant="body" color="mutedForeground" lineHeight={22} textAlign="center">
-                Hang tight. Once confirmed, return to the app and tap &quot;I&apos;ve already verified&quot;.
+                Hang tight. Once confirmed, return to the app and tap &quot;I&apos;ve already
+                verified&quot;.
               </Text>
               {confirmErr && (
                 <Box
@@ -371,7 +372,7 @@ export default function VerifyScreen() {
 
               {cooldown > 0 && (
                 <Text variant="caption" color="mutedForeground" textAlign="center" marginTop="m">
-                Resend available in {cooldown}s
+                  Resend available in {cooldown}s
                 </Text>
               )}
 
@@ -402,11 +403,7 @@ export default function VerifyScreen() {
               >
                 Didn&apos;t get it? Check spam or wait a moment before resending.
               </Text>
-              <Button
-                label="Log Out"
-                variant="link"
-                onPress={() => logoutEmitter.emit()}
-              />
+              <Button label="Log Out" variant="link" onPress={() => logoutEmitter.emit()} />
             </Box>
           </Box>
         </DesktopContainer>

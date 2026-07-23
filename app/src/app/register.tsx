@@ -114,11 +114,13 @@ export default function Register() {
 
   const handleNext = () => {
     if (step === "account") {
+      console.log("handleNext account", form);
       const result = accountSchema.safeParse({
         name: form.name,
         email: form.email,
         password: form.password,
       });
+      console.log("validation result:", result.success, form);
       if (!result.success) {
         const flat = z.flattenError(result.error).fieldErrors;
         setFieldErrors({

@@ -142,8 +142,7 @@ export default function ProfileScreen() {
     },
     onError: (err: unknown) => {
       const axiosErr = err as AxiosError<{ error: string }>;
-      const msg =
-        axiosErr.response?.data?.error || "Couldn't delete your account. Try again.";
+      const msg = axiosErr.response?.data?.error || "Couldn't delete your account. Try again.";
       toast.error(msg);
     },
   });
@@ -160,9 +159,7 @@ export default function ProfileScreen() {
     onError: (err: unknown, _, ctx) => {
       if (ctx?.prev) queryClient.setQueryData(["/auth/me"], ctx.prev);
       const axiosErr = err as AxiosError<{ error: string }>;
-      toast.error(
-        axiosErr.response?.data?.error || "Couldn't save that change. Try again.",
-      );
+      toast.error(axiosErr.response?.data?.error || "Couldn't save that change. Try again.");
     },
   });
 
@@ -441,7 +438,8 @@ export default function ProfileScreen() {
               >
                 <Box>
                   <Text variant="body" marginBottom="m">
-                    This is permanent. You&apos;ll lose all your data, including any remaining credits.
+                    This is permanent. You&apos;ll lose all your data, including any remaining
+                    credits.
                   </Text>
                   <Text variant="body" marginBottom="m">
                     Please type{" "}

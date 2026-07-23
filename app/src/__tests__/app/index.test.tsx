@@ -1,0 +1,50 @@
+import React from "react";
+import { render, waitFor } from "../test-utils";
+import Index from "../../app/index";
+import { useAuth } from "@/ctx/auth";
+import { router } from "expo-router";
+
+jest.mock("@/ctx/auth", () => ({
+  useAuth: jest.fn(),
+}));
+
+jest.mock("expo-router", () => ({
+  router: {
+    replace: jest.fn(),
+  },
+  Stack: {
+    Screen: () => null,
+  },
+}));
+
+describe("Index", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("navigates to /login when unauthenticated", async () => {
+    (useAuth as jest.Mock).mockReturnValue({ status: "unauthenticated" });
+    const { getByText } = await render(<Index />);
+
+    expect(getByText("tokio.")).toBeTruthy();
+
+    await waitFor(
+      () => {
+        expect(router.replace).toHaveBeenCalledWith("/login");
+      },
+      { timeout: 3000 },
+    );
+  });
+
+  it("navigates to /(tabs)/home when authenticated", async () => {
+    (useAuth as jest.Mock).mockReturnValue({ status: "authenticated" });
+    await render(<Index />);
+
+    await waitFor(
+      () => {
+        expect(router.replace).toHaveBeenCalledWith("/(tabs)/home");
+      },
+      { timeout: 3000 },
+    );
+  });
+});

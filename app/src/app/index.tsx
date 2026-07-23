@@ -71,7 +71,6 @@ export default function Index() {
             {"."}
           </Text>
         </Text>
-
       </Animated.View>
 
       <Box position="absolute" bottom={40}>

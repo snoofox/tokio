@@ -74,7 +74,7 @@ export const Drawer = ({ visible, onClose, title, children, position = "left" }:
                   marginBottom="l"
                 >
                   <Text variant="header">{title}</Text>
-                  <Pressable onPress={onClose} hitSlop={10}>
+                  <Pressable testID="close-button" onPress={onClose} hitSlop={10}>
                     <MaterialIcons name="close" size={24} color="#6B7280" />
                   </Pressable>
                 </Box>

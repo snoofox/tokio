@@ -282,11 +282,7 @@ function PersonalForm({ user }: { user: User }) {
                   borderRadius="none"
                   style={{ transform: [{ rotate: "45deg" }] }}
                 />
-                <Text
-                  variant="captionExtraBold"
-                  color="foreground"
-                  style={{ letterSpacing: 1 }}
-                >
+                <Text variant="captionExtraBold" color="foreground" style={{ letterSpacing: 1 }}>
                   Your photo
                 </Text>
               </Box>
@@ -377,11 +373,7 @@ function PersonalForm({ user }: { user: User }) {
                   borderRadius="none"
                   style={{ transform: [{ rotate: "45deg" }] }}
                 />
-                <Text
-                  variant="captionExtraBold"
-                  color="foreground"
-                  style={{ letterSpacing: 1 }}
-                >
+                <Text variant="captionExtraBold" color="foreground" style={{ letterSpacing: 1 }}>
                   Basic Details
                 </Text>
               </Box>
@@ -467,11 +459,7 @@ function PersonalForm({ user }: { user: User }) {
                   borderRadius="none"
                   style={{ transform: [{ rotate: "45deg" }] }}
                 />
-                <Text
-                  variant="captionExtraBold"
-                  color="foreground"
-                  style={{ letterSpacing: 1 }}
-                >
+                <Text variant="captionExtraBold" color="foreground" style={{ letterSpacing: 1 }}>
                   Location & Region
                 </Text>
               </Box>

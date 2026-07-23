@@ -432,9 +432,7 @@ export default function AlertsScreen() {
                         {selectedProduct ? "Set Your Target Price" : "Track a Product"}
                       </Text>
                       <Text variant="caption" color="mutedForeground" fontSize={12}>
-                        {selectedProduct
-                          ? selectedProduct.Title
-                          : "Search or pick from your likes"}
+                        {selectedProduct ? selectedProduct.Title : "Search or pick from your likes"}
                       </Text>
                     </Box>
                     <TouchableOpacity onPress={closeBottomSheet} hitSlop={10}>
@@ -696,7 +694,7 @@ export default function AlertsScreen() {
                         >
                           <MaterialIcons name="lock-outline" size={16} color={c.primary} />
                           <Text variant="caption" color="mutedForeground" flex={1}>
-                          Requires 1 credit. Refunded if you cancel.
+                            Requires 1 credit. Refunded if you cancel.
                           </Text>
                         </Box>
 

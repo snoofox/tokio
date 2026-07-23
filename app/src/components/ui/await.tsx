@@ -89,7 +89,7 @@ function Loader({ inline }: { inline?: boolean }) {
       backgroundColor="background"
       padding={inline ? "xl" : undefined}
     >
-      <ActivityIndicator />
+      <ActivityIndicator testID="loader" />
     </Box>
   );
 }

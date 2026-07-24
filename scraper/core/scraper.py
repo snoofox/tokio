@@ -48,34 +48,34 @@ async def crawl(jobs: list[tuple[str, int]]) -> AsyncIterator[list[dict]]:
         for url, store_id in jobs:
             logger.info("crawling_url", url=url)
             try:
-                domain = urlparse(url).netloc
-
-                db = SessionLocal()
                 try:
-                    store = db.query(Store).filter(Store.id == store_id).first()
-                    if store is None:
-                        logger.warning("store_not_found_skipping", store_id=store_id)
-                        continue
-                    if store.config is None:
+                    domain = urlparse(url).netloc
+
+                    db = SessionLocal()
+                    try:
+                        store = db.query(Store).filter(Store.id == store_id).first()
+                        if store is None:
+                            logger.warning("store_not_found_skipping", store_id=store_id)
+                            continue
+                        if store.config is None:
+                            logger.warning(
+                                "store_config_missing_skipping", store_id=store_id
+                            )
+                            raise ValueError("store_config_missing")
+                        cfg = StoreConfig.model_validate(store.config)
+                        scraper_type = store.scraper_type
+                    finally:
+                        db.close()
+
+                    scraper = REGISTRY.get(scraper_type)
+                    if scraper is None:
                         logger.warning(
-                            "store_config_missing_skipping", store_id=store_id
+                            "unknown_scraper_type_skipping",
+                            store_id=store_id,
+                            scraper_type=scraper_type,
                         )
-                        continue
-                    cfg = StoreConfig.model_validate(store.config)
-                    scraper_type = store.scraper_type
-                finally:
-                    db.close()
+                        raise ValueError(f"unknown_scraper_type: {scraper_type}")
 
-                scraper = REGISTRY.get(scraper_type)
-                if scraper is None:
-                    logger.warning(
-                        "unknown_scraper_type_skipping",
-                        store_id=store_id,
-                        scraper_type=scraper_type,
-                    )
-                    continue
-
-                try:
                     async for batch in scraper.crawl(client, url, cfg, domain):
                         yield batch
 
@@ -88,14 +88,18 @@ async def crawl(jobs: list[tuple[str, int]]) -> AsyncIterator[list[dict]]:
                 except BaseException as e:
                     db = SessionLocal()
                     try:
-                        s = db.query(Store).filter(Store.id == store_id).first()
-                        if s:
-                            s.status = "active"
-                            s.last_crawled = datetime.now(timezone.utc)
-                            db.commit()
+                        try:
+                            s = db.query(Store).filter(Store.id == store_id).first()
+                            if s:
+                                s.status = "active"
+                                s.last_crawled = datetime.now(timezone.utc)
+                                db.commit()
+                        except Exception as db_err:
+                            logger.error("db_cleanup_error", store_id=store_id, error=str(db_err))
                     finally:
                         db.close()
                     raise
 
             except Exception as e:
                 logger.error("crawl_error", url=url, error=str(e), exc_info=True)
+                raise

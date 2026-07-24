@@ -154,12 +154,14 @@ def process_products(
     return out
 
 
-async def _fetch_pages(client: httpx.AsyncClient, url: str) -> AsyncIterator[dict]:
+async def _fetch_pages(client: httpx.AsyncClient, url: str, domain: str) -> AsyncIterator[dict]:
     sep = "&" if "?" in url else "?"
     base = url if "limit=" in url else f"{url}{sep}limit=250"
     page = 1
 
     def should_stop(rs: RetryCallState) -> bool:
+        if rs.attempt_number >= 10:
+            return True
         err = rs.outcome.exception() if rs.outcome else None
         if isinstance(err, httpx.HTTPStatusError) and err.response.status_code == 429:
             return False
@@ -170,30 +172,75 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str) -> AsyncIterator[dic
         if isinstance(err, httpx.HTTPStatusError) and err.response.status_code == 429:
             v = err.response.headers.get("retry-after")
             if v and v.isdigit():
-                return float(v)
-            return float(min(2**rs.attempt_number, 60))
-        return float(wait_exponential(min=1, max=10)(rs))
+                secs = float(v)
+                logger.warning(
+                    "rate_limited",
+                    domain=domain,
+                    page=page,
+                    attempt=rs.attempt_number,
+                    retry_after=secs,
+                    sleeping=secs,
+                )
+                return secs
+            secs = float(min(2**rs.attempt_number, 60))
+            logger.warning(
+                "rate_limited",
+                domain=domain,
+                page=page,
+                attempt=rs.attempt_number,
+                retry_after=None,
+                sleeping=secs,
+            )
+            return secs
+        secs = float(wait_exponential(min=1, max=10)(rs))
+        logger.warning(
+            "request_error_retry",
+            domain=domain,
+            page=page,
+            attempt=rs.attempt_number,
+            sleeping=secs,
+        )
+        return secs
 
     while True:
         r: httpx.Response | None = None
+        logger.debug("fetching_page", domain=domain, page=page)
         async for attempt in AsyncRetrying(
             stop=should_stop,
             wait=get_wait,
             retry=retry_if_exception(
                 lambda e: isinstance(e, (httpx.HTTPStatusError, httpx.RequestError))
             ),
+            reraise=True,
         ):
             with attempt:
                 try:
                     r = await client.get(f"{base}&page={page}")
                     r.raise_for_status()
                 except httpx.HTTPStatusError as e:
-                    if e.response.status_code in [400, 404] and page > 1:
+                    status = e.response.status_code
+                    if status in [400, 404] and page > 1:
                         logger.info(
-                            "assuming_end_of_products", status=e.response.status_code
+                            "assuming_end_of_products", domain=domain, page=page, status=status
                         )
                         break
+                    logger.warning(
+                        "http_error",
+                        domain=domain,
+                        page=page,
+                        status=status,
+                        attempt=attempt.retry_state.attempt_number,
+                    )
                     raise e
+                except httpx.RequestError as e:
+                    logger.warning(
+                        "request_error",
+                        domain=domain,
+                        page=page,
+                        attempt=attempt.retry_state.attempt_number,
+                        error=str(e),
+                    )
+                    raise
 
         assert r is not None
         if r.status_code in [400, 404] and page > 1:
@@ -201,7 +248,9 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str) -> AsyncIterator[dic
 
         body = r.json()
         if not body.get("products"):
+            logger.debug("empty_page", domain=domain, page=page)
             break
+        logger.info("page_fetched", domain=domain, page=page, products=len(body["products"]))
         yield body
         page += 1
 
@@ -212,6 +261,6 @@ async def crawl(
     cfg: StoreConfig | None,
     domain: str,
 ) -> AsyncIterator[list[dict]]:
-    async for products_json in _fetch_pages(client, url):
+    async for products_json in _fetch_pages(client, url, domain):
         products = process_products(products_json, cfg, domain)
         yield products

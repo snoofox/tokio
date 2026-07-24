@@ -3,6 +3,7 @@ import { render, fireEvent, waitFor, screen } from "@/__tests__/test-utils";
 import { cleanup } from "@testing-library/react-native";
 import ResetPassword from "@/app/reset";
 import http from "@/libs/http";
+import { toast } from "@/libs/toast";
 import { router } from "expo-router";
 
 jest.mock("react-native-keyboard-controller", () => ({
@@ -62,7 +63,7 @@ describe("ResetPassword", () => {
   });
 
   it("shows server error message on failure", async () => {
-    (http.post as jest.Mock).mockRejectedValueOnce({
+    (http.post as jest.Mock).mockRejectedValue({
       isAxiosError: true,
       response: { data: { error: "Invalid OTP" }, status: 400 },
     });
@@ -83,7 +84,7 @@ describe("ResetPassword", () => {
   });
 
   it("navigates to /login on success", async () => {
-    (http.post as jest.Mock).mockResolvedValueOnce({ data: {} });
+    (http.post as jest.Mock).mockResolvedValue({ data: {} });
 
     const { getByText, getByPlaceholderText } = await render(<ResetPassword />);
 
@@ -98,6 +99,91 @@ describe("ResetPassword", () => {
 
     await waitFor(() => {
       expect(router.replace).toHaveBeenCalledWith("/login");
+    });
+  });
+
+  it("shows rate limit error on 429", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { error: "Too Many Requests" }, status: 429 },
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<ResetPassword />);
+
+    await waitFor(() => {
+      expect(getByPlaceholderText("123456")).toBeTruthy();
+    });
+
+    await fireEvent.changeText(screen.getByPlaceholderText("123456"), "123456");
+    await fireEvent.changeText(screen.getByPlaceholderText("••••••••"), "newpassword");
+    await fireEvent.press(screen.getByText("Reset Password"));
+
+    await waitFor(() => {
+      expect(getByText("Too Many Requests")).toBeTruthy();
+    });
+  });
+
+  it("shows timeout error on 504", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { error: "Request timeout" }, status: 504 },
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<ResetPassword />);
+
+    await waitFor(() => {
+      expect(getByPlaceholderText("123456")).toBeTruthy();
+    });
+
+    await fireEvent.changeText(screen.getByPlaceholderText("123456"), "123456");
+    await fireEvent.changeText(screen.getByPlaceholderText("••••••••"), "newpassword");
+    await fireEvent.press(screen.getByText("Reset Password"));
+
+    await waitFor(() => {
+      expect(getByText("Request timeout")).toBeTruthy();
+    });
+  });
+
+  it("shows server error on 500", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { error: "Internal Server Error" }, status: 500 },
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<ResetPassword />);
+
+    await waitFor(() => {
+      expect(getByPlaceholderText("123456")).toBeTruthy();
+    });
+
+    await fireEvent.changeText(screen.getByPlaceholderText("123456"), "123456");
+    await fireEvent.changeText(screen.getByPlaceholderText("••••••••"), "newpassword");
+    await fireEvent.press(screen.getByText("Reset Password"));
+
+    await waitFor(() => {
+      expect(getByText("Internal Server Error")).toBeTruthy();
+    });
+  });
+
+  it("shows generic error on network failure", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      request: {},
+      message: "Network Error",
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<ResetPassword />);
+
+    await waitFor(() => {
+      expect(getByPlaceholderText("123456")).toBeTruthy();
+    });
+
+    await fireEvent.changeText(screen.getByPlaceholderText("123456"), "123456");
+    await fireEvent.changeText(screen.getByPlaceholderText("••••••••"), "newpassword");
+    await fireEvent.press(screen.getByText("Reset Password"));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith("No internet. Check your connection.");
     });
   });
 });

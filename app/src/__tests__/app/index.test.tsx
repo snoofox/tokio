@@ -20,6 +20,8 @@ jest.mock("expo-router", () => ({
 describe("Index", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    if (typeof http !== "undefined" && http.get) (http.get as jest.Mock).mockReset();
+    if (typeof http !== "undefined" && http.post) (http.post as jest.Mock).mockReset();
   });
 
   it("navigates to /login when unauthenticated", async () => {

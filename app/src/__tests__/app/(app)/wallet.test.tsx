@@ -20,6 +20,8 @@ jest.mock("expo-constants", () => ({
 describe("Wallet Screen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    if (typeof http !== "undefined" && http.get) (http.get as jest.Mock).mockReset();
+    if (typeof http !== "undefined" && http.post) (http.post as jest.Mock).mockReset();
   });
 
   it("renders wallet balance, packs, and transactions", async () => {
@@ -65,6 +67,88 @@ describe("Wallet Screen", () => {
       expect(screen.getByText("Starter Pack")).toBeTruthy();
       expect(screen.getByText("purchase")).toBeTruthy();
       expect(screen.getByText("+100")).toBeTruthy();
+    });
+  });
+  it("gracefully handles rate limit (429) by showing empty states", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 429, data: { error: "Too Many Requests" } },
+    });
+    await render(<WalletScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getByText("No transactions yet.")).toBeTruthy();
+    });
+  });
+
+  it("gracefully handles timeout (504) by showing empty states", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 504 },
+    });
+    await render(<WalletScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getByText("No transactions yet.")).toBeTruthy();
+    });
+  });
+
+  it("gracefully handles unauthorized (401) by showing empty states", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 401 },
+    });
+    await render(<WalletScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getByText("No transactions yet.")).toBeTruthy();
+    });
+  });
+
+  it("gracefully handles forbidden (403) by showing empty states", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 403 },
+    });
+    await render(<WalletScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getByText("No transactions yet.")).toBeTruthy();
+    });
+  });
+
+  it("gracefully handles not found (404) by showing empty states", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 404 },
+    });
+    await render(<WalletScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getByText("No transactions yet.")).toBeTruthy();
+    });
+  });
+
+  it("gracefully handles server error (500) by showing empty states", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 500 },
+    });
+    await render(<WalletScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getByText("No transactions yet.")).toBeTruthy();
+    });
+  });
+
+  it("gracefully handles network error by showing empty states", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+    });
+    await render(<WalletScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getByText("No transactions yet.")).toBeTruthy();
     });
   });
 });

@@ -13,10 +13,12 @@ jest.mock("@/libs/http", () => ({
 describe("Profile Screen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    if (typeof http !== "undefined" && http.get) (http.get as jest.Mock).mockReset();
+    if (typeof http !== "undefined" && http.post) (http.post as jest.Mock).mockReset();
   });
 
   it("renders profile and fetches user data", async () => {
-    (http.get as jest.Mock).mockResolvedValueOnce({
+    (http.get as jest.Mock).mockResolvedValue({
       data: {
         ID: "123",
         Email: "test@example.com",
@@ -35,6 +37,82 @@ describe("Profile Screen", () => {
       expect(screen.getByText("test@example.com")).toBeTruthy();
       expect(screen.getByText("42")).toBeTruthy(); // Likes count
       expect(screen.getByText("7")).toBeTruthy(); // Comments count
+    });
+  });
+
+  it("handles 401 Unauthorized gracefully", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 401 },
+    });
+    await render(<ProfileScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("Your session has expired.")).toBeTruthy();
+    });
+  });
+
+  it("handles 403 Forbidden gracefully", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 403 },
+    });
+    await render(<ProfileScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("An unexpected error occurred.")).toBeTruthy();
+    });
+  });
+
+  it("handles 404 Not Found gracefully", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 404 },
+    });
+    await render(<ProfileScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("Not Found")).toBeTruthy();
+    });
+  });
+
+  it("handles 429 Too Many Requests gracefully", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 429, data: { error: "Too Many Requests" } },
+    });
+    await render(<ProfileScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("Something went wrong")).toBeTruthy();
+    });
+  });
+
+  it("handles 500 Server error gracefully", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 500 },
+    });
+    await render(<ProfileScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("Something went wrong")).toBeTruthy();
+    });
+  });
+
+  it("handles 504 Gateway Timeout gracefully", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 504 },
+    });
+    await render(<ProfileScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("Request Timeout")).toBeTruthy();
+    });
+  });
+
+  it("handles Network Error gracefully", async () => {
+    (http.get as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+    });
+    await render(<ProfileScreen />);
+    await waitFor(() => {
+      expect(screen.getByText("Connection Lost")).toBeTruthy();
     });
   });
 });

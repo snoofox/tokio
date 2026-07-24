@@ -3,6 +3,7 @@ import { render, fireEvent, waitFor, screen } from "@/__tests__/test-utils";
 import { cleanup } from "@testing-library/react-native";
 import ForgotPassword from "@/app/forgot";
 import http from "@/libs/http";
+import { toast } from "@/libs/toast";
 import { router } from "expo-router";
 
 jest.mock("react-native-keyboard-controller", () => ({
@@ -38,6 +39,8 @@ describe("ForgotPassword", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    if (typeof http !== "undefined" && http.get) (http.get as jest.Mock).mockReset();
+    if (typeof http !== "undefined" && http.post) (http.post as jest.Mock).mockReset();
   });
 
   it("renders correctly", async () => {
@@ -64,7 +67,7 @@ describe("ForgotPassword", () => {
   });
 
   it("shows server error message on failure", async () => {
-    (http.post as jest.Mock).mockRejectedValueOnce({
+    (http.post as jest.Mock).mockRejectedValue({
       isAxiosError: true,
       response: { data: { error: "User not found" }, status: 404 },
     });
@@ -84,7 +87,7 @@ describe("ForgotPassword", () => {
   });
 
   it("navigates to /reset on success", async () => {
-    (http.post as jest.Mock).mockResolvedValueOnce({ data: {} });
+    (http.post as jest.Mock).mockResolvedValue({ data: {} });
 
     const { getByText, getByPlaceholderText } = await render(<ForgotPassword />);
 
@@ -100,6 +103,107 @@ describe("ForgotPassword", () => {
         pathname: "/reset",
         params: { email: "test@example.com" },
       });
+    });
+  });
+
+  it("shows rate limit error on 429", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { error: "Too Many Requests" }, status: 429 },
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<ForgotPassword />);
+
+    await waitFor(() => {
+      expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
+    });
+
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.press(getByText("Send Reset Code"));
+
+    await waitFor(() => {
+      expect(getByText("Too Many Requests")).toBeTruthy();
+    });
+  });
+
+  it("shows timeout error on 504", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { error: "Request timeout" }, status: 504 },
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<ForgotPassword />);
+
+    await waitFor(() => {
+      expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
+    });
+
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.press(getByText("Send Reset Code"));
+
+    await waitFor(() => {
+      expect(getByText("Request timeout")).toBeTruthy();
+    });
+  });
+
+  it("shows server error on 500", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { error: "Internal Server Error" }, status: 500 },
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<ForgotPassword />);
+
+    await waitFor(() => {
+      expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
+    });
+
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.press(getByText("Send Reset Code"));
+
+    await waitFor(() => {
+      expect(getByText("Internal Server Error")).toBeTruthy();
+    });
+  });
+
+  it("shows bad request error on 400", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { error: "Bad Request" }, status: 400 },
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<ForgotPassword />);
+
+    await waitFor(() => {
+      expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
+    });
+
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.press(getByText("Send Reset Code"));
+
+    await waitFor(() => {
+      expect(getByText("Bad Request")).toBeTruthy();
+    });
+  });
+
+  it("shows generic error on network failure", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      request: {},
+      message: "Network Error",
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<ForgotPassword />);
+
+    await waitFor(() => {
+      expect(getByPlaceholderText("hello@example.com")).toBeTruthy();
+    });
+
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.press(getByText("Send Reset Code"));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith("No internet. Check your connection.");
     });
   });
 });

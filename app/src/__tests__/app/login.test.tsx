@@ -3,6 +3,7 @@ import { render, fireEvent, waitFor, act, cleanup } from "@/__tests__/test-utils
 import Login from "@/app/login";
 import { useAuth } from "@/ctx/auth";
 import http from "@/libs/http";
+import { toast } from "@/libs/toast";
 import { router } from "expo-router";
 
 jest.mock("react-native-keyboard-controller", () => ({
@@ -45,6 +46,8 @@ describe("Login", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    if (typeof http !== "undefined" && http.get) (http.get as jest.Mock).mockReset();
+    if (typeof http !== "undefined" && http.post) (http.post as jest.Mock).mockReset();
     (useAuth as jest.Mock).mockReturnValue({
       authenticate: mockAuthenticate,
     });
@@ -55,7 +58,7 @@ describe("Login", () => {
   });
 
   it("shows server error message on failure", async () => {
-    (http.post as jest.Mock).mockRejectedValueOnce({
+    (http.post as jest.Mock).mockRejectedValue({
       isAxiosError: true,
       response: { data: { error: "Invalid credentials" }, status: 401 },
     });
@@ -77,6 +80,92 @@ describe("Login", () => {
 
     await waitFor(() => {
       expect(getByText("Invalid credentials")).toBeTruthy();
+    });
+  });
+
+  it("shows rate limit error on 429", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { error: "Too Many Requests" }, status: 429 },
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<Login />);
+
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.changeText(getByPlaceholderText("••••••••"), "validpassword");
+    await fireEvent.press(getByText("Log In"));
+
+    await waitFor(() => {
+      expect(getByText("Too Many Requests")).toBeTruthy();
+    });
+  });
+
+  it("shows timeout error on 504", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { error: "Request timeout" }, status: 504 },
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<Login />);
+
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.changeText(getByPlaceholderText("••••••••"), "validpassword");
+    await fireEvent.press(getByText("Log In"));
+
+    await waitFor(() => {
+      expect(getByText("Request timeout")).toBeTruthy();
+    });
+  });
+
+  it("shows bad request error on 400", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { error: "Bad Request" }, status: 400 },
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<Login />);
+
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.changeText(getByPlaceholderText("••••••••"), "validpassword");
+    await fireEvent.press(getByText("Log In"));
+
+    await waitFor(() => {
+      expect(getByText("Bad Request")).toBeTruthy();
+    });
+  });
+
+  it("shows server error on 500", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { error: "Internal Server Error" }, status: 500 },
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<Login />);
+
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.changeText(getByPlaceholderText("••••••••"), "validpassword");
+    await fireEvent.press(getByText("Log In"));
+
+    await waitFor(() => {
+      expect(getByText("Internal Server Error")).toBeTruthy();
+    });
+  });
+
+  it("shows generic error on network failure", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      request: {},
+      message: "Network Error",
+    });
+
+    const { getByText, getByPlaceholderText } = await render(<Login />);
+
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
+    await fireEvent.changeText(getByPlaceholderText("••••••••"), "validpassword");
+    await fireEvent.press(getByText("Log In"));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith("No internet. Check your connection.");
     });
   });
 
@@ -110,17 +199,15 @@ describe("Login", () => {
       expect(getByText("Password must be at least 8 characters")).toBeTruthy();
     });
 
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 10));
-    });
+    
   });
 
   it("logs in and navigates to home on success", async () => {
     const mockTokens = { access: "acc_token", refresh: "ref_token" };
     const mockUser = { id: "1", email: "test@example.com" };
 
-    (http.post as jest.Mock).mockResolvedValueOnce({ data: mockTokens });
-    (http.get as jest.Mock).mockResolvedValueOnce({ data: mockUser });
+    (http.post as jest.Mock).mockResolvedValue({ data: mockTokens });
+    (http.get as jest.Mock).mockResolvedValue({ data: mockUser });
 
     const { getByText, getByPlaceholderText } = await render(<Login />);
 

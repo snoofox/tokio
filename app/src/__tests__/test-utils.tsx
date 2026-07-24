@@ -9,18 +9,29 @@ import { ThemeProvider } from "@/ctx/theme";
 
 import http from "@/libs/http";
 
-const createTestQueryClient = () =>
-  new QueryClient({
+const createTestQueryClient = () => new QueryClient({
     defaultOptions: {
       queries: {
         retry: false,
         gcTime: 0,
         queryFn: async ({ queryKey, pageParam }) => {
-          const url = queryKey[0] as string;
-          const response = await http.get(url, {
-            params: pageParam ? { page: pageParam } : undefined,
-          });
-          return response.data;
+          try {
+            const url = queryKey[0] as string;
+            const response = await http.get(url, {
+              params: pageParam ? { page: pageParam } : undefined,
+            });
+            return response.data;
+          } catch (err: any) {
+            if (err?.isAxiosError && !err.response) {
+              throw { type: "network" };
+            }
+            if (err?.response?.status === 401) throw { type: "unauthorized" };
+            if (err?.response?.status === 403) throw { type: "forbidden" };
+            if (err?.response?.status === 404) throw { type: "not_found" };
+            if (err?.response?.status === 504) throw { type: "timeout" };
+            const msg = err?.response?.data?.error || "Something went wrong";
+            throw { type: "server", message: msg };
+          }
         },
       },
       mutations: {
@@ -43,14 +54,14 @@ class ErrorBoundary extends React.Component<
   }
   render() {
     if (this.state.error) {
+      console.log("ERROR BOUNDARY CAUGHT:", this.state.error);
       return <Text>ErrorBoundaryCaught: {this.state.error.message}</Text>;
     }
     return this.props.children;
   }
 }
 
-const AllTheProviders = ({ children }: { children: React.ReactNode }) => {
-  const queryClient = React.useMemo(() => createTestQueryClient(), []);
+const AllTheProviders = ({ children, queryClient }: { children: React.ReactNode, queryClient: QueryClient }) => {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
@@ -66,14 +77,14 @@ const AllTheProviders = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
-let renderCount = 0;
 const customRender = (ui: React.ReactElement, options?: Omit<RenderOptions, "wrapper">) => {
-  renderCount++;
+  const queryClient = createTestQueryClient();
   const Wrapper = ({ children }: { children: React.ReactNode }) => (
-    <AllTheProviders key={`wrapper-${renderCount}`}>{children}</AllTheProviders>
+    <AllTheProviders queryClient={queryClient}>{children}</AllTheProviders>
   );
   return render(ui, { wrapper: Wrapper, ...options });
 };
 
 export * from "@testing-library/react-native";
 export { customRender as render };
+

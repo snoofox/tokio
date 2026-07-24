@@ -3,6 +3,7 @@ import { render, fireEvent, waitFor, act } from "@/__tests__/test-utils";
 import Register from "@/app/register";
 import http from "@/libs/http";
 import { useAuth } from "@/ctx/auth";
+import { toast } from "@/libs/toast";
 import { useLocalSearchParams } from "expo-router";
 
 jest.mock("react-native-keyboard-controller", () => ({
@@ -39,8 +40,28 @@ jest.mock("@/ctx/auth", () => ({
   useAuth: jest.fn(),
 }));
 
-jest.mock("@/components/auth/GoogleButton", () => ({
-  GoogleButton: () => null,
+jest.mock("@/components/auth/GoogleButton", () => {
+  const { TouchableOpacity, Text } = require("react-native");
+  return {
+    GoogleButton: ({ onSuccess }: any) => {
+      return (
+        <TouchableOpacity testID="google-btn" onPress={() => onSuccess("test_token")}>
+          <Text>google_btn</Text>
+        </TouchableOpacity>
+      );
+    }
+  };
+});
+
+jest.mock("@/components/ui/select", () => ({
+  Select: ({ onValueChange, placeholder }: any) => {
+    const { TouchableOpacity, Text } = require("react-native");
+    return (
+      <TouchableOpacity testID="select-currency" onPress={() => onValueChange("US")}>
+        <Text>{placeholder}</Text>
+      </TouchableOpacity>
+    );
+  },
 }));
 
 describe("Register", () => {
@@ -48,6 +69,9 @@ describe("Register", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    if (typeof http !== "undefined" && http.get) (http.get as jest.Mock).mockReset();
+    if (typeof http !== "undefined" && http.post) (http.post as jest.Mock).mockReset();
+
     (useAuth as jest.Mock).mockReturnValue({
       authenticate: mockAuthenticate,
     });
@@ -83,50 +107,18 @@ describe("Register", () => {
       expect(getByPlaceholderText("e.g. Jamie")).toBeTruthy();
     });
 
-    fireEvent.changeText(getByPlaceholderText("e.g. Jamie"), "A"); // Too short
-    fireEvent.changeText(getByPlaceholderText("hello@example.com"), "invalid"); // Invalid email
-    fireEvent.changeText(getByPlaceholderText("••••••••"), "short"); // Too short
-    fireEvent.press(getByText("Next"));
+    await fireEvent.changeText(getByPlaceholderText("e.g. Jamie"), "A"); // Too short
+    await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "invalid"); // Invalid email
+    await fireEvent.changeText(getByPlaceholderText("••••••••"), "short"); // Too short
+    
+    await act(async () => {
+      await fireEvent.press(getByText("Next"));
+    });
 
     await waitFor(() => {
       expect(getByText("Name must be at least 2 characters")).toBeTruthy();
       expect(getByText("Invalid email address")).toBeTruthy();
       expect(getByText("Password must be at least 8 characters")).toBeTruthy();
-    });
-  });
-
-  it.skip("completes registration flow successfully", async () => {
-    const { getByText, getByPlaceholderText } = await render(<Register />);
-
-    await waitFor(() => {
-      expect(getByPlaceholderText("e.g. Jamie")).toBeTruthy();
-    });
-
-    // Step 1: Account
-    fireEvent.changeText(getByPlaceholderText("e.g. Jamie"), "Jamie");
-    fireEvent.changeText(getByPlaceholderText("hello@example.com"), "test@example.com");
-    fireEvent.changeText(getByPlaceholderText("••••••••"), "validpassword");
-
-    await waitFor(() => {
-      expect(getByPlaceholderText("e.g. Jamie").props.value).toBe("Jamie");
-    });
-
-    await act(async () => {
-      fireEvent.press(getByText("Next"));
-    });
-
-    // Step 2: Profile
-    await waitFor(() => {
-      expect(getByText("Tell us about yourself")).toBeTruthy();
-    });
-
-    fireEvent.changeText(getByPlaceholderText("25"), "25"); // Age
-    fireEvent.press(getByText("male")); // Gender
-    fireEvent.press(getByText("Next"));
-
-    // Will show validation for missing currency, which stops it
-    await waitFor(() => {
-      expect(getByText("Currency is required")).toBeTruthy();
     });
   });
 });

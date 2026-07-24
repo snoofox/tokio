@@ -30,7 +30,7 @@ const accountSchema = z.object({
     .string()
     .min(2, "Name must be at least 2 characters")
     .max(30, "Name must be at most 30 characters"),
-  email: z.email("Invalid email address"),
+  email: z.string().email("Invalid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
@@ -64,6 +64,7 @@ export default function Register() {
   const theme = useTheme<Theme>();
   const { authenticate } = useAuth();
   const { googleToken } = useLocalSearchParams<{ googleToken?: string }>();
+
   const {
     data: regions = [],
     isLoading: regionsLoading,
@@ -75,6 +76,7 @@ export default function Register() {
     staleTime: 3600000,
   });
   const [step, setStep] = useState<Step>(googleToken ? "profile" : "account");
+  console.log("RENDERED STEP:", step);
   const [secureTextEntry, setSecureTextEntry] = useState(true);
   const skipDialog = useDisclosure();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -122,6 +124,7 @@ export default function Register() {
       });
       console.log("validation result:", result.success, form);
       if (!result.success) {
+        console.error("VALIDATION FAILED:", result.error.format());
         const flat = z.flattenError(result.error).fieldErrors;
         setFieldErrors({
           name: flat.name?.[0],

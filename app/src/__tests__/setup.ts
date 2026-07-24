@@ -159,10 +159,14 @@ jest.mock("@shopify/flash-list", () => {
       return React.createElement(
         "RCTScrollView",
         { ref, testID: props.testID || "flash-list", ...props },
-        data?.map((item: unknown, index: number) => {
-          const element = renderItem ? renderItem({ item, index, target: "Cell" }) : null;
-          return React.createElement("RCTView", { key: index }, element);
-        }),
+        (!data || data.length === 0) && props.ListEmptyComponent
+          ? React.isValidElement(props.ListEmptyComponent)
+            ? props.ListEmptyComponent
+            : React.createElement(props.ListEmptyComponent as React.ComponentType)
+          : data?.map((item: unknown, index: number) => {
+              const element = renderItem ? renderItem({ item, index, target: "Cell" }) : null;
+              return React.createElement("RCTView", { key: index }, element);
+            }),
       );
     },
   );

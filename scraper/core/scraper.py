@@ -85,7 +85,7 @@ async def crawl(jobs: list[tuple[str, int]]) -> AsyncIterator[list[dict]]:
                     finally:
                         db.close()
 
-                except Exception as e:
+                except BaseException as e:
                     db = SessionLocal()
                     try:
                         s = db.query(Store).filter(Store.id == store_id).first()
@@ -95,7 +95,7 @@ async def crawl(jobs: list[tuple[str, int]]) -> AsyncIterator[list[dict]]:
                             db.commit()
                     finally:
                         db.close()
-                    raise e
+                    raise
 
             except Exception as e:
                 logger.error("crawl_error", url=url, error=str(e), exc_info=True)

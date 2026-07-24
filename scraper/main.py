@@ -5,6 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import asyncio
 import json
+import random
 import signal
 
 from sqlalchemy import text
@@ -21,6 +22,8 @@ logger = get_logger(__name__)
 
 
 async def crawl_store(url: str, store_id: int) -> None:
+    # Jitter to avoid blasting all stores at the exact same millisecond
+    await asyncio.sleep(random.uniform(1, 30))
     logger.info("processing", url=url)
     try:
         agen = crawl([(url, store_id)])

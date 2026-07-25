@@ -18,7 +18,7 @@ type Pack struct {
 	gorm.Model
 	Name     string  `gorm:"not null"`
 	Credits  int     `gorm:"not null"`
-	Price    float64 `gorm:"type:real;not null"`
+	Price    float64 `gorm:"type:numeric(10,2);not null"`
 	Currency string  `gorm:"not null;default:'USD'"`
 	AppleID  *string `gorm:"uniqueIndex"`
 	GoogleID *string `gorm:"uniqueIndex"`
@@ -47,7 +47,7 @@ type PaymentHistory struct {
 	User          User           `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"`
 	PackID        *uint          `gorm:"index"`
 	Pack          Pack           `gorm:"foreignKey:PackID"`
-	Amount        float64        `gorm:"type:real;not null"`
+	Amount        float64        `gorm:"type:numeric(10,2);not null"`
 	Currency      string         `gorm:"not null"`
 	Status        string         `gorm:"not null"`
 	Platform      string         `gorm:"not null"`

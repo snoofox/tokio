@@ -26,9 +26,9 @@ type Product struct {
 	URL            string         `gorm:"index;not null"`
 	Title          string         `gorm:"not null"`
 	Brand          string         `gorm:"index"`
-	Price          float64        `gorm:"type:real;not null"`
-	CompareAtPrice *float64       `gorm:"type:real"`
-	AvgPrice       *float64       `gorm:"type:real"`
+	Price          float64        `gorm:"type:numeric(10,2);not null"`
+	CompareAtPrice *float64       `gorm:"type:numeric(10,2)"`
+	AvgPrice       *float64       `gorm:"type:numeric(10,2)"`
 	Currency       string         `gorm:"not null"`
 	Color          string         `gorm:"index"`
 	Fabric         string         `gorm:"index"`
@@ -55,7 +55,7 @@ type PriceHistory struct {
 	gorm.Model
 	ProductID      string    `gorm:"not null;index"`
 	Product        Product   `gorm:"foreignKey:ProductID"`
-	Price          float64   `gorm:"type:real;not null"`
+	Price          float64   `gorm:"type:numeric(10,2);not null"`
 	SeenAt         time.Time `gorm:"not null;default:now()"`
 }
 
@@ -69,7 +69,7 @@ type PriceAlert struct {
 	User        User    `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	ProductID   string  `gorm:"not null;uniqueIndex:idx_user_alert"`
 	Product     Product `gorm:"foreignKey:ProductID"`
-	TargetPrice float64 `gorm:"type:real;not null"`
+	TargetPrice float64 `gorm:"type:numeric(10,2);not null"`
 	IsActive    bool    `gorm:"default:true"`
 }
 

@@ -22,8 +22,8 @@ logger = get_logger(__name__)
 
 
 async def crawl_store(url: str, store_id: int) -> None:
-    # Jitter to avoid blasting all stores at the exact same millisecond
-    await asyncio.sleep(random.uniform(1, 30))
+    # Small delay between stores when running sequentially
+    await asyncio.sleep(random.uniform(1, 3))
     logger.info("processing", url=url)
     try:
         agen = crawl([(url, store_id)])
@@ -61,9 +61,14 @@ async def dispatcher(
 ) -> None:
     """Pulls URLs from the queue and spawns a task per store."""
     tasks: set[asyncio.Task] = set()
+    semaphore = asyncio.Semaphore(1)
+
+    async def _run_store(url: str, store_id: int) -> None:
+        async with semaphore:
+            await crawl_store(url, store_id)
 
     def spawn(url: str, store_id: int) -> None:
-        task = asyncio.create_task(crawl_store(url, store_id))
+        task = asyncio.create_task(_run_store(url, store_id))
         tasks.add(task)
         task.add_done_callback(lambda t: (tasks.discard(t), queue.task_done()))
 

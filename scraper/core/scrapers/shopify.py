@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 import asyncio
+import random
 
 from curl_cffi import requests as cffi_requests
 from curl_cffi.requests.exceptions import HTTPError, RequestException
@@ -181,18 +182,18 @@ async def _fetch_pages(client: cffi_requests.AsyncSession, url: str, domain: str
                 extra["response_text"] = err.response.text[:1000]
 
             if v and v.isdigit():
-                secs = float(v)
+                secs = float(v) + random.uniform(5, 25)
                 logger.warning(
                     "rate_limited",
                     domain=domain,
                     page=page,
                     attempt=rs.attempt_number,
-                    retry_after=secs,
+                    retry_after=float(v),
                     sleeping=secs,
                     **extra
                 )
                 return secs
-            secs = float(min(2**rs.attempt_number, 60))
+            secs = float(min(2**rs.attempt_number, 60)) + random.uniform(5, 25)
             logger.warning(
                 "rate_limited",
                 domain=domain,

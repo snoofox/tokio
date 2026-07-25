@@ -1,6 +1,8 @@
 from collections.abc import AsyncIterator
+import asyncio
 
-import httpx
+from curl_cffi import requests as cffi_requests
+from curl_cffi.requests.exceptions import HTTPError, RequestException
 from tenacity import (
     AsyncRetrying,
     RetryCallState,
@@ -130,7 +132,9 @@ def process_products(
         fabric = extract_fabric(product, cfg)
         fit = extract_fit(product, cfg)
 
-        handle = product["handle"]
+        handle = product.get("handle")
+        if not handle:
+            continue
         tags = product.get("tags", [])
         if isinstance(tags, str):
             tags = [t.strip() for t in tags.split(",") if t.strip()]
@@ -154,7 +158,7 @@ def process_products(
     return out
 
 
-async def _fetch_pages(client: httpx.AsyncClient, url: str, domain: str) -> AsyncIterator[dict]:
+async def _fetch_pages(client: cffi_requests.AsyncSession, url: str, domain: str) -> AsyncIterator[dict]:
     sep = "&" if "?" in url else "?"
     base = url if "limit=" in url else f"{url}{sep}limit=250"
     page = 1
@@ -163,13 +167,13 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str, domain: str) -> Asyn
         if rs.attempt_number >= 10:
             return True
         err = rs.outcome.exception() if rs.outcome else None
-        if isinstance(err, httpx.HTTPStatusError) and err.response.status_code == 429:
+        if isinstance(err, HTTPError) and err.response.status_code == 429:
             return False
         return rs.attempt_number >= 3
 
     def get_wait(rs: RetryCallState) -> float:
         err = rs.outcome.exception() if rs.outcome else None
-        if isinstance(err, httpx.HTTPStatusError) and err.response.status_code == 429:
+        if isinstance(err, HTTPError) and err.response.status_code == 429:
             v = err.response.headers.get("retry-after")
             extra = {}
             if DEBUG and err.response:
@@ -210,40 +214,29 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str, domain: str) -> Asyn
         return secs
 
     while True:
-        r: httpx.Response | None = None
+        r: cffi_requests.Response | None = None
         logger.debug("fetching_page", domain=domain, page=page)
         async for attempt in AsyncRetrying(
             stop=should_stop,
             wait=get_wait,
             retry=retry_if_exception(
-                lambda e: isinstance(e, (httpx.HTTPStatusError, httpx.RequestError))
+                lambda e: isinstance(e, (HTTPError, RequestException))
             ),
             reraise=True,
         ):
             with attempt:
                 try:
                     req_url = f"{base}&page={page}"
-                    logger.debug(
-                        "sending_request",
-                        url=req_url,
-                        headers=dict(client.headers),
-                    )
                     r = await client.get(req_url)
-                    logger.debug(
-                        "received_response",
-                        url=req_url,
-                        status=r.status_code,
-                        headers=dict(r.headers),
-                    )
                     r.raise_for_status()
-                except httpx.HTTPStatusError as e:
+                except HTTPError as e:
                     status = e.response.status_code
                     if status in [400, 404] and page > 1:
                         logger.info(
                             "assuming_end_of_products", domain=domain, page=page, status=status
                         )
                         break
-                    
+
                     extra = {}
                     if DEBUG and e.response:
                         extra["response_headers"] = dict(e.response.headers)
@@ -258,7 +251,7 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str, domain: str) -> Asyn
                         **extra
                     )
                     raise e
-                except httpx.RequestError as e:
+                except RequestException as e:
                     logger.warning(
                         "request_error",
                         domain=domain,
@@ -278,11 +271,12 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str, domain: str) -> Asyn
             break
         logger.info("page_fetched", domain=domain, page=page, products=len(body["products"]))
         yield body
+        await asyncio.sleep(1.0)
         page += 1
 
 
 async def crawl(
-    client: httpx.AsyncClient,
+    client: cffi_requests.AsyncSession,
     url: str,
     cfg: StoreConfig | None,
     domain: str,

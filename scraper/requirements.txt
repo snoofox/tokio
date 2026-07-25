@@ -2,6 +2,6 @@ pydantic
 python-dotenv
 sqlalchemy
 psycopg2-binary
-httpx
+curl_cffi
 tenacity
 structlog

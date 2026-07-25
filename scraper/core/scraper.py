@@ -2,15 +2,10 @@ from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
-import httpx
-from tenacity import (
-    retry,
-    retry_if_exception,
-    stop_after_attempt,
-    wait_exponential,
-)
+from curl_cffi import requests as cffi_requests
 
-from scraper.config import get_logger, DEBUG
+import random
+from scraper.config import get_logger, DEBUG, PROXIES
 from scraper.core.scrapers import REGISTRY
 from scraper.db.database import SessionLocal
 from scraper.db.models import Store
@@ -19,47 +14,22 @@ from scraper.db.store import mark_done
 
 logger = get_logger(__name__)
 
-USER_AGENT = "TokioBot/1.0"
 
-@retry(
-    stop=stop_after_attempt(4),
-    wait=wait_exponential(min=1, max=10),
-    retry=retry_if_exception(
-        lambda e: isinstance(
-            e, (httpx.TimeoutException, httpx.HTTPStatusError, httpx.RequestError)
-        )
-    ),
-)
-async def fetch_json(client: httpx.AsyncClient, url: str) -> dict:
-    logger.debug("fetching_json_url", url=url, headers=dict(client.headers))
-    r = await client.get(url)
-    logger.debug("fetch_json_response", url=url, status=r.status_code, headers=dict(r.headers))
-    try:
-        r.raise_for_status()
-    except httpx.HTTPStatusError as e:
-        extra = {}
-        if DEBUG and e.response:
-            extra["response_headers"] = dict(e.response.headers)
-            extra["response_text"] = e.response.text[:1000]
-            
-        logger.warning(
-            "fetch_json_http_error",
-            url=url,
-            status=e.response.status_code,
-            **extra
-        )
-        raise e
-    return r.json()
 
 
 async def crawl(jobs: list[tuple[str, int]]) -> AsyncIterator[list[dict]]:
-    async with httpx.AsyncClient(
-        timeout=10,
-        follow_redirects=True,
-        headers={
-            "User-Agent": f"Mozilla/5.0 (compatible; {USER_AGENT}; +https://trytokio.in)"
-        },
-    ) as client:
+    session_kwargs = {
+        "timeout": 10,
+        "allow_redirects": True,
+        "impersonate": "chrome",
+    }
+
+    if PROXIES:
+        proxy_url = random.choice(PROXIES)
+        session_kwargs["proxies"] = {"http": proxy_url, "https": proxy_url}
+        logger.info("using_proxy", proxy=proxy_url)
+
+    async with cffi_requests.AsyncSession(**session_kwargs) as client:
         for url, store_id in jobs:
             logger.info("crawling_url", url=url)
             try:

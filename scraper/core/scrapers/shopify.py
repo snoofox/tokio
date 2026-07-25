@@ -8,7 +8,7 @@ from tenacity import (
     wait_exponential,
 )
 
-from scraper.config import get_logger
+from scraper.config import get_logger, DEBUG
 from scraper.core.extraction import (
     extract_fabric,
     extract_fit,
@@ -171,6 +171,11 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str, domain: str) -> Asyn
         err = rs.outcome.exception() if rs.outcome else None
         if isinstance(err, httpx.HTTPStatusError) and err.response.status_code == 429:
             v = err.response.headers.get("retry-after")
+            extra = {}
+            if DEBUG and err.response:
+                extra["response_headers"] = dict(err.response.headers)
+                extra["response_text"] = err.response.text[:1000]
+
             if v and v.isdigit():
                 secs = float(v)
                 logger.warning(
@@ -180,6 +185,7 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str, domain: str) -> Asyn
                     attempt=rs.attempt_number,
                     retry_after=secs,
                     sleeping=secs,
+                    **extra
                 )
                 return secs
             secs = float(min(2**rs.attempt_number, 60))
@@ -190,6 +196,7 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str, domain: str) -> Asyn
                 attempt=rs.attempt_number,
                 retry_after=None,
                 sleeping=secs,
+                **extra
             )
             return secs
         secs = float(wait_exponential(min=1, max=10)(rs))
@@ -215,7 +222,19 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str, domain: str) -> Asyn
         ):
             with attempt:
                 try:
-                    r = await client.get(f"{base}&page={page}")
+                    req_url = f"{base}&page={page}"
+                    logger.debug(
+                        "sending_request",
+                        url=req_url,
+                        headers=dict(client.headers),
+                    )
+                    r = await client.get(req_url)
+                    logger.debug(
+                        "received_response",
+                        url=req_url,
+                        status=r.status_code,
+                        headers=dict(r.headers),
+                    )
                     r.raise_for_status()
                 except httpx.HTTPStatusError as e:
                     status = e.response.status_code
@@ -224,12 +243,19 @@ async def _fetch_pages(client: httpx.AsyncClient, url: str, domain: str) -> Asyn
                             "assuming_end_of_products", domain=domain, page=page, status=status
                         )
                         break
+                    
+                    extra = {}
+                    if DEBUG and e.response:
+                        extra["response_headers"] = dict(e.response.headers)
+                        extra["response_text"] = e.response.text[:1000]
+
                     logger.warning(
                         "http_error",
                         domain=domain,
                         page=page,
                         status=status,
                         attempt=attempt.retry_state.attempt_number,
+                        **extra
                     )
                     raise e
                 except httpx.RequestError as e:

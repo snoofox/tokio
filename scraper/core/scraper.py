@@ -10,7 +10,7 @@ from tenacity import (
     wait_exponential,
 )
 
-from scraper.config import get_logger
+from scraper.config import get_logger, DEBUG
 from scraper.core.scrapers import REGISTRY
 from scraper.db.database import SessionLocal
 from scraper.db.models import Store
@@ -31,9 +31,24 @@ USER_AGENT = "TokioBot/1.0"
     ),
 )
 async def fetch_json(client: httpx.AsyncClient, url: str) -> dict:
-    logger.debug("fetching_json_url", url=url)
+    logger.debug("fetching_json_url", url=url, headers=dict(client.headers))
     r = await client.get(url)
-    r.raise_for_status()
+    logger.debug("fetch_json_response", url=url, status=r.status_code, headers=dict(r.headers))
+    try:
+        r.raise_for_status()
+    except httpx.HTTPStatusError as e:
+        extra = {}
+        if DEBUG and e.response:
+            extra["response_headers"] = dict(e.response.headers)
+            extra["response_text"] = e.response.text[:1000]
+            
+        logger.warning(
+            "fetch_json_http_error",
+            url=url,
+            status=e.response.status_code,
+            **extra
+        )
+        raise e
     return r.json()
 
 

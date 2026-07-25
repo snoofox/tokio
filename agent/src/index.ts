@@ -310,8 +310,8 @@ app.delete("/api/chat/threads/:id", authMiddleware(), async (c) => {
     await memory.deleteThread(threadId);
     return c.json({ success: true });
   } catch (err) {
-    if (cfg.isDebug) console.error(`failed to delete thread ${threadId}:`, err);
-    return c.json({ success: false, error: (err as Error).message }, 500);
+    console.error(`failed to delete thread ${threadId}:`, err);
+    return c.json({ success: false, error: "internal server error" }, 500);
   }
 });
 
@@ -496,8 +496,8 @@ app.post(
         await stream.writeSSE({ data: "[DONE]" });
       });
     } catch (err) {
-      if (cfg.isDebug) console.error("chat failed:", err);
-      return c.json({ error: (err as Error).message }, 500);
+      console.error("chat failed:", err);
+      return c.json({ error: "internal server error" }, 500);
     }
   },
 );
@@ -663,8 +663,8 @@ app.post(
       });
       return c.json({ ...result, runId: run.runId, threadId });
     } catch (err) {
-      if (cfg.isDebug) console.error("deep search failed:", err);
-      return c.json({ error: (err as Error).message }, 500);
+      console.error("deep search failed:", err);
+      return c.json({ error: "internal server error" }, 500);
     }
   },
 );
@@ -823,8 +823,8 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
 
     return c.json({ ...result, runId, threadId });
   } catch (err) {
-    if (cfg.isDebug) console.error("deep search resume failed:", err);
-    return c.json({ error: (err as Error).message }, 500);
+    console.error("deep search resume failed:", err);
+    return c.json({ error: "internal server error" }, 500);
   }
 });
 

@@ -3,6 +3,7 @@ import { sql } from "../../db/postgres";
 import { z } from "zod";
 import { parseJSON, parseQuery } from "../../utils.js";
 import { cfg } from "../../config.js";
+import { spendCreditsTx } from "../../middleware/limiter.js";
 
 const fashionCategories = [
   "Tops",
@@ -26,11 +27,14 @@ export const search = createTool({
   inputSchema: z.object({
     keyword: z
       .string()
+      .trim()
+      .min(1, "Keyword cannot be empty")
+      .max(200, "Keyword exceeds maximum length")
       .describe(
         "A comma-separated list of visual product characteristics. Example: 'black, leather, bomber jacket'. Constraints: Maximum 5 words. Do not use conversational sentences or abstract intents.",
       ),
-    minPrice: z.number().int().optional(),
-    maxPrice: z.number().int().optional(),
+    minPrice: z.number().int().nonnegative().optional(),
+    maxPrice: z.number().int().positive().optional(),
     gender: z
       .enum(["male", "female", "unisex", "kids"])
       .optional()
@@ -77,10 +81,9 @@ export const search = createTool({
       gender || String(requestContext?.get("userGender") || "All");
     const embedServiceUrl = process.env.EMBED_SERVICE_URL;
     if (!embedServiceUrl) {
-      if (cfg.isDebug)
-        console.error(
-          "[searchTool] aborting: EMBED_SERVICE_URL environment variable is missing",
-        );
+      console.error(
+        "[searchTool] aborting: EMBED_SERVICE_URL environment variable is missing",
+      );
       return [];
     }
 
@@ -91,19 +94,17 @@ export const search = createTool({
     });
 
     if (!embedRes.ok) {
-      if (cfg.isDebug)
-        console.error(
-          `[searchTool] embedding failed: embed service returned status ${embedRes.status}`,
-        );
+      console.error(
+        `[searchTool] embedding failed: embed service returned status ${embedRes.status}`,
+      );
       return [];
     }
 
     const embedData = (await embedRes.json()) as { text: number[] | null };
     if (!embedData.text) {
-      if (cfg.isDebug)
-        console.error(
-          "[searchTool] embedding failed: embed service returned empty vector",
-        );
+      console.error(
+        "[searchTool] embedding failed: embed service returned empty vector",
+      );
       return [];
     }
 
@@ -202,8 +203,7 @@ export const search = createTool({
         ).slice(0, 1),
       }));
     } catch (err) {
-      if (cfg.isDebug)
-        console.error("[searchTool] postgres query failed:", err);
+      console.error("[searchTool] postgres query failed:", err);
       return [];
     }
   },
@@ -214,7 +214,12 @@ export const like = createTool({
   description:
     "Tool to record that a user liked a product. Use when the user expresses positive interest in an item.",
   inputSchema: z.object({
-    productId: z.string().describe("The Product ID (e.g. '12345')."),
+    productId: z
+      .string()
+      .trim()
+      .min(1, "Product ID cannot be empty")
+      .max(100, "Product ID exceeds maximum length")
+      .describe("The Product ID (e.g. '12345')."),
   }),
   outputSchema: z.object({
     message: z.string(),
@@ -222,7 +227,9 @@ export const like = createTool({
   }),
   execute: async ({ productId }, { requestContext }) => {
     const userId = Number(requestContext?.get("userId"));
-    if (!userId) return { message: "unauthorized", success: false };
+    if (!userId || !Number.isInteger(userId) || userId <= 0) {
+      return { message: "unauthorized", success: false };
+    }
     try {
       await sql`
         INSERT INTO events (user_id, product_id, action, created_at, updated_at)
@@ -234,8 +241,8 @@ export const like = createTool({
       `;
       return { message: "recorded", success: true };
     } catch (err) {
-      if (cfg.isDebug) console.error("Like/Event failed:", err);
-      throw err;
+      console.error("Like/Event failed:", err);
+      throw new Error("Database error: Could not record like event");
     }
   },
 });
@@ -259,7 +266,7 @@ export const wardrobe = createTool({
   ),
   execute: async ({ category }, { requestContext }) => {
     const userId = Number(requestContext?.get("userId"));
-    if (!userId) return [];
+    if (!userId || !Number.isInteger(userId) || userId <= 0) return [];
     try {
       const res = await sql`
         SELECT id, title, category FROM wardrobe_items
@@ -273,7 +280,7 @@ export const wardrobe = createTool({
         category: (row.category as string) || undefined,
       }));
     } catch (err) {
-      if (cfg.isDebug) console.error("Get wardrobe failed:", err);
+      console.error("Get wardrobe failed:", err);
       throw new Error("Database error: Could not fetch wardrobe items");
     }
   },
@@ -286,9 +293,14 @@ export const alert = createTool({
   inputSchema: z.object({
     productId: z
       .string()
+      .trim()
+      .min(1, "Product ID cannot be empty")
+      .max(100, "Product ID exceeds maximum length")
       .describe("The Product ID to alert on (e.g. '12345')."),
     targetPrice: z
       .number()
+      .positive("Target price must be greater than 0")
+      .finite("Target price must be a finite number")
       .describe(
         "The target price threshold to trigger the alert. Example: 49.99",
       ),
@@ -299,22 +311,45 @@ export const alert = createTool({
   }),
   execute: async ({ productId, targetPrice }, { requestContext }) => {
     const userId = Number(requestContext?.get("userId"));
-    if (!userId) return { message: "unauthorized", success: false };
+    if (!userId || !Number.isInteger(userId) || userId <= 0) {
+      return { message: "unauthorized", success: false };
+    }
+
     try {
-      await sql`
-        INSERT INTO price_alerts (user_id, product_id, target_price, is_active, created_at, updated_at)
-        VALUES (${userId}, ${productId}, ${targetPrice}, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        ON CONFLICT (user_id, product_id)
-        DO UPDATE SET
-          target_price = EXCLUDED.target_price,
-          is_active = true,
-          updated_at = CURRENT_TIMESTAMP,
-          deleted_at = NULL
-      `;
-      return { message: "alert set", success: true };
+      return await sql.begin(async (tx) => {
+        const [existing] = await tx`
+          SELECT id, is_active FROM price_alerts
+          WHERE user_id = ${userId} AND product_id = ${productId} AND deleted_at IS NULL
+          FOR UPDATE
+        `;
+
+        if (!existing || !existing.is_active) {
+          const spent = await spendCreditsTx(tx, userId, "price_alert");
+          if (!spent) {
+            return {
+              message:
+                "You don't have enough credits to create a price alert. Please top up your balance.",
+              success: false,
+            };
+          }
+        }
+
+        await tx`
+          INSERT INTO price_alerts (user_id, product_id, target_price, is_active, created_at, updated_at)
+          VALUES (${userId}, ${productId}, ${targetPrice}, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+          ON CONFLICT (user_id, product_id)
+          DO UPDATE SET
+            target_price = EXCLUDED.target_price,
+            is_active = true,
+            updated_at = CURRENT_TIMESTAMP,
+            deleted_at = NULL
+        `;
+
+        return { message: "alert set", success: true };
+      });
     } catch (err) {
-      if (cfg.isDebug) console.error("Alert creation failed:", err);
-      throw err;
+      console.error("Alert creation failed:", err);
+      throw new Error("Database error: Could not create price alert");
     }
   },
 });

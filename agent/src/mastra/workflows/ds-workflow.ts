@@ -310,8 +310,7 @@ const deepSearchStep = createStep({
         WHERE id = ANY(${productIds}::text[])
       `;
     } catch (err) {
-      if (cfg.isDebug)
-        console.error("[deepSearchStep] picked query failed:", err);
+      console.error("[deepSearchStep] picked query failed:", err);
       return { recommendations: [] };
     }
 
@@ -431,8 +430,7 @@ const deepSearchStep = createStep({
         LIMIT 50
       `;
     } catch (err) {
-      if (cfg.isDebug)
-        console.error("[deepSearchStep] final query failed:", err);
+      console.error("[deepSearchStep] final query failed:", err);
       return { recommendations: [] };
     }
 

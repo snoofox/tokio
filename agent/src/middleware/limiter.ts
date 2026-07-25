@@ -4,10 +4,12 @@ import { cfg } from "../config.js";
 
 export const rateLimitMiddleware = (featureKey: string): MiddlewareHandler => {
   return async (c, next) => {
-    const uid = parseInt(c.get("uid") as string, 10);
-    if (isNaN(uid)) {
+    const uid = Number(c.get("uid"));
+    if (!Number.isInteger(uid) || uid <= 0) {
       if (cfg.isDebug)
-        console.log(`[limiter] uid is NaN, returning 401. uid=${c.get("uid")}`);
+        console.log(
+          `[limiter] uid is invalid, returning 401. uid=${c.get("uid")}`,
+        );
       return c.json({ error: "unauthorized" }, 401);
     }
 
@@ -31,19 +33,67 @@ export const rateLimitMiddleware = (featureKey: string): MiddlewareHandler => {
 
       await next();
     } catch (err) {
-      if (cfg.isDebug)
-        console.error("[limiter] rate limit internal error", err);
+      console.error("[limiter] rate limit internal error", err);
       return c.json({ error: "internal server error" }, 500);
     }
   };
 };
 
-async function spendCredits(uid: number, featureKey: string): Promise<boolean> {
+export async function spendCreditsTx(
+  tx: any,
+  uid: number,
+  featureKey: string,
+): Promise<boolean> {
+  const [feat] = await tx`
+    SELECT id, cost_per_use
+    FROM features
+    WHERE key = ${featureKey} AND active = true AND deleted_at IS NULL
+    LIMIT 1
+  `;
+
+  if (!feat) return false;
+
+  const [wallet] = await tx`
+    SELECT id, balance
+    FROM wallets
+    WHERE user_id = ${uid} AND deleted_at IS NULL
+    FOR UPDATE
+  `;
+
+  if (!wallet || Number(wallet.balance) < Number(feat.cost_per_use)) {
+    return false;
+  }
+
+  await tx`
+    UPDATE wallets
+    SET balance = balance - ${feat.cost_per_use}
+    WHERE id = ${wallet.id}
+  `;
+
+  await tx`
+    INSERT INTO transactions (user_id, delta, kind, ref, created_at, updated_at)
+    VALUES (${uid}, ${-feat.cost_per_use}, 'spend', ${featureKey}, NOW(), NOW())
+  `;
+
+  return true;
+}
+
+export async function spendCredits(
+  uid: number,
+  featureKey: string,
+): Promise<boolean> {
+  return sql.begin((tx) => spendCreditsTx(tx, uid, featureKey));
+}
+
+export async function refundCredits(
+  uid: number,
+  featureKey: string,
+): Promise<boolean> {
   return sql.begin(async (tx): Promise<boolean> => {
     const [feat] = await tx`
       SELECT id, cost_per_use
       FROM features
-      WHERE key = ${featureKey} AND active = true AND deleted_at IS NULL
+      WHERE key = ${featureKey} AND deleted_at IS NULL
       LIMIT 1
     `;
 
@@ -56,21 +106,22 @@ async function spendCredits(uid: number, featureKey: string): Promise<boolean> {
       FOR UPDATE
     `;
 
-    if (!wallet || wallet.balance < feat.cost_per_use) {
-      return false;
-    }
+    if (!wallet) return false;
 
     await tx`
       UPDATE wallets
-      SET balance = balance - ${feat.cost_per_use}
+      SET balance = balance + ${feat.cost_per_use}
       WHERE id = ${wallet.id}
     `;
 
     await tx`
       INSERT INTO transactions (user_id, delta, kind, ref, created_at, updated_at)
-      VALUES (${uid}, ${-feat.cost_per_use}, 'spend', ${featureKey}, NOW(), NOW())
+      VALUES (${uid}, ${feat.cost_per_use}, 'refund', ${featureKey}, NOW(), NOW())
     `;
 
     return true;
   });
 }
+
+
+

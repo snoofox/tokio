@@ -49,6 +49,7 @@ func InitDB() (*gorm.DB, error) {
 		&models.PasswordResetToken{},
 		&models.ScraperEvent{},
 		&models.Setting{},
+		&models.ScraperStore{},
 	); err != nil {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}

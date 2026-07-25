@@ -1,6 +1,11 @@
 package models
 
-import "gorm.io/gorm"
+import (
+	"time"
+	
+	"gorm.io/datatypes"
+	"gorm.io/gorm"
+)
 
 type Region struct {
 	gorm.Model
@@ -32,4 +37,21 @@ type Setting struct {
 	gorm.Model
 	Key   string `gorm:"not null;uniqueIndex"`
 	Value string `gorm:"not null"`
+}
+
+type ScraperStore struct {
+	ID            uint           `gorm:"primaryKey" json:"id"`
+	CreatedAt     *time.Time     `json:"created_at"`
+	UpdatedAt     *time.Time     `json:"updated_at"`
+	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`
+	Domain        string         `gorm:"type:varchar(255);uniqueIndex;not null" json:"domain"`
+	Config        datatypes.JSON `gorm:"type:json" json:"config"`
+	LastCrawled   *time.Time     `gorm:"type:timestamp" json:"last_crawled"`
+	Status        string         `gorm:"type:varchar(50);default:'pending'" json:"status"`
+	CrawlInterval int            `gorm:"default:86400" json:"crawl_interval"`
+	ScraperType   string         `gorm:"type:varchar(50);default:'shopify'" json:"scraper_type"`
+}
+
+func (ScraperStore) TableName() string {
+	return "scraper_stores"
 }

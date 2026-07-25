@@ -192,6 +192,13 @@ func main() {
 		adminAPI.PATCH("/stores/:id", admin.UpdateStore)
 		adminAPI.DELETE("/stores/:id", admin.DeleteStore)
 
+		adminAPI.GET("/scraper-stores", admin.GetScraperStores)
+		adminAPI.POST("/scraper-stores", admin.CreateScraperStore)
+		adminAPI.GET("/scraper-stores/:id", admin.GetScraperStore)
+		adminAPI.PATCH("/scraper-stores/:id", admin.UpdateScraperStore)
+		adminAPI.DELETE("/scraper-stores/:id", admin.DeleteScraperStore)
+		adminAPI.POST("/scraper-stores/:id/crawl", admin.CrawlScraperStoreNow)
+
 		adminAPI.GET("/users", admin.GetUsers)
 		adminAPI.GET("/users/:id", admin.GetUser)
 		adminAPI.PATCH("/users/:id", admin.UpdateUser)

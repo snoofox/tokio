@@ -10,6 +10,7 @@ import Login from "./pages/Login";
 import AdminLayout from "./components/AdminLayout";
 import AdminDashboard from "./pages/admin/Dashboard";
 import Stores from "./pages/admin/Stores";
+import ScraperStores from "./pages/admin/ScraperStores";
 import UsersPage from "./pages/admin/Users";
 import Regions from "./pages/admin/Regions";
 import Comments from "./pages/admin/Comments";
@@ -37,6 +38,7 @@ const App = () => (
                 <Route index element={<AdminDashboard />} />
                 <Route path="products" element={<Fixer />} />
                 <Route path="stores" element={<Stores />} />
+                <Route path="scraper-stores" element={<ScraperStores />} />
                 <Route path="users" element={<UsersPage />} />
                 <Route path="regions" element={<Regions />} />
                 <Route path="comments" element={<Comments />} />

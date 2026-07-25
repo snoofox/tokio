@@ -15,6 +15,7 @@ import {
   Settings,
   PackagePlus,
   Coins,
+  Bot,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 const navItems = [
   { to: "/admin/products", label: "Products", icon: Package },
   { to: "/admin/stores", label: "Stores", icon: Building2 },
+  { to: "/admin/scraper-stores", label: "Scraper Stores", icon: Bot },
   { to: "/admin/users", label: "Users", icon: Users },
   { to: "/admin/regions", label: "Regions", icon: MapPin },
   { to: "/admin/comments", label: "Comments", icon: MessageSquare },

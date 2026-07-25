@@ -19,6 +19,5 @@ def get_db():
 
 
 def init_db():
-    logger.debug("initializing_database")
-    Base.metadata.create_all(bind=engine)
-    logger.debug("database_initialized")
+    logger.debug("skipping_database_initialization_single_source_of_truth_in_go")
+

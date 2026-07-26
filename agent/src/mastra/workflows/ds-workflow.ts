@@ -9,7 +9,7 @@ import { cfg } from "../../config.js";
 export const queryExtractorAgent = new Agent({
   id: "query-extractor",
   name: "Query Extractor",
-  model: "openrouter/anthropic/claude-3.5-sonnet",
+  model: "openrouter/deepseek/deepseek-v4-flash",
   instructions: `You are a shopping assistant.
 <task>
 Generate 4 short, distinct search queries based on the user's input.

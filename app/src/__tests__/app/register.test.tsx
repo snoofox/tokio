@@ -3,7 +3,6 @@ import { render, fireEvent, waitFor, act } from "@/__tests__/test-utils";
 import Register from "@/app/register";
 import http from "@/libs/http";
 import { useAuth } from "@/ctx/auth";
-import { toast } from "@/libs/toast";
 import { useLocalSearchParams } from "expo-router";
 
 jest.mock("react-native-keyboard-controller", () => ({
@@ -43,7 +42,7 @@ jest.mock("@/ctx/auth", () => ({
 jest.mock("@/components/auth/GoogleButton", () => {
   const { TouchableOpacity, Text } = require("react-native");
   return {
-    GoogleButton: ({ onSuccess }: any) => {
+    GoogleButton: ({ onSuccess }: { onSuccess: (val: string) => void }) => {
       return (
         <TouchableOpacity testID="google-btn" onPress={() => onSuccess("test_token")}>
           <Text>google_btn</Text>
@@ -54,7 +53,13 @@ jest.mock("@/components/auth/GoogleButton", () => {
 });
 
 jest.mock("@/components/ui/select", () => ({
-  Select: ({ onValueChange, placeholder }: any) => {
+  Select: ({
+    onValueChange,
+    placeholder,
+  }: {
+    onValueChange: (val: string) => void;
+    placeholder?: string;
+  }) => {
     const { TouchableOpacity, Text } = require("react-native");
     return (
       <TouchableOpacity testID="select-currency" onPress={() => onValueChange("US")}>

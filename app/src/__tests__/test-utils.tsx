@@ -22,15 +22,19 @@ const createTestQueryClient = () =>
               params: pageParam ? { page: pageParam } : undefined,
             });
             return response.data;
-          } catch (err: any) {
-            if (err?.isAxiosError && !err.response) {
+          } catch (err: unknown) {
+            const error = err as {
+              isAxiosError?: boolean;
+              response?: { status?: number; data?: { error?: string } };
+            };
+            if (error?.isAxiosError && !error.response) {
               throw { type: "network" };
             }
-            if (err?.response?.status === 401) throw { type: "unauthorized" };
-            if (err?.response?.status === 403) throw { type: "forbidden" };
-            if (err?.response?.status === 404) throw { type: "not_found" };
-            if (err?.response?.status === 504) throw { type: "timeout" };
-            const msg = err?.response?.data?.error || "Something went wrong";
+            if (error?.response?.status === 401) throw { type: "unauthorized" };
+            if (error?.response?.status === 403) throw { type: "forbidden" };
+            if (error?.response?.status === 404) throw { type: "not_found" };
+            if (error?.response?.status === 504) throw { type: "timeout" };
+            const msg = error?.response?.data?.error || "Something went wrong";
             throw { type: "server", message: msg };
           }
         },

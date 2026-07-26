@@ -1,5 +1,5 @@
 import React from "react";
-import { render, fireEvent, waitFor, act, cleanup } from "@/__tests__/test-utils";
+import { render, fireEvent, waitFor, cleanup } from "@/__tests__/test-utils";
 import Login from "@/app/login";
 import { useAuth } from "@/ctx/auth";
 import http from "@/libs/http";

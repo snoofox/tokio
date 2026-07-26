@@ -20,8 +20,7 @@ type Config struct {
 	S3PublicURL            string
 
 	FirebaseServiceAccount string
-	CFAccountID            string
-	CFToken                string
+	FalKey                 string
 	ResendAPIKey           string
 	BackendURL             string
 	FrontendURL            string
@@ -50,8 +49,7 @@ func Load() (*Config, error) {
 		S3PublicURL:            os.Getenv("S3_PUBLIC_URL"),
 
 		FirebaseServiceAccount: os.Getenv("FIREBASE_SERVICE_ACCOUNT"),
-		CFAccountID:            os.Getenv("CF_ACC_ID"),
-		CFToken:                os.Getenv("CF_TOKEN"),
+		FalKey:                 os.Getenv("FAL_KEY"),
 		ResendAPIKey:           os.Getenv("RESEND_API_KEY"),
 		BackendURL:             os.Getenv("BACKEND_URL"),
 		FrontendURL:            getEnv("FRONTEND_URL", "https://web.trytokio.in"),
@@ -89,8 +87,7 @@ func (c *Config) Validate() error {
 		"S3_PUBLIC_URL":            c.S3PublicURL,
 
 		"FIREBASE_SERVICE_ACCOUNT": c.FirebaseServiceAccount,
-		"CF_ACC_ID":                c.CFAccountID,
-		"CF_TOKEN":                 c.CFToken,
+		"FAL_KEY":                  c.FalKey,
 		"RESEND_API_KEY":           c.ResendAPIKey,
 		"BACKEND_URL":              c.BackendURL,
 		"GOOGLE_CLIENT_ID":         c.GoogleClientID,

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { TouchableOpacity, StyleSheet, Platform, Animated, ScrollView, View } from "react-native";
 import { useLayout } from "@/hooks/use-layout";
 import { useLocalSearchParams } from "expo-router";
@@ -179,18 +179,21 @@ function GenerateButton({ generate, isGenerating, selected, result }: GenerateBu
   );
 }
 
+function getUniqueFilename(): string {
+  return `try-on-${Date.now()}.png`;
+}
+
 export default function VisualTryOn() {
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useLayout();
   const params = useLocalSearchParams<{
+    id?: string;
     productImage?: string;
-    fit?: string;
-    fabric?: string;
   }>();
 
+  const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
-  const [result, setResult] = useState<string | null>(null);
 
   const [pulseAnim] = useState(() => new Animated.Value(1));
   const [fadeAnim] = useState(() => new Animated.Value(0));
@@ -198,41 +201,41 @@ export default function VisualTryOn() {
 
   const generateMutation = useMutation({
     mutationFn: async () => {
-      const productImage = params.productImage;
       if (!selected) throw new Error("Select a photo first");
-      if (!productImage) throw new Error("No product image");
+      if (!params.id) throw new Error("Product ID is missing");
 
       const fd = new FormData();
       if (Platform.OS === "web") {
-        let blob = await fetch(selected).then((r) => r.blob());
-        if (blob.size > 500_000) blob = await resizeImage(blob, 512);
+        const blob = await fetch(selected).then((r) => r.blob());
         fd.append("user_image", blob, "user.jpg");
       } else {
         const name = selected.split("/").pop() || "user.jpg";
+        const match = /\.(png|webp)$/i.exec(name);
+        const type = match ? `image/${match[1].toLowerCase()}` : "image/jpeg";
         fd.append("user_image", {
           uri: selected,
           name: /\.(jpg|jpeg|png|webp)$/i.test(name) ? name : `${name}.jpg`,
-          type: "image/jpeg",
+          type,
         } as unknown as Blob);
       }
-      fd.append("product_image_url", productImage);
-      if (params.fit) fd.append("fit", params.fit);
-      if (params.fabric) fd.append("fabric", params.fabric);
-      fd.append("width", "1024");
-      fd.append("height", "1024");
+      fd.append("product_id", params.id);
 
-      const resp = await http.post("/api/tryon", fd, {
-        headers: { "Content-Type": "multipart/form-data" },
+      const { data } = await http.post<{ image: string }>("/api/tryon", fd, {
+        timeout: 300_000,
       });
-      return (await resp.data) as { image: string };
+      return data;
     },
-    onSuccess: (data) => {
-      setResult(`data:image/png;base64,${data.image}`);
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/credits"] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
     onError: (err) => {
       if (isAxiosError(err)) {
         if (err.response?.status === 402) return;
+        if (!err.response) {
+          toast.error("Network error or request timed out. Please try again.");
+          return;
+        }
         const axiosErr = err as AxiosError<{ error: string }>;
         toast.error(axiosErr.response?.data?.error || "Something went wrong");
       } else {
@@ -241,48 +244,17 @@ export default function VisualTryOn() {
     },
   });
 
-  const resizeImage = (blob: Blob, maxDim: number): Promise<Blob> =>
-    new Promise((resolve) => {
-      const url = URL.createObjectURL(blob);
-      const img = new window.Image();
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        let w = img.width;
-        let h = img.height;
-        if (w <= maxDim && h <= maxDim) {
-          resolve(blob);
-          return;
-        }
-        if (w > h) {
-          h = Math.round((h / w) * maxDim);
-          w = maxDim;
-        } else {
-          w = Math.round((w / h) * maxDim);
-          h = maxDim;
-        }
-        w = Math.round(w / 16) * 16;
-        h = Math.round(h / 16) * 16;
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
-        canvas.toBlob((b) => resolve(b || blob), "image/jpeg", 0.75);
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        resolve(blob);
-      };
-      img.src = url;
-    });
-
   const handleDownload = async () => {
     if (!result) return;
     try {
       if (Platform.OS === "web") {
+        const blob = await fetch(result).then((r) => r.blob());
+        const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
-        link.href = result;
-        link.download = `try-on-${Date.now()}.png`;
+        link.href = url;
+        link.download = getUniqueFilename();
         link.click();
+        URL.revokeObjectURL(url);
         return;
       }
       const { status } = await MediaLibrary.requestPermissionsAsync();
@@ -290,14 +262,20 @@ export default function VisualTryOn() {
         toast.error("Please allow storage access to save your image.");
         return;
       }
-      const base64 = result.replace(/^data:image\/\w+;base64,/, "");
-      const file = new File(Paths.cache, `try-on-${Date.now()}.png`);
-      await file.create({ intermediates: true, overwrite: true });
-      await file.write(base64, { encoding: "base64" });
+      const file = new File(Paths.cache, getUniqueFilename());
+      if (result.startsWith("http://") || result.startsWith("https://")) {
+        await File.downloadFileAsync(result, file, { idempotent: true });
+      } else {
+        const base64 = result.replace(/^data:image\/\w+;base64,/, "");
+        await file.create({ intermediates: true, overwrite: true });
+        await file.write(base64, { encoding: "base64" });
+      }
       await MediaLibrary.saveToLibraryAsync(file.uri);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       toast.success("Image saved to your gallery!");
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && (err.message.includes("cancel") || err.name === "AbortError"))
+        return;
       toast.error("Failed to save image");
     }
   };
@@ -317,23 +295,31 @@ export default function VisualTryOn() {
         });
         return;
       }
-      const base64 = result.replace(/^data:image\/\w+;base64,/, "");
-      const file = new File(Paths.cache, "try-on-share.png");
-      await file.create({ intermediates: true, overwrite: true });
-      await file.write(base64, { encoding: "base64" });
+      const file = new File(Paths.cache, getUniqueFilename());
+      if (result.startsWith("http://") || result.startsWith("https://")) {
+        await File.downloadFileAsync(result, file, { idempotent: true });
+      } else {
+        const base64 = result.replace(/^data:image\/\w+;base64,/, "");
+        await file.create({ intermediates: true, overwrite: true });
+        await file.write(base64, { encoding: "base64" });
+      }
       await Sharing.shareAsync(file.uri);
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && (err.message.includes("cancel") || err.name === "AbortError"))
+        return;
       toast.error("Failed to share image");
     }
   };
 
   useEffect(() => {
-    Animated.timing(fadeAnim, {
-      toValue: 1,
-      duration: 400,
-      useNativeDriver: true,
-    }).start();
-  }, [fadeAnim]);
+    if (isDesktop) {
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 400,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [fadeAnim, isDesktop]);
 
   useEffect(() => {
     if (generateMutation.isPending) {
@@ -364,6 +350,7 @@ export default function VisualTryOn() {
   }, [generateMutation.isPending, pulseAnim]);
 
   const pick = async () => {
+    if (generateMutation.isPending) return;
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
       toast.error("Please allow photo access to continue.");
@@ -372,15 +359,22 @@ export default function VisualTryOn() {
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       quality: 0.8,
+      preferredAssetRepresentationMode:
+        ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
     });
     if (!res.canceled && res.assets[0]) {
+      if (res.assets[0].fileSize && res.assets[0].fileSize > 10 * 1024 * 1024) {
+        toast.error("Image too large (max 10MB)");
+        return;
+      }
       setSelected(res.assets[0].uri);
-      setResult(null);
+      generateMutation.reset();
     }
   };
 
   const generate = () => generateMutation.mutate();
   const isGenerating = generateMutation.isPending;
+  const result = generateMutation.data?.image ?? null;
 
   const displayUri = result ?? (params.productImage as string | undefined);
   const c = theme.colors;
@@ -388,10 +382,7 @@ export default function VisualTryOn() {
   if (!isDesktop) {
     return (
       <Box flex={1} backgroundColor="background">
-        {/* Nav */}
         <ScreenHeader showBackButton title="Try-On Studio" />
-
-        {/* Preview */}
         <Box flex={1} marginHorizontal="m" marginTop="xs" overflow="hidden" backgroundColor="card">
           {isGenerating ? (
             <GeneratingOverlay
@@ -433,8 +424,6 @@ export default function VisualTryOn() {
             </Box>
           )}
         </Box>
-
-        {/* Controls drawer */}
         <Box
           style={{ paddingBottom: insets.bottom + 16 }}
           backgroundColor="card"
@@ -470,11 +459,8 @@ export default function VisualTryOn() {
   return (
     <Box flex={1} backgroundColor="background">
       <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
-        {/* Nav */}
         <ScreenHeader showBackButton title="Try-On Studio" />
-
         <Box flex={1} flexDirection="row">
-          {/* Studio pane */}
           <Box flex={1} backgroundColor="background" padding="xl">
             {isGenerating ? (
               <GeneratingOverlay
@@ -565,8 +551,6 @@ export default function VisualTryOn() {
               </Box>
             )}
           </Box>
-
-          {/* Right control rail */}
           <Box
             width={380}
             backgroundColor="card"
@@ -577,7 +561,6 @@ export default function VisualTryOn() {
           >
             <ScrollView showsVerticalScrollIndicator={false}>
               <Box gap="xl">
-                {/* Tips */}
                 <Box
                   backgroundColor="card"
                   borderRadius="m"

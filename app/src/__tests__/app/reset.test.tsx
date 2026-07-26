@@ -172,7 +172,7 @@ describe("ResetPassword", () => {
       message: "Network Error",
     });
 
-    const { getByText, getByPlaceholderText } = await render(<ResetPassword />);
+    const { getByPlaceholderText } = await render(<ResetPassword />);
 
     await waitFor(() => {
       expect(getByPlaceholderText("123456")).toBeTruthy();

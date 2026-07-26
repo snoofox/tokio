@@ -49,7 +49,7 @@ jest.mock("@/components/auth/GoogleButton", () => {
           <Text>google_btn</Text>
         </TouchableOpacity>
       );
-    }
+    },
   };
 });
 
@@ -110,7 +110,7 @@ describe("Register", () => {
     await fireEvent.changeText(getByPlaceholderText("e.g. Jamie"), "A"); // Too short
     await fireEvent.changeText(getByPlaceholderText("hello@example.com"), "invalid"); // Invalid email
     await fireEvent.changeText(getByPlaceholderText("••••••••"), "short"); // Too short
-    
+
     await act(async () => {
       await fireEvent.press(getByText("Next"));
     });

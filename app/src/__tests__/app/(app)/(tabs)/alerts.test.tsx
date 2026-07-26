@@ -52,7 +52,11 @@ describe("Alerts Screen", () => {
   });
   it("displays rate limit error", async () => {
     (http.get as jest.Mock).mockImplementation(async (url: string) => {
-      if (url === "/alerts") throw { isAxiosError: true, response: { status: 429, data: { error: "Too Many Requests" } } };
+      if (url === "/alerts")
+        throw {
+          isAxiosError: true,
+          response: { status: 429, data: { error: "Too Many Requests" } },
+        };
       return { data: { products: [], next: false } };
     });
     await render(<AlertsScreen />);

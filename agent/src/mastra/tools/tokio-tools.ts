@@ -2,7 +2,6 @@ import { createTool } from "@mastra/core/tools";
 import { sql } from "../../db/postgres";
 import { z } from "zod";
 import { parseJSON, parseQuery } from "../../utils.js";
-import { cfg } from "../../config.js";
 import { spendCreditsTx } from "../../middleware/limiter.js";
 
 const fashionCategories = [

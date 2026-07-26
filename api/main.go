@@ -126,12 +126,17 @@ func main() {
 		auth.POST("/reset-password", routes.ResetPassword)
 		auth.POST("/oauth/:provider/callback", routes.OAuthCallback)
 		auth.POST("/upload", middleware.AuthMiddleware, routes.Upload)
-		auth.GET("/me", middleware.AuthMiddleware, routes.Me)
-		auth.PUT("/me", middleware.AuthMiddleware, routes.UpdateMe)
 		auth.PUT("/push-token", middleware.AuthMiddleware, routes.UpdatePushToken)
 		auth.POST("/verify-email", middleware.AuthMiddleware, routes.SendVerificationEmail)
 		auth.POST("/verify-email/confirm", routes.ConfirmEmail)
-		auth.DELETE("/me", middleware.AuthMiddleware, routes.DeleteMe)
+	}
+
+	authed := r.Group("/auth", timeoutMw, rateLimiter)
+	authed.Use(middleware.AuthMiddleware)
+	{
+		authed.GET("/me", routes.Me)
+		authed.PUT("/me", routes.UpdateMe)
+		authed.DELETE("/me", routes.DeleteMe)
 	}
 
 	r.GET("/regions", timeoutMw, rateLimiter, routes.GetRegions)
@@ -236,8 +241,8 @@ func main() {
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
 		Handler:      r,
-		ReadTimeout:  60 * time.Second,
-		WriteTimeout: 60 * time.Second,
+		ReadTimeout:  300 * time.Second,
+		WriteTimeout: 300 * time.Second,
 		IdleTimeout:  120 * time.Second,
 	}
 

@@ -9,7 +9,8 @@ import { ThemeProvider } from "@/ctx/theme";
 
 import http from "@/libs/http";
 
-const createTestQueryClient = () => new QueryClient({
+const createTestQueryClient = () =>
+  new QueryClient({
     defaultOptions: {
       queries: {
         retry: false,
@@ -61,7 +62,13 @@ class ErrorBoundary extends React.Component<
   }
 }
 
-const AllTheProviders = ({ children, queryClient }: { children: React.ReactNode, queryClient: QueryClient }) => {
+const AllTheProviders = ({
+  children,
+  queryClient,
+}: {
+  children: React.ReactNode;
+  queryClient: QueryClient;
+}) => {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
@@ -87,4 +94,3 @@ const customRender = (ui: React.ReactElement, options?: Omit<RenderOptions, "wra
 
 export * from "@testing-library/react-native";
 export { customRender as render };
-

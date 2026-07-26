@@ -198,8 +198,6 @@ describe("Login", () => {
       expect(getByText("Invalid email address")).toBeTruthy();
       expect(getByText("Password must be at least 8 characters")).toBeTruthy();
     });
-
-    
   });
 
   it("logs in and navigates to home on success", async () => {

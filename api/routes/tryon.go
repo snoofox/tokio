@@ -3,6 +3,7 @@ package routes
 import (
 	"api/config"
 	"api/libs"
+	"api/models"
 	"api/utils"
 	"bytes"
 	_ "embed"
@@ -15,15 +16,13 @@ import (
 	"image/png"
 	"io"
 	"log/slog"
-	"mime/multipart"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/fogleman/gg"
 	"github.com/gin-gonic/gin"
 	"github.com/golang/freetype/truetype"
-	"golang.org/x/image/webp"
+	_ "golang.org/x/image/webp"
 	"gorm.io/gorm"
 )
 
@@ -31,10 +30,20 @@ import (
 var poppinsFont []byte
 
 const (
-	defaultTryOnPrompt = "A highly photorealistic photo of the person in image 0 wearing the exact garment from image 1. Maintain the original facial identity, skin tone, body proportions, pose, and background exactly as in image 0."
-	maxImageSize       = 10 * 1024 * 1024
-	maxImageDim        = 512
+	maxImageSize = 10 * 1024 * 1024
+	falEndpoint  = "https://fal.run/fal-ai/fashn/tryon/v1.6"
 )
+
+var falCategory = map[string]string{
+	"Tops":       "tops",
+	"Bottoms":    "bottoms",
+	"Dresses":    "one-pieces",
+	"Outerwear":  "tops",
+	"Activewear": "auto",
+	"Ethnicwear": "auto",
+	"Innerwear":  "auto",
+	"Sets":       "auto",
+}
 
 func TryOn(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
@@ -46,6 +55,7 @@ func TryOn(ctx *gin.Context) {
 		return
 	}
 
+	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, maxImageSize+(1<<20))
 	userFile, err := ctx.FormFile("user_image")
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "user_image required"})
@@ -56,53 +66,52 @@ func TryOn(ctx *gin.Context) {
 		return
 	}
 
-	mime := userFile.Header.Get("Content-Type")
-	ext, ok := utils.GetExt(mime)
-	if !ok {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "unsupported image format (jpeg, png, webp only)"})
+	productID := ctx.PostForm("product_id")
+	if productID == "" {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "product_id required"})
 		return
 	}
 
-	productImageURL := ctx.PostForm("product_image_url")
-	if productImageURL == "" {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "product_image_url required"})
+	var product models.Product
+	if err := db.Select("id, category, images").First(&product, "id = ? AND status = ?", productID, "Published").Error; err != nil {
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
 
-	prompt := ctx.PostForm("prompt")
-	if prompt == "" {
-		prompt = defaultTryOnPrompt
-	}
-	if fit, fabric := ctx.PostForm("fit"), ctx.PostForm("fabric"); fit != "" || fabric != "" {
-		details := []string{}
-		if fit != "" {
-			details = append(details, fmt.Sprintf("fit: %s", fit))
-		}
-		if fabric != "" {
-			details = append(details, fmt.Sprintf("fabric: %s", fabric))
-		}
-		prompt = fmt.Sprintf("%s Product details: %s.", prompt, strings.Join(details, ", "))
+	falCat, supported := falCategory[product.Category]
+	if !supported {
+		ctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "try-on is only supported for clothing. " +
+				"Footwear, bags, jewellery, headwear, and accessories are not compatible with the try-on model.",
+		})
+		return
 	}
 
-	width := ctx.DefaultPostForm("width", "512")
-	height := ctx.DefaultPostForm("height", "512")
+	var productImages []string
+	if err := json.Unmarshal(product.Images, &productImages); err != nil || len(productImages) == 0 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "product has no images"})
+		return
+	}
+	garmentURL := utils.ProxyImageURL(productImages[0])
 
 	userReader, err := userFile.Open()
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "cannot read user image"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "cannot read user_image"})
 		return
 	}
 	defer userReader.Close()
 
 	userBytes, err := io.ReadAll(userReader)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "cannot read user image"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "cannot read user_image"})
 		return
 	}
-	if err := validateImg(userBytes, mime); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	_, format, err := image.DecodeConfig(bytes.NewReader(userBytes))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "cannot decode image"})
 		return
 	}
+	modelImageData := fmt.Sprintf("data:image/%s;base64,%s", format, base64.StdEncoding.EncodeToString(userBytes))
 
 	ledger := libs.NewLedger(db)
 	spent, err := ledger.Spend(uid, "try_on")
@@ -118,69 +127,35 @@ func TryOn(ctx *gin.Context) {
 		return
 	}
 
-	pURL := utils.ProxyImageURL(productImageURL)
-	client := &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	pReq, err := http.NewRequestWithContext(ctx.Request.Context(), "GET", pURL, nil)
+	payload := map[string]any{
+		"model_image":   modelImageData,
+		"garment_image": garmentURL,
+		"category":      falCat,
+		"num_samples":   1,
+		"output_format": "png",
+	}
+
+	body, err := json.Marshal(payload)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create proxy request"})
-		return
-	}
-	pResp, err := client.Do(pReq)
-	if err != nil || pResp.StatusCode != http.StatusOK {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "cannot fetch product image"})
-		return
-	}
-	defer pResp.Body.Close()
-
-	productBytes, err := io.ReadAll(pResp.Body)
-	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "cannot read product image"})
-		return
-	}
-	productMime := pResp.Header.Get("Content-Type")
-	if _, ok := utils.GetExt(productMime); !ok {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "product image format not supported"})
-		return
-	}
-	if err := validateImg(productBytes, productMime); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "product image: " + err.Error()})
-		return
-	}
-
-	cfURL := fmt.Sprintf(
-		"https://api.cloudflare.com/client/v4/accounts/%s/ai/run/@cf/black-forest-labs/flux-2-klein-4b",
-		cfg.CFAccountID,
-	)
-
-	var b bytes.Buffer
-	w := multipart.NewWriter(&b)
-	w.WriteField("prompt", prompt)
-	w.WriteField("width", width)
-	w.WriteField("height", height)
-
-	if err := fwrite(w, "input_image_0", "user"+ext, userBytes); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "form error"})
-		return
-	}
-	productExt, _ := utils.GetExt(productMime)
-	if err := fwrite(w, "input_image_1", "product"+productExt, productBytes); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "form error"})
-		return
-	}
-	w.Close()
-
-	req, err := http.NewRequestWithContext(ctx.Request.Context(), "POST", cfURL, &b)
-	if err != nil {
+		ledger.Refund(uid, "try_on")
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "request error"})
 		return
 	}
-	req.Header.Set("Authorization", "Bearer "+cfg.CFToken)
-	req.Header.Set("Content-Type", w.FormDataContentType())
 
-	client2 := &http.Client{Timeout: 2 * time.Minute}
-	resp, err := client2.Do(req)
+	req, err := http.NewRequestWithContext(ctx.Request.Context(), "POST", falEndpoint, bytes.NewReader(body))
 	if err != nil {
-		slog.Error("cf_req_err", "err", err)
+		ledger.Refund(uid, "try_on")
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "request error"})
+		return
+	}
+	req.Header.Set("Authorization", "Key "+cfg.FalKey)
+	req.Header.Set("Content-Type", "application/json")
+
+	client := &http.Client{Timeout: 3 * time.Minute}
+	resp, err := client.Do(req)
+	if err != nil {
+		slog.Error("fal_req_err", "err", err)
+		ledger.Refund(uid, "try_on")
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Service unavailable"})
 		return
 	}
@@ -188,101 +163,77 @@ func TryOn(ctx *gin.Context) {
 
 	rBody, err := io.ReadAll(resp.Body)
 	if err != nil {
+		ledger.Refund(uid, "try_on")
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "read response failed"})
 		return
 	}
 	if resp.StatusCode != http.StatusOK {
-		slog.Error("cf_err", "status", resp.StatusCode, "body", string(rBody))
+		slog.Error("fal_err", "status", resp.StatusCode, "body", string(rBody))
+		ledger.Refund(uid, "try_on")
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Generation failed"})
 		return
 	}
 
-	var cfResp struct {
-		Success bool `json:"success"`
-		Result  struct {
-			Image string `json:"image"`
-		} `json:"result"`
-		Errors []struct {
-			Message string `json:"message"`
-		} `json:"errors"`
+	var falResp struct {
+		Images []struct {
+			URL string `json:"url"`
+		} `json:"images"`
 	}
-	if err := json.Unmarshal(rBody, &cfResp); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "invalid response"})
+	if err := json.Unmarshal(rBody, &falResp); err != nil || len(falResp.Images) == 0 || falResp.Images[0].URL == "" {
+		slog.Error("fal_parse_err", "body", string(rBody))
+		ledger.Refund(uid, "try_on")
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "invalid response from generation service"})
 		return
 	}
-	if !cfResp.Success || cfResp.Result.Image == "" {
-		msg := "Generation failed"
-		if len(cfResp.Errors) > 0 {
-			msg = cfResp.Errors[0].Message
+
+	imageURL := falResp.Images[0].URL
+	finalImage := imageURL
+
+	func() {
+		req, err := http.NewRequestWithContext(ctx.Request.Context(), http.MethodGet, imageURL, nil)
+		if err != nil {
+			return
 		}
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": msg})
-		return
-	}
-	imgBytes, err := base64.StdEncoding.DecodeString(cfResp.Result.Image)
-	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "invalid image data"})
-		return
-	}
-
-	img, _, err := image.Decode(bytes.NewReader(imgBytes))
-	if err == nil {
-		dc := gg.NewContextForImage(img)
-
+		client := &http.Client{Timeout: 60 * time.Second}
+		dlResp, err := client.Do(req)
+		if err != nil {
+			return
+		}
+		defer dlResp.Body.Close()
+		if dlResp.StatusCode != http.StatusOK {
+			io.Copy(io.Discard, dlResp.Body)
+			return
+		}
+		img, _, err := image.Decode(io.LimitReader(dlResp.Body, maxImageSize))
+		if err != nil {
+			return
+		}
 		font, err := truetype.Parse(poppinsFont)
-		if err == nil {
-			face := truetype.NewFace(font, &truetype.Options{Size: 36})
-			dc.SetFontFace(face)
-
-			text := "tokio"
-			dot := "."
-			w1, h1 := dc.MeasureString(text)
-			w2, _ := dc.MeasureString(dot)
-
-			x := float64(dc.Width()) - (w1 + w2) - 24
-			y := float64(dc.Height()) - h1 + 16
-
-			// Only draw the shadow for the white text so the pink dot stays crisp!
-			dc.SetColor(color.RGBA{0, 0, 0, 100})
-			dc.DrawString(text, x+1, y+1)
-
-			dc.SetColor(color.RGBA{255, 255, 255, 240})
-			dc.DrawString(text, x, y)
-
-			// Hot pink dot (brand color)
-			dc.SetColor(color.RGBA{255, 0, 110, 255})
-			dc.DrawString(dot, x+w1, y)
-
-			var outBuf bytes.Buffer
-			if err := png.Encode(&outBuf, dc.Image()); err == nil {
-				cfResp.Result.Image = base64.StdEncoding.EncodeToString(outBuf.Bytes())
-			}
+		if err != nil {
+			return
 		}
+		dc := gg.NewContextForImage(img)
+		dc.SetFontFace(truetype.NewFace(font, &truetype.Options{Size: 36}))
+		text, dot := "tokio", "."
+		w1, h1 := dc.MeasureString(text)
+		w2, _ := dc.MeasureString(dot)
+		x, y := float64(dc.Width())-(w1+w2)-24, float64(dc.Height())-h1+16
+
+		dc.SetColor(color.RGBA{0, 0, 0, 100})
+		dc.DrawString(text, x+1, y+1)
+		dc.SetColor(color.RGBA{255, 255, 255, 240})
+		dc.DrawString(text, x, y)
+		dc.SetColor(color.RGBA{255, 0, 110, 255})
+		dc.DrawString(dot, x+w1, y)
+
+		var out bytes.Buffer
+		if err := png.Encode(&out, dc.Image()); err == nil {
+			finalImage = "data:image/png;base64," + base64.StdEncoding.EncodeToString(out.Bytes())
+		}
+	}()
+	if finalImage == imageURL {
+		slog.Warn("watermark_failed")
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"image": cfResp.Result.Image,
-	})
-}
-
-func validateImg(data []byte, mime string) error {
-	r := bytes.NewReader(data)
-	var err error
-	if strings.Contains(mime, "webp") {
-		_, err = webp.DecodeConfig(r)
-	} else {
-		_, _, err = image.DecodeConfig(r)
-	}
-	if err != nil {
-		return fmt.Errorf("cannot decode image")
-	}
-	return nil
-}
-
-func fwrite(w *multipart.Writer, field, filename string, data []byte) error {
-	part, err := w.CreateFormFile(field, filename)
-	if err != nil {
-		return err
-	}
-	_, err = part.Write(data)
-	return err
+	ctx.JSON(http.StatusOK, gin.H{"image": finalImage})
 }

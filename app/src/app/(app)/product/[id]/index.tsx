@@ -229,6 +229,12 @@ export default function ProductDetails() {
   const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
   const isFocused = useIsFocused();
+  const desktopMaxWidth = 1200;
+  const desktopInnerWidth =
+    Math.min(windowWidth, desktopMaxWidth) - theme.spacing.s * 2 - theme.spacing.xl;
+  const desktopImageWidth =
+    desktopInnerWidth * (500 / (desktopMaxWidth - theme.spacing.s * 2 - theme.spacing.xl));
+  const desktopImageHeight = desktopImageWidth * 1.3;
 
   const qc = useQueryClient();
 
@@ -344,7 +350,7 @@ export default function ProductDetails() {
           style={{ flex: 1 }}
           keyboardVerticalOffset={Platform.OS === "ios" ? insets.bottom + 90 : 0}
         >
-          <DesktopContainer maxWidth={isDesktop ? 1200 : 800}>
+          <DesktopContainer maxWidth={isDesktop ? desktopMaxWidth : 800}>
             <Await state={query} fallback={<Skeleton />} showBack>
               {(data) => {
                 const product = data.product;
@@ -798,16 +804,16 @@ export default function ProductDetails() {
                             paddingTop={isDesktop ? "xl" : "none"}
                             gap={isDesktop ? "xl" : "none"}
                           >
-                            <Box width={isDesktop ? 500 : "100%"}>
+                            <Box width={isDesktop ? desktopImageWidth : "100%"}>
                               <ProductCarousel
                                 images={product?.Images}
-                                width={isDesktop ? 500 : windowWidth}
-                                height={isDesktop ? 650 : windowWidth * 1.35}
+                                width={isDesktop ? desktopImageWidth : windowWidth}
+                                height={isDesktop ? desktopImageHeight : windowWidth * 1.35}
                                 isDesktop={isDesktop}
                               />
                               {isDesktop && <Box marginTop="m">{renderSocialActions()}</Box>}
                             </Box>
-                            <Box flex={1} width={isDesktop ? undefined : "100%"}>
+                            <Box flex={1} minWidth={0} width={isDesktop ? undefined : "100%"}>
                               <Box
                                 width="100%"
                                 flex={isDesktop ? 1 : undefined}

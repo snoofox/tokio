@@ -88,135 +88,6 @@ function GeneratingOverlay({
   );
 }
 
-type PhotoPickerProps = {
-  compact?: boolean;
-  selected: string | null;
-  result: string | null;
-  pick: () => void;
-  primary: string;
-  card: string;
-  muted: string;
-  green: string;
-};
-
-function PhotoPicker({
-  compact = false,
-  selected,
-  result,
-  pick,
-  primary,
-  card,
-  muted,
-  green,
-}: PhotoPickerProps) {
-  if (selected) {
-    return (
-      <Box flexDirection="row" alignItems="center" gap="m">
-        <View style={styles.thumbOuter}>
-          <Image
-            source={{ uri: selected }}
-            style={compact ? styles.thumbCompact : styles.thumbFull}
-            contentFit="cover"
-          />
-          <TouchableOpacity
-            onPress={pick}
-            style={[styles.thumbEdit, { backgroundColor: card, borderColor: muted }]}
-          >
-            <MaterialIcons name="edit" size={12} color={primary} />
-          </TouchableOpacity>
-        </View>
-        <Box flex={1} gap="xs">
-          <Box flexDirection="row" alignItems="center" gap="xs">
-            <View style={[styles.dot, { backgroundColor: result ? primary : green }]} />
-            <Text variant="captionBold" fontSize={12}>
-              {result ? "Look ready" : "Photo ready"}
-            </Text>
-          </Box>
-          <Text variant="caption" color="mutedForeground" fontSize={11}>
-            {result ? "Your result is ready." : "Tap the pencil to change your photo."}
-          </Text>
-        </Box>
-      </Box>
-    );
-  }
-
-  return (
-    <TouchableOpacity onPress={pick} activeOpacity={0.75}>
-      <Box
-        minHeight={190}
-        alignItems="center"
-        justifyContent="center"
-        gap="s"
-        backgroundColor="card"
-        borderRadius="m"
-        borderWidth={1}
-        borderColor="muted"
-        borderStyle="dashed"
-        padding="l"
-      >
-        <Box
-          width={52}
-          height={52}
-          borderRadius="full"
-          backgroundColor="accent"
-          alignItems="center"
-          justifyContent="center"
-        >
-          <MaterialIcons name="add-a-photo" size={20} color={primary} />
-        </Box>
-        <Text variant="bodyBold" fontSize={14}>
-          Choose your photo
-        </Text>
-        <Text variant="caption" color="mutedForeground" fontSize={11} textAlign="center">
-          Front-facing in natural light works best
-        </Text>
-      </Box>
-    </TouchableOpacity>
-  );
-}
-
-type GenerateButtonProps = {
-  generate: () => void;
-  isGenerating: boolean;
-  selected: string | null;
-  result: string | null;
-  muted: string;
-  primary: string;
-};
-
-function GenerateButton({ generate, isGenerating, selected, result }: GenerateButtonProps) {
-  const theme = useTheme<Theme>();
-  return (
-    <Box gap="s">
-      <Button
-        onPress={generate}
-        disabled={!selected || isGenerating}
-        isLoading={isGenerating}
-        block
-        label={result ? "REGENERATE LOOK" : "GENERATE LOOK"}
-        leftIcon={
-          !isGenerating && (
-            <MaterialIcons
-              name={result ? "refresh" : "auto-fix-high"}
-              size={18}
-              color={theme.colors.primaryForeground}
-            />
-          )
-        }
-      />
-      <Text
-        variant="caption"
-        color="mutedForeground"
-        fontSize={10}
-        textAlign="center"
-        style={{ opacity: 0.6 }}
-      >
-        AI-generated · for inspiration only
-      </Text>
-    </Box>
-  );
-}
-
 function getUniqueFilename(): string {
   return `try-on-${Date.now()}.png`;
 }
@@ -224,7 +95,7 @@ function getUniqueFilename(): string {
 export default function VisualTryOn() {
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
-  const { isDesktop, width: windowWidth } = useLayout();
+  const { isDesktop, width: windowWidth, height: windowHeight } = useLayout();
   const params = useLocalSearchParams<{
     id?: string;
     productId?: string;
@@ -419,73 +290,68 @@ export default function VisualTryOn() {
 
   const c = theme.colors;
   const previewHeight = isDesktop
-    ? Math.min(620, Math.max(440, windowWidth * 0.5))
-    : Math.max(340, windowWidth * 1.05);
-  const panelWidth = Math.min(380, Math.max(300, windowWidth * 0.32));
+    ? Math.min(820, Math.max(580, windowHeight * 0.78))
+    : Math.max(460, windowHeight - insets.top - insets.bottom - 150);
 
   return (
     <Box flex={1} backgroundColor="background">
       <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
         <ScreenHeader showBackButton title="Try-On Studio" />
-        <DesktopContainer maxWidth={1200}>
+        <DesktopContainer maxWidth={1000}>
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
           >
             <Box paddingHorizontal={isDesktop ? "none" : "m"} paddingTop={isDesktop ? "l" : "s"}>
-              <Box
-                flexDirection={isDesktop ? "row" : "column"}
-                alignItems="flex-start"
-                gap={isDesktop ? "xl" : "l"}
-              >
+              <Box width="100%" maxWidth={1000} alignSelf="center" gap="m">
                 <Box
-                  flex={isDesktop ? 1 : undefined}
-                  minWidth={0}
-                  width={isDesktop ? undefined : "100%"}
+                  backgroundColor="card"
+                  borderWidth={1}
+                  borderColor="muted"
+                  borderRadius="l"
+                  overflow="hidden"
                 >
-                  <Box
-                    backgroundColor="card"
-                    borderWidth={1}
-                    borderColor="muted"
-                    borderRadius="l"
-                    overflow="hidden"
-                  >
-                    <Box height={previewHeight} backgroundColor="card" style={styles.previewCanvas}>
-                      <LinearGradient
-                        colors={[c.primary + "14", c.card, c.secondary + "0D"]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={styles.stageGlow}
+                  <Box height={previewHeight} backgroundColor="card" style={styles.previewCanvas}>
+                    <LinearGradient
+                      colors={[c.primary + "14", c.card, c.secondary + "0D"]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.stageGlow}
+                    />
+                    {isGenerating ? (
+                      <GeneratingOverlay
+                        pulseAnim={pulseAnim}
+                        selected={selected}
+                        background={c.background}
+                        muted={c.muted}
+                        accent={c.accent}
+                        primary={c.primary}
                       />
-                      {isGenerating ? (
-                        <GeneratingOverlay
-                          pulseAnim={pulseAnim}
-                          selected={selected}
-                          background={c.background}
-                          muted={c.muted}
-                          accent={c.accent}
-                          primary={c.primary}
-                        />
-                      ) : result ? (
-                        <Image
-                          source={{ uri: result }}
-                          style={{ width: "100%", height: "100%" }}
-                          contentFit="contain"
-                          transition={350}
-                        />
-                      ) : selected ? (
-                        <Image
-                          source={{ uri: selected }}
-                          style={{ width: "100%", height: "100%" }}
-                          contentFit="contain"
-                          transition={250}
-                        />
-                      ) : (
+                    ) : result ? (
+                      <Image
+                        source={{ uri: result }}
+                        style={{ width: "100%", height: "100%" }}
+                        contentFit="contain"
+                        transition={350}
+                      />
+                    ) : selected ? (
+                      <Image
+                        source={{ uri: selected }}
+                        style={{ width: "100%", height: "100%" }}
+                        contentFit="contain"
+                        transition={250}
+                      />
+                    ) : (
+                      <TouchableOpacity
+                        onPress={pick}
+                        activeOpacity={0.75}
+                        style={{ flex: 1, width: "100%" }}
+                      >
                         <Box
                           flex={1}
                           alignItems="center"
                           justifyContent="center"
-                          gap="s"
+                          gap="m"
                           padding="xl"
                         >
                           <Box
@@ -506,123 +372,148 @@ export default function VisualTryOn() {
                                 backgroundColor: c.primary + "12",
                                 borderWidth: 1,
                                 borderColor: c.primary + "33",
+                                borderStyle: "dashed",
                               }}
                             >
-                              <MaterialCommunityIcons
-                                name="tshirt-crew-outline"
-                                size={42}
-                                color={c.primary}
-                              />
+                              <MaterialIcons name="add-a-photo" size={36} color={c.primary} />
                             </Box>
                           </Box>
-                          <Text
-                            variant="caption"
-                            color="mutedForeground"
-                            textAlign="center"
-                            fontSize={12}
-                          >
-                            Your generated look will appear here.
-                          </Text>
-                        </Box>
-                      )}
-
-                      <Box
-                        style={[
-                          styles.productReference,
-                          { backgroundColor: c.card + "F2", borderColor: c.muted },
-                        ]}
-                      >
-                        <Box
-                          width={48}
-                          height={60}
-                          borderRadius="s"
-                          backgroundColor="muted"
-                          overflow="hidden"
-                          alignItems="center"
-                          justifyContent="center"
-                        >
-                          {params.productImage ? (
-                            <Image
-                              source={{ uri: params.productImage }}
-                              style={{ width: "100%", height: "100%" }}
-                              contentFit="contain"
-                            />
-                          ) : (
-                            <MaterialCommunityIcons
-                              name="hanger"
-                              size={18}
-                              color={c.mutedForeground}
-                            />
-                          )}
-                        </Box>
-                        <Box flex={1} minWidth={0}>
-                          <Text variant="bodySemiBold" fontSize={12} numberOfLines={2}>
-                            {params.productTitle || "Selected product"}
-                          </Text>
-                          {(params.fit || params.fabric) && (
+                          <Box alignItems="center" gap="xs">
+                            <Text variant="bodyBold" fontSize={16}>
+                              Choose your photo
+                            </Text>
                             <Text
                               variant="caption"
                               color="mutedForeground"
-                              fontSize={10}
-                              marginTop="xs"
-                              numberOfLines={1}
+                              textAlign="center"
+                              fontSize={12}
                             >
-                              {[params.fit, params.fabric].filter(Boolean).join(" · ")}
+                              Tap to upload · Front-facing in natural light works best
                             </Text>
+                          </Box>
+                        </Box>
+                      </TouchableOpacity>
+                    )}
+
+                    <Box
+                      style={[
+                        styles.productReference,
+                        {
+                          backgroundColor: c.card + "F2",
+                          borderColor: c.muted,
+                          maxWidth: isDesktop ? 320 : Math.max(190, windowWidth - 195),
+                        },
+                      ]}
+                    >
+                      <Box
+                        width={64}
+                        height={80}
+                        borderRadius="s"
+                        backgroundColor="muted"
+                        overflow="hidden"
+                        alignItems="center"
+                        justifyContent="center"
+                      >
+                        {params.productImage ? (
+                          <Image
+                            source={{ uri: params.productImage }}
+                            style={{ width: "100%", height: "100%" }}
+                            contentFit="contain"
+                          />
+                        ) : (
+                          <MaterialCommunityIcons
+                            name="hanger"
+                            size={18}
+                            color={c.mutedForeground}
+                          />
+                        )}
+                      </Box>
+                      <Box flex={1} minWidth={0}>
+                        <Text variant="bodySemiBold" fontSize={12} numberOfLines={2}>
+                          {params.productTitle || "Selected product"}
+                        </Text>
+                        {(params.fit || params.fabric) && (
+                          <Text
+                            variant="caption"
+                            color="mutedForeground"
+                            fontSize={10}
+                            marginTop="xs"
+                            numberOfLines={1}
+                          >
+                            {[params.fit, params.fabric].filter(Boolean).join(" · ")}
+                          </Text>
+                        )}
+                      </Box>
+                    </Box>
+
+                    {selected && !isGenerating && (
+                      <Box style={styles.previewActions}>
+                        <Box flexDirection="row" alignItems="center" gap="s">
+                          <TouchableOpacity
+                            onPress={pick}
+                            accessibilityLabel="Change photo"
+                            style={[
+                              styles.actionBtn,
+                              { backgroundColor: c.card, borderColor: c.muted },
+                            ]}
+                          >
+                            <MaterialIcons name="add-a-photo" size={18} color={c.foreground} />
+                          </TouchableOpacity>
+                          {result && (
+                            <>
+                              <TouchableOpacity
+                                onPress={handleDownload}
+                                accessibilityLabel="Download image"
+                                style={[
+                                  styles.actionBtn,
+                                  { backgroundColor: c.card, borderColor: c.muted },
+                                ]}
+                              >
+                                <MaterialIcons
+                                  name="file-download"
+                                  size={18}
+                                  color={c.foreground}
+                                />
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                onPress={handleShare}
+                                accessibilityLabel="Share image"
+                                style={[
+                                  styles.actionBtn,
+                                  { backgroundColor: c.card, borderColor: c.muted },
+                                ]}
+                              >
+                                <MaterialIcons name="share" size={18} color={c.foreground} />
+                              </TouchableOpacity>
+                            </>
                           )}
                         </Box>
+                        <Button
+                          onPress={generate}
+                          label={result ? "REGENERATE" : "GENERATE LOOK"}
+                          leftIcon={
+                            <MaterialIcons
+                              name={result ? "refresh" : "auto-fix-high"}
+                              size={18}
+                              color={theme.colors.primaryForeground}
+                            />
+                          }
+                        />
                       </Box>
-
-                      {result && !isGenerating && (
-                        <Box style={styles.previewActions}>
-                          <TouchableOpacity
-                            onPress={handleDownload}
-                            style={[
-                              styles.actionBtn,
-                              { backgroundColor: c.card, borderColor: c.muted },
-                            ]}
-                          >
-                            <MaterialIcons name="file-download" size={18} color={c.foreground} />
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            onPress={handleShare}
-                            style={[
-                              styles.actionBtn,
-                              { backgroundColor: c.card, borderColor: c.muted },
-                            ]}
-                          >
-                            <MaterialIcons name="share" size={18} color={c.foreground} />
-                          </TouchableOpacity>
-                        </Box>
-                      )}
-                    </Box>
+                    )}
                   </Box>
                 </Box>
 
-                <Box
-                  width={isDesktop ? panelWidth : "100%"}
-                  gap="l"
-                  style={isDesktop ? styles.controls : undefined}
+                <Text
+                  variant="caption"
+                  color="mutedForeground"
+                  fontSize={11}
+                  textAlign="center"
+                  style={{ opacity: 0.6 }}
                 >
-                  <PhotoPicker
-                    selected={selected}
-                    result={result}
-                    pick={pick}
-                    primary={c.primary}
-                    card={c.card}
-                    muted={c.muted}
-                    green={c.green}
-                  />
-
-                  <GenerateButton
-                    generate={generate}
-                    isGenerating={isGenerating}
-                    selected={selected}
-                    result={result}
-                    muted={c.muted}
-                    primary={c.primary}
-                  />
-                </Box>
+                  AI-generated visualization for styling inspiration · Actual fit, drape, and color
+                  may vary in person
+                </Text>
               </Box>
             </Box>
           </ScrollView>
@@ -683,39 +574,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  thumbOuter: { position: "relative" },
-  thumbFull: { width: 80, height: 106, borderRadius: 8 },
-  thumbCompact: { width: 64, height: 84, borderRadius: 8 },
-  thumbEdit: {
-    position: "absolute",
-    bottom: -6,
-    right: -6,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   previewCanvas: { position: "relative" },
   productReference: {
     position: "absolute",
     left: 16,
     bottom: 16,
-    maxWidth: 260,
+    maxWidth: 320,
     borderWidth: 1,
     borderRadius: 10,
-    padding: 8,
+    padding: 10,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 12,
   },
-  controls: { paddingLeft: 24 },
   previewActions: {
     position: "absolute",
-    bottom: 12,
-    right: 12,
+    bottom: 16,
+    right: 16,
+    alignItems: "flex-end",
     gap: 8,
   },
   actionBtn: {

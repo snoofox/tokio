@@ -77,39 +77,29 @@ export async function getTokensPerCredit(modelName?: string): Promise<number> {
       SELECT value FROM settings WHERE key = 'model_rates' AND deleted_at IS NULL LIMIT 1
     `;
     if (setting && setting.value) {
-      try {
-        const rates = JSON.parse(setting.value);
+      const parsed = JSON.parse(setting.value);
+      if (typeof parsed === "number" && parsed > 0) {
+        return parsed;
+      }
+      if (typeof parsed === "object" && parsed !== null) {
         if (
           modelName &&
-          typeof rates[modelName] === "number" &&
-          rates[modelName] > 0
+          typeof parsed[modelName] === "number" &&
+          parsed[modelName] > 0
         ) {
-          return rates[modelName];
+          return parsed[modelName];
         }
-        if (typeof rates["default"] === "number" && rates["default"] > 0) {
-          return rates["default"];
+        if (typeof parsed["default"] === "number" && parsed["default"] > 0) {
+          return parsed["default"];
         }
-      } catch (e) {
-        // Fallback to simple number parsing below
       }
     }
-
-    const [simpleSetting] = await sql`
-      SELECT value FROM settings WHERE key = 'tokens_per_credit' AND deleted_at IS NULL LIMIT 1
-    `;
-    if (simpleSetting && simpleSetting.value) {
-      const val = Number(simpleSetting.value);
-      if (val > 0) return val;
-    }
   } catch (err) {
-    console.error(
-      "[limiter] error fetching tokens_per_credit from settings:",
-      err,
-    );
+    console.error("[limiter] error fetching model_rates from settings:", err);
   }
 
   throw new Error(
-    "Billing rate for model not configured in admin settings panel (model_rates or tokens_per_credit)",
+    "Billing rate for model not configured in admin settings panel (key: 'model_rates')",
   );
 }
 

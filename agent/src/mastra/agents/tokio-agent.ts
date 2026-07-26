@@ -40,7 +40,18 @@ export const tokioAgent = new Agent({
                 fabric?: string;
                 caption?: string;
               }>(prod)
-            : (prod as any);
+            : typeof prod === "object" && prod !== null
+              ? (prod as {
+                  title?: string;
+                  storeName?: string;
+                  brand?: string;
+                  storeDomain?: string;
+                  price?: string | number;
+                  category?: string;
+                  fabric?: string;
+                  caption?: string;
+                })
+              : null;
         if (!p || !p.title) return "";
         const brand = p.storeName || p.brand || p.storeDomain;
         return `\nCURRENT PRODUCT:\n- ${p.title}${brand ? ` by ${brand}` : ""} — ${p.price ?? "N/A"} — ${p.category ?? ""} — ${p.fabric ?? ""}${p.caption ? `\n- Caption: ${p.caption}` : ""}`;

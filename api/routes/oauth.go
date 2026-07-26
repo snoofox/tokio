@@ -154,9 +154,9 @@ func OAuthCallback(ctx *gin.Context) {
 	}
 
 	var s models.Setting
-	signupCredits := 0
+	signupCredits := 0.0
 	if err := tx.Where("key = ?", "signup_credits").First(&s).Error; err == nil {
-		if n, err := strconv.Atoi(s.Value); err == nil && n >= 0 {
+		if n, err := strconv.ParseFloat(s.Value, 64); err == nil && n >= 0 {
 			signupCredits = n
 		}
 	}

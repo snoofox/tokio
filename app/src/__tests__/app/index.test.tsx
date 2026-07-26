@@ -3,6 +3,7 @@ import { render, waitFor } from "@/__tests__/test-utils";
 import Index from "@/app/index";
 import { useAuth } from "@/ctx/auth";
 import { router } from "expo-router";
+import http from "@/libs/http";
 
 jest.mock("@/ctx/auth", () => ({
   useAuth: jest.fn(),

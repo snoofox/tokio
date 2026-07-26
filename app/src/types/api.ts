@@ -112,6 +112,7 @@ export interface Pack {
   ID: number;
   Name: string;
   Credits: number;
+  Tokens: number;
   Price: number;
   Currency: string;
   AppleID?: string;
@@ -122,8 +123,12 @@ export interface Pack {
 export interface CreditTransaction {
   ID: number;
   Delta: number;
-  Kind: "purchase" | "spend" | "refund" | "grant";
+  Kind: "purchase" | "spend" | "spend_tokens" | "refund" | "grant";
   Ref: string;
+  Metadata?: {
+    tokens?: number;
+    model?: string;
+  };
   CreatedAt: string;
 }
 

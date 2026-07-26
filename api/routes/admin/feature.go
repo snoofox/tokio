@@ -10,19 +10,19 @@ import (
 )
 
 type featureIn struct {
-	Key         string `json:"key" binding:"required"`
-	Name        string `json:"name" binding:"required"`
-	Description string `json:"description"`
-	CostPerUse  *int   `json:"costPerUse"`
-	Active      *bool  `json:"active"`
+	Key         string   `json:"key" binding:"required"`
+	Name        string   `json:"name" binding:"required"`
+	Description string   `json:"description"`
+	CostPerUse  *float64 `json:"costPerUse"`
+	Active      *bool    `json:"active"`
 }
 
 type featureUpd struct {
-	Key         string `json:"key"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	CostPerUse  *int   `json:"costPerUse"`
-	Active      *bool  `json:"active"`
+	Key         string   `json:"key"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	CostPerUse  *float64 `json:"costPerUse"`
+	Active      *bool    `json:"active"`
 }
 
 func GetFeatures(ctx *gin.Context) {
@@ -64,7 +64,7 @@ func CreateFeature(ctx *gin.Context) {
 	if in.CostPerUse != nil {
 		f.CostPerUse = *in.CostPerUse
 	} else {
-		f.CostPerUse = 1
+		f.CostPerUse = 1.0
 	}
 	if in.Active != nil {
 		f.Active = *in.Active

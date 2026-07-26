@@ -191,6 +191,9 @@ export default function WalletScreen() {
                               <Text variant="bodyBold" fontSize={16}>
                                 {pack.Credits} Credits
                               </Text>
+                              <Text variant="caption" color="primary">
+                                (~{pack.Tokens.toLocaleString()} Energy)
+                              </Text>
                             </Box>
                             <Text
                               variant="bodyMedium"
@@ -279,10 +282,15 @@ export default function WalletScreen() {
                           </Box>
                           <Box>
                             <Text variant="bodySemiBold" textTransform="capitalize">
-                              {tx.Kind}
+                              {tx.Kind === "spend_tokens"
+                                ? "Compute Energy"
+                                : tx.Kind}
                             </Text>
                             <Text variant="caption" color="mutedForeground" marginTop="xs">
                               {new Date(tx.CreatedAt).toLocaleDateString()}
+                              {tx.Kind === "spend_tokens" && tx.Metadata?.tokens
+                                ? ` • ${tx.Metadata.tokens.toLocaleString()} Energy`
+                                : ""}
                             </Text>
                           </Box>
                         </Box>

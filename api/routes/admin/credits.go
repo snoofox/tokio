@@ -14,22 +14,22 @@ type creditStats struct {
 	UsersWithCredits   int64   `json:"users_with_credits"`
 	TotalPurchasers    int64   `json:"total_purchasers"`
 	TotalRevenue       float64 `json:"total_revenue"`
-	TotalCreditsIssued int64   `json:"total_credits_issued"`
-	TotalCreditsSpent  int64   `json:"total_credits_spent"`
+	TotalCreditsIssued float64 `json:"total_credits_issued"`
+	TotalCreditsSpent  float64 `json:"total_credits_spent"`
 }
 
 type spendBreakdown struct {
-	Kind  string `json:"kind"`
-	Total int64  `json:"total"`
-	Count int64  `json:"count"`
+	Kind  string  `json:"kind"`
+	Total float64 `json:"total"`
+	Count int64   `json:"count"`
 }
 
 type topUser struct {
-	UserID  uint   `json:"user_id"`
-	Email   string `json:"email"`
-	Name    string `json:"name"`
-	Balance int    `json:"balance"`
-	Spent   int64  `json:"spent"`
+	UserID  uint    `json:"user_id"`
+	Email   string  `json:"email"`
+	Name    string  `json:"name"`
+	Balance float64 `json:"balance"`
+	Spent   float64 `json:"spent"`
 }
 
 func GetCreditAnalytics(ctx *gin.Context) {
@@ -170,9 +170,9 @@ func GrantCredits(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 
 	var in struct {
-		UserID uint   `json:"user_id" binding:"required"`
-		Amount int    `json:"amount" binding:"required"`
-		Note   string `json:"note"`
+		UserID uint    `json:"user_id" binding:"required"`
+		Amount float64 `json:"amount" binding:"required"`
+		Note   string  `json:"note"`
 	}
 	if err := ctx.ShouldBindJSON(&in); err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -194,7 +194,7 @@ func GrantCredits(ctx *gin.Context) {
 		if ref == "" {
 			ref = "admin grant"
 		}
-		result = models.Transaction{UserID: in.UserID, Delta: in.Amount, Kind: "grant", Ref: ref}
+		result = models.Transaction{UserID: &in.UserID, Delta: in.Amount, Kind: "grant", Ref: ref}
 		if err := tx.Create(&result).Error; err != nil {
 			return err
 		}

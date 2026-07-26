@@ -113,7 +113,7 @@ export const search = createTool({
     if (currency && currency !== "All") {
       conditions.push(sql`p.currency = ${currency}`);
     }
-    if (targetGender) {
+    if (targetGender && targetGender !== "All") {
       conditions.push(sql`p.gender = ${targetGender}`);
     }
     if (minPrice !== undefined) {

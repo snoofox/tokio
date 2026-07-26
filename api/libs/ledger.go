@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -46,7 +47,7 @@ func (l *Ledger) Spend(uid uint, featureKey string) (bool, error) {
 			return err
 		}
 		return tx.Create(&models.Transaction{
-			UserID: uid,
+			UserID: &uid,
 			Delta:  -feat.CostPerUse,
 			Kind:   "spend",
 			Ref:    featureKey,
@@ -77,7 +78,7 @@ func (l *Ledger) Refund(uid uint, featureKey string) error {
 			return err
 		}
 		return tx.Create(&models.Transaction{
-			UserID: uid,
+			UserID: &uid,
 			Delta:  feat.CostPerUse,
 			Kind:   "refund",
 			Ref:    featureKey,
@@ -85,20 +86,43 @@ func (l *Ledger) Refund(uid uint, featureKey string) error {
 	})
 }
 
+// SpendTokens atomically debits calculated credits after an LLM invocation completes.
+// Stores token usage in Metadata for cost breakdown UI.
+func (l *Ledger) SpendTokens(uid uint, creditCost float64, ref string, metadata []byte) error {
+	return l.db.Transaction(func(tx *gorm.DB) error {
+		var w models.Wallet
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("user_id = ?", uid).First(&w).Error; err != nil {
+			return err
+		}
+		w.Balance -= creditCost
+		if err := tx.Save(&w).Error; err != nil {
+			return err
+		}
+		return tx.Create(&models.Transaction{
+			UserID:   &uid,
+			Delta:    -creditCost,
+			Kind:     "spend_tokens",
+			Ref:      ref,
+			Metadata: datatypes.JSON(metadata),
+		}).Error
+	})
+}
+
 // Grant credits to a user's wallet. Accepts an existing tx so callers can
 // include it in a larger atomic operation (e.g. registration, IAP purchase).
 // Creates the wallet row if it doesn't exist yet.
-func Grant(tx *gorm.DB, uid uint, amount int, kind string, ref string) error {
+func Grant(tx *gorm.DB, uid uint, amount float64, kind string, ref string) error {
 	if err := tx.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "user_id"}},
-		DoUpdates: clause.Assignments(map[string]interface{}{
+		DoUpdates: clause.Assignments(map[string]any{
 			"balance": gorm.Expr("wallets.balance + ?", amount),
 		}),
 	}).Create(&models.Wallet{UserID: uid, Balance: amount}).Error; err != nil {
 		return err
 	}
 	return tx.Create(&models.Transaction{
-		UserID: uid,
+		UserID: &uid,
 		Delta:  amount,
 		Kind:   kind,
 		Ref:    ref,

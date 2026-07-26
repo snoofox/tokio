@@ -51,6 +51,7 @@ interface Pack {
   Name: string;
   Price: number;
   Credits: number;
+  Tokens: number;
   Currency: string;
   Active: boolean;
   AppleID?: string;
@@ -126,7 +127,7 @@ const Packs = () => {
 
   const openCreate = () => {
     setEditItem(null);
-    setFormData({ Active: true, Currency: "USD", Credits: 10 });
+    setFormData({ Active: true, Currency: "USD", Credits: 10, Tokens: 0 });
     setDialogOpen(true);
   };
 
@@ -142,6 +143,7 @@ const Packs = () => {
       name: formData.Name,
       price: Number(formData.Price),
       credits: Number(formData.Credits),
+      tokens: Number(formData.Tokens || 0),
       currency: formData.Currency,
       appleId: formData.AppleID || "",
       googleId: formData.GoogleID || "",
@@ -251,6 +253,9 @@ const Packs = () => {
                   Credits
                 </TableHead>
                 <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">
+                  Tokens
+                </TableHead>
+                <TableHead className="text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">
                   Status
                 </TableHead>
                 <TableHead className="w-20 text-xs uppercase tracking-wider text-muted-foreground font-medium h-10">
@@ -267,6 +272,9 @@ const Packs = () => {
                     {p.Currency || "USD"} {p.Price ?? 0}
                   </TableCell>
                   <TableCell className="text-sm py-3">{p.Credits}</TableCell>
+                  <TableCell className="text-sm py-3">
+                    {p.Tokens ? p.Tokens.toLocaleString() : 0}
+                  </TableCell>
                   <TableCell className="text-sm py-3">
                     <span
                       className={
@@ -381,11 +389,30 @@ const Packs = () => {
               <Input
                 required
                 type="number"
-                step="1"
+                step="any"
                 className="h-10 bg-card"
                 value={formData.Credits || ""}
                 onChange={(e) =>
-                  setFormData({ ...formData, Credits: Number(e.target.value) })
+                  setFormData({
+                    ...formData,
+                    Credits: Number(e.target.value),
+                  })
+                }
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs uppercase tracking-wider text-muted-foreground">
+                Tokens
+              </Label>
+              <Input
+                required
+                type="number"
+                step="1"
+                className="h-10 bg-card"
+                value={formData.Tokens || ""}
+                onChange={(e) =>
+                  setFormData({ ...formData, Tokens: Number(e.target.value) })
                 }
               />
             </div>

@@ -20,7 +20,7 @@ import type {
 } from "@mastra/core/agent";
 import { streamSSE } from "hono/streaming";
 import { authMiddleware } from "./middleware/auth.js";
-import { rateLimitMiddleware } from "./middleware/limiter.js";
+import { rateLimitMiddleware, spendTokens } from "./middleware/limiter.js";
 
 type Attachment = { url: string; contentType?: string; name?: string };
 
@@ -453,6 +453,17 @@ app.post(
         memory: { resource: String(uid), thread: threadId },
         requestContext: ctx,
         abortSignal: c.req.raw.signal,
+        onFinish: async (res: any) => {
+          const usage = res?.usage;
+          if (usage && Number(uid) > 0) {
+            const totalTokens =
+              usage.totalTokens ||
+              (usage.promptTokens || 0) + (usage.completionTokens || 0);
+            if (totalTokens > 0) {
+              await spendTokens(Number(uid), totalTokens, "chat", "tokioAgent");
+            }
+          }
+        },
       });
 
       return streamSSE(c, async (stream) => {

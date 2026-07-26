@@ -91,7 +91,7 @@ ${sharedProduct ? `\n<current_product>\n${name} shared this product with you:\n$
 - Engage with the <current_product> directly first if it exists in context. Call the search tool only if the user explicitly asks for alternatives or similar products.
 </rules>`;
   },
-  model: "manifest/manifest/auto",
+  model: "openrouter/anthropic/claude-3.5-sonnet",
   tools: { search, wardrobe, like, alert },
   memory,
 });

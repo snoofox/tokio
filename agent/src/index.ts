@@ -453,14 +453,14 @@ app.post(
         memory: { resource: String(uid), thread: threadId },
         requestContext: ctx,
         abortSignal: c.req.raw.signal,
-        onFinish: async (res: any) => {
+        onFinish: async (res) => {
           const usage = res?.usage;
           if (usage && Number(uid) > 0) {
-            const totalTokens =
-              usage.totalTokens ||
-              (usage.promptTokens || 0) + (usage.completionTokens || 0);
+            const totalTokens = usage.totalTokens || 0;
             if (totalTokens > 0) {
-              await spendTokens(Number(uid), totalTokens, "chat", "tokioAgent");
+              const m = res?.model;
+              const modelName = typeof m === "string" ? m : typeof m === "object" && m !== null ? (m as { id?: string; name?: string }).id || (m as { id?: string; name?: string }).name || "unknown" : "unknown";
+              await spendTokens(Number(uid), totalTokens, "chat", modelName);
             }
           }
         },

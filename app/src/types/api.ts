@@ -135,4 +135,7 @@ export interface CreditTransaction {
 export interface CreditsResponse {
   balance: number;
   transactions: CreditTransaction[];
+  total_spent: number;
+  total_energy: number;
+  has_next: boolean;
 }

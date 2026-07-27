@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"google.golang.org/api/androidpublisher/v3"
@@ -24,7 +25,7 @@ func GetCredits(ctx *gin.Context) {
 	var w models.Wallet
 	err := db.Where("user_id = ?", uid).First(&w).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		ctx.JSON(http.StatusOK, gin.H{"balance": 0, "transactions": []models.Transaction{}})
+		ctx.JSON(http.StatusOK, gin.H{"balance": 0, "transactions": []models.Transaction{}, "total_spent": 0, "total_energy": 0, "has_next": false})
 		return
 	}
 	if err != nil {
@@ -32,10 +33,36 @@ func GetCredits(ctx *gin.Context) {
 		return
 	}
 
-	txs := make([]models.Transaction, 0)
-	db.Where("user_id = ?", uid).Order("created_at desc").Limit(50).Find(&txs)
+	page, _ := strconv.Atoi(ctx.DefaultQuery("page", "1"))
+	if page < 1 {
+		page = 1
+	}
+	limit, _ := strconv.Atoi(ctx.DefaultQuery("limit", "20"))
+	if limit < 1 {
+		limit = 20
+	}
+	offset := (page - 1) * limit
 
-	ctx.JSON(http.StatusOK, gin.H{"balance": w.Balance, "transactions": txs})
+	var txs []models.Transaction
+	db.Where("user_id = ?", uid).Order("created_at desc").Offset(offset).Limit(limit).Find(&txs)
+
+	var total int64
+	db.Model(&models.Transaction{}).Where("user_id = ?", uid).Count(&total)
+
+	var totalSpent float64
+	db.Model(&models.Transaction{}).Where("user_id = ? AND delta < 0", uid).Select("COALESCE(SUM(ABS(delta)), 0)").Scan(&totalSpent)
+
+	var totalEnergy int64
+	db.Model(&models.Transaction{}).Where("user_id = ? AND kind = 'spend_tokens'", uid).
+		Select("COALESCE(SUM(CAST(metadata->>'tokens' AS INTEGER)), 0)").Scan(&totalEnergy)
+
+	ctx.JSON(http.StatusOK, gin.H{
+		"balance":      w.Balance,
+		"transactions": txs,
+		"total_spent":  totalSpent,
+		"total_energy": totalEnergy,
+		"has_next":     int64(page*limit) < total,
+	})
 }
 
 func GetPacks(ctx *gin.Context) {

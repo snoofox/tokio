@@ -118,10 +118,10 @@ export async function spendTokens(
     creditCost = 0.0001;
   }
 
-  const metadata = JSON.stringify({
+  const metadata = {
     tokens,
     model: modelName || "unknown",
-  });
+  };
 
   return sql.begin(async (tx): Promise<boolean> => {
     const [wallet] = await tx`
@@ -141,7 +141,7 @@ export async function spendTokens(
 
     await tx`
       INSERT INTO transactions (user_id, delta, kind, ref, metadata, created_at, updated_at)
-      VALUES (${uid}, ${-creditCost}, 'spend_tokens', ${featureKey}, ${metadata}::jsonb, NOW(), NOW())
+      VALUES (${uid}, ${-creditCost}, 'spend_tokens', ${featureKey}, ${sql.json(metadata)}, NOW(), NOW())
     `;
 
     return true;

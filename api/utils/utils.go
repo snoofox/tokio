@@ -15,7 +15,11 @@ func GetUID(ctx *gin.Context) (uint, bool) {
 	if !ok {
 		return 0, false
 	}
-	n, err := strconv.ParseUint(s.(string), 10, 64)
+	uidStr, ok := s.(string)
+	if !ok {
+		return 0, false
+	}
+	n, err := strconv.ParseUint(uidStr, 10, 64)
 	if err != nil {
 		return 0, false
 	}

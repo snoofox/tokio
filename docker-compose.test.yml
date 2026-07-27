@@ -1,0 +1,43 @@
+version: "3.8"
+
+services:
+  # =========================================================================
+  # PostgreSQL Database with pgvector extension for integration tests
+  # =========================================================================
+  postgres-test:
+    image: docker.io/pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: tokio
+      POSTGRES_PASSWORD: tokio
+      POSTGRES_DB: tokio_test
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tokio -d tokio_test"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  # =========================================================================
+  # API Test Runner (Runs go test against PostgreSQL)
+  # =========================================================================
+  api-test:
+    build:
+      context: ./api
+      dockerfile: Dockerfile.test
+    environment:
+      - APP_ENV=test
+      - TEST_DATABASE_URL=postgresql://tokio:tokio@postgres-test:5432/tokio_test
+      - DATABASE_URL=postgresql://tokio:tokio@postgres-test:5432/tokio_test
+      - JWT_SECRET=testsecretkey12345678901234567890
+      - CGO_ENABLED=0
+    volumes:
+      - go-mod-cache:/go/pkg/mod
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+
+volumes:
+  go-mod-cache:

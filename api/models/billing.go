@@ -18,7 +18,6 @@ type Pack struct {
 	gorm.Model
 	Name     string  `gorm:"not null"`
 	Credits  float64 `gorm:"type:numeric(14,4);not null;default:0"`
-	Tokens   int64   `gorm:"not null;default:0"`
 	Price    float64 `gorm:"type:numeric(10,2);not null"`
 	Currency string  `gorm:"not null;default:'USD'"`
 	AppleID  *string `gorm:"uniqueIndex"`

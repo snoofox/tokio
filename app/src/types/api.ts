@@ -112,7 +112,6 @@ export interface Pack {
   ID: number;
   Name: string;
   Credits: number;
-  Tokens: number;
   Price: number;
   Currency: string;
   AppleID?: string;

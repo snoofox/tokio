@@ -41,15 +41,7 @@ interface PaywallContextType {
 
 const PaywallContext = createContext<PaywallContextType | undefined>(undefined);
 
-type Pack = {
-  ID: number;
-  Name: string;
-  AppleID: string | null;
-  GoogleID: string | null;
-  Price: number;
-  Credits: number;
-  Currency: string;
-};
+import { Pack } from "@/types/api";
 
 export const PaywallProvider = ({ children }: { children: ReactNode }) => {
   const [options, setOptions] = useState<PaywallOptions>({});
@@ -269,39 +261,40 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                   >
                     {packs
                       ?.filter((pack) => (Platform.OS === "ios" ? pack.AppleID : pack.GoogleID))
-                      .map((pack) => (
-                        <TouchableOpacity
-                          key={pack.ID}
-                          onPress={() => handleUpgrade(pack)}
-                          activeOpacity={0.8}
-                        >
-                          <Box
-                            width={260}
-                            padding="l"
-                            backgroundColor="card"
-                            borderRadius="l"
-                            borderWidth={2}
-                            borderColor="primary"
-                            style={{
-                              shadowColor: theme.colors.primary,
-                              shadowOffset: { width: 0, height: 4 },
-                              shadowOpacity: 0.15,
-                              shadowRadius: 12,
-                              elevation: 4,
-                            }}
+                      .map((pack) => {
+                        const cleanName = pack.Name.replace(/\s*\[.*?\]\s*/g, '').trim();
+                        return (
+                          <TouchableOpacity
+                            key={pack.ID}
+                            onPress={() => handleUpgrade(pack)}
+                            activeOpacity={0.8}
                           >
-                            <Text variant="bodyBold" fontSize={22} marginBottom="xs">
-                              {pack.Name}
-                            </Text>
-                            <Box flexDirection="row" alignItems="baseline" marginBottom="m">
-                              <Text variant="header" fontSize={28}>
-                                {pack.Currency} {pack.Price}
+                            <Box
+                              width={260}
+                              padding="l"
+                              backgroundColor="card"
+                              borderRadius="l"
+                              borderWidth={2}
+                              borderColor="primary"
+                              style={{
+                                shadowColor: theme.colors.primary,
+                                shadowOffset: { width: 0, height: 4 },
+                                shadowOpacity: 0.15,
+                                shadowRadius: 12,
+                                elevation: 4,
+                              }}
+                            >
+                              <Text variant="bodyBold" fontSize={22} marginBottom="xs">
+                                {cleanName}
                               </Text>
-                              <Text variant="bodySemiBold" color="mutedForeground">
-                                / {pack.Credits} Credits
-                              </Text>
-                            </Box>
-
+                              <Box flexDirection="row" alignItems="baseline" marginBottom="m">
+                                <Text variant="header" fontSize={28}>
+                                  {pack.Currency} {pack.Price}
+                                </Text>
+                                <Text variant="bodySemiBold" color="mutedForeground">
+                                  / {pack.Credits} Credits
+                                </Text>
+                              </Box>
                             <Text
                               variant="body"
                               color="mutedForeground"
@@ -312,19 +305,20 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                               {"Top up your wallet to continue using premium features."}
                             </Text>
 
-                            <Box
-                              backgroundColor="primary"
-                              paddingVertical="m"
-                              borderRadius="m"
-                              alignItems="center"
-                            >
-                              <Text variant="bodyBold" color="primaryForeground">
-                                Buy {pack.Name}
-                              </Text>
+                              <Box
+                                backgroundColor="primary"
+                                paddingVertical="m"
+                                borderRadius="m"
+                                alignItems="center"
+                              >
+                                <Text variant="bodyBold" color="primaryForeground">
+                                  Buy {cleanName}
+                                </Text>
+                              </Box>
                             </Box>
-                          </Box>
-                        </TouchableOpacity>
-                      ))}
+                          </TouchableOpacity>
+                        );
+                      })}
                   </BottomSheetScrollView>
                 )}
 

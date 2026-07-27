@@ -268,16 +268,6 @@ export default function WalletScreen() {
                               <Text variant="bodyBold" fontSize={16}>
                                 {pack.Credits} Credits
                               </Text>
-                              <Box
-                                backgroundColor="muted"
-                                paddingHorizontal="s"
-                                paddingVertical="xs"
-                                borderRadius="s"
-                              >
-                                <Text variant="captionSemiBold" color="primary">
-                                  + {pack.Tokens.toLocaleString()} Energy
-                                </Text>
-                              </Box>
                             </Box>
                             <Text variant="bodyMedium" color="mutedForeground" marginTop="xs">
                               {cleanName}

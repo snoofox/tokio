@@ -12,7 +12,6 @@ import (
 type packIn struct {
 	Name     string  `json:"name" binding:"required"`
 	Credits  float64 `json:"credits" binding:"required"`
-	Tokens   int64   `json:"tokens"`
 	Price    float64 `json:"price" binding:"required"`
 	Currency string  `json:"currency"`
 	AppleID  string  `json:"appleId"`
@@ -23,7 +22,6 @@ type packIn struct {
 type packUpd struct {
 	Name     string   `json:"name"`
 	Credits  *float64 `json:"credits"`
-	Tokens   *int64   `json:"tokens"`
 	Price    *float64 `json:"price"`
 	Currency string   `json:"currency"`
 	AppleID  string   `json:"appleId"`
@@ -64,7 +62,6 @@ func CreatePack(ctx *gin.Context) {
 	p := models.Pack{
 		Name:     in.Name,
 		Credits:  in.Credits,
-		Tokens:   in.Tokens,
 		Price:    in.Price,
 		Currency: in.Currency,
 	}
@@ -119,9 +116,6 @@ func UpdatePack(ctx *gin.Context) {
 	}
 	if in.Credits != nil {
 		upd["credits"] = *in.Credits
-	}
-	if in.Tokens != nil {
-		upd["tokens"] = *in.Tokens
 	}
 	if in.Price != nil {
 		upd["price"] = *in.Price

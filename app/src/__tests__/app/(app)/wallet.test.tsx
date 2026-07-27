@@ -37,6 +37,7 @@ describe("Wallet Screen", () => {
               Currency: "USD",
               AppleID: "com.test.pack1",
               GoogleID: "com.test.pack1",
+              Tokens: 1000,
             },
           ],
         };

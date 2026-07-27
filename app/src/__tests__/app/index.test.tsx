@@ -18,6 +18,11 @@ jest.mock("expo-router", () => ({
   },
 }));
 
+jest.mock("@/libs/http", () => ({
+  get: jest.fn(),
+  post: jest.fn(),
+}));
+
 describe("Index", () => {
   beforeEach(() => {
     jest.clearAllMocks();

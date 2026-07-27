@@ -332,7 +332,7 @@ const MessageBubble = memo(
                   {def.renderBubble({
                     threadId: null,
                     onOpen: () => onOpenArtifact(item.id),
-                    onClose: () => {},
+                    onClose: () => { },
                     isActive: false,
                     message: item,
                     block: block,
@@ -611,11 +611,11 @@ export default function Spotlight() {
                       content: m.content.map((b: ContentBlock) =>
                         b.type === "product_list"
                           ? {
-                              ...b,
-                              products: [...b.products, ...newProducts].filter(
-                                (p, index, self) => self.findIndex((s) => s.id === p.id) === index,
-                              ),
-                            }
+                            ...b,
+                            products: [...b.products, ...newProducts].filter(
+                              (p, index, self) => self.findIndex((s) => s.id === p.id) === index,
+                            ),
+                          }
                           : b,
                       ),
                     };
@@ -676,6 +676,8 @@ export default function Spotlight() {
             title: parsed.title,
             description: parsed.description,
           });
+        } else if (status === 409 && parsed.error) {
+          toast.error(parsed.error);
         } else if (status === 401) {
           toast.error("Session expired. Please log in again.");
         } else {
@@ -953,7 +955,7 @@ export default function Spotlight() {
           if (msg && block && def && def.renderModal) {
             return def.renderModal({
               threadId,
-              onOpen: () => {},
+              onOpen: () => { },
               onClose: () => setActiveModal(null),
               isActive: true,
               message: msg,

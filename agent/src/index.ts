@@ -22,6 +22,8 @@ import { streamSSE } from "hono/streaming";
 import { authMiddleware } from "./middleware/auth.js";
 import { rateLimitMiddleware, spendTokens } from "./middleware/limiter.js";
 
+const activeChats = new Set<string>();
+
 type Attachment = { url: string; contentType?: string; name?: string };
 
 type ContentBlock =
@@ -329,6 +331,11 @@ app.post(
     }>();
 
     const uid = c.get("uid");
+    
+    if (activeChats.has(String(uid))) {
+      return c.json({ error: "You already have an active chat generation. Please wait for it to finish." }, 409);
+    }
+    
     const threadId = body.threadId;
     if (!threadId) {
       if (cfg.isDebug) console.log("[/api/chat] threadId required");
@@ -447,6 +454,7 @@ app.post(
     ctx.set("userCaption", user?.caption);
     ctx.set("sharedProduct", sharedProduct);
 
+    activeChats.add(String(uid));
     const agent = mastra.getAgent("tokioAgent");
     try {
       const result = await agent.stream(uiMessage, {
@@ -503,10 +511,13 @@ app.post(
         } catch (e) {
           if ((e as Error).name !== "AbortError")
             console.error("stream error", e);
+        } finally {
+          activeChats.delete(String(uid));
         }
         await stream.writeSSE({ data: "[DONE]" });
       });
     } catch (err) {
+      activeChats.delete(String(uid));
       console.error("chat failed:", err);
       return c.json({ error: "internal server error" }, 500);
     }

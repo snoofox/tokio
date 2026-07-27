@@ -89,13 +89,13 @@ func UpdateMe(ctx *gin.Context) {
 		return
 	}
 	var in struct {
-		Name   string   `json:"name"`
-		Age    uint8    `json:"age"`
-		Gender string   `json:"gender"`
+		Name     string   `json:"name"`
+		Age      uint8    `json:"age"`
+		Gender   string   `json:"gender"`
 		Currency string   `json:"currency"`
-		Notify *bool    `json:"notify"`
-		Avatar string   `json:"avatar"`
-		Pics   []string `json:"pics"`
+		Notify   *bool    `json:"notify"`
+		Avatar   string   `json:"avatar"`
+		Pics     []string `json:"pics"`
 	}
 	if err := ctx.ShouldBindJSON(&in); err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
@@ -220,6 +220,20 @@ func DeleteMe(ctx *gin.Context) {
 		if err := tx.Model(&models.User{}).Where("id = ?", uidInt).Updates(updates).Error; err != nil {
 			return err
 		}
+
+		if err := tx.Where("user_id = ?", uidInt).Delete(&models.Session{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", uidInt).Delete(&models.VerificationToken{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", uidInt).Delete(&models.PasswordResetToken{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", uidInt).Delete(&models.PriceAlert{}).Error; err != nil {
+			return err
+		}
+
 		return tx.Delete(&models.User{}, uidInt).Error
 	})
 

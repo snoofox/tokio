@@ -342,5 +342,6 @@ func purgeProduct(db *gorm.DB, id string) error {
 	if res.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
 	}
+	db.Where("product_id = ?", id).Delete(&models.Comment{})
 	return nil
 }

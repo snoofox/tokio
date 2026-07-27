@@ -332,131 +332,136 @@ app.post(
 
     const uid = c.get("uid");
     
-    if (activeChats.has(String(uid))) {
+    const uidStr = String(uid);
+    if (activeChats.has(uidStr)) {
       return c.json({ error: "You already have an active chat generation. Please wait for it to finish." }, 409);
     }
     
-    const threadId = body.threadId;
-    if (!threadId) {
-      if (cfg.isDebug) console.log("[/api/chat] threadId required");
-      return c.json({ error: "threadId required" }, 400);
-    }
+    activeChats.add(uidStr);
 
-    const thread = await memory.getThreadById({ threadId });
-    if (thread && thread.resourceId !== String(uid)) {
-      if (cfg.isDebug) console.log(`[/api/chat] forbidden: threadId=${threadId}, uid=${uid}, thread.resourceId=${thread.resourceId}`);
-      return c.json({ error: "forbidden" }, 403);
-    }
-
-    const lastMsg = body.messages[body.messages.length - 1];
-    if (!lastMsg) {
-      if (cfg.isDebug) console.log("[/api/chat] no messages provided");
-      return c.json({ error: "no messages" }, 400);
-    }
-
-    const productId = Array.isArray(lastMsg.content)
-      ? (lastMsg.content.find((p) => p.type === "shared_product")?.product as Record<string, unknown>)?.id
-      : undefined;
-
-    let sharedProduct: Record<string, unknown> | null = null;
-    if (productId) {
-      const [row] = await sql`
-        SELECT p.id, p.title, p.brand, p.price, p.currency, p.fabric, p.fit,
-               p.gender, p.category, p.caption, p.color, p.images,
-               s.name AS store_name, s.domain AS store_domain
-        FROM products p
-        LEFT JOIN stores s ON s.id = p.store_id
-        WHERE p.id = ${String(productId)} LIMIT 1
-      `;
-      if (row) {
-        sharedProduct = {
-          id: row.id,
-          title: row.title,
-          brand: row.brand,
-          price: row.price,
-          currency: row.currency,
-          fabric: row.fabric,
-          fit: row.fit,
-          gender: row.gender,
-          category: row.category,
-          caption: row.caption,
-          color: row.color,
-          storeName: row.store_name,
-          storeDomain: row.store_domain,
-          image: (typeof row.images === "string"
-            ? parseJSON<string[]>(row.images)
-            : (row.images as string[]) || []
-          )?.[0],
-        };
+    try {
+      const threadId = body.threadId;
+      if (!threadId) {
+        activeChats.delete(uidStr);
+        if (cfg.isDebug) console.log("[/api/chat] threadId required");
+        return c.json({ error: "threadId required" }, 400);
       }
-    }
 
-    const parts: { type: "text"; text: string }[] = [];
-    const attachments: Attachment[] = [];
+      const thread = await memory.getThreadById({ threadId });
+      if (thread && thread.resourceId !== String(uid)) {
+        activeChats.delete(uidStr);
+        if (cfg.isDebug) console.log(`[/api/chat] forbidden: threadId=${threadId}, uid=${uid}, thread.resourceId=${thread.resourceId}`);
+        return c.json({ error: "forbidden" }, 403);
+      }
 
-    if (Array.isArray(lastMsg.content)) {
-      for (const block of lastMsg.content) {
-        if (block.type === "text") {
-          parts.push({ type: "text", text: block.text });
-        } else if (block.type === "image_url") {
-          attachments.push({
-            url: block.image_url.url,
-            contentType: "image/jpeg",
-          });
+      const lastMsg = body.messages[body.messages.length - 1];
+      if (!lastMsg) {
+        activeChats.delete(uidStr);
+        if (cfg.isDebug) console.log("[/api/chat] no messages provided");
+        return c.json({ error: "no messages" }, 400);
+      }
+
+      const productId = Array.isArray(lastMsg.content)
+        ? (lastMsg.content.find((p) => p.type === "shared_product")?.product as Record<string, unknown>)?.id
+        : undefined;
+
+      let sharedProduct: Record<string, unknown> | null = null;
+      if (productId) {
+        const [row] = await sql`
+          SELECT p.id, p.title, p.brand, p.price, p.currency, p.fabric, p.fit,
+                 p.gender, p.category, p.caption, p.color, p.images,
+                 s.name AS store_name, s.domain AS store_domain
+          FROM products p
+          LEFT JOIN stores s ON s.id = p.store_id
+          WHERE p.id = ${String(productId)} LIMIT 1
+        `;
+        if (row) {
+          sharedProduct = {
+            id: row.id,
+            title: row.title,
+            brand: row.brand,
+            price: row.price,
+            currency: row.currency,
+            fabric: row.fabric,
+            fit: row.fit,
+            gender: row.gender,
+            category: row.category,
+            caption: row.caption,
+            color: row.color,
+            storeName: row.store_name,
+            storeDomain: row.store_domain,
+            image: (typeof row.images === "string"
+              ? parseJSON<string[]>(row.images)
+              : (row.images as string[]) || []
+            )?.[0],
+          };
         }
       }
-    } else if (typeof lastMsg.content === "string") {
-      parts.push({ type: "text", text: lastMsg.content });
-    }
 
-    if (sharedProduct) {
-      const brand = (sharedProduct.storeName || sharedProduct.brand || sharedProduct.storeDomain) as string | undefined;
-      parts.push({
-        type: "text",
-        text: `[Product in context: ${sharedProduct.title}${brand ? ` by ${brand}` : ""}${sharedProduct.price ? ` — ${sharedProduct.price}` : ""}${sharedProduct.fabric ? ` — ${sharedProduct.fabric}` : ""}${sharedProduct.category ? ` — ${sharedProduct.category}` : ""}${sharedProduct.caption ? ` — ${sharedProduct.caption}` : ""}]`,
-      });
-    }
+      const parts: { type: "text"; text: string }[] = [];
+      const attachments: Attachment[] = [];
 
-    const uiMessage: UIMessageWithMetadata = {
-      id: memory.generateId(),
-      role: "user",
-      parts,
-      content: parts.find((p) => p.type === "text")?.text ?? "",
-      ...(attachments.length > 0
-        ? { experimental_attachments: attachments }
-        : {}),
-      ...(sharedProduct ? { metadata: { sharedProduct } } : {}),
-    };
+      if (Array.isArray(lastMsg.content)) {
+        for (const block of lastMsg.content) {
+          if (block.type === "text") {
+            parts.push({ type: "text", text: block.text });
+          } else if (block.type === "image_url") {
+            attachments.push({
+              url: block.image_url.url,
+              contentType: "image/jpeg",
+            });
+          }
+        }
+      } else if (typeof lastMsg.content === "string") {
+        parts.push({ type: "text", text: lastMsg.content });
+      }
 
-    if (!thread) {
-      await memory.createThread({
-        threadId,
-        resourceId: String(uid),
-        title:
-          (uiMessage.content as string)
-            .replace(/\[Product in context:.*?\]/gs, "")
-            .trim()
-            .slice(0, 60) || "Chat",
-      });
-    }
+      if (sharedProduct) {
+        const brand = (sharedProduct.storeName || sharedProduct.brand || sharedProduct.storeDomain) as string | undefined;
+        parts.push({
+          type: "text",
+          text: `[Product in context: ${sharedProduct.title}${brand ? ` by ${brand}` : ""}${sharedProduct.price ? ` — ${sharedProduct.price}` : ""}${sharedProduct.fabric ? ` — ${sharedProduct.fabric}` : ""}${sharedProduct.category ? ` — ${sharedProduct.category}` : ""}${sharedProduct.caption ? ` — ${sharedProduct.caption}` : ""}]`,
+        });
+      }
 
-    const [user] = await sql`
-      SELECT name, gender, currency, age, caption FROM users WHERE id = ${uid} LIMIT 1
-    `;
+      const uiMessage: UIMessageWithMetadata = {
+        id: memory.generateId(),
+        role: "user",
+        parts,
+        content: parts.find((p) => p.type === "text")?.text ?? "",
+        ...(attachments.length > 0
+          ? { experimental_attachments: attachments }
+          : {}),
+        ...(sharedProduct ? { metadata: { sharedProduct } } : {}),
+      };
 
-    const ctx = new RequestContext();
-    ctx.set("userId", String(uid));
-    ctx.set("threadId", threadId);
-    ctx.set("userName", user?.name);
-    ctx.set("userGender", parseGender(user?.gender));
-    ctx.set("userCurrency", user?.currency);
-    ctx.set("userAge", user?.age);
-    ctx.set("userCaption", user?.caption);
-    ctx.set("sharedProduct", sharedProduct);
+      if (!thread) {
+        await memory.createThread({
+          threadId,
+          resourceId: String(uid),
+          title:
+            (uiMessage.content as string)
+              .replace(/\[Product in context:.*?\]/gs, "")
+              .trim()
+              .slice(0, 60) || "Chat",
+        });
+      }
 
-    activeChats.add(String(uid));
-    const agent = mastra.getAgent("tokioAgent");
-    try {
+      const [user] = await sql`
+        SELECT name, gender, currency, age, caption FROM users WHERE id = ${uid} LIMIT 1
+      `;
+
+      const ctx = new RequestContext();
+      ctx.set("userId", String(uid));
+      ctx.set("threadId", threadId);
+      ctx.set("userName", user?.name);
+      ctx.set("userGender", parseGender(user?.gender));
+      ctx.set("userCurrency", user?.currency);
+      ctx.set("userAge", user?.age);
+      ctx.set("userCaption", user?.caption);
+      ctx.set("sharedProduct", sharedProduct);
+
+      const agent = mastra.getAgent("tokioAgent");
       const result = await agent.stream(uiMessage, {
         memory: { resource: String(uid), thread: threadId },
         requestContext: ctx,
@@ -508,17 +513,19 @@ app.post(
               });
             }
           }
+          await stream.writeSSE({ data: "[DONE]" });
         } catch (e) {
           if ((e as Error).name !== "AbortError")
             console.error("stream error", e);
         } finally {
-          activeChats.delete(String(uid));
+          activeChats.delete(uidStr);
         }
-        await stream.writeSSE({ data: "[DONE]" });
       });
     } catch (err) {
-      activeChats.delete(String(uid));
-      console.error("chat failed:", err);
+      activeChats.delete(uidStr);
+      if ((err as Error).name !== "AbortError") {
+        console.error("chat failed:", err);
+      }
       return c.json({ error: "internal server error" }, 500);
     }
   },

@@ -77,8 +77,9 @@ type Comment struct {
 	gorm.Model
 	UserID    uint   `gorm:"not null;index;constraint:OnDelete:CASCADE"`
 	User      User   `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	ProductID string `gorm:"not null;index;constraint:OnDelete:CASCADE"`
-	Text      string `gorm:"not null;type:text"`
+	ProductID string  `gorm:"not null;index"`
+	Product   Product `gorm:"foreignKey:ProductID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	Text      string  `gorm:"not null;type:text"`
 }
 
 type ScraperEvent struct {

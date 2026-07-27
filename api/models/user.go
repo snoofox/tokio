@@ -36,22 +36,25 @@ type UserStats struct {
 
 type Session struct {
 	gorm.Model
-	UserID       uint   `gorm:"not null;index;constraint:OnDelete:CASCADE"`
-	RefreshToken string `gorm:"not null"`
+	UserID       uint   `gorm:"not null;index"`
+	User         User   `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	RefreshToken string `gorm:"not null" json:"-"`
 	UserAgent    string
 	ExpiresAt    time.Time
 }
 
 type VerificationToken struct {
 	gorm.Model
-	UserID    uint      `gorm:"not null;index;constraint:OnDelete:CASCADE"`
+	UserID    uint      `gorm:"not null;index"`
+	User      User      `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	Token     string    `gorm:"not null;uniqueIndex;size:64" json:"Token"`
 	ExpiresAt time.Time `gorm:"not null;index" json:"ExpiresAt"`
 }
 
 type PasswordResetToken struct {
 	gorm.Model
-	UserID    uint      `gorm:"not null;index;constraint:OnDelete:CASCADE"`
+	UserID    uint      `gorm:"not null;index"`
+	User      User      `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	OTP       string    `gorm:"not null;index;size:6" json:"OTP"`
 	ExpiresAt time.Time `gorm:"not null;index" json:"ExpiresAt"`
 }

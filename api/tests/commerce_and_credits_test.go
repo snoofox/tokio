@@ -26,6 +26,11 @@ func TestCommerceAndCreditsIntegration(t *testing.T) {
 	}
 	acc, _, _ := libs.GetJwt(&u)
 
+	st := models.Store{Domain: "commerce-store.com", Name: "Commerce Store"}
+	if err := db.Create(&st).Error; err != nil {
+		t.Fatalf("create store failed: %v", err)
+	}
+
 	v := testutil.ZeroEmbedding()
 	p := models.Product{
 		ID:           "prod_100",
@@ -35,6 +40,7 @@ func TestCommerceAndCreditsIntegration(t *testing.T) {
 		URL:          "https://example.com/prod_100",
 		Available:    true,
 		FetchAt:      time.Now(),
+		StoreID:      st.ID,
 		ImgEmbedding: v,
 		TxtEmbedding: v,
 	}

@@ -16,14 +16,26 @@ func TestCommentRoutes(t *testing.T) {
 	r.GET("/admin/comments", GetComments)
 	r.DELETE("/admin/comments/:id", DeleteComment)
 
-	u := models.User{Name: "Bob", Email: "bob@example.com"}
-	db.Create(&u)
+	u := models.User{Name: "Bob", Email: "bob_admin_comment@example.com"}
+	if err := db.Create(&u).Error; err != nil {
+		t.Fatalf("failed to create user: %v", err)
+	}
 
-	p := models.Product{ID: "p1", URL: "https://example.com/p1", Title: "Shirt", Currency: "USD", Available: true}
-	db.Create(&p)
+	st := models.Store{Domain: "admin-comment.com", Name: "Admin Store"}
+	if err := db.Create(&st).Error; err != nil {
+		t.Fatalf("failed to create store: %v", err)
+	}
+
+	vec := testutil.ZeroEmbedding()
+	p := models.Product{ID: "p1", URL: "https://example.com/p1", Title: "Shirt", Currency: "USD", Available: true, StoreID: st.ID, ImgEmbedding: vec, TxtEmbedding: vec}
+	if err := db.Create(&p).Error; err != nil {
+		t.Fatalf("failed to create product: %v", err)
+	}
 
 	c := models.Comment{UserID: u.ID, ProductID: p.ID, Text: "Great product"}
-	db.Create(&c)
+	if err := db.Create(&c).Error; err != nil {
+		t.Fatalf("failed to create comment: %v", err)
+	}
 
 	t.Run("GetComments", func(t *testing.T) {
 		w := httptest.NewRecorder()

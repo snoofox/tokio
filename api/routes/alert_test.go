@@ -43,6 +43,11 @@ func TestCreatePriceAlert(t *testing.T) {
 		t.Fatalf("failed to create wallet: %v", err)
 	}
 
+	st := models.Store{Domain: "alert-store.com", Name: "Alert Store"}
+	if err := db.Create(&st).Error; err != nil {
+		t.Fatalf("failed to create store: %v", err)
+	}
+
 	vec := testutil.ZeroEmbedding()
 	p := models.Product{
 		ID:           "alert-prod-1",
@@ -52,6 +57,7 @@ func TestCreatePriceAlert(t *testing.T) {
 		URL:          "http://example.com/a1",
 		Available:    true,
 		FetchAt:      time.Now(),
+		StoreID:      st.ID,
 		ImgEmbedding: vec,
 		TxtEmbedding: vec,
 	}
@@ -162,6 +168,9 @@ func TestGetPriceAlerts(t *testing.T) {
 	}
 	db.Create(&u)
 
+	st := models.Store{Domain: "alert-store2.com", Name: "Alert Store 2"}
+	db.Create(&st)
+
 	vec := testutil.ZeroEmbedding()
 	p := models.Product{
 		ID:           "alert-prod-2",
@@ -171,6 +180,7 @@ func TestGetPriceAlerts(t *testing.T) {
 		URL:          "http://example.com/a2",
 		Available:    true,
 		FetchAt:      time.Now(),
+		StoreID:      st.ID,
 		ImgEmbedding: vec,
 		TxtEmbedding: vec,
 	}
@@ -233,6 +243,9 @@ func TestDeletePriceAlert(t *testing.T) {
 	}
 	db.Create(&u)
 
+	st := models.Store{Domain: "alert-store3.com", Name: "Alert Store 3"}
+	db.Create(&st)
+
 	vec := testutil.ZeroEmbedding()
 	p := models.Product{
 		ID:           "alert-prod-3",
@@ -242,6 +255,7 @@ func TestDeletePriceAlert(t *testing.T) {
 		URL:          "http://example.com/a3",
 		Available:    true,
 		FetchAt:      time.Now(),
+		StoreID:      st.ID,
 		ImgEmbedding: vec,
 		TxtEmbedding: vec,
 	}
@@ -306,6 +320,9 @@ func TestGetProductAlert(t *testing.T) {
 	}
 	db.Create(&u)
 
+	st := models.Store{Domain: "alert-store4.com", Name: "Alert Store 4"}
+	db.Create(&st)
+
 	vec := testutil.ZeroEmbedding()
 	p := models.Product{
 		ID:           "alert-prod-4",
@@ -315,6 +332,7 @@ func TestGetProductAlert(t *testing.T) {
 		URL:          "http://example.com/a4",
 		Available:    true,
 		FetchAt:      time.Now(),
+		StoreID:      st.ID,
 		ImgEmbedding: vec,
 		TxtEmbedding: vec,
 	}

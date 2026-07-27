@@ -197,6 +197,11 @@ func TestProductPriceHistory(t *testing.T) {
 	db := testutil.SetupTestDB(t)
 
 	vec := testutil.ZeroEmbedding()
+	st := models.Store{Domain: "hist-store.com", Name: "Hist Store"}
+	if err := db.Create(&st).Error; err != nil {
+		t.Fatalf("failed to create store: %v", err)
+	}
+
 	p := models.Product{
 		ID:           "prod-hist-1",
 		Title:        "Hist Product",
@@ -205,6 +210,7 @@ func TestProductPriceHistory(t *testing.T) {
 		URL:          "http://example.com/ph1",
 		Available:    true,
 		FetchAt:      time.Now(),
+		StoreID:      st.ID,
 		ImgEmbedding: vec,
 		TxtEmbedding: vec,
 	}

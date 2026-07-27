@@ -20,8 +20,10 @@ func TestPaymentAndCreditRoutes(t *testing.T) {
 	r.GET("/admin/credits/transactions", GetCreditTransactions)
 	r.POST("/admin/credits/grant", GrantCredits)
 
-	u := models.User{Name: "PayUser", Email: "pay@example.com"}
-	db.Create(&u)
+	u := models.User{Name: "PayUser", Email: "pay_admin_unique@example.com"}
+	if err := db.Create(&u).Error; err != nil {
+		t.Fatalf("failed to create user: %v", err)
+	}
 
 	p := models.Pack{Name: "Credit Pack", Credits: 50, Price: 5.0}
 	db.Create(&p)

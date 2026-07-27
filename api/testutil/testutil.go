@@ -58,7 +58,9 @@ func InitTestEnv() {
 }
 
 func ZeroEmbedding() pgvector.HalfVector {
-	return pgvector.NewHalfVector(make([]float32, 512))
+	vec := make([]float32, 512)
+	vec[0] = 0.001
+	return pgvector.NewHalfVector(vec)
 }
 
 func SetupTestDB(t *testing.T) *gorm.DB {

@@ -25,6 +25,11 @@ func TestGetLikes(t *testing.T) {
 	}
 
 	vec := testutil.ZeroEmbedding()
+	st := models.Store{Domain: "like-store.com", Name: "Like Store"}
+	if err := db.Create(&st).Error; err != nil {
+		t.Fatalf("failed to create store: %v", err)
+	}
+
 	p1 := models.Product{
 		ID:           "like-p1",
 		Title:        "Liked Product 1",
@@ -33,6 +38,7 @@ func TestGetLikes(t *testing.T) {
 		URL:          "http://example.com/l1",
 		Available:    true,
 		FetchAt:      time.Now(),
+		StoreID:      st.ID,
 		ImgEmbedding: vec,
 		TxtEmbedding: vec,
 	}
@@ -44,6 +50,7 @@ func TestGetLikes(t *testing.T) {
 		URL:          "http://example.com/l2",
 		Available:    true,
 		FetchAt:      time.Now(),
+		StoreID:      st.ID,
 		ImgEmbedding: vec,
 		TxtEmbedding: vec,
 	}

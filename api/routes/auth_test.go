@@ -117,14 +117,17 @@ func TestRegister(t *testing.T) {
 
 func TestLogin(t *testing.T) {
 	db := testutil.SetupTestDB(t)
+	testutil.CleanDB(db)
 
 	hash, _ := bcrypt.GenerateFromPassword([]byte("password123"), bcrypt.DefaultCost)
 	u := models.User{
 		Name:     "Login User",
-		Email:    "login@example.com",
+		Email:    "login_auth_test@example.com",
 		Password: string(hash),
 	}
-	db.Create(&u)
+	if err := db.Create(&u).Error; err != nil {
+		t.Fatalf("failed to create user: %v", err)
+	}
 
 	r := gin.New()
 	r.POST("/login", func(ctx *gin.Context) {
@@ -134,7 +137,7 @@ func TestLogin(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		body := map[string]string{
-			"email":    "login@example.com",
+			"email":    "login_auth_test@example.com",
 			"password": "password123",
 		}
 		b, _ := json.Marshal(body)
@@ -210,14 +213,17 @@ func TestLogin(t *testing.T) {
 
 func TestRefresh(t *testing.T) {
 	db := testutil.SetupTestDB(t)
+	testutil.CleanDB(db)
 
 	hash, _ := bcrypt.GenerateFromPassword([]byte("password123"), bcrypt.DefaultCost)
 	u := models.User{
 		Name:     "Refresh User",
-		Email:    "refresh@example.com",
+		Email:    "refresh_auth_test@example.com",
 		Password: string(hash),
 	}
-	db.Create(&u)
+	if err := db.Create(&u).Error; err != nil {
+		t.Fatalf("failed to create user: %v", err)
+	}
 
 	r := gin.New()
 	r.POST("/login", func(ctx *gin.Context) {
@@ -230,7 +236,7 @@ func TestRefresh(t *testing.T) {
 	})
 
 	body := map[string]string{
-		"email":    "refresh@example.com",
+		"email":    "refresh_auth_test@example.com",
 		"password": "password123",
 	}
 	b, _ := json.Marshal(body)
@@ -309,14 +315,17 @@ func TestRefresh(t *testing.T) {
 
 func TestLogout(t *testing.T) {
 	db := testutil.SetupTestDB(t)
+	testutil.CleanDB(db)
 
 	hash, _ := bcrypt.GenerateFromPassword([]byte("password123"), bcrypt.DefaultCost)
 	u := models.User{
 		Name:     "Logout User",
-		Email:    "logout@example.com",
+		Email:    "logout_auth_test@example.com",
 		Password: string(hash),
 	}
-	db.Create(&u)
+	if err := db.Create(&u).Error; err != nil {
+		t.Fatalf("failed to create user: %v", err)
+	}
 
 	r := gin.New()
 	r.POST("/login", func(ctx *gin.Context) {
@@ -329,7 +338,7 @@ func TestLogout(t *testing.T) {
 	})
 
 	body := map[string]string{
-		"email":    "logout@example.com",
+		"email":    "logout_auth_test@example.com",
 		"password": "password123",
 	}
 	b, _ := json.Marshal(body)

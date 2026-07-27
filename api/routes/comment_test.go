@@ -25,6 +25,11 @@ func TestAddComment(t *testing.T) {
 		t.Fatalf("failed to create user: %v", err)
 	}
 
+	st := models.Store{Domain: "comment-store.com", Name: "Comment Store"}
+	if err := db.Create(&st).Error; err != nil {
+		t.Fatalf("failed to create store: %v", err)
+	}
+
 	vec := testutil.ZeroEmbedding()
 	p := models.Product{
 		ID:           "comm-prod-1",
@@ -34,6 +39,7 @@ func TestAddComment(t *testing.T) {
 		URL:          "http://example.com/c1",
 		Available:    true,
 		FetchAt:      time.Now(),
+		StoreID:      st.ID,
 		ImgEmbedding: vec,
 		TxtEmbedding: vec,
 	}
@@ -105,16 +111,42 @@ func TestGetComments(t *testing.T) {
 
 	u := models.User{
 		Name:  "Reader User",
-		Email: "reader@example.com",
+		Email: "reader_comment@example.com",
 	}
-	db.Create(&u)
+	if err := db.Create(&u).Error; err != nil {
+		t.Fatalf("failed to create user: %v", err)
+	}
+
+	st := models.Store{Domain: "reader-store.com", Name: "Reader Store"}
+	if err := db.Create(&st).Error; err != nil {
+		t.Fatalf("failed to create store: %v", err)
+	}
+
+	vec := testutil.ZeroEmbedding()
+	p := models.Product{
+		ID:           "comm-prod-2",
+		Title:        "Comment Product 2",
+		Price:        20.0,
+		Currency:     "USD",
+		URL:          "http://example.com/c2",
+		Available:    true,
+		FetchAt:      time.Now(),
+		StoreID:      st.ID,
+		ImgEmbedding: vec,
+		TxtEmbedding: vec,
+	}
+	if err := db.Create(&p).Error; err != nil {
+		t.Fatalf("failed to create product: %v", err)
+	}
 
 	c := models.Comment{
 		UserID:    u.ID,
-		ProductID: "comm-prod-2",
+		ProductID: p.ID,
 		Text:      "Insightful comment",
 	}
-	db.Create(&c)
+	if err := db.Create(&c).Error; err != nil {
+		t.Fatalf("failed to create comment: %v", err)
+	}
 
 	r := gin.New()
 	r.GET("/product/:id/comments", func(ctx *gin.Context) {
@@ -156,16 +188,42 @@ func TestDeleteComment(t *testing.T) {
 
 	u := models.User{
 		Name:  "Owner User",
-		Email: "owner@example.com",
+		Email: "owner_comment@example.com",
 	}
-	db.Create(&u)
+	if err := db.Create(&u).Error; err != nil {
+		t.Fatalf("failed to create user: %v", err)
+	}
+
+	st := models.Store{Domain: "owner-store.com", Name: "Owner Store"}
+	if err := db.Create(&st).Error; err != nil {
+		t.Fatalf("failed to create store: %v", err)
+	}
+
+	vec := testutil.ZeroEmbedding()
+	p := models.Product{
+		ID:           "comm-prod-3",
+		Title:        "Comment Product 3",
+		Price:        30.0,
+		Currency:     "USD",
+		URL:          "http://example.com/c3",
+		Available:    true,
+		FetchAt:      time.Now(),
+		StoreID:      st.ID,
+		ImgEmbedding: vec,
+		TxtEmbedding: vec,
+	}
+	if err := db.Create(&p).Error; err != nil {
+		t.Fatalf("failed to create product: %v", err)
+	}
 
 	c := models.Comment{
 		UserID:    u.ID,
-		ProductID: "comm-prod-3",
+		ProductID: p.ID,
 		Text:      "Comment to delete",
 	}
-	db.Create(&c)
+	if err := db.Create(&c).Error; err != nil {
+		t.Fatalf("failed to create comment: %v", err)
+	}
 
 	r := gin.New()
 	r.DELETE("/comment/:id", func(ctx *gin.Context) {

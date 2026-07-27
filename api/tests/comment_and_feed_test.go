@@ -23,14 +23,23 @@ func TestCommentAndFeedIntegration(t *testing.T) {
 	}
 	acc, _, _ := libs.GetJwt(&u)
 
+	st := models.Store{Domain: "social-store.com", Name: "Social Store"}
+	if err := db.Create(&st).Error; err != nil {
+		t.Fatalf("create store failed: %v", err)
+	}
+
+	vec := testutil.ZeroEmbedding()
 	p := models.Product{
-		ID:        "prod_200",
-		Title:     "Social Hoodie",
-		Price:     80.00,
-		Currency:  "USD",
-		URL:       "https://example.com/prod_200",
-		Available: true,
-		FetchAt:   time.Now(),
+		ID:           "prod_200",
+		Title:        "Social Hoodie",
+		Price:        80.00,
+		Currency:     "USD",
+		URL:          "https://example.com/prod_200",
+		Available:    true,
+		FetchAt:      time.Now(),
+		StoreID:      st.ID,
+		ImgEmbedding: vec,
+		TxtEmbedding: vec,
 	}
 	if err := db.Create(&p).Error; err != nil {
 		t.Fatalf("create product failed: %v", err)

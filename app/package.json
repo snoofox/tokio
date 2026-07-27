@@ -11,7 +11,7 @@
     "lint": "eslint \"src/**/*.{js,jsx,ts,tsx}\"",
     "test": "jest --watchAll",
     "type-check": "tsc --noEmit",
-    "prepare": "husky"
+    "prepare": "cd .. && husky app/.husky"
   },
   "lint-staged": {
     "*.{ts,tsx}": [

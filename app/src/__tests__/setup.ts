@@ -67,6 +67,8 @@ jest.mock("@gorhom/bottom-sheet", () => {
     BottomSheetTextInput: V,
     BottomSheetScrollView: V,
     BottomSheetBackdrop: V,
+    BottomSheetFlatList: require("react-native").FlatList,
+    TouchableOpacity: require("react-native").TouchableOpacity,
   };
 });
 

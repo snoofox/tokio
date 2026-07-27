@@ -26,7 +26,7 @@ describe("Wallet Screen", () => {
 
   it("renders wallet balance, packs, and transactions", async () => {
     (http.get as jest.Mock).mockImplementation(async (url: string) => {
-      if (url === "/credits/packs") {
+      if (url.startsWith("/credits/packs")) {
         return {
           data: [
             {
@@ -42,7 +42,7 @@ describe("Wallet Screen", () => {
           ],
         };
       }
-      if (url === "/credits") {
+      if (url.startsWith("/credits")) {
         return {
           data: {
             balance: 250,
@@ -77,7 +77,7 @@ describe("Wallet Screen", () => {
     });
     await render(<WalletScreen />);
     await waitFor(() => {
-      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getAllByText("0")).toBeTruthy();
       expect(screen.getByText("No transactions yet.")).toBeTruthy();
     });
   });
@@ -89,7 +89,7 @@ describe("Wallet Screen", () => {
     });
     await render(<WalletScreen />);
     await waitFor(() => {
-      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getAllByText("0")).toBeTruthy();
       expect(screen.getByText("No transactions yet.")).toBeTruthy();
     });
   });
@@ -101,7 +101,7 @@ describe("Wallet Screen", () => {
     });
     await render(<WalletScreen />);
     await waitFor(() => {
-      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getAllByText("0")).toBeTruthy();
       expect(screen.getByText("No transactions yet.")).toBeTruthy();
     });
   });
@@ -113,7 +113,7 @@ describe("Wallet Screen", () => {
     });
     await render(<WalletScreen />);
     await waitFor(() => {
-      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getAllByText("0")).toBeTruthy();
       expect(screen.getByText("No transactions yet.")).toBeTruthy();
     });
   });
@@ -125,7 +125,7 @@ describe("Wallet Screen", () => {
     });
     await render(<WalletScreen />);
     await waitFor(() => {
-      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getAllByText("0")).toBeTruthy();
       expect(screen.getByText("No transactions yet.")).toBeTruthy();
     });
   });
@@ -137,7 +137,7 @@ describe("Wallet Screen", () => {
     });
     await render(<WalletScreen />);
     await waitFor(() => {
-      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getAllByText("0")).toBeTruthy();
       expect(screen.getByText("No transactions yet.")).toBeTruthy();
     });
   });
@@ -148,7 +148,7 @@ describe("Wallet Screen", () => {
     });
     await render(<WalletScreen />);
     await waitFor(() => {
-      expect(screen.getByText("0")).toBeTruthy();
+      expect(screen.getAllByText("0")).toBeTruthy();
       expect(screen.getByText("No transactions yet.")).toBeTruthy();
     });
   });

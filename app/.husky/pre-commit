@@ -52,13 +52,13 @@ if [ -n "$STAGED_APP_FILES" ]; then
   (
     cd app || exit 1
     echo "  -> Type-check..."
-    npx tsc --noEmit || exit 1
+    pnpm exec tsc --noEmit || exit 1
 
     echo "  -> Lint-staged..."
-    npx lint-staged || exit 1
+    pnpm exec lint-staged || exit 1
 
     echo "  -> Jest..."
-    npx jest --passWithNoTests || exit 1
+    pnpm exec jest --passWithNoTests || exit 1
   )
   if [ $? -ne 0 ]; then
     echo "❌ App checks failed. Commit aborted."

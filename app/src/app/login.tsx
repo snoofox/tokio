@@ -158,6 +158,7 @@ export default function Login() {
                   returnKeyType="next"
                   textContentType="emailAddress"
                   importantForAutofill="yes"
+                  testID="email-input"
                   error={error?.type === "validation" ? error.fields?.email : undefined}
                 />
 
@@ -173,6 +174,7 @@ export default function Login() {
                     onSubmitEditing={() => mutate()}
                     textContentType="password"
                     importantForAutofill="yes"
+                    testID="password-input"
                     error={error?.type === "validation" ? error.fields?.password : undefined}
                   />
                   <Pressable
@@ -212,6 +214,7 @@ export default function Login() {
                   isLoading={isPending}
                   block
                   variant="primary"
+                  testID="login-button"
                 />
 
                 <Box flexDirection="row" alignItems="center" marginVertical="xl">

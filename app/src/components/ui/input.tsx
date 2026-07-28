@@ -21,7 +21,7 @@ interface InputProps extends RestyleProps, Omit<TextInputProps, "style"> {
   error?: string[];
 }
 
-export const Input = ({ label, error, onFocus, onBlur, ...rest }: InputProps) => {
+export const Input = ({ label, error, onFocus, onBlur, testID, ...rest }: InputProps) => {
   const theme = useTheme<Theme>();
   const [isFocused, setIsFocused] = useState(false);
 
@@ -47,6 +47,7 @@ export const Input = ({ label, error, onFocus, onBlur, ...rest }: InputProps) =>
       >
         <TextInput
           {...rest}
+          testID={testID}
           placeholderTextColor={theme.colors.mutedForeground}
           cursorColor={theme.colors.primary}
           selectionColor={theme.colors.primary}

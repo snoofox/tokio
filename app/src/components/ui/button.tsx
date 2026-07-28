@@ -41,6 +41,7 @@ interface ButtonProps extends RestyleProps {
   block?: boolean;
   style?: StyleProp<ViewStyle>;
   leftIcon?: React.ReactNode;
+  testID?: string;
 }
 
 export const Button = React.forwardRef<React.ElementRef<typeof Pressable>, ButtonProps>(
@@ -54,6 +55,7 @@ export const Button = React.forwardRef<React.ElementRef<typeof Pressable>, Butto
       block = false,
       style,
       leftIcon,
+      testID,
       ...rest
     },
     ref,
@@ -112,7 +114,7 @@ export const Button = React.forwardRef<React.ElementRef<typeof Pressable>, Butto
 
     if (variant === "link") {
       return (
-        <Pressable onPress={onPress} disabled={disabled || isLoading}>
+        <Pressable onPress={onPress} disabled={disabled || isLoading} testID={testID}>
           {isLoading ? (
             <ActivityIndicator color={theme.colors[textColor]} />
           ) : (
@@ -129,6 +131,7 @@ export const Button = React.forwardRef<React.ElementRef<typeof Pressable>, Butto
         ref={ref}
         onPress={onPress}
         disabled={disabled || isLoading}
+        testID={testID}
         android_ripple={
           variant === "unstyled"
             ? null

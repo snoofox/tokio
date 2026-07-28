@@ -38,3 +38,7 @@ yarn-error.*
 app-example
 
 .env.local
+
+# Playwright
+playwright-report/
+test-results/

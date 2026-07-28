@@ -1,7 +1,16 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { search, like, wardrobe, alert } from "../src/mastra/tools/tokio-tools.js";
 import { RequestContext } from "@mastra/core/request-context";
 import type { ToolExecutionContext } from "@mastra/core/tools";
+
+vi.mock("../src/db/postgres", () => ({
+  sql: Object.assign(
+    vi.fn().mockRejectedValue(new Error("Mock DB Error")),
+    {
+      begin: vi.fn().mockRejectedValue(new Error("Mock DB Error")),
+    }
+  ),
+}));
 
 describe("Mastra Tools", () => {
   it("should have correct id and schemas", () => {
@@ -81,6 +90,57 @@ describe("Mastra Tools", () => {
         toolOpts
       );
       expect(alertRes).toEqual({ message: "unauthorized", success: false });
+    }
+  });
+});
+
+describe("Mastra Tools Execution (Mocked)", () => {
+  const reqCtx = new RequestContext();
+  reqCtx.set("userId", "123");
+  const toolOpts = { requestContext: reqCtx, observe: { log: () => {}, span: async (name: string, fn: any) => fn() } };
+  
+  beforeEach(() => {
+    process.env.EMBED_SERVICE_URL = "http://localhost:1234";
+  });
+
+  afterEach(() => {
+    delete process.env.EMBED_SERVICE_URL;
+  });
+
+  it("search: should handle fetch failure gracefully", async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
+    if (search.execute) {
+      const res = await search.execute({ keyword: "test" }, toolOpts);
+      expect(res).toEqual([]);
+    }
+  });
+
+  it("search: should handle fetch empty vector", async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: null }) });
+    if (search.execute) {
+      const res = await search.execute({ keyword: "test" }, toolOpts);
+      expect(res).toEqual([]);
+    }
+  });
+
+  it("like: should fail gracefully on DB error", async () => {
+    if (like.execute) {
+      const res = like.execute({ productId: "prod-err" }, toolOpts);
+      await expect(res).rejects.toThrow("Database error: Could not record like event");
+    }
+  });
+
+  it("wardrobe: should fail gracefully on DB error", async () => {
+    if (wardrobe.execute) {
+      const res = wardrobe.execute({ category: "Tops" }, toolOpts);
+      await expect(res).rejects.toThrow("Database error: Could not fetch wardrobe items");
+    }
+  });
+
+  it("alert: should fail gracefully on DB error", async () => {
+    if (alert.execute) {
+      const res = alert.execute({ productId: "prod-123", targetPrice: 50 }, toolOpts);
+      await expect(res).rejects.toThrow("Database error: Could not create price alert");
     }
   });
 });

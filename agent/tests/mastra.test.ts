@@ -47,4 +47,41 @@ describe("Mastra Integration - Agents & Workflows", () => {
       expect(prompt).not.toContain("CURRENT PRODUCT:");
     }
   });
+
+  it("should handle sharedProduct as an object", async () => {
+    const context = new RequestContext();
+    context.set("userName", "Alice");
+    context.set("sharedProduct", {
+      title: "White Sneakers",
+      storeName: "SneakerStore",
+      price: 90,
+      caption: "Clean white shoes",
+    });
+
+    if (typeof tokioAgent.getInstructions === "function") {
+      const prompt = await tokioAgent.getInstructions({ requestContext: context });
+      expect(prompt).toContain("White Sneakers by SneakerStore");
+      expect(prompt).toContain("Caption: Clean white shoes");
+    }
+  });
+
+  it("should handle sharedProduct with invalid JSON gracefully", async () => {
+    const context = new RequestContext();
+    context.set("sharedProduct", "{ invalid json");
+
+    if (typeof tokioAgent.getInstructions === "function") {
+      const prompt = await tokioAgent.getInstructions({ requestContext: context });
+      expect(prompt).not.toContain("CURRENT PRODUCT:");
+    }
+  });
+
+  it("should handle sharedProduct without title gracefully", async () => {
+    const context = new RequestContext();
+    context.set("sharedProduct", { price: 50 });
+
+    if (typeof tokioAgent.getInstructions === "function") {
+      const prompt = await tokioAgent.getInstructions({ requestContext: context });
+      expect(prompt).not.toContain("CURRENT PRODUCT:");
+    }
+  });
 });

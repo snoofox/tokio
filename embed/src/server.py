@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import random
+import typing
 import uuid
 from contextlib import asynccontextmanager
 from typing import TypedDict, cast
@@ -10,6 +11,7 @@ import msgpack
 import zmq
 import zmq.asyncio
 from config import IMAGE_PROXIES, INFERENCE_ZMQ_ADDR, PORT, setup_logger
+from exceptions import InferenceError
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
@@ -30,8 +32,8 @@ class InferenceRes(TypedDict):
 
 zmq_ctx: zmq.asyncio.Context | None = None
 zmq_sock: zmq.asyncio.Socket | None = None
-pending_requests: dict[bytes, asyncio.Future] = {}
-read_task: asyncio.Task | None = None
+pending_requests: "dict[bytes, asyncio.Future[dict[str, typing.Any]]]" = {}
+read_task: "asyncio.Task[None] | None" = None
 axios: httpx.AsyncClient | None = None
 
 
@@ -47,13 +49,13 @@ async def read_loop() -> None:
                     fut = pending_requests.get(req_id)
                     if fut and not fut.done():
                         fut.set_result(payload)
-                except Exception as unpack_err:
+                except Exception as unpack_err:  # noqa: BLE001
                     fut = pending_requests.get(req_id)
                     if fut and not fut.done():
                         fut.set_exception(unpack_err)
         except asyncio.CancelledError:
             break
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             log.error(f"ZMQ read loop error: {e}")
             await asyncio.sleep(0.1)
 
@@ -103,17 +105,18 @@ async def _send_inference_req(
     try:
         await zmq_sock.send_multipart([req_id, msgpack.packb(payload)])
         res = await asyncio.wait_for(fut, timeout=15.0)
+        if error := res.get("error"):
+            raise InferenceError(error)
         return cast(InferenceRes, res)
     except asyncio.TimeoutError:
-        if not fut.done():
-            fut.cancel()
-        raise HTTPException(status_code=504, detail="Inference service timeout")
-    except Exception as e:
-        if not fut.done():
-            fut.cancel()
-        raise HTTPException(status_code=500, detail=f"Inference service error: {e}")
+        raise HTTPException(status_code=504, detail="Inference timeout")
+    except InferenceError as e:
+        log.error(f"Inference error for {req_id.hex()}: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+    except Exception as e:  # noqa: BLE001
+        log.error(f"Unexpected service error for {req_id.hex()}: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
     finally:
-        # Always remove from dictionary to prevent memory leaks
         pending_requests.pop(req_id, None)
 
 
@@ -151,7 +154,7 @@ async def embed(req: EmbedReq) -> dict[str, list[float] | None]:
             payload["image_bytes"] = base64.b64decode(req.base64_image)
         else:
             payload["image_bytes"] = await _fetch_image_async(cast(str, req.image_url))
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         log.error(f"Failed to prepare payload: {e}")
         raise HTTPException(500, str(e))
 

@@ -21,6 +21,7 @@ from config import (
     INFERENCE_ZMQ_ADDR,
     setup_logger,
 )
+from exceptions import PollerError
 
 log = setup_logger(__name__)
 axios = httpx.Client(timeout=10.0)
@@ -55,8 +56,8 @@ def _snooze(pid: str, conn: psycopg2.extensions.connection) -> None:
                     "UPDATE products SET retry_count = %s, retry_after = NOW() + make_interval(secs => %s) WHERE id = %s",
                     [rc, delay_sec, pid],
                 )
-    except Exception as e:
-        log.error(f"failed to update retry state for {pid}: {e}")
+    except psycopg2.Error as e:
+        log.warning(f"failed to update retry state for {pid}: {e}")
 
 
 def _fetch_image(url: str) -> bytes:
@@ -77,7 +78,7 @@ def _fetch_image(url: str) -> bytes:
 
 
 def process_product(
-    pid: str, conn: psycopg2.extensions.connection, zmq_sock: zmq.Socket
+    pid: str, conn: psycopg2.extensions.connection, zmq_sock: "zmq.Socket[bytes]"
 ) -> None:
     try:
         with conn.cursor() as cur:
@@ -124,7 +125,6 @@ def process_product(
 
         res_bytes = None
         start_time = time.time()
-        # Loop to discard stale responses from previous timeouts
         while True:
             remaining_ms = int((300.0 - (time.time() - start_time)) * 1000)
             if remaining_ms <= 0:
@@ -140,18 +140,18 @@ def process_product(
                 break
 
         if res_bytes is None:
-            raise Exception("Timeout waiting for inference")
+            raise PollerError("Timeout waiting for inference")
 
         res = msgpack.unpackb(res_bytes)
 
-        if res.get("error"):
-            raise Exception(f"Inference error: {res['error']}")
+        if error := res.get("error"):
+            raise PollerError(f"Inference error: {error}")
 
         img_vec = res.get("image")
         txt_vec = res.get("text")
 
         if not img_vec or not txt_vec:
-            raise Exception("Missing vectors in response")
+            raise PollerError("Missing vectors in response")
 
         X = np.array([img_vec + txt_vec], dtype=np.float32)
         probs = clf.predict_proba(X)[0]
@@ -180,7 +180,6 @@ def process_product(
 
         final_gender = scraper_gender
 
-        # Trust model if very confident, else trust scraper, else review
         if gender_max_prob > 0.95:
             final_gender = predicted_gender
         else:
@@ -206,20 +205,19 @@ def process_product(
                 ],
             )
 
-    except psycopg2.OperationalError as e:
-        raise e
-    except psycopg2.Error as e:
+    except psycopg2.OperationalError:
+        raise
+    except psycopg2.Error:
         conn.rollback()
-        log.error(f"Database rejection for product {pid}: {e}", exc_info=True)
+        log.exception(f"Database rejection for product {pid}")
         _snooze(pid, conn)
     except httpx.HTTPError as e:
         log.warning(f"HTTP error fetching image for product {pid}: {e}", exc_info=True)
         _snooze(pid, conn)
-    except Exception as e:
-        log.error(
+    except Exception:
+        log.exception(
             "product failed",
-            extra={"extra_data": {"type": "product", "id": pid, "reason": str(e)}},
-            exc_info=True,
+            extra={"extra_data": {"type": "product", "id": pid}},
         )
         _snooze(pid, conn)
 
@@ -276,19 +274,20 @@ def start_poller(shutdown_event: threading.Event | MpEvent | None = None) -> Non
             try:
                 conn.close()
             except Exception:
-                pass
+                log.warning(
+                    "Failed to cleanly close stale DB connection", exc_info=True
+                )
             try:
                 conn = psycopg2.connect(cast(str, DATABASE_URL))
                 conn.autocommit = False
                 continue
             except Exception as conn_err:
-                log.error(
+                log.exception(
                     "Reconnection failed",
                     extra={"extra_data": {"error": str(conn_err)}},
-                    exc_info=True,
                 )
-        except Exception as e:
-            log.error(f"Unexpected loop error: {e}", exc_info=True)
+        except Exception:
+            log.exception("Unexpected loop error")
 
         if event_to_check.wait(120):  # poll every 120s if no work
             break

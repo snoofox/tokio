@@ -77,8 +77,6 @@ def main() -> None:
 
     log.info("Terminating processes...")
 
-    # Sending SIGTERM via .terminate() to trigger Uvicorn's graceful shutdown.
-    # Otherwise, uvicorn.run() will block indefinitely and hang the join().
     if api_proc.is_alive():
         api_proc.terminate()
 

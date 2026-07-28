@@ -1,6 +1,7 @@
 import signal
 import threading
 import types
+import typing
 from io import BytesIO
 from multiprocessing.synchronize import Event as MpEvent
 
@@ -10,6 +11,7 @@ import onnxruntime as ort
 import open_clip
 import zmq
 from config import CLIP_MODEL, INFERENCE_ZMQ_ADDR, ORT_THREADS, setup_logger
+from exceptions import InvalidEnvelopeError
 from huggingface_hub import hf_hub_download
 from PIL import Image
 
@@ -49,12 +51,21 @@ def main(
 
     def vectorize_text(txt: str) -> list[float]:
         tokens = tokenizer([txt]).numpy().astype(np.int64)
-        vec = text_sess.run(None, {_text_inputs[0]: tokens})[0][0]  # type: ignore
+        output = typing.cast(
+            list[typing.Any], text_sess.run(None, {_text_inputs[0]: tokens})
+        )
+        vec = output[0][0]
         return vec.tolist()
 
     def vectorize_image(img: Image.Image) -> list[float]:
-        tensor = preprocess_fn(img).unsqueeze(0).numpy().astype(np.float32)  # type: ignore
-        vec = vision_sess.run(None, {_vision_inputs[0]: tensor})[0][0]  # type: ignore
+        preprocess_callable = typing.cast(
+            typing.Callable[[Image.Image], typing.Any], preprocess_fn
+        )
+        tensor = preprocess_callable(img).unsqueeze(0).numpy().astype(np.float32)
+        output_vis = typing.cast(
+            list[typing.Any], vision_sess.run(None, {_vision_inputs[0]: tensor})
+        )
+        vec = output_vis[0][0]
         return vec.tolist()
 
     log.info(f"Binding ZMQ ROUTER to {INFERENCE_ZMQ_ADDR}...")
@@ -88,16 +99,15 @@ def main(
             break
 
         socks = dict(poller.poll(timeout=100))
-        if sock in socks and socks[sock] == zmq.POLLIN:
+        if socks.get(sock) == zmq.POLLIN:
             try:
                 # ROUTER receives [identity, payload]
                 parts = sock.recv_multipart(flags=zmq.NOBLOCK)
                 if len(parts) < 2:
                     continue
 
-                # ZMQ ROUTER prepends the connection identity.
-                # Our DEALERs might send additional envelope frames (e.g., req_id).
-                # The payload is always the last frame.
+                # ROUTER prepends connection identity.
+                # Payload is always the last frame.
                 envelope = parts[:-1]
                 payload_bytes = parts[-1]
 
@@ -105,14 +115,18 @@ def main(
 
                 try:
                     payload = msgpack.unpackb(payload_bytes)
+                    if not isinstance(payload, dict):
+                        raise InvalidEnvelopeError("Payload must be a dictionary")
+
                     res["text"] = None
                     res["image"] = None
 
-                    if "text" in payload and payload["text"]:
-                        res["text"] = vectorize_text(payload["text"])
+                    if text := payload.get("text"):
+                        res["text"] = vectorize_text(str(text))
 
-                    if "image_bytes" in payload and payload["image_bytes"]:
-                        with Image.open(BytesIO(payload["image_bytes"])) as img_obj:
+                    if image_bytes := payload.get("image_bytes"):
+                        img_bytes = typing.cast(bytes, image_bytes)
+                        with Image.open(BytesIO(img_bytes)) as img_obj:
                             img = img_obj.convert("RGB")
                         res["image"] = vectorize_image(img)
 
@@ -120,7 +134,7 @@ def main(
                         res["error"] = (
                             "Invalid payload: must provide text or image_bytes"
                         )
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001, PIE786
                     res["error"] = str(e)
 
                 # Echo back the entire envelope (identity + req_id) followed by the response
@@ -130,8 +144,8 @@ def main(
             except zmq.ZMQError as e:
                 if e.errno != zmq.EAGAIN:
                     log.error(f"ZMQ Error: {e}")
-            except Exception as e:
-                log.error(f"Inference processing error: {e}")
+            except Exception:
+                log.exception("Inference processing error")
 
     sock.setsockopt(zmq.LINGER, 0)
     sock.close()

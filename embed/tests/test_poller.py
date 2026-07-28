@@ -1,0 +1,138 @@
+import os
+import sys
+import msgpack
+import numpy as np
+from unittest.mock import MagicMock
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../src')))
+import poller
+
+def setup_mocks(mocker):
+    mocker.patch('poller._fetch_image', return_value=b"img")
+    poller_mock = mocker.patch('poller.zmq.Poller').return_value
+    mocker.patch('poller.clf.predict_proba', return_value=[np.array([0.9, 0.1])])
+    mocker.patch('poller.le.inverse_transform', return_value=["Shoes"])
+    mocker.patch('poller.gender_clf.predict_proba', return_value=[np.array([0.99, 0.01])])
+    mocker.patch('poller.gender_le.inverse_transform', return_value=["Men"])
+    
+    conn = MagicMock()
+    cursor = conn.cursor.return_value.__enter__.return_value
+    sock = MagicMock()
+    return conn, cursor, sock, poller_mock
+
+def test_process_product_success(mocker):
+    conn, cur, sock, zmq_poller = setup_mocks(mocker)
+    cur.fetchone.return_value = ("Title", ["http://a.com"], "Men")
+    zmq_poller.poll.return_value = [(sock, 1)]
+    sock.recv_multipart.return_value = [b"123", msgpack.packb({"image": [0.1]*512, "text": [0.2]*512})]
+    
+    poller.process_product("123", conn, sock)
+    
+    sock.send_multipart.assert_called_once()
+    assert sock.send_multipart.call_args[0][0][0] == b"123"
+    
+    args = cur.execute.call_args_list[-1][0][1]
+    assert args[0] == "Shoes"
+    assert args[2] == "Published"
+    assert args[5] == "123"
+
+def test_process_product_timeout(mocker):
+    conn, cur, sock, zmq_poller = setup_mocks(mocker)
+    cur.fetchone.side_effect = [("Title", ["http://a.com"], "Men"), (0,)]
+    zmq_poller.poll.return_value = {}
+    
+    poller.process_product("123", conn, sock)
+    
+    args = cur.execute.call_args_list[-1][0][1]
+    assert args[0] == 1
+    assert args[2] == "123"
+
+def test_process_product_stale_response_discarded(mocker):
+    conn, cur, sock, zmq_poller = setup_mocks(mocker)
+    cur.fetchone.return_value = ("Title", ["http://a.com"], "Women")
+    zmq_poller.poll.side_effect = [[(sock, 1)], [(sock, 1)]]
+    sock.recv_multipart.side_effect = [
+        [b"999", msgpack.packb({"image": [0.1]*512, "text": [0.1]*512})],
+        [b"456", msgpack.packb({"image": [0.2]*512, "text": [0.2]*512})]
+    ]
+    
+    poller.process_product("456", conn, sock)
+    
+    assert sock.recv_multipart.call_count == 2
+    args = cur.execute.call_args_list[-1][0][1]
+    assert args[5] == "456"
+
+def test_process_product_malformed_input(mocker):
+    conn, cur, sock, zmq_poller = setup_mocks(mocker)
+    cur.fetchone.side_effect = [("Title", None, "Men"), (0,)]
+    
+    poller.process_product("123", conn, sock)
+    
+    sock.send_multipart.assert_not_called()
+    args = cur.execute.call_args_list[-1][0][1]
+    assert args[0] == 1
+
+def test_process_product_invalid_envelope(mocker):
+    conn, cur, sock, zmq_poller = setup_mocks(mocker)
+    cur.fetchone.side_effect = [("Title", ["http://a.com"], "Men"), (0,)]
+    mocker.patch('poller.time.time', side_effect=[100.0, 100.0, 100.1, 400.0, 400.0])
+    zmq_poller.poll.return_value = [(sock, 1)]
+    sock.recv_multipart.return_value = [msgpack.packb({"image": [0.1]*512, "text": [0.1]*512})]
+    
+    poller.process_product("123", conn, sock)
+    
+    args = cur.execute.call_args_list[-1][0][1]
+    assert args[0] == 1
+
+def test_snooze_exponential_backoff(mocker):
+    conn, cur, sock, zmq_poller = setup_mocks(mocker)
+    
+    # First retry (retry_count is None)
+    cur.fetchone.return_value = (None,)
+    poller._snooze("123", conn)
+    args = cur.execute.call_args_list[-1][0][1]
+    assert args[0] == 1  # rc
+    assert args[1] == 30  # delay_sec = 2^1 * 15
+
+    # Subsequent retry (retry_count is 3)
+    cur.fetchone.return_value = (3,)
+    poller._snooze("456", conn)
+    args = cur.execute.call_args_list[-1][0][1]
+    assert args[0] == 4  # rc
+    assert args[1] == 240  # delay_sec = 2^4 * 15 = 16 * 15
+
+def test_start_poller_db_reconnect(mocker):
+    mock_connect = mocker.patch("poller.psycopg2.connect")
+    mock_conn1 = MagicMock()
+    mock_conn2 = MagicMock()
+    mock_connect.side_effect = [mock_conn1, mock_conn2]
+
+    # First connection throws Error on execute
+    mock_cur1 = mock_conn1.cursor.return_value.__enter__.return_value
+    mock_cur1.execute.side_effect = poller.psycopg2.Error("Connection dropped")
+
+    mocker.patch("poller.zmq.Context")
+
+    shutdown = MagicMock()
+    shutdown.is_set.return_value = False
+    # wait(1) in the exception handler returns False so it reconnects,
+    # then wait(120) returns True to break the loop cleanly.
+    shutdown.wait.side_effect = [False, True]
+
+    poller.start_poller(shutdown)
+
+    # Verify it reconnected
+    assert mock_connect.call_count == 2
+
+def test_process_product_http_error(mocker):
+    conn, cur, sock, zmq_poller = setup_mocks(mocker)
+    cur.fetchone.return_value = ("Title", ["http://a.com"], "Men")
+    
+    # Simulate an HTTP error downloading the image
+    mocker.patch("poller._fetch_image", side_effect=poller.httpx.HTTPError("Bad URL"))
+    mock_snooze = mocker.patch("poller._snooze")
+    
+    poller.process_product("123", conn, sock)
+    
+    # Ensure the product is snoozed
+    mock_snooze.assert_called_once_with("123", conn)

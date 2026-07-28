@@ -14,7 +14,7 @@ if os.getenv("APP_ENV") == "dev":
 else:
     print("Non-dev mode: skipping .env loading")
 
-DATABASE_URL: str = os.getenv("DATABASE_URL")  # type: ignore
+DATABASE_URL: str = os.getenv("DATABASE_URL", "") # type: ignore
 
 PORT: str = os.getenv("PORT") or "5008"  # type: ignore
 ONNX_DIR: str = os.getenv("ONNX_DIR") or "."

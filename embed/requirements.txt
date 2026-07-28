@@ -11,3 +11,9 @@ open-clip-torch
 pyzmq
 msgpack
 scikit-learn
+
+# Dev/Test dependencies
+pytest
+pytest-asyncio
+pytest-mock
+basedpyright

@@ -34,14 +34,39 @@ func TestUserLifecycleIntegration(t *testing.T) {
 		Access  string `json:"access"`
 		Refresh string `json:"refresh"`
 	}
-	json.Unmarshal(w.Body.Bytes(), &res)
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+		t.Fatalf("unmarshal error: %v", err)
+	}
 	if res.Access == "" || res.Refresh == "" {
 		t.Fatal("missing tokens")
+	}
+
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodPost, "/auth/register", bytes.NewBuffer(buf))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest && w.Code != http.StatusConflict {
+		t.Errorf("duplicate register should fail, got %d", w.Code)
+	}
+
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodPost, "/auth/register", bytes.NewBufferString("{bad json}"))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("invalid json register should fail, got %d", w.Code)
 	}
 
 	var u models.User
 	if err := db.Where("email = ?", "integration@tokio.app").First(&u).Error; err != nil {
 		t.Fatalf("user not found in db: %v", err)
+	}
+
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodGet, "/auth/me", nil)
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("expected 401 without token, got %d", w.Code)
 	}
 
 	w = httptest.NewRecorder()
@@ -75,6 +100,15 @@ func TestUserLifecycleIntegration(t *testing.T) {
 		t.Fatalf("verification token not found: %v", err)
 	}
 
+	invalidTokenBuf, _ := json.Marshal(map[string]string{"token": "invalid_token_123"})
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodPost, "/auth/verify-email/confirm", bytes.NewBuffer(invalidTokenBuf))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest && w.Code != http.StatusNotFound && w.Code != http.StatusUnauthorized {
+		t.Errorf("confirm verify email with invalid token should fail, got %d", w.Code)
+	}
+
 	buf, _ = json.Marshal(map[string]string{"token": tok.Token})
 	w = httptest.NewRecorder()
 	req, _ = http.NewRequest(http.MethodPost, "/auth/verify-email/confirm", bytes.NewBuffer(buf))
@@ -82,6 +116,18 @@ func TestUserLifecycleIntegration(t *testing.T) {
 	r.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("confirm verify email failed: %d", w.Code)
+	}
+
+	badLoginBuf, _ := json.Marshal(map[string]string{
+		"email":    "integration@tokio.app",
+		"password": "wrongpassword",
+	})
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodPost, "/auth/login", bytes.NewBuffer(badLoginBuf))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("login with wrong password should fail with 401, got %d", w.Code)
 	}
 
 	buf, _ = json.Marshal(map[string]string{

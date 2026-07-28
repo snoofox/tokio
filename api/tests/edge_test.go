@@ -33,18 +33,18 @@ func TestUserDelete(t *testing.T) {
 		Access  string `json:"access"`
 		Refresh string `json:"refresh"`
 	}
-	json.Unmarshal(w.Body.Bytes(), &res)
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+		t.Fatalf("unmarshal error: %v", err)
+	}
 
 	var u models.User
 	db.Where("email = ?", "edge@tokio.app").First(&u)
 	u.Verified = true
 	db.Save(&u)
 
-	// Generate new token reflecting verified status
 	tok, _, _ := libs.GetJwt(&u)
 
-	st := models.Store{Domain: "edge.com", Name: "Edge Store"}
-	db.Create(&st)
+	st := testutil.CreateTestStore(db, "edge.com")
 	vec := testutil.ZeroEmbedding()
 	p := models.Product{
 		ID:           "edge-p1",
@@ -63,7 +63,7 @@ func TestUserDelete(t *testing.T) {
 
 	commBuf, _ := json.Marshal(map[string]string{
 		"product_id": p.ID,
-		"text":      "Great coat",
+		"text":       "Great coat",
 	})
 	w = httptest.NewRecorder()
 	req, _ = http.NewRequest(http.MethodPost, "/comment", bytes.NewBuffer(commBuf))
@@ -99,11 +99,9 @@ func TestUnscopedLeak(t *testing.T) {
 	db := testutil.SetupTestDB(t)
 	r := setupFullAppRouter(db)
 
-	u := models.User{Name: "Leak User", Email: "leak@tokio.app", Verified: true}
-	db.Create(&u)
+	u := testutil.CreateTestUser(db, "leak@tokio.app", "user")
 
-	st := models.Store{Domain: "leak.com", Name: "Leak Store"}
-	db.Create(&st)
+	st := testutil.CreateTestStore(db, "leak.com")
 
 	vec := testutil.ZeroEmbedding()
 	p := models.Product{
@@ -139,9 +137,13 @@ func TestUnscopedLeak(t *testing.T) {
 		r.ServeHTTP(w, req)
 
 		if w.Code == http.StatusOK {
-			var list []models.Product
-			json.Unmarshal(w.Body.Bytes(), &list)
-			for _, item := range list {
+			var res struct {
+				Products []models.Product `json:"products"`
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+				t.Fatalf("unmarshal error: %v", err)
+			}
+			for _, item := range res.Products {
 				if item.ID == p.ID {
 					t.Logf("GetLikes returned deleted product %s", p.ID)
 				}
@@ -158,7 +160,9 @@ func TestUnscopedLeak(t *testing.T) {
 
 		if w.Code == http.StatusOK {
 			var res map[string][]models.PriceAlert
-			json.Unmarshal(w.Body.Bytes(), &res)
+			if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+				t.Fatalf("unmarshal error: %v", err)
+			}
 			for _, a := range res["alerts"] {
 				if a.ProductID == p.ID && a.Product.ID != "" {
 					t.Logf("GetPriceAlerts preloaded deleted product %s", p.ID)

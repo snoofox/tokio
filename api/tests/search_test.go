@@ -17,16 +17,10 @@ func TestWardrobeAndSearchIntegration(t *testing.T) {
 	db := testutil.SetupTestDB(t)
 	r := setupFullAppRouter(db)
 
-	u := models.User{Name: "Wardrobe User", Email: "wardrobe@tokio.app", Verified: true, Role: "user"}
-	if err := db.Create(&u).Error; err != nil {
-		t.Fatalf("create user failed: %v", err)
-	}
+	u := testutil.CreateTestUser(db, "wardrobe@tokio.app", "user")
 	acc, _, _ := libs.GetJwt(&u)
 
-	st := models.Store{Domain: "tokio-shop.com", Name: "Tokio Shop"}
-	if err := db.Create(&st).Error; err != nil {
-		t.Fatalf("create store failed: %v", err)
-	}
+	st := testutil.CreateTestStore(db, "tokio-shop.com")
 
 	vec := testutil.ZeroEmbedding()
 	p1 := models.Product{
@@ -62,7 +56,6 @@ func TestWardrobeAndSearchIntegration(t *testing.T) {
 	db.Create(&p1)
 	db.Create(&p2)
 
-	// 1. Search products
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest(http.MethodGet, "/search?category=Outerwear", nil)
 	req.Header.Set("Authorization", "Bearer "+acc)
@@ -71,12 +64,20 @@ func TestWardrobeAndSearchIntegration(t *testing.T) {
 		t.Fatalf("search failed: %d", w.Code)
 	}
 
-	// 2. Add item to wardrobe
 	wardrobeBody, _ := json.Marshal(map[string]any{
 		"title":    "Vintage Denim Jacket",
 		"image":    "https://example.com/img1.jpg",
 		"category": "Outerwear",
 	})
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodPost, "/wardrobe", bytes.NewBufferString("{bad}"))
+	req.Header.Set("Authorization", "Bearer "+acc)
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid wardrobe item json, got: %d", w.Code)
+	}
+
 	w = httptest.NewRecorder()
 	req, _ = http.NewRequest(http.MethodPost, "/wardrobe", bytes.NewBuffer(wardrobeBody))
 	req.Header.Set("Authorization", "Bearer "+acc)
@@ -86,16 +87,14 @@ func TestWardrobeAndSearchIntegration(t *testing.T) {
 		t.Fatalf("add wardrobe item failed: %d: %s", w.Code, w.Body.String())
 	}
 
-	var addedItem map[string]any
-	json.Unmarshal(w.Body.Bytes(), &addedItem)
-	var itemID uint
-	if val, ok := addedItem["ID"].(float64); ok {
-		itemID = uint(val)
-	} else if val, ok := addedItem["id"].(float64); ok {
-		itemID = uint(val)
+	var addedItem struct {
+		ID uint `json:"id"`
 	}
+	if err := json.Unmarshal(w.Body.Bytes(), &addedItem); err != nil {
+		t.Fatalf("failed to unmarshal added item: %v", err)
+	}
+	itemID := addedItem.ID
 
-	// 3. Fetch wardrobe items
 	w = httptest.NewRecorder()
 	req, _ = http.NewRequest(http.MethodGet, "/wardrobe", nil)
 	req.Header.Set("Authorization", "Bearer "+acc)
@@ -104,7 +103,6 @@ func TestWardrobeAndSearchIntegration(t *testing.T) {
 		t.Fatalf("get wardrobe items failed: %d", w.Code)
 	}
 
-	// 4. Get similar products to prod_w1
 	w = httptest.NewRecorder()
 	req, _ = http.NewRequest(http.MethodGet, "/product/prod_w1/similar", nil)
 	req.Header.Set("Authorization", "Bearer "+acc)
@@ -113,12 +111,19 @@ func TestWardrobeAndSearchIntegration(t *testing.T) {
 		t.Fatalf("get similar products failed: %d", w.Code)
 	}
 
-	// 5. Delete item from wardrobe
 	w = httptest.NewRecorder()
 	req, _ = http.NewRequest(http.MethodDelete, fmt.Sprintf("/wardrobe/%d", itemID), nil)
 	req.Header.Set("Authorization", "Bearer "+acc)
 	r.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("delete wardrobe item failed: %d", w.Code)
+	}
+
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodDelete, "/wardrobe/999999", nil)
+	req.Header.Set("Authorization", "Bearer "+acc)
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for deleting non-existent wardrobe item, got: %d", w.Code)
 	}
 }

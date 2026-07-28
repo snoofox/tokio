@@ -15,17 +15,27 @@ func TestAdminWorkflowIntegration(t *testing.T) {
 	db := testutil.SetupTestDB(t)
 	r := setupFullAppRouter(db)
 
-	u := models.User{Name: "Admin User", Email: "admin@tokio.app", Verified: true, Role: "admin"}
-	db.Create(&u)
+	u := testutil.CreateTestUser(db, "admin@tokio.app", "admin")
 	acc, _, _ := libs.GetJwt(&u)
+
+	u2 := testutil.CreateTestUser(db, "nonadmin@tokio.app", "user")
+	acc2, _, _ := libs.GetJwt(&u2)
+
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodGet, "/admin/products", nil)
+	req.Header.Set("Authorization", "Bearer "+acc2)
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected forbidden for non-admin, got: %d", w.Code)
+	}
 
 	buf, _ := json.Marshal(map[string]string{
 		"domain":      "store.tokio.app",
 		"name":        "Integration Store",
 		"description": "Store description",
 	})
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest(http.MethodPost, "/admin/stores", bytes.NewBuffer(buf))
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodPost, "/admin/stores", bytes.NewBuffer(buf))
 	req.Header.Set("Authorization", "Bearer "+acc)
 	req.Header.Set("Content-Type", "application/json")
 	r.ServeHTTP(w, req)
@@ -36,7 +46,9 @@ func TestAdminWorkflowIntegration(t *testing.T) {
 	var storeRes struct {
 		Store models.Store `json:"store"`
 	}
-	json.Unmarshal(w.Body.Bytes(), &storeRes)
+	if err := json.Unmarshal(w.Body.Bytes(), &storeRes); err != nil {
+		t.Fatalf("failed to unmarshal store: %v", err)
+	}
 
 	buf, _ = json.Marshal(map[string]any{
 		"id":          "prod_admin_101",
@@ -55,6 +67,15 @@ func TestAdminWorkflowIntegration(t *testing.T) {
 	r.ServeHTTP(w, req)
 	if w.Code != http.StatusCreated && w.Code != http.StatusOK {
 		t.Fatalf("create product failed: %d", w.Code)
+	}
+
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodPost, "/admin/products", bytes.NewBufferString("{bad}"))
+	req.Header.Set("Authorization", "Bearer "+acc)
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid product json, got: %d", w.Code)
 	}
 
 	buf, _ = json.Marshal(map[string]any{"price": 179.99})
@@ -81,5 +102,13 @@ func TestAdminWorkflowIntegration(t *testing.T) {
 	r.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("delete product failed: %d", w.Code)
+	}
+
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodDelete, "/admin/products/does_not_exist", nil)
+	req.Header.Set("Authorization", "Bearer "+acc)
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for non-existent product deletion, got: %d", w.Code)
 	}
 }

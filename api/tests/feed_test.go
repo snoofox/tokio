@@ -10,40 +10,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 )
 
 func TestCommentAndFeedIntegration(t *testing.T) {
 	db := testutil.SetupTestDB(t)
 	r := setupFullAppRouter(db)
 
-	u := models.User{Name: "Social User", Email: "social@tokio.app", Verified: true, Role: "user"}
-	if err := db.Create(&u).Error; err != nil {
-		t.Fatalf("create user failed: %v", err)
-	}
+	u := testutil.CreateTestUser(db, "social@tokio.app", "user")
 	acc, _, _ := libs.GetJwt(&u)
 
-	st := models.Store{Domain: "social-store.com", Name: "Social Store"}
-	if err := db.Create(&st).Error; err != nil {
-		t.Fatalf("create store failed: %v", err)
-	}
-
-	vec := testutil.ZeroEmbedding()
-	p := models.Product{
-		ID:           "prod_200",
-		Title:        "Social Hoodie",
-		Price:        80.00,
-		Currency:     "USD",
-		URL:          "https://example.com/prod_200",
-		Available:    true,
-		FetchAt:      time.Now(),
-		StoreID:      st.ID,
-		ImgEmbedding: vec,
-		TxtEmbedding: vec,
-	}
-	if err := db.Create(&p).Error; err != nil {
-		t.Fatalf("create product failed: %v", err)
-	}
+	st := testutil.CreateTestStore(db, "social-store.com")
+	_ = testutil.CreateTestProduct(db, st.ID, "prod_200")
 
 	buf, _ := json.Marshal(map[string]string{"product_id": "prod_200", "action": "like"})
 	w := httptest.NewRecorder()
@@ -64,6 +41,24 @@ func TestCommentAndFeedIntegration(t *testing.T) {
 	}
 
 	buf, _ = json.Marshal(map[string]string{"product_id": "prod_200", "text": "Awesome!"})
+
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodPost, "/comment", bytes.NewBuffer(buf))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthorized comment post should fail: %d", w.Code)
+	}
+
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodPost, "/comment", bytes.NewBufferString("{bad}"))
+	req.Header.Set("Authorization", "Bearer "+acc)
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid comment json, got: %d", w.Code)
+	}
+
 	w = httptest.NewRecorder()
 	req, _ = http.NewRequest(http.MethodPost, "/comment", bytes.NewBuffer(buf))
 	req.Header.Set("Authorization", "Bearer "+acc)
@@ -84,9 +79,21 @@ func TestCommentAndFeedIntegration(t *testing.T) {
 	var res struct {
 		Comments []models.Comment `json:"comments"`
 	}
-	json.Unmarshal(w.Body.Bytes(), &res)
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+		t.Fatalf("failed to unmarshal comments: %v", err)
+	}
 	if len(res.Comments) == 0 {
 		t.Fatal("expected comment")
+	}
+
+	u2 := testutil.CreateTestUser(db, "other@tokio.app", "user")
+	acc2, _, _ := libs.GetJwt(&u2)
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodDelete, fmt.Sprintf("/comment/%d", res.Comments[0].ID), nil)
+	req.Header.Set("Authorization", "Bearer "+acc2)
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound && w.Code != http.StatusForbidden {
+		t.Fatalf("expected 404 or 403 when deleting another user's comment, got: %d", w.Code)
 	}
 
 	w = httptest.NewRecorder()
@@ -95,5 +102,12 @@ func TestCommentAndFeedIntegration(t *testing.T) {
 	r.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("delete comment failed: %d", w.Code)
+	}
+
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodDelete, "/comment/999999", nil)
+	req.Header.Set("Authorization", "Bearer "+acc)
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound && w.Code != http.StatusOK {
 	}
 }

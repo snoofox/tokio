@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 )
 
 func TestCommerceAndCreditsIntegration(t *testing.T) {
@@ -20,33 +19,11 @@ func TestCommerceAndCreditsIntegration(t *testing.T) {
 	f := models.Feature{Key: "price_alert", Name: "Price Alert", CostPerUse: 1.0, Active: true}
 	db.Create(&f)
 
-	u := models.User{Name: "Commerce User", Email: "commerce@tokio.app", Verified: true, Role: "user"}
-	if err := db.Create(&u).Error; err != nil {
-		t.Fatalf("create user failed: %v", err)
-	}
+	u := testutil.CreateTestUser(db, "commerce@tokio.app", "user")
 	acc, _, _ := libs.GetJwt(&u)
 
-	st := models.Store{Domain: "commerce-store.com", Name: "Commerce Store"}
-	if err := db.Create(&st).Error; err != nil {
-		t.Fatalf("create store failed: %v", err)
-	}
-
-	v := testutil.ZeroEmbedding()
-	p := models.Product{
-		ID:           "prod_100",
-		Title:        "Integration Jacket",
-		Price:        150.00,
-		Currency:     "USD",
-		URL:          "https://example.com/prod_100",
-		Available:    true,
-		FetchAt:      time.Now(),
-		StoreID:      st.ID,
-		ImgEmbedding: v,
-		TxtEmbedding: v,
-	}
-	if err := db.Create(&p).Error; err != nil {
-		t.Fatalf("create product failed: %v", err)
-	}
+	st := testutil.CreateTestStore(db, "commerce-store.com")
+	_ = testutil.CreateTestProduct(db, st.ID, "prod_100")
 
 	if err := libs.Grant(db, u.ID, 10.0, "grant", "test_bonus"); err != nil {
 		t.Fatalf("grant credits failed: %v", err)
@@ -81,7 +58,9 @@ func TestCommerceAndCreditsIntegration(t *testing.T) {
 	var res struct {
 		Alerts []models.PriceAlert `json:"alerts"`
 	}
-	json.Unmarshal(w.Body.Bytes(), &res)
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+		t.Fatalf("failed to unmarshal alerts: %v", err)
+	}
 	if len(res.Alerts) == 0 {
 		t.Fatal("expected price alert")
 	}

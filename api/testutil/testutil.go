@@ -9,6 +9,7 @@ import (
 	"os"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/pgvector/pgvector-go"
@@ -141,3 +142,34 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 	})
 	return r
 }
+
+func CreateTestUser(db *gorm.DB, email string, role string) models.User {
+	u := models.User{Name: "Test User", Email: email, Verified: true, Role: role}
+	db.Create(&u)
+	return u
+}
+
+func CreateTestStore(db *gorm.DB, domain string) models.Store {
+	st := models.Store{Domain: domain, Name: "Test Store"}
+	db.Create(&st)
+	return st
+}
+
+func CreateTestProduct(db *gorm.DB, storeID uint, id string) models.Product {
+	vec := ZeroEmbedding()
+	p := models.Product{
+		ID:           id,
+		Title:        "Test Product " + id,
+		Price:        100.0,
+		Currency:     "USD",
+		URL:          "https://example.com/" + id,
+		Available:    true,
+		FetchAt:      time.Now(),
+		StoreID:      storeID,
+		ImgEmbedding: vec,
+		TxtEmbedding: vec,
+	}
+	db.Create(&p)
+	return p
+}
+

@@ -79,6 +79,17 @@ func TestForgotPassword(t *testing.T) {
 			t.Errorf("expected status 400, got %d", w.Code)
 		}
 	})
+
+	t.Run("malformed json body", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("POST", "/forgot-password", bytes.NewBufferString(`{invalid json`))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected status 400, got %d", w.Code)
+		}
+	})
 }
 
 func TestResetPassword(t *testing.T) {

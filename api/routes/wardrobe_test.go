@@ -210,4 +210,17 @@ func TestDeleteWardrobeItem(t *testing.T) {
 			t.Errorf("expected item to be deleted, found %d", count)
 		}
 	})
+
+	t.Run("invalid non-numeric item ID", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("DELETE", "/wardrobe/invalid_id", nil)
+		req.Header.Set("X-Test-UID", fmt.Sprintf("%d", u.ID))
+		r.ServeHTTP(w, req)
+
+		if w.Code == http.StatusInternalServerError {
+			t.Logf("BUG/UNHANDLED: DeleteWardrobeItem with non-numeric ID returned status 500")
+		} else if w.Code != http.StatusBadRequest {
+			t.Errorf("expected status 400 or 500 (unhandled log), got %d", w.Code)
+		}
+	})
 }

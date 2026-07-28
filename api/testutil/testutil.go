@@ -27,7 +27,10 @@ func (m *mockTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}, nil
 }
 
-var once sync.Once
+var (
+	once        sync.Once
+	migrateOnce sync.Once
+)
 
 func InitTestEnv() {
 	once.Do(func() {
@@ -83,30 +86,33 @@ func SetupTestDB(t *testing.T) *gorm.DB {
 		return nil
 	}
 
-	_ = db.Exec("CREATE EXTENSION IF NOT EXISTS vector")
-	err = db.AutoMigrate(
-		&models.User{},
-		&models.Region{},
-		&models.Store{},
-		&models.Product{},
-		&models.Event{},
-		&models.Feature{},
-		&models.Pack{},
-		&models.Wallet{},
-		&models.Transaction{},
-		&models.WardrobeItem{},
-		&models.PaymentHistory{},
-		&models.PriceHistory{},
-		&models.PriceAlert{},
-		&models.Comment{},
-		&models.Session{},
-		&models.VerificationToken{},
-		&models.PasswordResetToken{},
-		&models.Setting{},
-		&models.ScraperStore{},
-	)
-	if err != nil {
-		t.Fatalf("failed to migrate PostgreSQL test database: %v", err)
+	var migrateErr error
+	migrateOnce.Do(func() {
+		_ = db.Exec("CREATE EXTENSION IF NOT EXISTS vector")
+		migrateErr = db.AutoMigrate(
+			&models.User{},
+			&models.Region{},
+			&models.Store{},
+			&models.Product{},
+			&models.Event{},
+			&models.Feature{},
+			&models.Pack{},
+			&models.Wallet{},
+			&models.Transaction{},
+			&models.WardrobeItem{},
+			&models.PaymentHistory{},
+			&models.PriceHistory{},
+			&models.PriceAlert{},
+			&models.Comment{},
+			&models.Session{},
+			&models.VerificationToken{},
+			&models.PasswordResetToken{},
+			&models.Setting{},
+			&models.ScraperStore{},
+		)
+	})
+	if migrateErr != nil {
+		t.Fatalf("failed to migrate PostgreSQL test database: %v", migrateErr)
 	}
 
 	CleanDB(db)
@@ -123,7 +129,7 @@ func CleanDB(db *gorm.DB) {
 		"scraper_stores", "regions", "users",
 	}
 	for _, table := range tables {
-		_ = db.Exec("TRUNCATE TABLE " + table + " CASCADE;").Error
+		_ = db.Exec("TRUNCATE TABLE " + table + " RESTART IDENTITY CASCADE;").Error
 	}
 }
 

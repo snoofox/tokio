@@ -126,4 +126,24 @@ func TestSearch(t *testing.T) {
 			t.Fatalf("expected 200, got %d", w.Code)
 		}
 	})
+
+	t.Run("invalid non-numeric prices and negative page", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("GET", "/search?min_price=invalid&max_price=abc&page=-10", nil)
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", w.Code)
+		}
+	})
+
+	t.Run("unexpected query params and wrong order", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("GET", "/search?unknown_flag=true&sort=unknown_sort&sale=not_a_bool&min_price=-50", nil)
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", w.Code)
+		}
+	})
 }

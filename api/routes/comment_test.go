@@ -271,4 +271,15 @@ func TestDeleteComment(t *testing.T) {
 			t.Errorf("expected comment to be deleted, found %d", count)
 		}
 	})
+
+	t.Run("invalid non-numeric comment ID", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("DELETE", "/comment/abc", nil)
+		req.Header.Set("X-Test-UID", fmt.Sprintf("%d", u.ID))
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusNotFound {
+			t.Errorf("expected status 404, got %d", w.Code)
+		}
+	})
 }

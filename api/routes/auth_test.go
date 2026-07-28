@@ -113,6 +113,35 @@ func TestRegister(t *testing.T) {
 			t.Errorf("expected status 409, got %d", w2.Code)
 		}
 	})
+
+	t.Run("malformed json body", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("POST", "/register", bytes.NewBufferString(`{email: invalid json}`))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected status 400, got %d", w.Code)
+		}
+	})
+
+	t.Run("wrong field types", func(t *testing.T) {
+		body := map[string]any{
+			"name":     12345,
+			"email":    true,
+			"password": []string{"secret"},
+		}
+		b, _ := json.Marshal(body)
+
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("POST", "/register", bytes.NewBuffer(b))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected status 400, got %d", w.Code)
+		}
+	})
 }
 
 func TestLogin(t *testing.T) {

@@ -19,6 +19,10 @@ func CreatePriceAlert(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
+	if req.TargetPrice < 0 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "target_price cannot be negative"})
+		return
+	}
 
 	pid := ctx.Param("id")
 	uid, ok := utils.GetUID(ctx)

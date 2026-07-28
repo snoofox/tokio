@@ -40,6 +40,9 @@ func TestUserDelete(t *testing.T) {
 	u.Verified = true
 	db.Save(&u)
 
+	// Generate new token reflecting verified status
+	tok, _, _ := libs.GetJwt(&u)
+
 	st := models.Store{Domain: "edge.com", Name: "Edge Store"}
 	db.Create(&st)
 	vec := testutil.ZeroEmbedding()
@@ -64,19 +67,19 @@ func TestUserDelete(t *testing.T) {
 	})
 	w = httptest.NewRecorder()
 	req, _ = http.NewRequest(http.MethodPost, "/comment", bytes.NewBuffer(commBuf))
-	req.Header.Set("Authorization", "Bearer "+res.Access)
+	req.Header.Set("Authorization", "Bearer "+tok)
 	req.Header.Set("Content-Type", "application/json")
 	r.ServeHTTP(w, req)
 
 	w = httptest.NewRecorder()
 	req, _ = http.NewRequest(http.MethodDelete, "/auth/me", nil)
-	req.Header.Set("Authorization", "Bearer "+res.Access)
+	req.Header.Set("Authorization", "Bearer "+tok)
 	r.ServeHTTP(w, req)
 
 	t.Run("jwt after delete", func(t *testing.T) {
 		w = httptest.NewRecorder()
 		req, _ = http.NewRequest(http.MethodGet, "/auth/me", nil)
-		req.Header.Set("Authorization", "Bearer "+res.Access)
+		req.Header.Set("Authorization", "Bearer "+tok)
 		r.ServeHTTP(w, req)
 		t.Logf("GET /auth/me returned status %d", w.Code)
 	})
@@ -84,8 +87,10 @@ func TestUserDelete(t *testing.T) {
 	t.Run("orphaned comments", func(t *testing.T) {
 		var list []models.Comment
 		db.Where("user_id = ?", u.ID).Find(&list)
-		if len(list) > 0 {
-			t.Logf("orphaned %d comments for deleted user %d", len(list), u.ID)
+		if len(list) == 0 {
+			t.Errorf("expected comments to be retained for deleted user %d", u.ID)
+		} else {
+			t.Logf("correctly retained %d comments for deleted user %d", len(list), u.ID)
 		}
 	})
 }

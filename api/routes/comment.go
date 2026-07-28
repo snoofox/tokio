@@ -73,7 +73,9 @@ func GetComments(ctx *gin.Context) {
 	db.Model(&models.Comment{}).Where("product_id = ?", pid).Count(&total)
 
 	if err := db.Where("product_id = ?", pid).
-		Preload("User").
+		Preload("User", func(db *gorm.DB) *gorm.DB {
+			return db.Unscoped()
+		}).
 		Order("created_at desc").Limit(limit).Offset(offset).
 		Find(&comments).Error; err != nil {
 		slog.Error("fetch comments", "err", err)

@@ -233,6 +233,12 @@ func DeleteMe(ctx *gin.Context) {
 		if err := tx.Where("user_id = ?", uidInt).Delete(&models.PriceAlert{}).Error; err != nil {
 			return err
 		}
+		if err := tx.Where("user_id = ?", uidInt).Delete(&models.WardrobeItem{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", uidInt).Delete(&models.Event{}).Error; err != nil {
+			return err
+		}
 
 		return tx.Delete(&models.User{}, uidInt).Error
 	})

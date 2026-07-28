@@ -66,7 +66,12 @@ func GetWardrobeItems(ctx *gin.Context) {
 }
 
 func DeleteWardrobeItem(ctx *gin.Context) {
-	id := ctx.Param("id")
+	idStr := ctx.Param("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid item id"})
+		return
+	}
 	uidStr := ctx.GetString("uid")
 	u64, err := strconv.ParseUint(uidStr, 10, 64)
 	if err != nil {

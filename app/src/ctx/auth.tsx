@@ -36,7 +36,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     queryKey: ["/auth/me"],
     enabled: status === "authenticated",
     persister: persisterFn,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false,
     staleTime: 0,
   });
 

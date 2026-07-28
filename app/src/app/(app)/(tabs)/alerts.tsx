@@ -144,6 +144,7 @@ export default function AlertsScreen() {
 
     return (
       <Box
+        testID={`alert-card-${item.ID}`}
         backgroundColor="card"
         marginBottom="m"
         borderRadius="m"
@@ -241,6 +242,7 @@ export default function AlertsScreen() {
           paddingBottom="m"
         >
           <TouchableOpacity
+            testID={`edit-alert-${item.ID}`}
             onPress={() => {
               setSelectedProduct(p);
               setTargetPrice(item.TargetPrice.toString());
@@ -258,6 +260,7 @@ export default function AlertsScreen() {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
+            testID={`remove-alert-${item.ID}`}
             onPress={() => deleteAlert.mutate(item.ID)}
             style={{
               paddingHorizontal: 16,
@@ -282,7 +285,7 @@ export default function AlertsScreen() {
     p: { ID: string; Title: string; Price: number | string; Currency: string; image: string };
     onPress: () => void;
   }) => (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.75}>
+    <TouchableOpacity testID={`product-row-${p.ID}`} onPress={onPress} activeOpacity={0.75}>
       <Box
         flexDirection="row"
         alignItems="center"
@@ -332,7 +335,11 @@ export default function AlertsScreen() {
                         : "Items you're tracking"}
                     </Text>
                   </Box>
-                  <TouchableOpacity onPress={() => bottomSheetRef.current?.present()} hitSlop={10}>
+                  <TouchableOpacity
+                    testID="add-alert-btn"
+                    onPress={() => bottomSheetRef.current?.present()}
+                    hitSlop={10}
+                  >
                     <Box
                       width={40}
                       height={40}
@@ -382,6 +389,7 @@ export default function AlertsScreen() {
                       <Box marginTop="xl">
                         <Button
                           label="Track New Product"
+                          testID="track-new-btn"
                           onPress={() => bottomSheetRef.current?.present()}
                           block
                         />
@@ -455,6 +463,7 @@ export default function AlertsScreen() {
                         >
                           <MaterialIcons name="search" size={18} color={c.mutedForeground} />
                           <InputComponent
+                            testID="alert-search-input"
                             style={{
                               flex: 1,
                               paddingVertical: 12,
@@ -670,6 +679,7 @@ export default function AlertsScreen() {
                             {selectedProduct.Currency}
                           </Text>
                           <InputComponent
+                            testID="target-price-input"
                             style={{
                               flex: 1,
                               fontSize: 20,
@@ -700,6 +710,7 @@ export default function AlertsScreen() {
 
                         <Box gap="s">
                           <Button
+                            testID="start-tracking-btn"
                             label="Start Tracking"
                             onPress={() => {
                               const price = parseFloat(targetPrice);

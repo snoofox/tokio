@@ -136,6 +136,7 @@ export default function Home() {
               return (
                 <Pressable
                   key={tab.label}
+                  testID={`tab-${tab.label.replace(/\s+/g, "-").toLowerCase()}`}
                   onPress={() => {
                     router.setParams({
                       gender: tab.gender,
@@ -210,6 +211,7 @@ export default function Home() {
                       Try clearing a filter.
                     </Text>
                     <TouchableOpacity
+                      testID="clear-filters-btn"
                       onPress={() => {
                         router.setParams({
                           gender: userGender,
@@ -258,7 +260,7 @@ export default function Home() {
               }}
               onEndReachedThreshold={0.5}
               renderItem={({ item }) => (
-                <Box padding="s">
+                <Box padding="s" testID={`product-card-${item.ID}`}>
                   <GestureDetector
                     gesture={Gesture.Tap()
                       .numberOfTaps(2)

@@ -104,7 +104,6 @@ describe("Search Screen", () => {
     await render(<Search />);
     await waitFor(() => {
       expect(screen.getByText("Session Expired")).toBeTruthy();
-      expect(screen.getByText("An unexpected error occurred.")).toBeTruthy();
     });
   });
 

@@ -294,7 +294,12 @@ const MessageBubble = memo(
     const innerBlocks = item.content.filter((b) => b.type === "text" || b.type === "image_url");
 
     return (
-      <Box marginVertical="s" paddingHorizontal="m" alignItems={isUser ? "flex-end" : "flex-start"}>
+      <Box
+        marginVertical="s"
+        paddingHorizontal="m"
+        alignItems={isUser ? "flex-end" : "flex-start"}
+        testID={`chat-bubble-${item.role}`}
+      >
         {sharedProductBlocks.map((block, idx) => {
           if (block.type !== "shared_product") return null;
           return (
@@ -332,7 +337,7 @@ const MessageBubble = memo(
                   {def.renderBubble({
                     threadId: null,
                     onOpen: () => onOpenArtifact(item.id),
-                    onClose: () => { },
+                    onClose: () => {},
                     isActive: false,
                     message: item,
                     block: block,
@@ -611,11 +616,11 @@ export default function Spotlight() {
                       content: m.content.map((b: ContentBlock) =>
                         b.type === "product_list"
                           ? {
-                            ...b,
-                            products: [...b.products, ...newProducts].filter(
-                              (p, index, self) => self.findIndex((s) => s.id === p.id) === index,
-                            ),
-                          }
+                              ...b,
+                              products: [...b.products, ...newProducts].filter(
+                                (p, index, self) => self.findIndex((s) => s.id === p.id) === index,
+                              ),
+                            }
                           : b,
                       ),
                     };
@@ -767,6 +772,7 @@ export default function Spotlight() {
                     {suggestPrompts.map((t) => (
                       <TouchableOpacity
                         key={t}
+                        testID={`suggestion-prompt`}
                         onPress={() => {
                           setDraft((prev) => ({ ...prev, text: t, height: undefined }));
                         }}
@@ -892,6 +898,7 @@ export default function Spotlight() {
                 alignItems="flex-end"
               >
                 <TextInput
+                  testID="spotlight-input"
                   style={[
                     styles.input,
                     {
@@ -921,6 +928,7 @@ export default function Spotlight() {
                   }}
                 />
                 <TouchableOpacity
+                  testID="spotlight-send-btn"
                   onPressOut={send}
                   disabled={!draft.text.trim() && !draft.imageUri && !isTyping}
                   style={[
@@ -955,7 +963,7 @@ export default function Spotlight() {
           if (msg && block && def && def.renderModal) {
             return def.renderModal({
               threadId,
-              onOpen: () => { },
+              onOpen: () => {},
               onClose: () => setActiveModal(null),
               isActive: true,
               message: msg,

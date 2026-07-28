@@ -171,6 +171,7 @@ export default function Wardrobe() {
                 showBackButton
                 rightElement={
                   <TouchableOpacity
+                    testID="add-wardrobe-btn"
                     onPress={() => sheetRef.current?.present()}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     style={{ marginRight: 8 }}
@@ -209,6 +210,7 @@ export default function Wardrobe() {
                         onPress={() => {}}
                         overlay={
                           <TouchableOpacity
+                            testID={`delete-wardrobe-item-${item.ID}`}
                             style={{ position: "absolute", top: 8, right: 8 }}
                             onPress={() => deleteItemMutation.mutate(item.ID)}
                           >

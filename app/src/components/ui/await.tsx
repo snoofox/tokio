@@ -133,7 +133,7 @@ export default function Await<T>({
         showBack={showBack}
       />
     );
-  if (error?.type === "unauthorized")
+  if (error?.type === "unauthorized" || error?.type === "forbidden")
     return (
       <Error
         svg={<AccessDeniedSvg width={200} height={200} />}
@@ -170,7 +170,7 @@ export default function Await<T>({
     return (
       <Error
         svg={<FilesMissingSvg width={200} height={200} />}
-        title="Session Expired"
+        title="Something went wrong"
         message="An unexpected error occurred."
         action={{ label: "Try again", onPress: refetch }}
         inline={inline}

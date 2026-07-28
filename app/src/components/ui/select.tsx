@@ -28,6 +28,7 @@ interface SelectProps extends RestyleProps {
   options: SelectOption[];
   placeholder?: string;
   error?: string[];
+  testID?: string;
 }
 
 export const Select = ({
@@ -37,6 +38,7 @@ export const Select = ({
   options,
   placeholder = "Select an option",
   error,
+  testID,
   ...rest
 }: SelectProps) => {
   const theme = useTheme<Theme>();
@@ -49,7 +51,7 @@ export const Select = ({
   }));
 
   return (
-    <Box {...props}>
+    <Box {...props} testID={testID}>
       {label && (
         <Text variant="bodySemiBold" marginBottom="s" fontSize={13}>
           {label}

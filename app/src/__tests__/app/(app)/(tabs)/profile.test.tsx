@@ -58,7 +58,7 @@ describe("Profile Screen", () => {
     });
     await render(<ProfileScreen />);
     await waitFor(() => {
-      expect(screen.getByText("An unexpected error occurred.")).toBeTruthy();
+      expect(screen.getByText("Session Expired")).toBeTruthy();
     });
   });
 

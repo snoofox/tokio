@@ -361,6 +361,7 @@ export default function Register() {
                     returnKeyType="next"
                     textContentType="name"
                     importantForAutofill="yes"
+                    testID="name-input"
                     error={fieldErrors.name ? [fieldErrors.name] : undefined}
                   />
 
@@ -376,6 +377,7 @@ export default function Register() {
                     returnKeyType="next"
                     textContentType="emailAddress"
                     importantForAutofill="yes"
+                    testID="email-input"
                     error={fieldErrors.email ? [fieldErrors.email] : undefined}
                   />
 
@@ -394,6 +396,7 @@ export default function Register() {
                       onSubmitEditing={handleNext}
                       textContentType="newPassword"
                       importantForAutofill="yes"
+                      testID="password-input"
                       error={fieldErrors.password ? [fieldErrors.password] : undefined}
                     />
                     <Pressable
@@ -429,6 +432,7 @@ export default function Register() {
                     keyboardType="number-pad"
                     marginBottom="m"
                     returnKeyType="done"
+                    testID="age-input"
                     error={fieldErrors.age ? [fieldErrors.age] : undefined}
                   />
 
@@ -445,6 +449,7 @@ export default function Register() {
                             validate("gender", profileSchema.shape.gender, g);
                           }}
                           style={{ flex: 1 }}
+                          testID={`gender-${g}`}
                         >
                           <Box
                             paddingVertical="m"
@@ -488,6 +493,7 @@ export default function Register() {
                     options={regions.map((r) => ({ label: r.Name, value: r.Code }))}
                     placeholder="Choose your region"
                     marginBottom={regionsError ? "s" : "xxl"}
+                    testID="region-select"
                     error={fieldErrors.currency ? [fieldErrors.currency] : undefined}
                   />
                   {regionsError && (
@@ -611,6 +617,7 @@ export default function Register() {
                     isLoading={isPending}
                     variant="primary"
                     block
+                    testID="next-button"
                   />
                 </Box>
               </Box>

@@ -91,7 +91,6 @@ describe("Home Screen", () => {
     await render(<Home />);
     await waitFor(() => {
       expect(screen.getByText("Session Expired")).toBeTruthy();
-      expect(screen.getByText("An unexpected error occurred.")).toBeTruthy();
     });
   });
 

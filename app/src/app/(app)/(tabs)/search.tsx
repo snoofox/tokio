@@ -219,6 +219,7 @@ export default function Search() {
                     <MaterialIcons name="search" size={20} color={theme.colors.mutedForeground} />
                     <TextInput
                       ref={inputRef}
+                      testID="search-input"
                       style={{
                         flex: 1,
                         marginLeft: 10,
@@ -248,6 +249,7 @@ export default function Search() {
                     />
                     {hasDraft && (
                       <TouchableOpacity
+                        testID="search-cancel-btn"
                         onPress={() => {
                           setHasDraft(false);
                           router.setParams({ q: "" });
@@ -265,7 +267,7 @@ export default function Search() {
                   </Box>
                 </Box>
 
-                <TouchableOpacity onPress={handleOpenFilters}>
+                <TouchableOpacity testID="filter-btn" onPress={handleOpenFilters}>
                   <Box
                     width={48}
                     height={48}
@@ -303,7 +305,7 @@ export default function Search() {
                 data={products}
                 keyExtractor={(item) => item.ID.toString()}
                 renderItem={({ item }: { item: SearchProduct }) => (
-                  <Box padding="s">
+                  <Box padding="s" testID={`product-card-${item.ID}`}>
                     <Link
                       href={{
                         pathname: `/product/[id]`,
@@ -436,6 +438,7 @@ export default function Search() {
                 }}
               >
                 <TouchableOpacity
+                  testID="sheet-clear-filters"
                   onPress={() => {
                     const defaultGender = user?.Gender || "All";
                     const cleared = {
@@ -463,7 +466,11 @@ export default function Search() {
                     Clear all
                   </Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={handleApplyFilters} style={{ flex: 1 }}>
+                <TouchableOpacity
+                  testID="sheet-apply-filters"
+                  onPress={handleApplyFilters}
+                  style={{ flex: 1 }}
+                >
                   <Box
                     alignItems="center"
                     padding="m"

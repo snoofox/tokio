@@ -52,6 +52,7 @@ type MenuItemProps = {
   onPress?: (e?: GestureResponderEvent) => void;
   hideArrow?: boolean;
   isLoading?: boolean;
+  testID?: string;
 };
 
 const MenuItem = ({
@@ -64,12 +65,13 @@ const MenuItem = ({
   onPress,
   hideArrow,
   isLoading = false,
+  testID,
 }: MenuItemProps) => {
   const theme = useTheme<Theme>();
   const textColor = isDestructive ? "destructive" : "foreground";
 
   return (
-    <TouchableOpacity activeOpacity={0.7} onPress={onPress}>
+    <TouchableOpacity activeOpacity={0.7} onPress={onPress} testID={testID}>
       <Box
         flexDirection="row"
         alignItems="center"
@@ -316,6 +318,7 @@ export default function ProfileScreen() {
                       switchValue={user?.Notify}
                       onSwitchChange={toggleNotify}
                       isLoading={notifyLoading}
+                      testID="menu-notifications"
                     />
                     <Separator />
                     <MenuItem
@@ -323,6 +326,7 @@ export default function ProfileScreen() {
                       label="Delete My Account"
                       isDestructive
                       onPress={deleteDialog.open}
+                      testID="menu-delete-account"
                     />
                   </Box>
                 </Box>
@@ -396,7 +400,11 @@ export default function ProfileScreen() {
                   ))}
                 </Box>
 
-                <TouchableOpacity activeOpacity={0.7} onPress={() => logoutEmitter.emit()}>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => logoutEmitter.emit()}
+                  testID="logout-btn"
+                >
                   <Box flexDirection="row" alignItems="center" justifyContent="center" padding="m">
                     <MaterialIcons name="logout" size={20} color={theme.colors.mutedForeground} />
                     <Text variant="bodySemiBold" color="mutedForeground" marginLeft="s">
@@ -454,6 +462,7 @@ export default function ProfileScreen() {
                     onChangeText={setDeleteConfirmationText}
                     autoCapitalize="none"
                     marginBottom="l"
+                    testID="delete-account-input"
                   />
                   <Box flexDirection="row" gap="m">
                     <Button
@@ -472,6 +481,7 @@ export default function ProfileScreen() {
                       isLoading={deleteLoading}
                       onPress={deleteAccount}
                       disabled={deleteConfirmationText.toLowerCase() !== "delete my account"}
+                      testID="delete-account-confirm-btn"
                     />
                   </Box>
                 </Box>

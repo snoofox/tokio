@@ -11,14 +11,13 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:8081",
     trace: "on-first-retry",
+    storageState: "e2e/auth.json",
   },
   projects: [
     {
       name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
-        executablePath:
-          process.env.HOME + "/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome",
       },
     },
   ],

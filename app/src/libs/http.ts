@@ -64,7 +64,7 @@ const refreshAuthLogic = async (failedReq: AxiosError) => {
     return Promise.resolve();
   } catch (err) {
     const status = (err as AxiosError).response?.status;
-    if (status === 400 || status === 401 || status === 500) logoutEmitter?.emit();
+    if (status === 400 || status === 401 || status === 403) logoutEmitter?.emit();
     return Promise.reject(failedReq);
   }
 };

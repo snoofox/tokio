@@ -133,7 +133,9 @@ const app = new Hono<{
   Bindings: HonoBindings;
   Variables: HonoVariables & { uid: string };
 }>();
-app.use("/*", honoLogger());
+if (process.env.APP_ENV !== "test") {
+  app.use("/*", honoLogger());
+}
 app.use(
   "/*",
   cors({
@@ -857,6 +859,10 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
   }
 });
 
-serve({ fetch: app.fetch, port: cfg.port }, () => {
-  console.log(`listening on :${cfg.port}`);
-});
+if (process.env.APP_ENV !== "test") {
+  serve({ fetch: app.fetch, port: cfg.port }, () => {
+    console.log(`listening on :${cfg.port}`);
+  });
+}
+
+export { app };

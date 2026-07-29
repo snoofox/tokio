@@ -4,7 +4,6 @@ import { search } from "../tools/tokio-tools";
 import { parseJSON, parseQuery } from "../../utils.js";
 import { sql } from "../../db/postgres";
 import { Agent } from "@mastra/core/agent";
-import { cfg } from "../../config.js";
 
 export const queryExtractorAgent = new Agent({
   id: "query-extractor",
@@ -69,7 +68,7 @@ const discoveryStep = createStep({
   id: "discovery",
   inputSchema: z.object({
     userPrompt: z.string(),
-    currency: z.string(),
+    currency: z.enum(["All", "USD", "INR"]),
     gender: z.enum(["male", "female", "unisex", "kids"]),
     minPrice: z.number().optional(),
     maxPrice: z.number().optional(),
@@ -80,6 +79,7 @@ const discoveryStep = createStep({
     minPrice: z.number().optional(),
     maxPrice: z.number().optional(),
     userPrompt: z.string().optional(),
+    currency: z.enum(["All", "USD", "INR"]),
   }),
   resumeSchema: z.object({
     action: z.enum(["select", "skip", "attribute"]),
@@ -170,6 +170,7 @@ const discoveryStep = createStep({
       if (picks.length === 0)
         return {
           status: "gave_up" as const,
+          currency,
           minPrice,
           maxPrice,
           userPrompt: qStr,
@@ -177,6 +178,7 @@ const discoveryStep = createStep({
       return {
         status: "success" as const,
         picks,
+        currency,
         minPrice,
         maxPrice,
         userPrompt: qStr,
@@ -277,6 +279,7 @@ const deepSearchStep = createStep({
     minPrice: z.number().optional(),
     maxPrice: z.number().optional(),
     userPrompt: z.string().optional(),
+    currency: z.enum(["All", "USD", "INR"]).optional(),
   }),
   outputSchema: z.object({
     recommendations: z.array(ProductSchema),
@@ -335,6 +338,10 @@ const deepSearchStep = createStep({
       sql`p.status = 'Published'`,
       sql`p.id != ALL(${productIds}::text[])`,
     ];
+
+    if (inputData.currency && inputData.currency !== "All") {
+      conds.push(sql`p.currency = ${inputData.currency}`);
+    }
 
     for (const [key, valSet] of Object.entries(attrs)) {
       const values = Array.from(valSet);
@@ -458,7 +465,7 @@ export const dsWorkflow = createWorkflow({
   id: "ds-workflow",
   inputSchema: z.object({
     userPrompt: z.string(),
-    currency: z.string(),
+    currency: z.enum(["All", "USD", "INR"]),
     gender: z.enum(["male", "female", "unisex", "kids"]),
     minPrice: z.number().optional(),
     maxPrice: z.number().optional(),

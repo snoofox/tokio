@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { search, like, wardrobe, alert } from "../src/mastra/tools/tokio-tools.js";
+import { search, wardrobe, alert } from "../src/mastra/tools/tokio-tools.js";
 import { RequestContext } from "@mastra/core/request-context";
 import type { ToolExecutionContext } from "@mastra/core/tools";
 
@@ -15,7 +15,6 @@ vi.mock("../src/db/postgres", () => ({
 describe("Mastra Tools", () => {
   it("should have correct id and schemas", () => {
     expect(search.id).toBe("search");
-    expect(like.id).toBe("likeProduct");
     expect(wardrobe.id).toBe("getWardrobe");
     expect(alert.id).toBe("createPriceAlert");
   });
@@ -68,14 +67,6 @@ describe("Mastra Tools", () => {
       expect(searchRes).toEqual([]);
     }
 
-    if (like.execute) {
-      const likeRes = await like.execute(
-        { productId: "prod-123" },
-        toolOpts
-      );
-      expect(likeRes).toEqual({ message: "unauthorized", success: false });
-    }
-
     if (wardrobe.execute) {
       const wardrobeRes = await wardrobe.execute(
         { category: "Tops" },
@@ -120,13 +111,6 @@ describe("Mastra Tools Execution (Mocked)", () => {
     if (search.execute) {
       const res = await search.execute({ keyword: "test" }, toolOpts);
       expect(res).toEqual([]);
-    }
-  });
-
-  it("like: should fail gracefully on DB error", async () => {
-    if (like.execute) {
-      const res = like.execute({ productId: "prod-err" }, toolOpts);
-      await expect(res).rejects.toThrow("Database error: Could not record like event");
     }
   });
 

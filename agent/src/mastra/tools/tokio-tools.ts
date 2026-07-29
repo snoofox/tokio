@@ -208,44 +208,6 @@ export const search = createTool({
   },
 });
 
-export const like = createTool({
-  id: "likeProduct",
-  description:
-    "Tool to record that a user liked a product. Use when the user expresses positive interest in an item.",
-  inputSchema: z.object({
-    productId: z
-      .string()
-      .trim()
-      .min(1, "Product ID cannot be empty")
-      .max(100, "Product ID exceeds maximum length")
-      .describe("The Product ID (e.g. '12345')."),
-  }),
-  outputSchema: z.object({
-    message: z.string(),
-    success: z.boolean(),
-  }),
-  execute: async ({ productId }, { requestContext }) => {
-    const userId = Number(requestContext?.get("userId"));
-    if (!userId || !Number.isInteger(userId) || userId <= 0) {
-      return { message: "unauthorized", success: false };
-    }
-    try {
-      await sql`
-        INSERT INTO events (user_id, product_id, action, created_at, updated_at)
-        VALUES (${userId}, ${productId}, 'like', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        ON CONFLICT (user_id, product_id, action)
-        DO UPDATE SET
-          updated_at = CURRENT_TIMESTAMP,
-          deleted_at = NULL
-      `;
-      return { message: "recorded", success: true };
-    } catch (err) {
-      console.error("Like/Event failed:", err);
-      throw new Error("Database error: Could not record like event");
-    }
-  },
-});
-
 export const wardrobe = createTool({
   id: "getWardrobe",
   description:
@@ -282,6 +244,26 @@ export const wardrobe = createTool({
       console.error("Get wardrobe failed:", err);
       throw new Error("Database error: Could not fetch wardrobe items");
     }
+  },
+});
+
+export const think = createTool({
+  id: "think",
+  description:
+    "Use this tool to reason through user-product compatibility before making any recommendation. REQUIRED before recommending products — call it with your step-by-step analysis of the user's profile against each search result.",
+  inputSchema: z.object({
+    reasoning: z
+      .string()
+      .describe(
+        "Step-by-step analysis: user profile (undertone, contrast, build, vibe) vs. each product candidate (color, silhouette, vibe match). Rate each as STRONG / WEAK / WRONG.",
+      ),
+  }),
+  outputSchema: z.object({ ok: z.boolean() }),
+  execute: async ({ reasoning }) => {
+    if (process.env.APP_ENV !== "production") {
+      console.log("[think]", reasoning);
+    }
+    return { ok: true };
   },
 });
 

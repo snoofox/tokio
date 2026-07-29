@@ -30,7 +30,8 @@ describe("Mastra Integration - Agents & Workflows", () => {
 
     if (typeof tokioAgent.getInstructions === "function") {
       const prompt = await tokioAgent.getInstructions({ requestContext: context });
-      expect(prompt).toContain("You are Tokio, a personal stylist for Jordan.");
+      expect(prompt).toContain("You are Tokio, a personal fashion stylist.");
+      expect(prompt).toContain("Name: Jordan");
       expect(prompt).toContain("User ID: user-101");
       expect(prompt).toContain("Gender: male");
       expect(prompt).toContain("Currency: USD");
@@ -43,7 +44,7 @@ describe("Mastra Integration - Agents & Workflows", () => {
     const context = new RequestContext();
     if (typeof tokioAgent.getInstructions === "function") {
       const prompt = await tokioAgent.getInstructions({ requestContext: context });
-      expect(prompt).toContain("You are Tokio, a personal stylist for undefined.");
+      expect(prompt).toContain("You are Tokio, a personal fashion stylist.");
       expect(prompt).not.toContain("CURRENT PRODUCT:");
     }
   });

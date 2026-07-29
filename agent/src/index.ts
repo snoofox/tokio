@@ -465,6 +465,7 @@ app.post(
 
       const agent = mastra.getAgent("tokioAgent");
       const result = await agent.stream(uiMessage, {
+        maxSteps: 10,
         memory: { resource: String(uid), thread: threadId },
         requestContext: ctx,
         abortSignal: c.req.raw.signal,
@@ -565,6 +566,7 @@ app.post(
       const inputData = {
         ...body.inputData,
         gender: parseGender(body.inputData.gender),
+        currency: body.inputData.currency as "All" | "USD" | "INR",
       };
 
       const existing = await memory.getThreadById({ threadId });

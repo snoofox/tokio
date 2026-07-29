@@ -28,7 +28,7 @@ func SimilarProducts(ctx *gin.Context) {
 	off := (page - 1) * 20
 
 	var p models.Product
-	if err := db.Select("img_embedding, txt_embedding").First(&p, "id = ?", pid).Error; err != nil {
+	if err := db.Select("img_embedding, txt_embedding, currency").First(&p, "id = ?", pid).Error; err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "product vector not found"})
 		return
 	}
@@ -43,7 +43,8 @@ func SimilarProducts(ctx *gin.Context) {
 		Joins("LEFT JOIN stores s ON p.store_id = s.id").
 		Where("p.id != ?", pid).
 		Where("p.deleted_at IS NULL").
-		Where("p.status = ?", "Published")
+		Where("p.status = ?", "Published").
+		Where("p.currency = ?", p.Currency)
 
 	uid, _ := utils.GetUID(ctx)
 	if uid != 0 {

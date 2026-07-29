@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -59,12 +59,6 @@ export default function VerifyScreen() {
     }, 1000);
   };
 
-  React.useEffect(() => {
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, []);
-
   const {
     mutate: send,
     isPending: sending,
@@ -89,6 +83,13 @@ export default function VerifyScreen() {
     },
   });
 
+  useEffect(() => {
+    if (!token) send();
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [token, send]);
+
   const {
     data: confirmed,
     isFetching: confirming,
@@ -101,6 +102,7 @@ export default function VerifyScreen() {
         const res = await http.post("/auth/verify-email/confirm", { token }, { skipAuth: true });
         if (res.data?.access) {
           authenticate(res.data);
+          await queryClient.invalidateQueries({ queryKey: ["/auth/me"] });
         }
         return res.data;
       } catch (err) {

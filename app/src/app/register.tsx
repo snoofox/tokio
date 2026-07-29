@@ -610,7 +610,7 @@ export default function Register() {
                       step === "photos"
                         ? form.pics.length > 0
                           ? "Create account"
-                          : "Skip for now"
+                          : "Skip"
                         : "Next"
                     }
                     onPress={step === "photos" ? () => handleSubmit() : handleNext}

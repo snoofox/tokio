@@ -59,21 +59,21 @@
               "scheme": "https",
               "host": "trytokio.in",
               "pathPrefix": "/"
+            },
+            {
+              "scheme": "https",
+              "host": "www.trytokio.in",
+              "pathPrefix": "/"
             }
           ],
-          "category": [
-            "BROWSABLE",
-            "DEFAULT"
-          ]
+          "category": ["BROWSABLE", "DEFAULT"]
         }
       ]
     },
     "ios": {
       "icon": "./src/assets/icon.png",
       "bundleIdentifier": "com.ketonelabs.tokio",
-      "associatedDomains": [
-        "applinks:trytokio.in"
-      ]
+      "associatedDomains": ["applinks:trytokio.in", "applinks:www.trytokio.in"]
     },
     "web": {
       "favicon": "./public/favicon/android-chrome-512x512.png"

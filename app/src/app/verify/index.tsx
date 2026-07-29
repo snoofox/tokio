@@ -1,5 +1,4 @@
 import React, { useState, useRef } from "react";
-import { Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -148,21 +147,16 @@ export default function VerifyScreen() {
                 textAlign="center"
                 marginBottom="xl"
               >
-                Your email is confirmed.{" "}
-                {Platform.OS === "web"
-                  ? "Head back to your original device to continue."
-                  : "You're all set."}
+                Your email is confirmed. You&apos;re all set.
               </Text>
-              {Platform.OS !== "web" && (
-                <Button
-                  label="Log In"
-                  variant="primary"
-                  block
-                  onPress={() => {
-                    logoutEmitter.emit();
-                  }}
-                />
-              )}
+              <Button
+                label="Log In"
+                variant="primary"
+                block
+                onPress={() => {
+                  logoutEmitter.emit();
+                }}
+              />
             </Box>
           </DesktopContainer>
         </SafeAreaView>

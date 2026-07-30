@@ -52,7 +52,7 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
   const bottomSheetRef = useRef<BottomSheetModal>(null);
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
-  const { isDesktop, width: windowWidth } = useLayout();
+  const { height: windowHeight, isDesktop, width: windowWidth } = useLayout();
   const { status } = useAuth();
 
   const {
@@ -147,8 +147,8 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
       {children}
       <BottomSheetModal
         ref={bottomSheetRef}
-        index={0}
         enableDynamicSizing
+        maxDynamicContentSize={windowHeight * 0.85}
         enablePanDownToClose
         detached={isDesktop}
         bottomInset={isDesktop ? 60 : 0}
@@ -262,7 +262,7 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                     {packs
                       ?.filter((pack) => (Platform.OS === "ios" ? pack.AppleID : pack.GoogleID))
                       .map((pack) => {
-                        const cleanName = pack.Name.replace(/\s*\[.*?\]\s*/g, '').trim();
+                        const cleanName = pack.Name.replace(/\s*\[.*?\]\s*/g, "").trim();
                         return (
                           <TouchableOpacity
                             key={pack.ID}
@@ -295,15 +295,15 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                                   / {pack.Credits} Credits
                                 </Text>
                               </Box>
-                            <Text
-                              variant="body"
-                              color="mutedForeground"
-                              marginBottom="xl"
-                              numberOfLines={3}
-                              style={{ minHeight: 66 }}
-                            >
-                              {"Top up your wallet to continue using premium features."}
-                            </Text>
+                              <Text
+                                variant="body"
+                                color="mutedForeground"
+                                marginBottom="xl"
+                                numberOfLines={3}
+                                style={{ minHeight: 66 }}
+                              >
+                                {"Top up your wallet to continue using premium features."}
+                              </Text>
 
                               <Box
                                 backgroundColor="primary"

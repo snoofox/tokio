@@ -153,6 +153,7 @@ export default function WalletScreen() {
                 flexDirection="row"
                 justifyContent="space-between"
                 alignItems="center"
+                gap="l"
                 marginBottom="xl"
               >
                 <Text
@@ -188,7 +189,7 @@ export default function WalletScreen() {
                 )}
               </Text>
 
-              <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+              <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap="l">
                 <StatItem
                   label="Spent Credits"
                   value={

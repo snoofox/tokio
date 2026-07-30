@@ -435,11 +435,16 @@ export default function AlertsScreen() {
                     borderBottomWidth={1}
                     borderColor="muted"
                   >
-                    <Box>
+                    <Box flex={1} marginRight="m">
                       <Text variant="subheader" fontSize={20}>
                         {selectedProduct ? "Set Your Target Price" : "Track a Product"}
                       </Text>
-                      <Text variant="caption" color="mutedForeground" fontSize={12}>
+                      <Text
+                        variant="caption"
+                        color="mutedForeground"
+                        fontSize={12}
+                        numberOfLines={2}
+                      >
                         {selectedProduct ? selectedProduct.Title : "Search or pick from your likes"}
                       </Text>
                     </Box>
@@ -704,7 +709,7 @@ export default function AlertsScreen() {
                         >
                           <MaterialIcons name="lock-outline" size={16} color={c.primary} />
                           <Text variant="caption" color="mutedForeground" flex={1}>
-                            Requires 1 credit. Refunded if you cancel.
+                            Requires credits. Refunded if you cancel the price tracker.
                           </Text>
                         </Box>
 

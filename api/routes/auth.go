@@ -131,10 +131,12 @@ func Register(ctx *gin.Context) {
 		}
 	}
 
-	if err := libs.Grant(tx, user.ID, signupCredits, "grant", "signup_bonus"); err != nil {
-		slog.Error("signup_grant_err", "err", err)
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "wallet setup failed"})
-		return
+	if signupCredits > 0 {
+		if err := libs.Grant(tx, user.ID, signupCredits, "grant", "signup_bonus"); err != nil {
+			slog.Error("signup_grant_err", "err", err)
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "wallet setup failed"})
+			return
+		}
 	}
 
 	if err := tx.Commit().Error; err != nil {

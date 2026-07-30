@@ -291,7 +291,7 @@ export default function VisualTryOn() {
   const c = theme.colors;
   const previewHeight = isDesktop
     ? Math.min(820, Math.max(580, windowHeight * 0.78))
-    : Math.max(460, windowHeight - insets.top - insets.bottom - 150);
+    : Math.max(400, windowHeight - insets.top - insets.bottom - 200);
 
   return (
     <Box flex={1} backgroundColor="background">
@@ -303,7 +303,7 @@ export default function VisualTryOn() {
             contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
           >
             <Box paddingHorizontal={isDesktop ? "none" : "m"} paddingTop={isDesktop ? "l" : "s"}>
-              <Box width="100%" maxWidth={1000} alignSelf="center" gap="m">
+              <Box width="100%" maxWidth={1000} alignSelf="center" gap="l">
                 <Box
                   backgroundColor="card"
                   borderWidth={1}
@@ -401,7 +401,7 @@ export default function VisualTryOn() {
                         {
                           backgroundColor: c.card + "F2",
                           borderColor: c.muted,
-                          maxWidth: isDesktop ? 320 : Math.max(190, windowWidth - 195),
+                          maxWidth: isDesktop ? 320 : "60%",
                         },
                       ]}
                     >
@@ -446,7 +446,7 @@ export default function VisualTryOn() {
                       </Box>
                     </Box>
 
-                    {selected && !isGenerating && (
+                    {isDesktop && selected && !isGenerating && (
                       <Box style={styles.previewActions}>
                         <Box flexDirection="row" alignItems="center" gap="s">
                           <TouchableOpacity
@@ -501,8 +501,62 @@ export default function VisualTryOn() {
                         />
                       </Box>
                     )}
+
+                    {!isDesktop && selected && !isGenerating && (
+                      <Box style={styles.canvasIconActions}>
+                        <TouchableOpacity
+                          onPress={pick}
+                          accessibilityLabel="Change photo"
+                          style={[
+                            styles.actionBtn,
+                            { backgroundColor: c.card, borderColor: c.muted },
+                          ]}
+                        >
+                          <MaterialIcons name="add-a-photo" size={18} color={c.foreground} />
+                        </TouchableOpacity>
+                        {result && (
+                          <>
+                            <TouchableOpacity
+                              onPress={handleDownload}
+                              accessibilityLabel="Download image"
+                              style={[
+                                styles.actionBtn,
+                                { backgroundColor: c.card, borderColor: c.muted },
+                              ]}
+                            >
+                              <MaterialIcons name="file-download" size={18} color={c.foreground} />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={handleShare}
+                              accessibilityLabel="Share image"
+                              style={[
+                                styles.actionBtn,
+                                { backgroundColor: c.card, borderColor: c.muted },
+                              ]}
+                            >
+                              <MaterialIcons name="share" size={18} color={c.foreground} />
+                            </TouchableOpacity>
+                          </>
+                        )}
+                      </Box>
+                    )}
                   </Box>
                 </Box>
+
+                {!isDesktop && selected && !isGenerating && (
+                  <Button
+                    block
+                    onPress={generate}
+                    label={result ? "REGENERATE" : "GENERATE LOOK"}
+                    leftIcon={
+                      <MaterialIcons
+                        name={result ? "refresh" : "auto-fix-high"}
+                        size={18}
+                        color={theme.colors.primaryForeground}
+                      />
+                    }
+                  />
+                )}
 
                 <Text
                   variant="caption"
@@ -592,6 +646,13 @@ const styles = StyleSheet.create({
     bottom: 16,
     right: 16,
     alignItems: "flex-end",
+    gap: 8,
+  },
+  canvasIconActions: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    flexDirection: "row",
     gap: 8,
   },
   actionBtn: {

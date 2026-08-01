@@ -57,11 +57,11 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
                 </p>
 
                 <a
-                    href="tokio://"
+                    href="tokio://verify"
                     class="hidden w-full py-4 px-4 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 transition-opacity"
                     id="open-app-btn"
                 >
-                    Log In
+                    Open Tokio App
                 </a>
             </div>
         </main>
@@ -107,7 +107,7 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
 
                     titleEl!.textContent = "You're verified.";
                     messageEl!.textContent =
-                        "Your email is confirmed. You're all set.";
+                        'Your email is confirmed. Head back to the Tokio app and tap "I\'ve already verified" to continue.';
                     iconEl!.innerHTML =
                         '<svg class="w-10 h-10 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
                     iconEl!.style.backgroundColor =

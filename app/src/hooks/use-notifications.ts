@@ -19,7 +19,7 @@ export function useNotifications() {
   const { user } = useAuth();
 
   useEffect(() => {
-    if (!user || Platform.OS === "web") return;
+    if (!user || user.Verified === false || Platform.OS === "web") return;
 
     registerForPushNotificationsAsync().then((token) => {
       if (token) updatePushTokenOnBackend(token);

@@ -112,6 +112,13 @@ func TestRegister(t *testing.T) {
 		if w2.Code != http.StatusConflict {
 			t.Errorf("expected status 409, got %d", w2.Code)
 		}
+		var res map[string]string
+		if err := json.Unmarshal(w2.Body.Bytes(), &res); err != nil {
+			t.Fatalf("failed to parse duplicate-email response: %v", err)
+		}
+		if res["error"] != "email already registered" {
+			t.Errorf("expected error 'email already registered', got %q", res["error"])
+		}
 	})
 
 	t.Run("malformed json body", func(t *testing.T) {

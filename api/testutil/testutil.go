@@ -80,7 +80,8 @@ func SetupTestDB(t *testing.T) *gorm.DB {
 	}
 
 	db, err := gorm.Open(postgres.Open(pgURL), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
+		Logger:         logger.Default.LogMode(logger.Silent),
+		TranslateError: true,
 	})
 	if err != nil {
 		t.Skipf("PostgreSQL database unavailable at %s: %v (run via docker-compose.test.yml)", pgURL, err)

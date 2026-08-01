@@ -6,6 +6,7 @@ import (
 	"api/utils"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -101,7 +102,7 @@ func Register(ctx *gin.Context) {
 	defer tx.Rollback()
 
 	if err := tx.Create(user).Error; err != nil {
-		if strings.Contains(err.Error(), "UNIQUE constraint") || strings.Contains(err.Error(), "duplicate key value") {
+		if errors.Is(err, gorm.ErrDuplicatedKey) {
 			ctx.JSON(http.StatusConflict, gin.H{"error": "email already registered"})
 			return
 		}

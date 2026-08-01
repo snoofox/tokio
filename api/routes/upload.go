@@ -16,7 +16,7 @@ import (
 func Upload(ctx *gin.Context) {
 	f, err := ctx.FormFile("image")
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("no img: %v", err)})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "an image is required"})
 		return
 	}
 

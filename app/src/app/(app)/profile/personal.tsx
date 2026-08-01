@@ -21,6 +21,7 @@ import { AxiosError, isAxiosError } from "axios";
 import { ScreenHeader } from "@/components/ui/header";
 import { Avatar } from "@/components/ui/avatar";
 import { toast } from "@/libs/toast";
+import { toMsg } from "@/libs/error";
 import Await from "@/components/ui/await";
 import http from "@/libs/http";
 
@@ -159,7 +160,7 @@ function PersonalForm({ user }: { user: User }) {
         if (isAxiosError(err) && !err.response) throw { type: "network" } satisfies UploadError;
         throw {
           type: "server",
-          message: err instanceof Error ? err.message : "Upload failed",
+          message: toMsg(err, "Upload failed"),
         } satisfies UploadError;
       }
     },

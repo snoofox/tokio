@@ -9,7 +9,7 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { useAuth, User } from "@/ctx/auth";
 import { DesktopContainer } from "@/components/ui/container";
-import { isAxiosError } from "axios";
+import { toMsg } from "@/libs/error";
 import http from "@/libs/http";
 
 import { logoutEmitter } from "@/utils/logout";
@@ -69,10 +69,7 @@ export default function VerifyScreen() {
       try {
         return await http.post("/auth/verify-email");
       } catch (err) {
-        const msg = isAxiosError(err)
-          ? (err.response?.data?.error ?? err.message ?? "Failed to send verification email")
-          : "Failed to send verification email";
-        throw new Error(msg, { cause: err });
+        throw new Error(toMsg(err, "Failed to send verification email"), { cause: err });
       }
     },
     onSuccess: () => startCooldown(60),
@@ -106,12 +103,9 @@ export default function VerifyScreen() {
         }
         return res.data;
       } catch (err) {
-        const msg = isAxiosError(err)
-          ? (err.response?.data?.error ??
-            err.message ??
-            "Verification failed. The link may have expired.")
-          : "Verification failed. The link may have expired.";
-        throw new Error(msg, { cause: err });
+        throw new Error(toMsg(err, "Verification failed. The link may have expired."), {
+          cause: err,
+        });
       }
     },
     enabled: !!token && !user?.Verified,

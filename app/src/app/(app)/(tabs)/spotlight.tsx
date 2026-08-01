@@ -38,6 +38,7 @@ import CatSvg from "@/assets/svg/undraw_cat.svg";
 import { DesktopContainer } from "@/components/ui/container";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/libs/toast";
+import { toMsg } from "@/libs/error";
 import { AxiosError } from "axios";
 import EventSource, { ErrorEvent } from "react-native-sse";
 import http, { getAuthHeaders } from "@/libs/http";
@@ -518,13 +519,7 @@ export default function Spotlight() {
           }
         } catch (err) {
           if (err instanceof AxiosError && err.response?.status === 402) return;
-          const msg =
-            err instanceof AxiosError
-              ? (err.response?.data?.error as string) || "Deep search failed. Please try again."
-              : err instanceof Error
-                ? err.message
-                : "Something went wrong.";
-          toast.error(msg);
+          toast.error(toMsg(err, "Deep search failed. Please try again."));
         } finally {
           setIsTyping(false);
         }
@@ -698,12 +693,8 @@ export default function Spotlight() {
         }
       });
     } catch (err) {
-      if (err instanceof AxiosError) {
-        if (err.response?.status === 402) return;
-        toast.error(err.response?.data?.error || "Something went wrong.");
-      } else {
-        toast.error(err instanceof Error ? err.message : "An unexpected error occurred.");
-      }
+      if (err instanceof AxiosError && err.response?.status === 402) return;
+      toast.error(toMsg(err));
       setIsTyping(false);
     }
   };

@@ -16,7 +16,7 @@ func AddWardrobeItem(ctx *gin.Context) {
 		Category string `json:"category"`
 	}
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid input"})
 		return
 	}
 

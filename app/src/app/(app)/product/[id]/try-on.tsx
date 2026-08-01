@@ -17,9 +17,10 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { ScreenHeader } from "@/components/ui/header";
 import { DesktopContainer } from "@/components/ui/container";
-import { isAxiosError, AxiosError } from "axios";
+import { isAxiosError } from "axios";
 import { Theme } from "@/theme";
 import { toast } from "@/libs/toast";
+import { toMsg } from "@/libs/error";
 import http from "@/libs/http";
 
 type GeneratingOverlayProps = {
@@ -95,7 +96,7 @@ function getUniqueFilename(): string {
 export default function VisualTryOn() {
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
-  const { isDesktop, width: windowWidth, height: windowHeight } = useLayout();
+  const { isDesktop, height: windowHeight } = useLayout();
   const params = useLocalSearchParams<{
     id?: string;
     productId?: string;
@@ -150,11 +151,8 @@ export default function VisualTryOn() {
           toast.error("Network error or request timed out. Please try again.");
           return;
         }
-        const axiosErr = err as AxiosError<{ error: string }>;
-        toast.error(axiosErr.response?.data?.error || "Something went wrong");
-      } else {
-        toast.error(err.message);
       }
+      toast.error(toMsg(err));
     },
   });
 
@@ -181,8 +179,8 @@ export default function VisualTryOn() {
         await File.downloadFileAsync(result, file, { idempotent: true });
       } else {
         const base64 = result.replace(/^data:image\/\w+;base64,/, "");
-        await file.create({ intermediates: true, overwrite: true });
-        await file.write(base64, { encoding: "base64" });
+        file.create({ intermediates: true, overwrite: true });
+        file.write(base64, { encoding: "base64" });
       }
       await MediaLibrary.saveToLibraryAsync(file.uri);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -214,8 +212,8 @@ export default function VisualTryOn() {
         await File.downloadFileAsync(result, file, { idempotent: true });
       } else {
         const base64 = result.replace(/^data:image\/\w+;base64,/, "");
-        await file.create({ intermediates: true, overwrite: true });
-        await file.write(base64, { encoding: "base64" });
+        file.create({ intermediates: true, overwrite: true });
+        file.write(base64, { encoding: "base64" });
       }
       await Sharing.shareAsync(file.uri);
     } catch (err) {

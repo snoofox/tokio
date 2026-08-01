@@ -19,7 +19,10 @@ export const authMiddleware = (): MiddlewareHandler => {
       return c.json({ error: "invalid token format" }, 401);
     }
     try {
-      const claims = await verify(token, cfg.jwtSecret, "HS256");
+      const claims = await verify(token, cfg.jwtSecret, {
+        alg: "HS256",
+        iss: "tokio",
+      });
       if (!claims.uid) {
         if (cfg.isDebug) console.log("[auth] token verified but missing uid, returning 401");
         c.header("WWW-Authenticate", WWW_AUTH);

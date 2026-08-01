@@ -464,7 +464,7 @@ const deepSearchStep = createStep({
 export const dsWorkflow = createWorkflow({
   id: "ds-workflow",
   inputSchema: z.object({
-    userPrompt: z.string(),
+    userPrompt: z.string().min(1).max(2000),
     currency: z.enum(["All", "USD", "INR"]),
     gender: z.enum(["male", "female", "unisex", "kids"]),
     minPrice: z.number().optional(),

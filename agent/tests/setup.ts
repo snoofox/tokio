@@ -10,6 +10,7 @@ export async function generateTestToken(uid = "test-user-123"): Promise<string> 
   return await sign(
     {
       uid,
+      iss: "tokio",
       exp: Math.floor(Date.now() / 1000) + 3600,
     },
     process.env.JWT_SECRET || TEST_JWT_SECRET,

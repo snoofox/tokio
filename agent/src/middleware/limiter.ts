@@ -1,6 +1,9 @@
 import type { MiddlewareHandler } from "hono";
 import { sql } from "../db/postgres.js";
 import { cfg } from "../config.js";
+import postgres from "postgres";
+
+type Tx = postgres.TransactionSql;
 
 export const rateLimitMiddleware = (
   featureKey: string,
@@ -133,6 +136,8 @@ export async function spendTokens(
 
     if (!wallet) return false;
 
+    if (Number(wallet.balance) < creditCost) return false;
+
     await tx`
       UPDATE wallets
       SET balance = balance - ${creditCost}
@@ -149,7 +154,7 @@ export async function spendTokens(
 }
 
 export async function spendCreditsTx(
-  tx: any,
+  tx: Tx,
   uid: number,
   featureKey: string,
 ): Promise<boolean> {
@@ -231,6 +236,3 @@ export async function refundCredits(
     return true;
   });
 }
-
-
-

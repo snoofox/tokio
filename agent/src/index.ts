@@ -5,11 +5,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import type { Context, MiddlewareHandler, Next } from "hono";
-import {
-  type HonoBindings,
-  type HonoVariables,
-  MastraServer,
-} from "@mastra/hono";
+import { z } from "zod";
 import { mastra } from "./mastra/index.js";
 import { memory } from "./mastra/memory.js";
 import { RequestContext } from "@mastra/core/request-context";
@@ -23,6 +19,53 @@ import { authMiddleware } from "./middleware/auth.js";
 import { rateLimitMiddleware, spendTokens } from "./middleware/limiter.js";
 
 const activeChats = new Set<string>();
+
+const CHAT_TIMEOUT_MS = 300_000;
+const WORKFLOW_TIMEOUT_MS = 300_000;
+
+async function runWorkflowWithTimeout<T>(
+  run: { cancel: () => Promise<void> },
+  p: Promise<T>,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error("workflow timed out")),
+      WORKFLOW_TIMEOUT_MS,
+    );
+  });
+  try {
+    return await Promise.race([p, timeout]);
+  } catch (err) {
+    await run.cancel().catch(() => {});
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const chatBodySchema = z.object({
+  threadId: z.string().optional(),
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant", "system"]),
+        content: z.string().or(z.array(z.any())),
+      }),
+    )
+    .min(1, "no messages"),
+});
+
+const deepSearchBodySchema = z.object({
+  threadId: z.string().optional(),
+  inputData: z.object({
+    userPrompt: z.string().min(1).max(2000),
+    currency: z.enum(["All", "USD", "INR"]),
+    gender: z.string().max(50),
+    minPrice: z.number().nonnegative().optional(),
+    maxPrice: z.number().positive().optional(),
+  }),
+});
 
 type Attachment = { url: string; contentType?: string; name?: string };
 
@@ -129,10 +172,7 @@ const honoLogger = (): MiddlewareHandler => {
   };
 };
 
-const app = new Hono<{
-  Bindings: HonoBindings;
-  Variables: HonoVariables & { uid: string };
-}>();
+const app = new Hono<{ Variables: { uid: string } }>();
 if (process.env.APP_ENV !== "test") {
   app.use("/*", honoLogger());
 }
@@ -146,9 +186,6 @@ app.use(
     maxAge: 86400,
   }),
 );
-
-const server = new MastraServer({ app, mastra });
-await server.init();
 
 app.get("/", (c) => c.text("OK"));
 
@@ -324,13 +361,21 @@ app.post(
   authMiddleware(),
   rateLimitMiddleware("chat"),
   async (c) => {
-    const body = await c.req.json<{
-      messages: {
-        role: "user" | "assistant" | "system";
-        content: ContentBlock[] | string;
-      }[];
+    let body: {
       threadId?: string;
-    }>();
+      messages: { role: "user" | "assistant" | "system"; content: ContentBlock[] | string }[];
+    };
+    try {
+      const parsed = chatBodySchema.safeParse(await c.req.json());
+      if (!parsed.success) {
+        if (cfg.isDebug) console.log("[/api/chat] invalid request body", parsed.error.issues);
+        return c.json({ error: parsed.error.issues[0]?.message || "invalid request body" }, 400);
+      }
+      body = parsed.data;
+    } catch {
+      if (cfg.isDebug) console.log("[/api/chat] invalid request body");
+      return c.json({ error: "invalid request body" }, 400);
+    }
 
     const uid = c.get("uid");
     
@@ -468,7 +513,10 @@ app.post(
         maxSteps: 10,
         memory: { resource: String(uid), thread: threadId },
         requestContext: ctx,
-        abortSignal: c.req.raw.signal,
+        abortSignal: AbortSignal.any([
+          c.req.raw.signal,
+          AbortSignal.timeout(CHAT_TIMEOUT_MS),
+        ]),
         onFinish: async (res) => {
           const usage = res?.usage;
           if (usage && Number(uid) > 0) {
@@ -476,7 +524,11 @@ app.post(
             if (totalTokens > 0) {
               const m = res?.model;
               const modelName = typeof m === "string" ? m : typeof m === "object" && m !== null ? (m as { id?: string; name?: string }).id || (m as { id?: string; name?: string }).name || "unknown" : "unknown";
-              await spendTokens(Number(uid), totalTokens, "chat", modelName);
+              try {
+                await spendTokens(Number(uid), totalTokens, "chat", modelName);
+              } catch (err) {
+                console.error("[billing] failed to spend tokens for chat:", err);
+              }
             }
           }
         },
@@ -539,18 +591,24 @@ app.post(
   authMiddleware(),
   rateLimitMiddleware("deep_search"),
   async (c) => {
+    let body: {
+      threadId?: string;
+      inputData: {
+        userPrompt: string;
+        currency: "All" | "USD" | "INR";
+        gender: string;
+        minPrice?: number;
+        maxPrice?: number;
+      };
+    };
     try {
-      const body = await c.req.json<{
-        threadId?: string;
-        inputData: {
-          userPrompt: string;
-          currency: string;
-          gender: string;
-          minPrice?: number;
-          maxPrice?: number;
-        };
-      }>();
+      body = deepSearchBodySchema.parse(await c.req.json());
+    } catch {
+      if (cfg.isDebug) console.log("[/api/workflow/deep-search] invalid request body");
+      return c.json({ error: "invalid request body" }, 400);
+    }
 
+    try {
       const resourceId = String(c.get("uid"));
       const threadId = body.threadId;
       if (!threadId) {
@@ -558,15 +616,10 @@ app.post(
         return c.json({ error: "threadId required" }, 400);
       }
 
-      if (!body.inputData) {
-        if (cfg.isDebug) console.log("[/api/workflow/deep-search] inputData required");
-        return c.json({ error: "inputData required" }, 400);
-      }
-
       const inputData = {
         ...body.inputData,
         gender: parseGender(body.inputData.gender),
-        currency: body.inputData.currency as "All" | "USD" | "INR",
+        currency: body.inputData.currency,
       };
 
       const existing = await memory.getThreadById({ threadId });
@@ -584,7 +637,7 @@ app.post(
 
       const wf = mastra.getWorkflow("dsWorkflow");
       const run = await wf.createRun({ resourceId });
-      const result = await run.start({ inputData });
+      const result = await runWorkflowWithTimeout(run, run.start({ inputData }));
 
       await memory.saveMessages({
         messages: [
@@ -697,6 +750,9 @@ app.post(
       return c.json({ ...result, runId: run.runId, threadId });
     } catch (err) {
       console.error("deep search failed:", err);
+      if ((err as Error).message === "workflow timed out") {
+        return c.json({ error: "workflow timed out. Please try again." }, 504);
+      }
       return c.json({ error: "internal server error" }, 500);
     }
   },
@@ -738,8 +794,13 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
     }
 
     const wf = mastra.getWorkflow("dsWorkflow");
+    const runInfo = await wf.getWorkflowRunById(runId);
+    if (!runInfo || String(runInfo.resourceId) !== resourceId) {
+      if (cfg.isDebug) console.log(`[/api/workflow/deep-search/resume] forbidden: runId=${runId} not owned by resourceId=${resourceId}, run.resourceId=${runInfo?.resourceId}`);
+      return c.json({ error: "forbidden" }, 403);
+    }
     const run = await wf.createRun({ runId });
-    const result = await run.resume({ resumeData });
+    const result = await runWorkflowWithTimeout(run, run.resume({ resumeData }));
 
     if (result.status === "success") {
       const recs =
@@ -857,6 +918,9 @@ app.post("/api/workflow/deep-search/resume", authMiddleware(), async (c) => {
     return c.json({ ...result, runId, threadId });
   } catch (err) {
     console.error("deep search resume failed:", err);
+    if ((err as Error).message === "workflow timed out") {
+      return c.json({ error: "workflow timed out. Please try again." }, 504);
+    }
     return c.json({ error: "internal server error" }, 500);
   }
 });

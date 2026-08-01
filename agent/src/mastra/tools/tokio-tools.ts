@@ -3,6 +3,7 @@ import { sql } from "../../db/postgres";
 import { z } from "zod";
 import { parseJSON, parseQuery } from "../../utils.js";
 import { spendCreditsTx } from "../../middleware/limiter.js";
+import { cfg } from "../../config.js";
 
 const fashionCategories = [
   "Tops",
@@ -90,6 +91,7 @@ export const search = createTool({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: keyword }),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!embedRes.ok) {
@@ -233,6 +235,8 @@ export const wardrobe = createTool({
         SELECT id, title, category FROM wardrobe_items
         WHERE user_id = ${userId} AND deleted_at IS NULL
         ${category ? sql`AND category = ${category}` : sql``}
+        ORDER BY id
+        LIMIT 200
       `;
 
       return res.map((row) => ({
@@ -254,13 +258,15 @@ export const think = createTool({
   inputSchema: z.object({
     reasoning: z
       .string()
+      .min(1)
+      .max(4000)
       .describe(
         "Step-by-step analysis: user profile (undertone, contrast, build, vibe) vs. each product candidate (color, silhouette, vibe match). Rate each as STRONG / WEAK / WRONG.",
       ),
   }),
   outputSchema: z.object({ ok: z.boolean() }),
   execute: async ({ reasoning }) => {
-    if (process.env.APP_ENV !== "production") {
+    if (cfg.isDebug) {
       console.log("[think]", reasoning);
     }
     return { ok: true };

@@ -20,6 +20,17 @@ import { widgetRegistry, workflowRegistry, WidgetContext } from "./registry";
 import { Artifact } from "./artifact";
 import { useLayout } from "@/hooks/use-layout";
 
+const AGENT_WORKFLOW_TIMEOUT_MS = 300_000;
+
+const toastResumeError = (err: unknown) => {
+  if (err instanceof AxiosError && err.response?.status === 402) return;
+  const msg =
+    err instanceof AxiosError
+      ? String(err.response?.data?.["error"] || "Something went wrong.")
+      : "Something went wrong.";
+  toast.error(msg);
+};
+
 function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
   const theme = useTheme<Theme>();
   const { isDesktop, width: windowWidth } = useLayout();
@@ -43,11 +54,15 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
       runId: string;
       resumeData: Record<string, unknown>;
     }) => {
-      const res = await http.post(`${AGENT_URL}/api/workflow/deep-search/resume`, {
-        runId,
-        threadId: ctx.threadId || "",
-        resumeData,
-      });
+      const res = await http.post(
+        `${AGENT_URL}/api/workflow/deep-search/resume`,
+        {
+          runId,
+          threadId: ctx.threadId || "",
+          resumeData,
+        },
+        { timeout: AGENT_WORKFLOW_TIMEOUT_MS },
+      );
       return res.data;
     },
   });
@@ -137,8 +152,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
       const data = await resumeDs({ runId, resumeData: { action: "skip" } });
       applyResumeResult(data);
     } catch (err) {
-      if (err instanceof AxiosError && err.response?.status === 402) return;
-      else toast.error("Something went wrong.");
+      toastResumeError(err);
     }
   };
 
@@ -148,8 +162,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
       const data = await resumeDs({ runId, resumeData: { action: "attribute", attribute: attr } });
       applyResumeResult(data);
     } catch (err) {
-      if (err instanceof AxiosError && err.response?.status === 402) return;
-      else toast.error("Something went wrong.");
+      toastResumeError(err);
     }
   };
 
@@ -166,8 +179,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
       });
       applyResumeResult(data);
     } catch (err) {
-      if (err instanceof AxiosError && err.response?.status === 402) return;
-      else toast.error("Something went wrong.");
+      toastResumeError(err);
     }
   };
 
@@ -387,14 +399,18 @@ workflowRegistry.register({
   label: "Deep Search",
   icon: "auto-awesome",
   onSend: async (userMsg, threadId, user) => {
-    const res = await http.post(`${AGENT_URL}/api/workflow/deep-search`, {
-      threadId,
-      inputData: {
-        userPrompt: userMsg.content.find((b) => b.type === "text")?.text ?? "",
-        currency: user?.Currency,
-        gender: user?.Gender,
+    const res = await http.post(
+      `${AGENT_URL}/api/workflow/deep-search`,
+      {
+        threadId,
+        inputData: {
+          userPrompt: userMsg.content.find((b) => b.type === "text")?.text ?? "",
+          currency: user?.Currency,
+          gender: user?.Gender,
+        },
       },
-    });
+      { timeout: AGENT_WORKFLOW_TIMEOUT_MS },
+    );
     const data = res.data;
 
     const disc = data.suspendPayload?.["discovery"];

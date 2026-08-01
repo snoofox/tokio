@@ -518,7 +518,13 @@ export default function Spotlight() {
           }
         } catch (err) {
           if (err instanceof AxiosError && err.response?.status === 402) return;
-          toast.error(err instanceof Error ? err.message : "Something went wrong.");
+          const msg =
+            err instanceof AxiosError
+              ? (err.response?.data?.error as string) || "Deep search failed. Please try again."
+              : err instanceof Error
+                ? err.message
+                : "Something went wrong.";
+          toast.error(msg);
         } finally {
           setIsTyping(false);
         }

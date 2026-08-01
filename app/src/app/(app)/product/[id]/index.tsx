@@ -558,6 +558,7 @@ export default function ProductDetails() {
                         href={{
                           pathname: "/product/[id]/try-on",
                           params: {
+                            id: product.ID,
                             productId: product.ID,
                             productImage: product.Images?.[0],
                             productTitle: product.Title,

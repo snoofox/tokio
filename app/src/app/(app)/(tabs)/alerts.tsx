@@ -424,6 +424,11 @@ export default function AlertsScreen() {
                 )}
                 backgroundStyle={{ backgroundColor: c.background }}
                 handleIndicatorStyle={{ backgroundColor: c.muted }}
+                onDismiss={() => {
+                  setSelectedProduct(null);
+                  setTargetPrice("");
+                  setSearchQuery("");
+                }}
               >
                 <Box flex={1}>
                   <Box

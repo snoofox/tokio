@@ -30,7 +30,6 @@ import { Shimmer } from "@/components/ui/shimmer";
 import { Avatar } from "@/components/ui/avatar";
 import { AxiosError } from "axios";
 import { AnyError } from "@/types/api";
-import { authStorage } from "@/libs/storage";
 import { queryClient } from "@/libs/query";
 import { toast } from "@/libs/toast";
 import { User } from "@/ctx/auth";
@@ -38,7 +37,7 @@ import Await from "@/components/ui/await";
 
 import http from "@/libs/http";
 
-import { router, Link } from "expo-router";
+import { Link } from "expo-router";
 
 type SocialIcon = keyof typeof FontAwesome.glyphMap;
 
@@ -137,11 +136,7 @@ export default function ProfileScreen() {
   const { mutate: deleteAccount, isPending: deleteLoading } = useMutation({
     mutationFn: () => http.delete("/auth/me"),
     onSettled: () => deleteDialog.close(),
-    onSuccess: () => {
-      queryClient.clear();
-      authStorage.clear();
-      router.replace("/login");
-    },
+    onSuccess: () => logoutEmitter.emit(),
     onError: (err: unknown) => {
       const axiosErr = err as AxiosError<{ error: string }>;
       const msg = axiosErr.response?.data?.error || "Couldn't delete your account. Try again.";

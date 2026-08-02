@@ -20,8 +20,8 @@ type Store struct {
 
 type Product struct {
 	ID             string         `gorm:"primaryKey"`
-	CreatedAt      time.Time      `json:"createdAt"`
-	UpdatedAt      time.Time      `json:"updatedAt"`
+	CreatedAt      time.Time      `json:"CreatedAt"`
+	UpdatedAt      time.Time      `json:"UpdatedAt"`
 	DeletedAt      gorm.DeletedAt `gorm:"index" json:"-"`
 	URL            string         `gorm:"index;not null"`
 	Title          string         `gorm:"not null"`

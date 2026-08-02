@@ -73,9 +73,12 @@ export default function VerifyScreen() {
       }
     },
     onSuccess: () => startCooldown(60),
-    onError: (err: Error & { response?: { status?: number; data?: { retry_after?: number } } }) => {
-      if (err.response?.status === 429 && err.response.data?.retry_after) {
-        startCooldown(err.response.data.retry_after);
+    onError: (err: Error) => {
+      const cause = err.cause as
+        | { response?: { status?: number; data?: { retry_after?: number } } }
+        | undefined;
+      if (cause?.response?.status === 429 && cause.response.data?.retry_after) {
+        startCooldown(cause.response.data.retry_after);
       }
     },
   });

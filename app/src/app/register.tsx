@@ -76,7 +76,6 @@ export default function Register() {
     staleTime: 3600000,
   });
   const [step, setStep] = useState<Step>(googleToken ? "profile" : "account");
-  console.log("RENDERED STEP:", step);
   const [secureTextEntry, setSecureTextEntry] = useState(true);
   const skipDialog = useDisclosure();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -116,15 +115,12 @@ export default function Register() {
 
   const handleNext = () => {
     if (step === "account") {
-      console.log("handleNext account", form);
       const result = accountSchema.safeParse({
         name: form.name,
         email: form.email,
         password: form.password,
       });
-      console.log("validation result:", result.success, form);
       if (!result.success) {
-        console.error("VALIDATION FAILED:", result.error.format());
         const flat = z.flattenError(result.error).fieldErrors;
         setFieldErrors({
           name: flat.name?.[0],

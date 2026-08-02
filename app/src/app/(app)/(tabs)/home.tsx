@@ -32,7 +32,7 @@ interface FeedResponse {
     StoreName?: string;
     StoreDomain?: string;
     Currency: string;
-    Price: string;
+    Price: number;
     Category: string;
     Fabric?: string;
     Image?: string;

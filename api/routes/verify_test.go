@@ -138,6 +138,17 @@ func TestConfirmEmail(t *testing.T) {
 			t.Fatalf("expected status 200, got %d: %s", w.Code, w.Body.String())
 		}
 
+		var res struct {
+			Access  string `json:"access"`
+			Refresh string `json:"refresh"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+			t.Fatalf("failed to decode response: %v", err)
+		}
+		if res.Access == "" || res.Refresh == "" {
+			t.Errorf("expected fresh access and refresh tokens to be returned")
+		}
+
 		var updated models.User
 		db.First(&updated, u.ID)
 		if !updated.Verified {

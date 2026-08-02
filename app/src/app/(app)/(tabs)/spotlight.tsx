@@ -42,6 +42,7 @@ import { toMsg } from "@/libs/error";
 import { AxiosError } from "axios";
 import EventSource, { ErrorEvent } from "react-native-sse";
 import http, { getAuthHeaders } from "@/libs/http";
+import { logoutEmitter } from "@/utils/logout";
 import { AGENT_URL } from "@/utils/cfg";
 import Markdown, { ASTNode } from "react-native-markdown-display";
 import { widgetRegistry, workflowRegistry } from "@/components/chat/registry";
@@ -541,8 +542,7 @@ export default function Spotlight() {
       }),
     );
 
-    try {
-      const authHeaders = await getAuthHeaders();
+    const connect = async (authHeaders: Record<string, string>, attempt: number) => {
       const es = new EventSource(`${AGENT_URL}/api/chat`, {
         headers: { "Content-Type": "application/json", ...authHeaders },
         method: "POST",
@@ -647,8 +647,27 @@ export default function Spotlight() {
         }
       });
 
-      es.addEventListener("error", (e) => {
+      es.addEventListener("error", async (e) => {
         es.close();
+        const errEvent = e as ErrorEvent;
+        const status = errEvent.xhrStatus;
+
+        let parsed: { title?: string; description?: string; error?: string } = {};
+        try {
+          if (errEvent.message) parsed = JSON.parse(errEvent.message);
+        } catch {
+          // ignore parse errors
+        }
+
+        if (status === 401 && attempt === 0) {
+          const fresh = await getAuthHeaders();
+          if (fresh.Authorization) {
+            setIsTyping(true);
+            connect(fresh, 1);
+            return;
+          }
+        }
+
         setIsTyping(false);
         const currentData = queryClient.getQueryData(["chat-history", tid]) as
           | { messages: Message[]; title?: string }
@@ -667,16 +686,6 @@ export default function Spotlight() {
           }),
         );
 
-        const errEvent = e as ErrorEvent;
-        const status = errEvent.xhrStatus;
-
-        let parsed: { title?: string; description?: string; error?: string } = {};
-        try {
-          if (errEvent.message) parsed = JSON.parse(errEvent.message);
-        } catch {
-          // ignore parse errors
-        }
-
         if (status === 402) {
           show({
             title: parsed.title,
@@ -686,12 +695,18 @@ export default function Spotlight() {
           toast.error(parsed.error);
         } else if (status === 401) {
           toast.error("Session expired. Please log in again.");
+          logoutEmitter.emit();
         } else {
           toast.error(
             parsed.error || "Connection failed. Please check your internet and try again.",
           );
         }
       });
+    };
+
+    try {
+      const authHeaders = await getAuthHeaders();
+      await connect(authHeaders, 0);
     } catch (err) {
       if (err instanceof AxiosError && err.response?.status === 402) return;
       toast.error(toMsg(err));

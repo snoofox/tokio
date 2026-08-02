@@ -1,0 +1,120 @@
+import React from "react";
+import { render, waitFor, screen } from "@/__tests__/test-utils";
+import { cleanup } from "@testing-library/react-native";
+import Verify from "@/app/verify";
+import http from "@/libs/http";
+import { useAuth } from "@/ctx/auth";
+import { useLocalSearchParams } from "expo-router";
+
+jest.mock("@/libs/http", () => ({
+  __esModule: true,
+  default: {
+    post: jest.fn(),
+    get: jest.fn(),
+  },
+}));
+
+jest.mock("@/ctx/auth", () => ({
+  useAuth: jest.fn(),
+}));
+
+const mockAuthenticate = jest.fn();
+
+const unverifiedUser = {
+  ID: 1,
+  Name: "Test",
+  Email: "test@example.com",
+  Avatar: "",
+  Pics: [],
+  Age: 20,
+  Gender: "female",
+  Currency: "USD",
+  Notify: true,
+  Verified: false,
+};
+
+describe("Verify", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (useAuth as jest.Mock).mockReturnValue({
+      user: unverifiedUser,
+      authenticate: mockAuthenticate,
+    });
+    (useLocalSearchParams as jest.Mock).mockReturnValue({});
+  });
+
+  afterEach(async () => {
+    await cleanup();
+  });
+
+  it("sends a verification email on mount when there is no token", async () => {
+    (http.post as jest.Mock).mockResolvedValue({ data: {} });
+
+    await render(<Verify />);
+
+    await waitFor(() => {
+      expect(http.post).toHaveBeenCalledWith("/auth/verify-email");
+    });
+  });
+
+  it("starts the resend cooldown from a 429 retry_after", async () => {
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { error: "Too Many Requests", retry_after: 5 }, status: 429 },
+    });
+
+    await render(<Verify />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Too Many Requests")).toBeTruthy();
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/Resend in \d+sec/)).toBeTruthy();
+    });
+  });
+
+  it("authenticates and redirects to home on successful confirm", async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ token: "tok123" });
+    (http.post as jest.Mock).mockResolvedValue({ data: { access: "acc", refresh: "ref" } });
+
+    await render(<Verify />);
+
+    await waitFor(() => {
+      expect(http.post).toHaveBeenCalledWith(
+        "/auth/verify-email/confirm",
+        { token: "tok123" },
+        { skipAuth: true },
+      );
+    });
+    await waitFor(() => {
+      expect(mockAuthenticate).toHaveBeenCalledWith({ access: "acc", refresh: "ref" });
+    });
+    await waitFor(() => {
+      expect(screen.getByText("Redirect to /(tabs)/home")).toBeTruthy();
+    });
+  });
+
+  it("shows confirm error and allows retry", async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ token: "tok123" });
+    (http.post as jest.Mock).mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { error: "Token expired" }, status: 400 },
+    });
+
+    await render(<Verify />);
+
+    await waitFor(() => {
+      expect(http.post).toHaveBeenCalledWith(
+        "/auth/verify-email/confirm",
+        { token: "tok123" },
+        { skipAuth: true },
+      );
+    });
+    await waitFor(() => {
+      expect(screen.getByText("Token expired")).toBeTruthy();
+    });
+    await waitFor(() => {
+      expect(screen.getByText("Retry")).toBeTruthy();
+    });
+  });
+});

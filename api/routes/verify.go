@@ -2,6 +2,7 @@ package routes
 
 import (
 	"api/config"
+	"api/libs"
 	"api/models"
 	"bytes"
 	"crypto/rand"
@@ -143,6 +144,19 @@ func ConfirmEmail(ctx *gin.Context) {
 		return
 	}
 
+	access, refresh, err := libs.GetJwt(&user)
+	if err != nil {
+		slog.Error("Failed to generate tokens", "error", err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+		return
+	}
+
+	if err := libs.CreateSession(tx, user.ID, refresh, ctx.Request.UserAgent()); err != nil {
+		slog.Error("Failed to create session", "error", err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+		return
+	}
+
 	if err := tx.Commit().Error; err != nil {
 		slog.Error("Failed to commit verification", "error", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
@@ -151,6 +165,8 @@ func ConfirmEmail(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"message": "Email verified successfully",
+		"access":  access,
+		"refresh": refresh,
 	})
 }
 

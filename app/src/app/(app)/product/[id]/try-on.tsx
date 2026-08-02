@@ -341,6 +341,7 @@ export default function VisualTryOn() {
                       />
                     ) : (
                       <TouchableOpacity
+                        testID="choose-photo-btn"
                         onPress={pick}
                         activeOpacity={0.75}
                         style={{ flex: 1, width: "100%" }}

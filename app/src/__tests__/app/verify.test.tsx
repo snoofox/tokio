@@ -1,5 +1,5 @@
 import React from "react";
-import { render, waitFor, screen } from "@/__tests__/test-utils";
+import { render, waitFor, screen, fireEvent } from "@/__tests__/test-utils";
 import { cleanup } from "@testing-library/react-native";
 import Verify from "@/app/verify";
 import http from "@/libs/http";
@@ -115,6 +115,24 @@ describe("Verify", () => {
     });
     await waitFor(() => {
       expect(screen.getByText("Retry")).toBeTruthy();
+    });
+  });
+
+  it("refetches /auth/me when the user taps I've already verified", async () => {
+    (http.post as jest.Mock).mockResolvedValue({ data: {} });
+    (http.get as jest.Mock).mockResolvedValue({
+      data: { ...unverifiedUser, Verified: true },
+    });
+
+    await render(<Verify />);
+
+    await waitFor(() => {
+      expect(screen.getByText("I've already verified")).toBeTruthy();
+    });
+    fireEvent.press(screen.getByText("I've already verified"));
+
+    await waitFor(() => {
+      expect(http.get).toHaveBeenCalledWith("/auth/me", expect.anything());
     });
   });
 });

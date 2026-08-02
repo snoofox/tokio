@@ -31,7 +31,7 @@ describe("Home Screen", () => {
             Title: "Test Product",
             Brand: "Test Brand",
             Currency: "USD",
-            Price: "10.00",
+            Price: 10,
             Category: "Tops",
           },
         ],

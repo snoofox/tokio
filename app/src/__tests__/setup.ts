@@ -64,7 +64,7 @@ jest.mock("@gorhom/bottom-sheet", () => {
     BottomSheetModalProvider: ({ children }: { children: React.ReactElement }) => children,
     BottomSheetModal: MockBottomSheetModal,
     BottomSheetView: V,
-    BottomSheetTextInput: V,
+    BottomSheetTextInput: require("react-native").TextInput,
     BottomSheetScrollView: V,
     BottomSheetBackdrop: V,
     BottomSheetFlatList: require("react-native").FlatList,
@@ -131,7 +131,7 @@ jest.mock("@/ctx/auth", () => ({
   AuthProvider: ({ children }: { children: React.ReactElement }) => children,
   useAuth: () => ({
     status: "authenticated",
-    user: { id: "1", email: "test@example.com" },
+    user: { ID: 1, Email: "test@example.com", Gender: "female", Currency: "USD", Verified: true },
     authenticate: jest.fn(),
   }),
 }));

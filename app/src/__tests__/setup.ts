@@ -219,6 +219,9 @@ jest.mock("@/ctx/paywall", () => ({
 }));
 
 import { notifyManager } from "@tanstack/react-query";
+notifyManager.setScheduler((cb: () => void) => {
+  cb();
+});
 notifyManager.setNotifyFunction((fn: () => void) => {
   fn();
 });

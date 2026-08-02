@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Platform } from "react-native";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
+import { router } from "expo-router";
 import http from "@/libs/http";
 import { useAuth } from "@/ctx/auth";
 
@@ -26,16 +27,28 @@ export function useNotifications() {
     });
 
     const notificationListener = Notifications.addNotificationReceivedListener(() => {});
+    const responseListener = Notifications.addNotificationResponseReceivedListener(
+      handleNotificationResponse,
+    );
 
-    const responseListener = Notifications.addNotificationResponseReceivedListener((response) => {
-      console.log(response);
-    });
+    const lastResponse = Notifications.getLastNotificationResponse();
+    if (lastResponse) {
+      handleNotificationResponse(lastResponse);
+      Notifications.clearLastNotificationResponse();
+    }
 
     return () => {
       notificationListener.remove();
       responseListener.remove();
     };
   }, [user]);
+}
+
+function handleNotificationResponse(response: Notifications.NotificationResponse) {
+  const data = response.notification.request.content.data;
+  if (data?.type === "price_alert" && typeof data.pid === "string") {
+    router.push({ pathname: "/product/[id]", params: { id: data.pid } });
+  }
 }
 
 async function updatePushTokenOnBackend(token: string) {

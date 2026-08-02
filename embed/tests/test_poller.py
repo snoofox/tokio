@@ -24,13 +24,20 @@ def test_process_product_success(mocker):
     conn, cur, sock, zmq_poller = setup_mocks(mocker)
     cur.fetchone.return_value = ("Title", ["http://a.com"], "Men")
     zmq_poller.poll.return_value = [(sock, 1)]
-    sock.recv_multipart.return_value = [b"123", msgpack.packb({"image": [0.1]*512, "text": [0.2]*512})]
-    
+
+    sent_req_id = {}
+    sock.send_multipart.side_effect = lambda frames: sent_req_id.update(req_id=frames[0]) or MagicMock()
+    sock.recv_multipart.side_effect = lambda: [
+        sent_req_id["req_id"],
+        msgpack.packb({"image": [0.1]*512, "text": [0.2]*512}),
+    ]
+
     poller.process_product("123", conn, sock)
-    
+
     sock.send_multipart.assert_called_once()
-    assert sock.send_multipart.call_args[0][0][0] == b"123"
-    
+    assert sent_req_id["req_id"].startswith(b"123:")
+    assert sock.send_multipart.call_args[0][0][0] == sent_req_id["req_id"]
+
     args = cur.execute.call_args_list[-1][0][1]
     assert args[0] == "Shoes"
     assert args[2] == "Published"
@@ -51,13 +58,19 @@ def test_process_product_stale_response_discarded(mocker):
     conn, cur, sock, zmq_poller = setup_mocks(mocker)
     cur.fetchone.return_value = ("Title", ["http://a.com"], "Women")
     zmq_poller.poll.side_effect = [[(sock, 1)], [(sock, 1)]]
-    sock.recv_multipart.side_effect = [
-        [b"999", msgpack.packb({"image": [0.1]*512, "text": [0.1]*512})],
-        [b"456", msgpack.packb({"image": [0.2]*512, "text": [0.2]*512})]
-    ]
-    
+
+    sent_req_id = {}
+    sock.send_multipart.side_effect = lambda frames: sent_req_id.update(req_id=frames[0]) or MagicMock()
+    recv_value = {"n": 0}
+    def fake_recv():
+        recv_value["n"] += 1
+        if recv_value["n"] == 1:
+            return [b"999", msgpack.packb({"image": [0.1]*512, "text": [0.1]*512})]
+        return [sent_req_id["req_id"], msgpack.packb({"image": [0.2]*512, "text": [0.2]*512})]
+    sock.recv_multipart.side_effect = fake_recv
+
     poller.process_product("456", conn, sock)
-    
+
     assert sock.recv_multipart.call_count == 2
     args = cur.execute.call_args_list[-1][0][1]
     assert args[5] == "456"
@@ -71,6 +84,17 @@ def test_process_product_malformed_input(mocker):
     sock.send_multipart.assert_not_called()
     args = cur.execute.call_args_list[-1][0][1]
     assert args[0] == 1
+
+def test_process_product_empty_title_rejected(mocker):
+    conn, cur, sock, zmq_poller = setup_mocks(mocker)
+    cur.fetchone.return_value = ("   ", ["http://a.com"], "Men")
+
+    poller.process_product("123", conn, sock)
+
+    sock.send_multipart.assert_not_called()
+    sql = cur.execute.call_args_list[-1][0][0]
+    assert "status = 'Rejected'" in sql
+    assert cur.execute.call_args_list[-1][0][1] == ["123"]
 
 def test_process_product_invalid_envelope(mocker):
     conn, cur, sock, zmq_poller = setup_mocks(mocker)
@@ -107,21 +131,24 @@ def test_start_poller_db_reconnect(mocker):
     mock_conn2 = MagicMock()
     mock_connect.side_effect = [mock_conn1, mock_conn2]
 
-    # First connection throws Error on execute
+    # First connection drops mid-query
     mock_cur1 = mock_conn1.cursor.return_value.__enter__.return_value
     mock_cur1.execute.side_effect = poller.psycopg2.Error("Connection dropped")
+
+    # After reconnect, the queue is empty so the loop can rest (and then break)
+    mock_cur2 = mock_conn2.cursor.return_value.__enter__.return_value
+    mock_cur2.fetchone.return_value = None
 
     mocker.patch("poller.zmq.Context")
 
     shutdown = MagicMock()
     shutdown.is_set.return_value = False
-    # wait(1) in the exception handler returns False so it reconnects,
-    # then wait(120) returns True to break the loop cleanly.
+    # wait(1) in the exception handler -> False so it reconnects,
+    # then wait(120) after the empty poll -> True to break the loop cleanly.
     shutdown.wait.side_effect = [False, True]
 
     poller.start_poller(shutdown)
 
-    # Verify it reconnected
     assert mock_connect.call_count == 2
 
 def test_process_product_http_error(mocker):

@@ -19,6 +19,13 @@ def test_main_startup_shutdown(mocker):
     
     mocker.patch('main.time.sleep', side_effect=KeyboardInterrupt)
     
+    # Simulate a real shutdown: after join() the process is no longer alive,
+    # so terminate is called exactly once per process.
+    for proc in (inf_proc, poll_proc, api_proc):
+        proc.join.side_effect = (
+            lambda *a, p=proc, **kw: p.is_alive.__setattr__("return_value", False)
+        )
+    
     event_mock = mocker.patch('main.multiprocessing.Event')
     ready_evt = MagicMock()
     ready_evt.wait.return_value = True

@@ -5,6 +5,7 @@ import signal
 import threading
 import time
 import types
+import uuid
 from multiprocessing.synchronize import Event as MpEvent
 from typing import cast
 
@@ -42,6 +43,27 @@ def log_fail(id_val: str, reason: str, typ: str = "product") -> None:
         f"{typ} failed",
         extra={"extra_data": {"type": typ, "id": id_val, "reason": reason}},
     )
+
+
+def _vec_literal(vec: list[float]) -> str:
+    return "[" + ",".join(repr(float(v)) for v in vec) + "]"
+
+
+def _reject(pid: str, conn: psycopg2.extensions.connection) -> None:
+    """Mark a product for admin review. Content is kept so it can be fixed.
+
+    Rejected is excluded from feed/similar (Published-only), skipped by the
+    scraper (upsert guards on status == 'Rejected'), and not re-picked by the
+    poller (Pending-only). Admin can find and fix it via ?status=Rejected.
+    """
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE products SET status = 'Rejected' WHERE id = %s",
+                [pid],
+            )
+    except psycopg2.Error as e:
+        log.warning(f"failed to reject {pid}: {e}")
 
 
 def _snooze(pid: str, conn: psycopg2.extensions.connection) -> None:
@@ -94,6 +116,11 @@ def process_product(
 
         title, imgs_json, scraper_gender = row
 
+        if not title or not str(title).strip():
+            log_fail(pid, "empty title")
+            _reject(pid, conn)
+            return
+
         if isinstance(imgs_json, list):
             imgs = imgs_json
         elif imgs_json:
@@ -116,7 +143,7 @@ def process_product(
         img_bytes = _fetch_image(url)
 
         req_payload = {"text": title, "image_bytes": img_bytes}
-        req_id = str(pid).encode("utf-8")
+        req_id = f"{pid}:{uuid.uuid4().hex}".encode("utf-8")
         zmq_sock.send_multipart([req_id, msgpack.packb(req_payload)])
 
         # Use poller for short recv timeout
@@ -153,6 +180,15 @@ def process_product(
         if not img_vec or not txt_vec:
             raise PollerError("Missing vectors in response")
 
+        img_vec = list(img_vec)
+        txt_vec = list(txt_vec)
+        if len(img_vec) != 512 or len(txt_vec) != 512:
+            raise PollerError(
+                f"Unexpected vector dimensions image={len(img_vec)} text={len(txt_vec)}"
+            )
+        if not np.isfinite(img_vec).all() or not np.isfinite(txt_vec).all():
+            raise PollerError("Non-finite vectors in response")
+
         X = np.array([img_vec + txt_vec], dtype=np.float32)
         probs = clf.predict_proba(X)[0]
         max_prob = np.max(probs)
@@ -162,8 +198,8 @@ def process_product(
         gender_pred_idx = np.argmax(gender_probs)
         predicted_gender = gender_le.inverse_transform([gender_pred_idx])[0]
 
-        img_vec_str = json.dumps(img_vec)
-        txt_vec_str = json.dumps(txt_vec)
+        img_vec_str = _vec_literal(img_vec)
+        txt_vec_str = _vec_literal(txt_vec)
 
         pred_idx = np.argmax(probs)
         predicted_category = le.inverse_transform([pred_idx])[0]

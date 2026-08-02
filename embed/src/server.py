@@ -159,9 +159,6 @@ async def embed(req: EmbedReq) -> dict[str, list[float] | None]:
         raise HTTPException(500, str(e))
 
     res = await _send_inference_req(payload)
-    if res.get("error"):
-        raise HTTPException(500, res["error"])
-
     return {"text": res.get("text"), "image": res.get("image")}
 
 

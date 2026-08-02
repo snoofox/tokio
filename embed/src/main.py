@@ -77,12 +77,14 @@ def main() -> None:
 
     log.info("Terminating processes...")
 
-    if api_proc.is_alive():
-        api_proc.terminate()
-
-    inference_proc.join()
-    poller_proc.join()
-    api_proc.join()
+    for proc in (api_proc, inference_proc, poller_proc):
+        if proc.is_alive():
+            proc.terminate()
+        proc.join(timeout=10)
+        if proc.is_alive():
+            log.warning(f"{proc.name} did not exit, terminating")
+            proc.terminate()
+            proc.join(timeout=10)
 
     log.info("All processes terminated cleanly.")
 

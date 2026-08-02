@@ -44,7 +44,9 @@ def test_embed_timeout(client, mock_send):
     assert res.status_code == 504
 
 def test_embed_error(client, mock_send):
-    mock_send.return_value = {"text": None, "image": None, "error": "some inference error"}
+    from fastapi import HTTPException
+    # Inference errors surface as a 500 from _send_inference_req
+    mock_send.side_effect = HTTPException(status_code=500, detail="some inference error")
     res = client.post("/embed", json={"text": "shoes"})
     assert res.status_code == 500
     assert "some inference error" in res.json()["detail"]

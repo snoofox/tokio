@@ -164,12 +164,12 @@ export default function Register() {
           "/auth/oauth/google/callback",
           { token },
           {
-            skipAuth: true,
+            skipAuthRefresh: true,
           },
         );
         const { data: user } = await http.get<User>("/auth/me", {
           headers: { Authorization: `Bearer ${tokens.access}` },
-          skipAuth: true,
+          skipAuthRefresh: true,
         });
         return { tokens, user };
       } catch (err: unknown) {
@@ -220,12 +220,12 @@ export default function Register() {
 
         const endpoint = googleToken ? "/auth/oauth/google/callback" : "/auth/register";
         const { data: tokens } = await http.post<TokenPair>(endpoint, payload, {
-          skipAuth: true,
+          skipAuthRefresh: true,
         });
 
         const options = {
           headers: { Authorization: `Bearer ${tokens.access}` },
-          skipAuth: true,
+          skipAuthRefresh: true,
         };
 
         const uploadedPics: string[] = [];

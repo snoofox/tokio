@@ -48,7 +48,7 @@ export default function ResetPassword() {
           "/auth/reset-password",
           { email, otp, password },
           {
-            skipAuth: true,
+            skipAuthRefresh: true,
           },
         );
       } catch (err: unknown) {

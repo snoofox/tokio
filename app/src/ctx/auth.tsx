@@ -46,7 +46,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const tokens = await authStorage.getTokens();
 
         if (tokens?.refresh) {
-          await http.post("/auth/logout", { refresh: tokens.refresh }, { skipAuth: true });
+          await http.post("/auth/logout", { refresh: tokens.refresh }, { skipAuthRefresh: true });
         }
       } catch {
         // ignore silently, the token is already invalid

@@ -12,33 +12,38 @@ const http = axios.create({
   timeout: 15_000,
 });
 
+const REFRESH_WINDOW = 5 * 60 * 1000;
+
 export const getAuthHeaders = async (): Promise<Record<string, string>> => {
-  let tokens = await authStorage.getTokens();
+  const tokens = await authStorage.getTokens();
   if (!tokens?.refresh || !tokens?.access) {
     logoutEmitter?.emit();
     return {};
   }
 
-  const { exp } = jwtDecode(tokens.access);
-  if ((exp ?? 0) * 1000 - Date.now() > 60_000) {
+  const expMs = (jwtDecode<{ exp?: number }>(tokens.access).exp ?? 0) * 1000;
+  if (expMs - Date.now() > REFRESH_WINDOW) {
     return { Authorization: `Bearer ${tokens.access}` };
   }
 
   try {
-    await http.get("/auth/me");
-    tokens = await authStorage.getTokens();
-    if (tokens?.access) {
-      return { Authorization: `Bearer ${tokens.access}` };
-    }
+    const { data } = await axios.post<TokenPair>(
+      `${BASE_URL}/auth/refresh`,
+      { refresh: tokens.refresh },
+      { skipAuthRefresh: true },
+    );
+    await authStorage.setTokens(data);
+    return { Authorization: `Bearer ${data.access}` };
   } catch {
-    console.error("some error occured");
+    // refresh failed but the token is still valid. keep the live token; don't log out on a blip
+    if (expMs - Date.now() <= 0) logoutEmitter?.emit();
+    return expMs - Date.now() > 0 ? { Authorization: `Bearer ${tokens.access}` } : {};
   }
-
-  return {};
 };
 
 http.interceptors.request.use(
   async (cfg: InternalAxiosRequestConfig) => {
+    if (cfg.skipAuthRefresh) return cfg;
     const tokens = await authStorage.getTokens();
     if (!tokens?.access) return cfg;
     cfg.headers.set("Authorization", `Bearer ${tokens.access}`);

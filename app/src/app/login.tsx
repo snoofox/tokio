@@ -43,12 +43,12 @@ export default function Login() {
           "/auth/oauth/google/callback",
           { token },
           {
-            skipAuth: true,
+            skipAuthRefresh: true,
           },
         );
         const { data: user } = await http.get<User>("/auth/me", {
           headers: { Authorization: `Bearer ${tokens.access}` },
-          skipAuth: true,
+          skipAuthRefresh: true,
         });
         return { tokens, user };
       } catch (err: unknown) {
@@ -87,11 +87,11 @@ export default function Login() {
 
       try {
         const { data: tokens } = await http.post<TokenPair>("/auth/login", result.data, {
-          skipAuth: true,
+          skipAuthRefresh: true,
         });
         const { data: user } = await http.get<User>("/auth/me", {
           headers: { Authorization: `Bearer ${tokens.access}` },
-          skipAuth: true,
+          skipAuthRefresh: true,
         });
         return { tokens, user };
       } catch (err: unknown) {

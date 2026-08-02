@@ -99,7 +99,11 @@ export default function VerifyScreen() {
     queryKey: ["confirmEmail", token],
     queryFn: async () => {
       try {
-        const res = await http.post("/auth/verify-email/confirm", { token }, { skipAuth: true });
+        const res = await http.post(
+          "/auth/verify-email/confirm",
+          { token },
+          { skipAuthRefresh: true },
+        );
         if (res.data?.access) {
           authenticate(res.data);
           await queryClient.invalidateQueries({ queryKey: ["/auth/me"] });

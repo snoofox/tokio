@@ -39,7 +39,7 @@ export default function ForgotPassword() {
 
       try {
         await http.post("/auth/forgot-password", result.data, {
-          skipAuth: true,
+          skipAuthRefresh: true,
         });
       } catch (err: unknown) {
         if (isAxiosError(err) && !err.response) {

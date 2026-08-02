@@ -83,7 +83,7 @@ describe("Verify", () => {
       expect(http.post).toHaveBeenCalledWith(
         "/auth/verify-email/confirm",
         { token: "tok123" },
-        { skipAuth: true },
+        { skipAuthRefresh: true },
       );
     });
     await waitFor(() => {
@@ -107,7 +107,7 @@ describe("Verify", () => {
       expect(http.post).toHaveBeenCalledWith(
         "/auth/verify-email/confirm",
         { token: "tok123" },
-        { skipAuth: true },
+        { skipAuthRefresh: true },
       );
     });
     await waitFor(() => {

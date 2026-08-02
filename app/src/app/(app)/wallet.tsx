@@ -76,7 +76,7 @@ export default function WalletScreen() {
         if (!purchasingPackId) throw new Error("No pack ID selected during purchase");
 
         await http.post("/credits/purchase", {
-          platform: Platform.OS,
+          platform: Platform.OS === "ios" ? "apple" : "google",
           transaction_id: purchase.transactionId || "",
           pack_id: purchasingPackId,
           purchase_token: purchase.purchaseToken,

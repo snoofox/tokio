@@ -7,18 +7,39 @@ import { SITE_TITLE } from "../consts";
 interface Props {
 	title: string;
 	description: string;
+	keywords?: string;
 	image?: ImageMetadata;
 }
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 
-const { title, description, image = FallbackImage } = Astro.props;
+const { title, description, keywords, image = FallbackImage } = Astro.props;
 const imageUrl = new URL(image.src, Astro.site);
 ---
 
 <!-- Global Metadata -->
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>{title}</title>
+<meta name="description" content={description} />
+{keywords && <meta name="keywords" content={keywords} />}
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href={canonicalURL} />
+<meta property="og:type" content="website" />
+<meta property="og:url" content={canonicalURL} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:image" content={imageUrl} />
+<meta property="og:site_name" content="Tokio" />
+<meta property="og:locale" content="en_US" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:url" content={canonicalURL} />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={imageUrl} />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
 <link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png" />
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png" />
@@ -34,90 +55,3 @@ const imageUrl = new URL(image.src, Astro.site);
 	href={new URL("rss.xml", Astro.site)}
 />
 <meta name="generator" content={Astro.generator} />
-
-<!-- Theme Script -->
-<script is:inline>
-	(function () {
-		const getTheme = () => {
-			if (
-				typeof localStorage !== "undefined" &&
-				localStorage.getItem("theme")
-			) {
-				return localStorage.getItem("theme");
-			}
-			if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-				return "dark";
-			}
-			return "light";
-		};
-
-		const theme = getTheme();
-
-		if (theme === "dark") {
-			document.documentElement.classList.add("dark");
-		} else {
-			document.documentElement.classList.remove("dark");
-		}
-
-		localStorage.setItem("theme", theme);
-	})();
-</script>
-
-<!-- Font preloads -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-
-<!-- Canonical URL -->
-<link rel="canonical" href={canonicalURL} />
-
-<!-- Primary Meta Tags -->
-<title>{title}</title>
-<meta name="title" content={title} />
-<meta name="description" content={description} />
-<meta
-	name="keywords"
-	content="fashion app India, AI stylist, outfit ideas, what to wear today, style recommendations, online shopping India, fashion trends 2026, Gen Z fashion, Instagram outfits, street style India, affordable fashion, outfit inspiration, wardrobe app, personal stylist app, fashion discovery, clothing brands India, OOTD ideas, style guide, fashion influencer, trendy clothes, aesthetic outfits, Y2K fashion, Korean fashion India, minimalist style, capsule wardrobe, thrift fashion, sustainable fashion India"
-/>
-<meta name="author" content="Tokio" />
-<meta name="robots" content="index, follow" />
-
-<!-- Open Graph / Facebook -->
-<meta property="og:type" content="website" />
-<meta property="og:url" content={Astro.url} />
-<meta property="og:title" content={title} />
-<meta property="og:description" content={description} />
-<meta property="og:image" content={imageUrl} />
-<meta property="og:site_name" content="Tokio" />
-<meta property="og:locale" content="en_US" />
-
-<!-- Twitter -->
-<meta property="twitter:card" content="summary_large_image" />
-<meta property="twitter:url" content={Astro.url} />
-<meta property="twitter:title" content={title} />
-<meta property="twitter:description" content={description} />
-<meta property="twitter:image" content={imageUrl} />
-
-<!-- Structured Data -->
-<script
-	type="application/ld+json"
-	set:html={JSON.stringify({
-		"@context": "https://schema.org",
-		"@type": "WebApplication",
-		name: "Tokio",
-		description: description,
-		url: Astro.site,
-		applicationCategory: "LifestyleApplication",
-		operatingSystem: "iOS, Android",
-		offers: {
-			"@type": "Offer",
-			price: "0",
-			priceCurrency: "INR",
-		},
-		aggregateRating: {
-			"@type": "AggregateRating",
-			ratingValue: "4.8",
-			ratingCount: "1250",
-		},
-	})}
-/>

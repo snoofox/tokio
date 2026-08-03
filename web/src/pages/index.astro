@@ -3,24 +3,116 @@ import BaseHead from "../components/BaseHead.astro";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
 import Hero from "../components/landing/hero.astro";
-import Features from "../components/landing/features.astro";
-import HowItWorks from "../components/landing/how_it_works.astro";
-import CTA from "../components/landing/cta.astro";
-import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
+import Why from "../components/landing/why.astro";
+import How from "../components/landing/how.astro";
+import Wardrobe from "../components/landing/wardrobe.astro";
+import Price from "../components/landing/price.astro";
+import Decide from "../components/landing/decide.astro";
+import Faq from "../components/landing/faq.astro";
+import Download from "../components/landing/download.astro";
+import { SITE_TITLE, SITE_DESCRIPTION, SITE_KEYWORDS } from "../consts";
+
+const softwareApp = {
+	"@context": "https://schema.org",
+	"@type": "SoftwareApplication",
+	name: "Tokio",
+	applicationCategory: "ShoppingApplication",
+	operatingSystem: "Web, Android",
+	description:
+		"Tokio is a personal AI stylist that connects your taste, your wardrobe, real price intelligence, and styling in one place, so you decide what to wear, what to buy, and when to buy it.",
+	offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
+
+const faqPage = {
+	"@context": "https://schema.org",
+	"@type": "FAQPage",
+	mainEntity: [
+		{
+			"@type": "Question",
+			name: "What is Tokio?",
+			acceptedAnswer: {
+				"@type": "Answer",
+				text: "Tokio is a personal AI stylist that connects your taste, your wardrobe, and real prices in one place. It helps you decide what to wear, what to buy, and when to buy it. No more juggling a feed app, a closet app, a price tracker, and a chatbot.",
+			},
+		},
+		{
+			"@type": "Question",
+			name: "Do I need an account?",
+			acceptedAnswer: {
+				"@type": "Answer",
+				text: "Yes. Tokio is personal, so you need an account to use it.",
+			},
+		},
+		{
+			"@type": "Question",
+			name: "I don't know much about fashion. Is it for me?",
+			acceptedAnswer: {
+				"@type": "Answer",
+				text: "Yes. Tokio is for anyone who wants to dress better, whether you're starting from scratch or already know your style. You don't need to be a fashion expert.",
+			},
+		},
+		{
+			"@type": "Question",
+			name: "How is Tokio different from a price tracker or a wardrobe app?",
+			acceptedAnswer: {
+				"@type": "Answer",
+				text: "Those tools do one job each. Tokio connects them. Your feed learns your taste, your wardrobe tells Tokio what you already own, the price layer checks if a deal is real, and the stylist ties it all together. Each part feeds the next, so the whole thing gets smarter the more you use it.",
+			},
+		},
+		{
+			"@type": "Question",
+			name: "How does Tokio know if a discount is real?",
+			acceptedAnswer: {
+				"@type": "Answer",
+				text: "Tokio looks at the price history and market data behind a product before showing you whether a \"discount\" actually dropped the price or just dressed it up.",
+			},
+		},
+		{
+			"@type": "Question",
+			name: "Do I have to add my wardrobe?",
+			acceptedAnswer: {
+				"@type": "Answer",
+				text: "It's optional, but Tokio gets more useful when it knows what you already own.",
+			},
+		},
+		{
+			"@type": "Question",
+			name: "Can I try clothes on?",
+			acceptedAnswer: {
+				"@type": "Answer",
+				text: "Yes. For supported products, Tokio generates a virtual try-on so you can preview a look on your own photo before you buy. It's styling inspiration. Actual fit and drape may vary in person.",
+			},
+		},
+		{
+			"@type": "Question",
+			name: "What regions are supported?",
+			acceptedAnswer: {
+				"@type": "Answer",
+				text: "Right now Tokio supports India and the United States. More regions will be added later.",
+			},
+		},
+	],
+};
 ---
 
 <!doctype html>
 <html lang="en">
 	<head>
-		<BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
+		<BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} keywords={SITE_KEYWORDS} />
+		<script type="application/ld+json" is:inline set:html={JSON.stringify(softwareApp)} />
+		<script type="application/ld+json" is:inline set:html={JSON.stringify(faqPage)} />
 	</head>
-	<body>
+	<body class="bg-background text-foreground">
 		<Header />
 		<main>
 			<Hero />
-			<Features />
-			<HowItWorks />
-			<CTA />
+			<Why />
+			<How />
+			<Wardrobe />
+			<Price />
+			<Decide />
+			<Faq />
+			<Download />
 		</main>
 		<Footer />
 	</body>

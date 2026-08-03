@@ -40,32 +40,12 @@
     --accent-foreground-color: #FF006E;
     --destructive-color: #FF006E;
     --destructive-foreground-color: #FFFFFF;
-    --border-color: #D4D4D4;
+    --border-color: #E5E5E5;
     --input-color: #F5F5F5;
     --ring-color: #FF006E;
 }
 
-:root.dark {
-    --background-color: #0A0A0A;
-    --foreground-color: #FFFFFF;
-    --card-color: #0F0F0F;
-    --card-foreground-color: #FFFFFF;
-    --popover-color: #0F0F0F;
-    --popover-foreground-color: #FFFFFF;
-    --primary-color: #FF006E;
-    --primary-foreground-color: #FFFFFF;
-    --secondary-color: #FFBE0B;
-    --secondary-foreground-color: #000000;
-    --muted-color: #171717;
-    --muted-foreground-color: #737373;
-    --accent-color: #171717;
-    --accent-foreground-color: #FFFFFF;
-    --destructive-color: #FF006E;
-    --destructive-foreground-color: #FFFFFF;
-    --border-color: #262626;
-    --input-color: #0F0F0F;
-    --ring-color: #FF006E;
-}
+/* dark theme removed — Tokio is light-only (index.html design system) */
 
 * {
     border-color: var(--border-color);

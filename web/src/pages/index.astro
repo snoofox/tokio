@@ -3,7 +3,7 @@ import BaseHead from "../components/BaseHead.astro";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
 import Hero from "../components/landing/hero.astro";
-import Why from "../components/landing/why.astro";
+import TryOn from "../components/landing/tryon.astro";
 import How from "../components/landing/how.astro";
 import Wardrobe from "../components/landing/wardrobe.astro";
 import Price from "../components/landing/price.astro";
@@ -29,42 +29,42 @@ const faqPage = {
 	mainEntity: [
 		{
 			"@type": "Question",
-			name: "What is Tokio?",
+			name: "Does a price tracker cost credits?",
 			acceptedAnswer: {
 				"@type": "Answer",
-				text: "Tokio is a personal AI stylist that connects your taste, your wardrobe, and real prices in one place. It helps you decide what to wear, what to buy, and when to buy it. No more juggling a feed app, a closet app, a price tracker, and a chatbot.",
+				text: "Setting a price alert reserves a small credit deposit. You're only actually charged when a price alert fires and you get notified. If you cancel a tracker before it alerts, the deposit is refunded to your credits, so you only pay when the alert actually helps.",
 			},
 		},
 		{
 			"@type": "Question",
-			name: "Do I need an account?",
+			name: "Do virtual try-ons cost credits?",
 			acceptedAnswer: {
 				"@type": "Answer",
-				text: "Yes. Tokio is personal, so you need an account to use it.",
+				text: "Yes. Each virtual try-on uses a credit from your balance to generate a preview of how a look fits on your own photo. It's separate from price tracking deposits.",
 			},
 		},
 		{
 			"@type": "Question",
-			name: "I don't know much about fashion. Is it for me?",
+			name: "What happens if my price alert never fires?",
 			acceptedAnswer: {
 				"@type": "Answer",
-				text: "Yes. Tokio is for anyone who wants to dress better, whether you're starting from scratch or already know your style. You don't need to be a fashion expert.",
+				text: "You're never charged if the price doesn't drop to your target. The deposit stays put, and if you cancel the tracker before it alerts, the full deposit is refunded. You only pay when Tokio actually catches a drop and notifies you.",
 			},
 		},
 		{
 			"@type": "Question",
-			name: "How is Tokio different from a price tracker or a wardrobe app?",
+			name: "How do I get more credits when I run out?",
 			acceptedAnswer: {
 				"@type": "Answer",
-				text: "Those tools do one job each. Tokio connects them. Your feed learns your taste, your wardrobe tells Tokio what you already own, the price layer checks if a deal is real, and the stylist ties it all together. Each part feeds the next, so the whole thing gets smarter the more you use it.",
+				text: "Credits are Tokio's in-app wallet. When you're low on credits for premium actions like price-tracking deposits and virtual try-ons, you top up by buying a credit pack from your wallet in the app.",
 			},
 		},
 		{
 			"@type": "Question",
-			name: "How does Tokio know if a discount is real?",
+			name: "Can I use Tokio on both the app and the web?",
 			acceptedAnswer: {
 				"@type": "Answer",
-				text: "Tokio looks at the price history and market data behind a product before showing you whether a \"discount\" actually dropped the price or just dressed it up.",
+				text: "Yes. One account works across the app and the web version. Your feed, saved pieces, and price trackers stay in sync.",
 			},
 		},
 		{
@@ -72,23 +72,7 @@ const faqPage = {
 			name: "Do I have to add my wardrobe?",
 			acceptedAnswer: {
 				"@type": "Answer",
-				text: "It's optional, but Tokio gets more useful when it knows what you already own.",
-			},
-		},
-		{
-			"@type": "Question",
-			name: "Can I try clothes on?",
-			acceptedAnswer: {
-				"@type": "Answer",
-				text: "Yes. For supported products, Tokio generates a virtual try-on so you can preview a look on your own photo before you buy. It's styling inspiration. Actual fit and drape may vary in person.",
-			},
-		},
-		{
-			"@type": "Question",
-			name: "What regions are supported?",
-			acceptedAnswer: {
-				"@type": "Answer",
-				text: "Right now Tokio supports India and the United States. More regions will be added later.",
+				text: "No, it's optional. But Tokio gets noticeably more useful when it knows what you already own, so it stops suggesting things you have and flags the real gaps instead.",
 			},
 		},
 	],
@@ -106,11 +90,11 @@ const faqPage = {
 		<Header />
 		<main>
 			<Hero />
-			<Why />
 			<How />
 			<Wardrobe />
 			<Price />
 			<Decide />
+			<TryOn />
 			<Faq />
 			<Download />
 		</main>

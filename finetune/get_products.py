@@ -10,8 +10,9 @@ def export_json(args):
     data = {}
     
     for table in TABLES:
-        limit_clause = f"LIMIT {args.limit}" if args.limit else ""
-        query = f"SELECT json_agg(t) FROM (SELECT * FROM {table} {limit_clause}) t;"
+        where_clause = " WHERE status = 'Published' AND category != 'Uncategorized'" if table == "products" else ""
+        limit_clause = f" LIMIT {args.limit}" if args.limit else ""
+        query = f"SELECT json_agg(t) FROM (SELECT * FROM {table}{where_clause}{limit_clause}) t;"
         
         result = subprocess.run([
             args.tool, "exec", "-i", args.container,
@@ -42,7 +43,9 @@ def restore_json(args):
     with open("data.json", "r") as f:
         data = json.load(f)
 
-    sql_statements = []
+    sql_statements = ["SET session_replication_role = 'replica';"]
+    
+    BATCH_SIZE = 1000
     
     for table in TABLES:
         rows = data.get(table, [])
@@ -56,43 +59,61 @@ def restore_json(args):
         columns = [c for c in all_columns if c not in IGNORE_COLUMNS]
         cols_str = ", ".join(f'"{c}"' for c in columns)
         
-        for row in rows:
-            vals = []
-            for col in columns:
-                val = row[col]
-                if val is None:
-                    vals.append("NULL")
-                elif isinstance(val, (dict, list)):
-                    # Dump lists/dicts as strings so Postgres can parse them into jsonb/vectors
-                    clean_val = json.dumps(val).replace("'", "''")
-                    vals.append(f"'{clean_val}'")
-                elif isinstance(val, str):
-                    # Escape single quotes in strings
-                    clean_val = val.replace("'", "''")
-                    vals.append(f"'{clean_val}'")
-                else:
-                    vals.append(str(val))
+        update_cols = [c for c in columns if c.lower() != "id"]
+        if update_cols:
+            update_str = ", ".join(f'"{c}" = EXCLUDED."{c}"' for c in update_cols)
+            conflict_clause = f"ON CONFLICT (id) DO UPDATE SET {update_str}"
+        else:
+            conflict_clause = "ON CONFLICT (id) DO NOTHING"
             
-            vals_str = ", ".join(vals)
-            # DO NOTHING prevents crashes on duplicate keys
-            sql_statements.append(f"INSERT INTO {table} ({cols_str}) VALUES ({vals_str}) ON CONFLICT DO NOTHING;")
+        for i in range(0, len(rows), BATCH_SIZE):
+            batch = rows[i:i + BATCH_SIZE]
+            val_rows = []
+            for row in batch:
+                vals = []
+                for col in columns:
+                    val = row[col]
+                    if val is None:
+                        vals.append("NULL")
+                    elif isinstance(val, (dict, list)):
+                        clean_val = json.dumps(val).replace("'", "''")
+                        vals.append(f"'{clean_val}'")
+                    elif isinstance(val, str):
+                        clean_val = val.replace("'", "''")
+                        vals.append(f"'{clean_val}'")
+                    else:
+                        vals.append(str(val))
+                val_rows.append("(" + ", ".join(vals) + ")")
             
-    if not sql_statements:
+            batch_vals_str = ",\n".join(val_rows)
+            sql_statements.append(f"INSERT INTO {table} ({cols_str}) VALUES\n{batch_vals_str}\n{conflict_clause};")
+            
+    if not sql_statements or len(sql_statements) <= 1:
         print("No data to restore.")
         return
         
-    sql_script = "\n".join(sql_statements)
-    
     print("Injecting JSON data back into Postgres...")
-    result = subprocess.run([
-        args.tool, "exec", "-i", args.container,
-        "psql", "-U", args.user, "-d", args.db
-    ], input=sql_script, text=True, capture_output=True)
     
-    if result.returncode == 0:
+    CHUNK_SIZE = 5  # 5,000 rows per execution
+    has_errors = False
+    
+    # Exclude initial SET session_replication_role statement when slicing
+    statements_to_run = sql_statements[1:]
+    for i in range(0, len(statements_to_run), CHUNK_SIZE):
+        chunk = ["SET session_replication_role = 'replica';"] + statements_to_run[i:i + CHUNK_SIZE]
+        sql_script = "\n".join(chunk)
+        
+        result = subprocess.run([
+            args.tool, "exec", "-i", args.container,
+            "psql", "-U", args.user, "-d", args.db
+        ], input=sql_script, text=True, capture_output=True)
+        
+        if result.returncode != 0:
+            print(f"❌ Restore had errors on batch {i//CHUNK_SIZE + 1}:\n{result.stderr}")
+            has_errors = True
+            
+    if not has_errors:
         print("✅ Restore complete.")
-    else:
-        print(f"❌ Restore had errors:\n{result.stderr}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Export/Restore JSON data from Postgres in Docker/Podman")

@@ -143,32 +143,32 @@ export default function AlertsScreen() {
     const isTriggered = !item.IsActive || p.Price <= item.TargetPrice;
 
     return (
-      <Box
-        testID={`alert-card-${item.ID}`}
-        backgroundColor="card"
-        marginBottom="m"
-        borderRadius="m"
-        borderWidth={1}
-        borderColor={isTriggered ? "primary" : "muted"}
-        overflow="hidden"
+      <Link
+        href={{
+          pathname: "/product/[id]/history",
+          params: {
+            id: p.ID,
+            title: p.Title,
+            currentPrice: p.Price.toString(),
+            currency: p.Currency,
+          },
+        }}
+        asChild
       >
-        <Link
-          href={{
-            pathname: "/product/[id]/history",
-            params: {
-              id: p.ID,
-              title: p.Title,
-              currentPrice: p.Price.toString(),
-              currency: p.Currency,
-            },
-          }}
-          asChild
-        >
-          <TouchableOpacity activeOpacity={0.75}>
-            <Box flexDirection="row" alignItems="center" padding="m">
+        <TouchableOpacity activeOpacity={0.75}>
+          <Box
+            testID={`alert-card-${item.ID}`}
+            backgroundColor="card"
+            marginBottom="m"
+            borderRadius="m"
+            borderWidth={1}
+            borderColor={isTriggered ? "primary" : "muted"}
+            padding="m"
+          >
+            <Box flexDirection="row" alignItems="center">
               <Box
-                width={64}
-                height={64}
+                width={48}
+                height={48}
                 borderRadius="m"
                 backgroundColor="muted"
                 overflow="hidden"
@@ -183,98 +183,46 @@ export default function AlertsScreen() {
               </Box>
 
               <Box flex={1} marginLeft="m">
-                <Text variant="bodySemiBold" fontSize={13} numberOfLines={2} lineHeight={18}>
+                <Text variant="bodySemiBold" fontSize={14} numberOfLines={1}>
                   {p.Title}
                 </Text>
-                <Box flexDirection="row" alignItems="center" gap="s" marginTop="xs">
-                  <Text variant="captionExtraBold" color="primary" fontSize={13}>
+                <Box flexDirection="row" alignItems="center" marginTop="xs">
+                  <Text variant="bodyBold" color="primary" fontSize={15}>
                     {`${p.Currency} ${p.Price.toFixed(0)}`}
                   </Text>
-                  <Box width={3} height={3} borderRadius="full" backgroundColor="mutedForeground" />
-                  <Text variant="caption" color="mutedForeground" fontSize={12}>
-                    {`Your target: ${p.Currency} ${item.TargetPrice.toFixed(0)}`}
-                  </Text>
+                  {isTriggered ? (
+                    <>
+                      <Box
+                        width={4}
+                        height={4}
+                        borderRadius="full"
+                        backgroundColor="primary"
+                        marginHorizontal="s"
+                      />
+                      <Text variant="captionBold" color="primary" fontSize={11}>
+                        DROPPED
+                      </Text>
+                    </>
+                  ) : (
+                    <>
+                      <Box
+                        width={3}
+                        height={3}
+                        borderRadius="full"
+                        backgroundColor="mutedForeground"
+                        marginHorizontal="s"
+                      />
+                      <Text variant="caption" color="mutedForeground" fontSize={12}>
+                        Target {p.Currency} {item.TargetPrice.toFixed(0)}
+                      </Text>
+                    </>
+                  )}
                 </Box>
               </Box>
-
-              <Box marginLeft="s" alignItems="center">
-                {isTriggered ? (
-                  <Box backgroundColor="primary" px="s" py="xs" borderRadius="s">
-                    <Text
-                      variant="captionExtraBold"
-                      color="primaryForeground"
-                      fontSize={10}
-                      letterSpacing={0.5}
-                    >
-                      PRICE DROP
-                    </Text>
-                  </Box>
-                ) : (
-                  <Box
-                    backgroundColor="accent"
-                    px="s"
-                    py="xs"
-                    borderRadius="s"
-                    flexDirection="row"
-                    alignItems="center"
-                    gap="xs"
-                  >
-                    <MaterialIcons name="lock" size={12} color={c.primary} />
-                    <Text
-                      variant="captionExtraBold"
-                      color="primary"
-                      fontSize={10}
-                      letterSpacing={0.5}
-                    >
-                      Tracking
-                    </Text>
-                  </Box>
-                )}
-              </Box>
             </Box>
-          </TouchableOpacity>
-        </Link>
-        <Box
-          flexDirection="row"
-          justifyContent="flex-end"
-          gap="m"
-          paddingHorizontal="m"
-          paddingBottom="m"
-        >
-          <TouchableOpacity
-            testID={`edit-alert-${item.ID}`}
-            onPress={() => {
-              setSelectedProduct(p);
-              setTargetPrice(item.TargetPrice.toString());
-              bottomSheetRef.current?.present();
-            }}
-            style={{
-              paddingHorizontal: 16,
-              paddingVertical: 8,
-              backgroundColor: c.muted,
-              borderRadius: 6,
-            }}
-          >
-            <Text variant="captionBold" color="foreground">
-              Edit
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            testID={`remove-alert-${item.ID}`}
-            onPress={() => deleteAlert.mutate(item.ID)}
-            style={{
-              paddingHorizontal: 16,
-              paddingVertical: 8,
-              backgroundColor: c.destructive + "20",
-              borderRadius: 6,
-            }}
-          >
-            <Text variant="captionBold" color="destructive">
-              Remove
-            </Text>
-          </TouchableOpacity>
-        </Box>
-      </Box>
+          </Box>
+        </TouchableOpacity>
+      </Link>
     );
   };
 
@@ -507,9 +455,7 @@ export default function AlertsScreen() {
                               >
                                 Search results
                               </Text>
-                              {isLoadingSearch ? (
-                                <ActivityIndicator style={{ marginTop: 20 }} color={c.primary} />
-                              ) : isSearchError ? (
+                              {isSearchError ? (
                                 <Text
                                   variant="body"
                                   color="destructive"
@@ -518,7 +464,7 @@ export default function AlertsScreen() {
                                 >
                                   Couldn&apos;t load results.
                                 </Text>
-                              ) : searchResults && searchResults.length > 0 ? (
+                              ) : !isLoadingSearch && searchResults && searchResults.length > 0 ? (
                                 searchResults.map((p) => (
                                   <ProductRow
                                     key={p.ID}
@@ -546,7 +492,7 @@ export default function AlertsScreen() {
                                     }}
                                   />
                                 ))
-                              ) : (
+                              ) : !isLoadingSearch ? (
                                 <Text
                                   variant="body"
                                   color="mutedForeground"
@@ -555,7 +501,7 @@ export default function AlertsScreen() {
                                 >
                                   No results for &quot;{searchQuery}&quot;.
                                 </Text>
-                              )}
+                              ) : null}
                             </Box>
                           ) : (
                             <Box>

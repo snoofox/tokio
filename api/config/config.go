@@ -26,8 +26,6 @@ type Config struct {
 	FrontendURL            string
 	ImageProxies           []string
 	GoogleClientID         string
-	GooglePackageName      string
-	GooglePubSubAudience   string
 	ModalCaptionURL        string
 	ModalKey               string
 	ModalSecret            string
@@ -55,8 +53,6 @@ func Load() (*Config, error) {
 		FrontendURL:            getEnv("FRONTEND_URL", "https://web.trytokio.in"),
 		ImageProxies:           getEnvSlice("IMAGE_PROXIES", nil),
 		GoogleClientID:         os.Getenv("GOOGLE_CLIENT_ID"),
-		GooglePackageName:      os.Getenv("GOOGLE_PACKAGE_NAME"),
-		GooglePubSubAudience:   os.Getenv("GOOGLE_PUBSUB_AUDIENCE"),
 		ModalCaptionURL:        os.Getenv("MODAL_CAPTION_URL"),
 		ModalKey:               os.Getenv("MODAL_KEY"),
 		ModalSecret:            os.Getenv("MODAL_SECRET"),
@@ -91,8 +87,6 @@ func (c *Config) Validate() error {
 		"RESEND_API_KEY":           c.ResendAPIKey,
 		"BACKEND_URL":              c.BackendURL,
 		"GOOGLE_CLIENT_ID":         c.GoogleClientID,
-		"GOOGLE_PACKAGE_NAME":      c.GooglePackageName,
-		"GOOGLE_PUBSUB_AUDIENCE":   c.GooglePubSubAudience,
 		"MODAL_CAPTION_URL":        c.ModalCaptionURL,
 		"MODAL_KEY":                c.ModalKey,
 		"MODAL_SECRET":             c.ModalSecret,

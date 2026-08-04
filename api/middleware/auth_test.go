@@ -26,8 +26,6 @@ func initConfig() {
 		"RESEND_API_KEY":           "resend_key",
 		"BACKEND_URL":              "http://localhost:5002",
 		"GOOGLE_CLIENT_ID":         "client_id",
-		"GOOGLE_PACKAGE_NAME":      "package_name",
-		"GOOGLE_PUBSUB_AUDIENCE":   "audience",
 		"MODAL_CAPTION_URL":        "http://modal",
 		"MODAL_KEY":                "modal_key",
 		"MODAL_SECRET":             "modal_secret",

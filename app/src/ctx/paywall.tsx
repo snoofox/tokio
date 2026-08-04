@@ -52,7 +52,7 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
   const bottomSheetRef = useRef<BottomSheetModal>(null);
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
-  const { height: windowHeight, isDesktop, width: windowWidth } = useLayout();
+  const { isDesktop, width: windowWidth } = useLayout();
   const { status } = useAuth();
 
   const {
@@ -147,9 +147,16 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
       {children}
       <BottomSheetModal
         ref={bottomSheetRef}
-        enableDynamicSizing
-        maxDynamicContentSize={windowHeight * 0.85}
+        index={0}
+        enableDynamicSizing={false}
+        snapPoints={["75%"]}
         enablePanDownToClose
+        // Let the horizontal pack carousel scroll without the sheet's content
+        // pan hijacking the drag: only activate the pan on vertical movement,
+        // and fail it once a drag goes clearly horizontal. See @gorhom docs
+        // "Gesture Configuration" + issue #1432.
+        activeOffsetY={[-20, 20]}
+        failOffsetX={[-10, 10]}
         detached={isDesktop}
         bottomInset={isDesktop ? 60 : 0}
         style={isDesktop ? { marginHorizontal: Math.max(0, (windowWidth - 600) / 2) } : undefined}
@@ -270,49 +277,51 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                             activeOpacity={0.8}
                           >
                             <Box
-                              width={260}
-                              padding="l"
+                              width={200}
+                              padding="m"
                               backgroundColor="card"
                               borderRadius="l"
-                              borderWidth={2}
-                              borderColor="primary"
+                              borderWidth={1}
+                              borderColor="border"
                               style={{
-                                shadowColor: theme.colors.primary,
-                                shadowOffset: { width: 0, height: 4 },
-                                shadowOpacity: 0.15,
-                                shadowRadius: 12,
-                                elevation: 4,
+                                shadowColor: theme.colors.shadow,
+                                shadowOffset: { width: 0, height: 2 },
+                                shadowOpacity: 0.08,
+                                shadowRadius: 8,
+                                elevation: 2,
                               }}
                             >
-                              <Text variant="bodyBold" fontSize={22} marginBottom="xs">
-                                {cleanName}
-                              </Text>
-                              <Box flexDirection="row" alignItems="baseline" marginBottom="m">
-                                <Text variant="header" fontSize={28}>
-                                  {pack.Currency} {pack.Price}
-                                </Text>
-                                <Text variant="bodySemiBold" color="mutedForeground">
-                                  / {pack.Credits} Credits
+                              <Box
+                                alignSelf="flex-start"
+                                backgroundColor="accent"
+                                borderRadius="full"
+                                paddingHorizontal="s"
+                                paddingVertical="xs"
+                                marginBottom="m"
+                              >
+                                <Text variant="captionSemiBold" color="accentForeground">
+                                  {pack.Credits} credits
                                 </Text>
                               </Box>
-                              <Text
-                                variant="body"
-                                color="mutedForeground"
-                                marginBottom="xl"
-                                numberOfLines={3}
-                                style={{ minHeight: 66 }}
-                              >
-                                {"Top up your wallet to continue using premium features."}
+
+                              <Text variant="bodyBold" fontSize={18} marginBottom="xs">
+                                {cleanName}
                               </Text>
+
+                              <Box flexDirection="row" alignItems="baseline" marginBottom="m">
+                                <Text variant="header" fontSize={24}>
+                                  {pack.Currency} {pack.Price}
+                                </Text>
+                              </Box>
 
                               <Box
                                 backgroundColor="primary"
-                                paddingVertical="m"
+                                paddingVertical="s"
                                 borderRadius="m"
                                 alignItems="center"
                               >
-                                <Text variant="bodyBold" color="primaryForeground">
-                                  Buy {cleanName}
+                                <Text variant="captionSemiBold" color="primaryForeground">
+                                  Buy
                                 </Text>
                               </Box>
                             </Box>

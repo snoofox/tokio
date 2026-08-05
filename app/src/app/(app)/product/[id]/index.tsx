@@ -320,6 +320,9 @@ export default function ProductDetails() {
       });
       return { prev };
     },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/likes"] });
+    },
     onError: (error, _, ctx) => {
       if (ctx?.prev) qc.setQueryData([`/product/${id}`], ctx.prev);
       const axiosErr = error as AxiosError<{ error: string }>;
@@ -1313,8 +1316,15 @@ const styles = StyleSheet.create({
 
 function Skeleton() {
   const { isDesktop, width: w } = useLayout();
-  const carouselWidth = isDesktop ? 500 : w;
-  const carouselHeight = isDesktop ? 650 : w * 1.35;
+  const theme = useTheme<Theme>();
+  const desktopMaxWidth = 1200;
+  const desktopInnerWidth = Math.min(w, desktopMaxWidth) - theme.spacing.s * 2 - theme.spacing.xl;
+  const desktopImageWidth =
+    desktopInnerWidth * (500 / (desktopMaxWidth - theme.spacing.s * 2 - theme.spacing.xl));
+  const desktopImageHeight = desktopImageWidth * 1.3;
+
+  const carouselWidth = isDesktop ? desktopImageWidth : w;
+  const carouselHeight = isDesktop ? desktopImageHeight : w * 1.35;
 
   const renderSocialActionSkeleton = () => (
     <Box
@@ -1365,7 +1375,7 @@ function Skeleton() {
             paddingTop={isDesktop ? "xl" : "none"}
             gap={isDesktop ? "xl" : "none"}
           >
-            <Box width={isDesktop ? 500 : "100%"}>
+            <Box width={isDesktop ? desktopImageWidth : "100%"}>
               {/* Image carousel skeleton */}
               <Box
                 height={carouselHeight}

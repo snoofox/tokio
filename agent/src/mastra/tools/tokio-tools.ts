@@ -155,10 +155,10 @@ export const search = createTool({
     try {
       const res = await sql<ProductRow[]>`
         WITH vector_search AS (
-          SELECT p.id, ROW_NUMBER() OVER(ORDER BY p.txt_embedding <=> ${vecStr}::halfvec) as rank
+          SELECT p.id, ROW_NUMBER() OVER(ORDER BY (p.img_embedding <=> ${vecStr}::halfvec) + (p.txt_embedding <=> ${vecStr}::halfvec)) as rank
           FROM products p
           ${whereClause}
-          ORDER BY p.txt_embedding <=> ${vecStr}::halfvec
+          ORDER BY (p.img_embedding <=> ${vecStr}::halfvec) + (p.txt_embedding <=> ${vecStr}::halfvec)
           LIMIT 20
         ),
         text_search AS (

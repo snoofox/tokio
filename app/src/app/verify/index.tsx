@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useLocalSearchParams, Redirect } from "expo-router";
+import { useLocalSearchParams, Redirect, router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Theme } from "@/theme";
 import { Box, Text } from "@/components/ui/primitives";
@@ -20,6 +20,12 @@ export default function VerifyScreen() {
   const { token } = useLocalSearchParams<{ token?: string }>();
   const queryClient = useQueryClient();
 
+  useEffect(() => {
+    if (user?.Verified || confirmed) {
+      router.replace("/(tabs)/home");
+    }
+  }, [user?.Verified, confirmed]);
+
   const {
     mutate: handleRefreshStatus,
     isPending: isManualRefreshing,
@@ -27,17 +33,19 @@ export default function VerifyScreen() {
   } = useMutation({
     mutationFn: async () => {
       const res = await queryClient.fetchQuery<User>({ queryKey: ["/auth/me"], staleTime: 0 });
-      if (!res?.Verified) {
-        const jokes = [
-          "No you haven't! 🤥",
-          "Liar liar pants on fire 🔥",
-          "I can see right through you!",
-          "Are you sure about that? 🤔",
-          "Stop capping 🧢",
-        ];
-        return jokes[Math.floor(Math.random() * jokes.length)];
+      if (res?.Verified) {
+        queryClient.setQueryData(["/auth/me"], res);
+        router.replace("/(tabs)/home");
+        return null;
       }
-      return null;
+      const jokes = [
+        "No you haven't! 🤥",
+        "Liar liar pants on fire 🔥",
+        "I can see right through you!",
+        "Are you sure about that? 🤔",
+        "Stop capping 🧢",
+      ];
+      return jokes[Math.floor(Math.random() * jokes.length)];
     },
   });
 
@@ -121,7 +129,7 @@ export default function VerifyScreen() {
 
   if (confirmed || user?.Verified) {
     if (user) {
-      return <Redirect href="/(tabs)/home" />;
+      return <Box flex={1} backgroundColor="background" />;
     }
 
     return (
@@ -238,41 +246,58 @@ export default function VerifyScreen() {
   return (
     <Box flex={1} backgroundColor="background">
       <SafeAreaView style={{ flex: 1 }}>
-        <DesktopContainer maxWidth={480}>
-          <Box flex={1} paddingHorizontal="xl">
-            <Box paddingTop="xl" />
+        <DesktopContainer maxWidth={440}>
+          <Box flex={1} paddingHorizontal="xl" justifyContent="space-between">
+            <Box paddingTop="l" />
 
-            <Box flex={1} justifyContent="center">
+            <Box alignItems="center" paddingVertical="l">
               <Box
-                width={80}
-                height={80}
+                width={72}
+                height={72}
                 borderRadius="full"
                 alignItems="center"
                 justifyContent="center"
-                marginBottom="l"
-                style={{ backgroundColor: `${theme.colors.primary}15` }}
+                marginBottom="xl"
+                style={{ backgroundColor: `${theme.colors.primary}12` }}
               >
-                <MaterialIcons name="mark-email-read" size={40} color={theme.colors.primary} />
+                <MaterialIcons name="mark-email-read" size={36} color={theme.colors.primary} />
               </Box>
 
-              <Text variant="header" fontSize={24} marginBottom="s">
+              <Text variant="header" fontSize={26} textAlign="center" marginBottom="s">
                 Check your email
               </Text>
 
-              <Text variant="body" color="mutedForeground" lineHeight={22} marginBottom="xl">
-                We sent a link to{" "}
-                <Text variant="bodyExtraBold" color="foreground">
-                  {user?.Email}
-                </Text>
-                . Tap it to confirm your email.
+              <Text
+                variant="body"
+                color="mutedForeground"
+                lineHeight={22}
+                textAlign="center"
+                marginBottom="s"
+              >
+                We sent a verification link to
               </Text>
+
+              {user?.Email && (
+                <Box
+                  backgroundColor="muted"
+                  paddingHorizontal="m"
+                  paddingVertical="xs"
+                  borderRadius="full"
+                  marginBottom="xxl"
+                >
+                  <Text variant="bodySemiBold" fontSize={13} color="foreground">
+                    {user.Email}
+                  </Text>
+                </Box>
+              )}
 
               {sent && (
                 <Box
                   backgroundColor="accent"
                   borderRadius="m"
                   padding="m"
-                  marginBottom="l"
+                  marginBottom="xl"
+                  width="100%"
                   flexDirection="row"
                   alignItems="center"
                 >
@@ -298,7 +323,8 @@ export default function VerifyScreen() {
                   backgroundColor="accent"
                   borderRadius="m"
                   padding="m"
-                  marginBottom="l"
+                  marginBottom="xl"
+                  width="100%"
                   flexDirection="row"
                   alignItems="center"
                   style={{ borderWidth: 1, borderColor: theme.colors.destructive + "30" }}
@@ -320,7 +346,8 @@ export default function VerifyScreen() {
                   backgroundColor="accent"
                   borderRadius="m"
                   padding="m"
-                  marginBottom="l"
+                  marginBottom="xl"
+                  width="100%"
                   flexDirection="row"
                   alignItems="center"
                   style={{ borderWidth: 1, borderColor: theme.colors.destructive + "30" }}
@@ -349,31 +376,25 @@ export default function VerifyScreen() {
                 </Box>
               )}
 
-              <Button
-                label={
-                  confirming
-                    ? "Verifying..."
-                    : cooldown > 0
-                      ? `Resend in ${cooldown}sec`
-                      : sent
-                        ? "Resend email"
-                        : sending
-                          ? "Sending..."
-                          : "Resend email"
-                }
-                variant="primary"
-                block
-                disabled={cooldown > 0 || sending || confirming}
-                onPress={() => send()}
-              />
+              <Box width="100%" gap="m">
+                <Button
+                  label={
+                    confirming
+                      ? "Verifying..."
+                      : cooldown > 0
+                        ? `Resend in ${cooldown}s`
+                        : sent
+                          ? "Resend email"
+                          : sending
+                            ? "Sending..."
+                            : "Resend email"
+                  }
+                  variant="primary"
+                  block
+                  disabled={cooldown > 0 || sending || confirming}
+                  onPress={() => send()}
+                />
 
-              {cooldown > 0 && (
-                <Text variant="caption" color="mutedForeground" textAlign="center" marginTop="m">
-                  Resend available in {cooldown}s
-                </Text>
-              )}
-
-              <Box marginTop="m">
                 <Button
                   label={
                     isManualRefreshing
@@ -382,7 +403,7 @@ export default function VerifyScreen() {
                         ? jokeText
                         : "I've already verified"
                   }
-                  variant="ghost"
+                  variant="outline"
                   block
                   disabled={confirming || isManualRefreshing}
                   onPress={handleRefreshStatus}
@@ -390,15 +411,14 @@ export default function VerifyScreen() {
               </Box>
             </Box>
 
-            <Box paddingBottom="xl" alignItems="center">
+            <Box paddingBottom="xl" alignItems="center" gap="s">
               <Text
                 variant="caption"
                 color="mutedForeground"
                 textAlign="center"
                 lineHeight={18}
-                marginBottom="l"
               >
-                Didn&apos;t get it? Check spam or wait a moment before resending.
+                Didn&apos;t receive the email? Check spam or wait a moment.
               </Text>
               <Button label="Log Out" variant="link" onPress={() => logoutEmitter.emit()} />
             </Box>

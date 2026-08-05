@@ -298,7 +298,11 @@ export default function VisualTryOn() {
         <DesktopContainer maxWidth={1000}>
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+            contentContainerStyle={{
+              flexGrow: 1,
+              justifyContent: "center",
+              paddingBottom: insets.bottom + 40,
+            }}
           >
             <Box paddingHorizontal={isDesktop ? "none" : "m"} paddingTop={isDesktop ? "l" : "s"}>
               <Box width="100%" maxWidth={1000} alignSelf="center" gap="l">

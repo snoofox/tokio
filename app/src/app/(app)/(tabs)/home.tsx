@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
 import { useTheme } from "@shopify/restyle";
 import { router, useLocalSearchParams, Link } from "expo-router";
-import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useIsFocused } from "@react-navigation/native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import http from "@/libs/http";
@@ -44,10 +44,14 @@ export default function Home() {
   const { cols, isDesktop } = useLayout();
   const isFocused = useIsFocused();
   const { user } = useAuth();
+  const qc = useQueryClient();
 
   const { mutate: likeProduct } = useMutation({
     mutationFn: (productId: string) =>
       http.post("/event", { product_id: productId, action: "like" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/likes"] });
+    },
     onError: () => toast.error("Couldn't like this. Try again."),
   });
 
@@ -86,6 +90,7 @@ export default function Home() {
     queryKey: [`/feed${qs}`],
     initialPageParam: 1,
     getNextPageParam: (lastPage, allPages) => (lastPage.next ? allPages.length + 1 : undefined),
+    enabled: isFocused,
   });
 
   const products = query.data ? query.data.pages.flatMap((page) => page?.products ?? []) : [];

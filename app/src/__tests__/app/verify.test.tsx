@@ -69,11 +69,12 @@ describe("Verify", () => {
       expect(screen.getByText("Too Many Requests")).toBeTruthy();
     });
     await waitFor(() => {
-      expect(screen.getByText(/Resend in \d+sec/)).toBeTruthy();
+      expect(screen.getByText(/Resend in \d+s/)).toBeTruthy();
     });
   });
 
   it("authenticates and redirects to home on successful confirm", async () => {
+    const { router } = require("expo-router");
     (useLocalSearchParams as jest.Mock).mockReturnValue({ token: "tok123" });
     (http.post as jest.Mock).mockResolvedValue({ data: { access: "acc", refresh: "ref" } });
 
@@ -90,7 +91,7 @@ describe("Verify", () => {
       expect(mockAuthenticate).toHaveBeenCalledWith({ access: "acc", refresh: "ref" });
     });
     await waitFor(() => {
-      expect(screen.getByText("Redirect to /(tabs)/home")).toBeTruthy();
+      expect(router.replace).toHaveBeenCalledWith("/(tabs)/home");
     });
   });
 

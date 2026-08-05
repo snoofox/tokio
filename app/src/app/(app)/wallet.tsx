@@ -26,13 +26,36 @@ import { Pack, CreditsResponse, AnyError } from "@/types/api";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useLayout } from "@/hooks/use-layout";
 
+const formatNumber = (num: number, compact = false, maxDecimals = 2) => {
+  if (num === undefined || num === null || isNaN(num)) return "0";
+  const abs = Math.abs(num);
+
+  if (compact && abs >= 1000) {
+    return new Intl.NumberFormat("en-US", {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(num);
+  }
+
+  if (Number.isInteger(num)) return num.toLocaleString();
+  let decimals = maxDecimals;
+  if (abs > 0 && abs < 0.01) {
+    decimals = 4;
+  }
+  const formatted = Number(num.toFixed(decimals));
+  return formatted.toLocaleString(undefined, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: decimals,
+  });
+};
+
 const StatItem = ({ label, value }: { label: string; value: string | React.ReactNode }) => {
   return (
     <Box alignItems="center" flex={1}>
-      <Text variant="subheader" color="primary" fontSize={24}>
+      <Text variant="subheader" color="primary" fontSize={20} textAlign="center">
         {value}
       </Text>
-      <Text variant="captionSemiBold" color="mutedForeground" marginTop="xs">
+      <Text variant="captionSemiBold" color="mutedForeground" marginTop="xs" textAlign="center">
         {label}
       </Text>
     </Box>
@@ -190,14 +213,9 @@ export default function WalletScreen() {
               </Text>
 
               <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap="l">
-                <StatItem
-                  label="Spent Credits"
-                  value={
-                    Number.isInteger(totalSpent) ? totalSpent.toString() : totalSpent.toFixed(4)
-                  }
-                />
+                <StatItem label="Spent Credits" value={formatNumber(totalSpent, true)} />
                 <Separator orientation="vertical" thickness={1} height={32} />
-                <StatItem label="Energy Used" value={totalEnergyUsed.toLocaleString()} />
+                <StatItem label="Energy Used" value={formatNumber(totalEnergyUsed, true)} />
               </Box>
             </Box>
 

@@ -3,6 +3,7 @@ import { TouchableOpacity, TouchableOpacityProps } from "react-native";
 import { Image } from "expo-image";
 import { Box, Text } from "@/components/ui/primitives";
 import getCurrencySymbol from "@/utils/symbol";
+import { optImg } from "@/utils/image";
 
 interface ProductCardProps extends TouchableOpacityProps {
   id: string;
@@ -17,6 +18,8 @@ interface ProductCardProps extends TouchableOpacityProps {
 export const ProductCard = memo(
   forwardRef<React.ElementRef<typeof TouchableOpacity>, ProductCardProps>(
     ({ id, image, title, price, currency, brand, overlay, ...props }, ref) => {
+      const src = optImg(image, 400);
+
       return (
         <TouchableOpacity ref={ref} activeOpacity={0.8} {...props}>
           <Box padding="none" overflow="hidden" backgroundColor="transparent">
@@ -26,9 +29,9 @@ export const ProductCard = memo(
               position="relative"
               style={{ aspectRatio: 0.75 }}
             >
-              {image && (
+              {src && (
                 <Image
-                  source={image}
+                  source={src}
                   style={{ width: "100%", height: "100%" }}
                   contentFit="cover"
                   transition={200}

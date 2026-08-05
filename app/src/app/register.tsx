@@ -289,12 +289,7 @@ export default function Register() {
     },
   });
 
-  const handleSubmit = (forceSkip = false) => {
-    if (form.pics.length === 0 && !forceSkip) {
-      skipDialog.open();
-      return;
-    }
-    skipDialog.close();
+  const handleSubmit = () => {
     mutate();
   };
 
@@ -682,29 +677,6 @@ export default function Register() {
             </Box>
           </ScrollView>
         </KeyboardAvoidingView>
-
-        <Dialog visible={skipDialog.isOpen} onClose={skipDialog.close} title="Skip your photo?">
-          <Box alignItems="center" marginBottom="l">
-            <Box
-              width={60}
-              height={60}
-              borderRadius="full"
-              backgroundColor="accent"
-              alignItems="center"
-              justifyContent="center"
-              marginBottom="m"
-            >
-              <Ionicons name="camera-outline" size={32} color={theme.colors.primary} />
-            </Box>
-            <Text variant="body" color="mutedForeground" textAlign="center" lineHeight={22}>
-              A photo improves your recommendations. You can always add one later.
-            </Text>
-          </Box>
-          <Box gap="m">
-            <Button label="Add photo" variant="primary" onPress={skipDialog.close} block />
-            <Button label="Skip" variant="outline" onPress={() => handleSubmit(true)} block />
-          </Box>
-        </Dialog>
       </Box>
     </SafeAreaView>
   );

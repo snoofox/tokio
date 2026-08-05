@@ -7,7 +7,7 @@ import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { Product } from "@/types/chat";
 import { useLayout } from "@/hooks/use-layout";
-import { getImageUri } from "@/utils/image";
+import { getImageUri, optImg } from "@/utils/image";
 
 export interface ArtifactProps {
   onOpen: () => void;
@@ -77,7 +77,7 @@ export function Artifact({
           {shown.length > 0 && (
             <Box flexDirection="row" marginTop="s" height={THUMB} width={stackWidth}>
               {shown.map((p, i) => {
-                const uri = getImageUri(p);
+                const uri = optImg(getImageUri(p), 200);
                 return (
                   <Box
                     key={i}

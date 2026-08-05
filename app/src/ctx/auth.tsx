@@ -16,6 +16,7 @@ type AuthState = "loading" | "authenticated" | "unauthenticated";
 interface AuthContextType {
   user: User | undefined;
   status: AuthState;
+  isFetchingUser: boolean;
   authenticate: (tokens: TokenPair) => void;
 }
 
@@ -32,7 +33,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     });
   }, []);
 
-  const { data: user } = useQuery<User>({
+  const { data: user, isFetching: isFetchingUser } = useQuery<User>({
     queryKey: ["/auth/me"],
     enabled: status === "authenticated",
     persister: persisterFn,
@@ -68,7 +69,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   return (
-    <AuthContext.Provider value={{ user, status, authenticate }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, status, isFetchingUser, authenticate }}>
+      {children}
+    </AuthContext.Provider>
   );
 };
 

@@ -174,7 +174,7 @@ export default function PriceHistoryScreen() {
   const volatility =
     stats.lowest === stats.highest
       ? "0%"
-      : `${(((stats.highest - stats.lowest) / stats.lowest) * 100).toFixed(1)}%`;
+      : `${(((stats.highest - stats.lowest) / stats.highest) * 100).toFixed(1)}%`;
 
   const statItems = [
     { label: "Lowest", val: fmtPrice(currency, stats.lowest), highlight: true },

@@ -8,10 +8,10 @@ import { Sidebar } from "@/components/ui/sidebar";
 
 export default function AppLayout() {
   const theme = useTheme<Theme>();
-  const { user } = useAuth();
+  const { user, isFetchingUser } = useAuth();
   const { isDesktop } = useLayout();
 
-  if (user && user.Verified === false) {
+  if (user && user.Verified === false && !isFetchingUser) {
     return <Redirect href="/verify" />;
   }
 

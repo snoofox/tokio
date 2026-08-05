@@ -22,6 +22,8 @@ import {
   BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
 
+import { useIsFocused } from "@react-navigation/native";
+
 import { Box, Text } from "@/components/ui/primitives";
 import { PriceAlert, Product, SearchProduct } from "@/types/api";
 import { Button } from "@/components/ui/button";
@@ -51,6 +53,7 @@ export default function AlertsScreen() {
   const { isDesktop, width: windowWidth } = useLayout();
   const queryClient = useQueryClient();
   const bottomSheetRef = useRef<BottomSheetModal>(null);
+  const isFocused = useIsFocused();
 
   const [searchQuery, setSearchQuery] = useState("");
   const deferredQuery = useDeferredValue(searchQuery);
@@ -78,6 +81,7 @@ export default function AlertsScreen() {
     queryKey: ["/likes"],
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.next ? lastPage.page + 1 : undefined),
+    enabled: isFocused,
   });
 
   const likes = likesData?.pages.flatMap((p) => p.products) || [];

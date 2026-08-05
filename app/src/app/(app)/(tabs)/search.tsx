@@ -189,7 +189,7 @@ export default function Search() {
     queryKey: [`/search?${queryParts.join("&")}`],
     initialPageParam: 1,
     getNextPageParam: (last, all) => (last.next ? all.length + 1 : undefined),
-    enabled: shouldSearch,
+    enabled: shouldSearch && isFocused,
   });
 
   const products = query.data?.pages.flatMap((p) => p.products) ?? [];

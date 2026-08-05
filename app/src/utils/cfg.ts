@@ -1,4 +1,4 @@
-export const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:5002";
+export const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "https://api.trytokio.in";
 export const AGENT_URL = process.env.EXPO_PUBLIC_AGENT_URL ?? "https://agent.trytokio.in";
 export const APP_URL = "https://web.trytokio.in";
 export const SITE_URL = "https://trytokio.in";

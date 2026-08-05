@@ -20,6 +20,35 @@ export default function VerifyScreen() {
   const { token } = useLocalSearchParams<{ token?: string }>();
   const queryClient = useQueryClient();
 
+  const {
+    data: confirmed,
+    isFetching: confirming,
+    error: confirmErr,
+    refetch: refetchConfirm,
+  } = useQuery({
+    queryKey: ["confirmEmail", token],
+    queryFn: async () => {
+      try {
+        const res = await http.post(
+          "/auth/verify-email/confirm",
+          { token },
+          { skipAuthRefresh: true },
+        );
+        if (res.data?.access) {
+          authenticate(res.data);
+          await queryClient.invalidateQueries({ queryKey: ["/auth/me"] });
+        }
+        return res.data;
+      } catch (err) {
+        throw new Error(toMsg(err, "Verification failed. The link may have expired."), {
+          cause: err,
+        });
+      }
+    },
+    enabled: !!token && !user?.Verified,
+    retry: false,
+  });
+
   useEffect(() => {
     if (user?.Verified || confirmed) {
       router.replace("/(tabs)/home");
@@ -97,35 +126,6 @@ export default function VerifyScreen() {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [token, send]);
-
-  const {
-    data: confirmed,
-    isFetching: confirming,
-    error: confirmErr,
-    refetch: refetchConfirm,
-  } = useQuery({
-    queryKey: ["confirmEmail", token],
-    queryFn: async () => {
-      try {
-        const res = await http.post(
-          "/auth/verify-email/confirm",
-          { token },
-          { skipAuthRefresh: true },
-        );
-        if (res.data?.access) {
-          authenticate(res.data);
-          await queryClient.invalidateQueries({ queryKey: ["/auth/me"] });
-        }
-        return res.data;
-      } catch (err) {
-        throw new Error(toMsg(err, "Verification failed. The link may have expired."), {
-          cause: err,
-        });
-      }
-    },
-    enabled: !!token && !user?.Verified,
-    retry: false,
-  });
 
   if (confirmed || user?.Verified) {
     if (user) {
@@ -412,12 +412,7 @@ export default function VerifyScreen() {
             </Box>
 
             <Box paddingBottom="xl" alignItems="center" gap="s">
-              <Text
-                variant="caption"
-                color="mutedForeground"
-                textAlign="center"
-                lineHeight={18}
-              >
+              <Text variant="caption" color="mutedForeground" textAlign="center" lineHeight={18}>
                 Didn&apos;t receive the email? Check spam or wait a moment.
               </Text>
               <Button label="Log Out" variant="link" onPress={() => logoutEmitter.emit()} />

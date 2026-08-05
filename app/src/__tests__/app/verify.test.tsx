@@ -4,7 +4,7 @@ import { cleanup } from "@testing-library/react-native";
 import Verify from "@/app/verify";
 import http from "@/libs/http";
 import { useAuth } from "@/ctx/auth";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, router } from "expo-router";
 
 jest.mock("@/libs/http", () => ({
   __esModule: true,
@@ -74,7 +74,6 @@ describe("Verify", () => {
   });
 
   it("authenticates and redirects to home on successful confirm", async () => {
-    const { router } = require("expo-router");
     (useLocalSearchParams as jest.Mock).mockReturnValue({ token: "tok123" });
     (http.post as jest.Mock).mockResolvedValue({ data: { access: "acc", refresh: "ref" } });
 

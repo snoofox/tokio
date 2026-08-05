@@ -250,62 +250,64 @@ export default function WalletScreen() {
                 </Box>
               ) : (
                 <Box gap="m">
-                  {sortedPacks.map((pack) => {
-                    const cleanName = pack.Name.replace(/\s*\[.*?\]\s*/g, "").trim();
-                    return (
-                      <Box
-                        key={pack.ID}
-                        backgroundColor="card"
-                        borderWidth={1}
-                        borderColor="border"
-                        borderRadius="m"
-                        padding="m"
-                        flexDirection="row"
-                        alignItems="center"
-                        justifyContent="space-between"
-                      >
-                        <Box flexDirection="row" gap="m" flex={1}>
-                          <Box
-                            width={44}
-                            height={44}
-                            borderRadius="m"
-                            backgroundColor="muted"
-                            alignItems="center"
-                            justifyContent="center"
-                            marginTop="xs"
-                          >
-                            <MaterialIcons name="star-outline" size={24} color={c.foreground} />
-                          </Box>
-                          <Box flex={1}>
+                  {sortedPacks
+                    .filter((pack) => (Platform.OS === "ios" ? pack.AppleID : pack.GoogleID))
+                    .map((pack) => {
+                      const cleanName = pack.Name.replace(/\s*\[.*?\]\s*/g, "").trim();
+                      return (
+                        <Box
+                          key={pack.ID}
+                          backgroundColor="card"
+                          borderWidth={1}
+                          borderColor="border"
+                          borderRadius="m"
+                          padding="m"
+                          flexDirection="row"
+                          alignItems="center"
+                          justifyContent="space-between"
+                        >
+                          <Box flexDirection="row" gap="m" flex={1}>
                             <Box
-                              flexDirection="row"
+                              width={44}
+                              height={44}
+                              borderRadius="m"
+                              backgroundColor="muted"
                               alignItems="center"
-                              gap="s"
-                              marginBottom="xs"
-                              flexWrap="wrap"
+                              justifyContent="center"
+                              marginTop="xs"
                             >
-                              <Text variant="bodyBold" fontSize={16}>
-                                {pack.Credits} Credits
+                              <MaterialIcons name="star-outline" size={24} color={c.foreground} />
+                            </Box>
+                            <Box flex={1}>
+                              <Box
+                                flexDirection="row"
+                                alignItems="center"
+                                gap="s"
+                                marginBottom="xs"
+                                flexWrap="wrap"
+                              >
+                                <Text variant="bodyBold" fontSize={16}>
+                                  {pack.Credits} Credits
+                                </Text>
+                              </Box>
+                              <Text variant="bodyMedium" color="mutedForeground" marginTop="xs">
+                                {cleanName}
                               </Text>
                             </Box>
-                            <Text variant="bodyMedium" color="mutedForeground" marginTop="xs">
-                              {cleanName}
-                            </Text>
+                          </Box>
+
+                          <Box paddingLeft="m" flexShrink={0} alignSelf="flex-start" marginTop="xs">
+                            <Button
+                              label={`${getCurrencySymbol(pack.Currency)}${pack.Price}`}
+                              variant="outline"
+                              disabled={purchasingPackId !== null || Platform.OS === "web"}
+                              isLoading={purchasingPackId === pack.ID}
+                              onPress={() => handlePurchase(pack)}
+                            />
                           </Box>
                         </Box>
-
-                        <Box paddingLeft="m" flexShrink={0} alignSelf="flex-start" marginTop="xs">
-                          <Button
-                            label={`${getCurrencySymbol(pack.Currency)}${pack.Price}`}
-                            variant="outline"
-                            disabled={purchasingPackId !== null || Platform.OS === "web"}
-                            isLoading={purchasingPackId === pack.ID}
-                            onPress={() => handlePurchase(pack)}
-                          />
-                        </Box>
-                      </Box>
-                    );
-                  })}
+                      );
+                    })}
                 </Box>
               )}
             </Box>

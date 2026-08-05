@@ -11,11 +11,29 @@ import { useAuth, User } from "@/ctx/auth";
 import { DesktopContainer } from "@/components/ui/container";
 import { toMsg } from "@/libs/error";
 import http from "@/libs/http";
+import ProcessingSvg from "@/assets/svg/undraw_processing_bto8.svg";
 
 import { logoutEmitter } from "@/utils/logout";
 
+function WorkingOnIt() {
+  return (
+    <Box flex={1} backgroundColor="background">
+      <SafeAreaView style={{ flex: 1 }}>
+        <DesktopContainer maxWidth={480}>
+          <Box flex={1} justifyContent="center" alignItems="center" testID="verify-working-on-it">
+            <ProcessingSvg width={200} height={200} />
+            <Text variant="body" color="mutedForeground" marginTop="l">
+              Working on it…
+            </Text>
+          </Box>
+        </DesktopContainer>
+      </SafeAreaView>
+    </Box>
+  );
+}
+
 export default function VerifyScreen() {
-  const { user, authenticate } = useAuth();
+  const { user, isFetchingUser, authenticate } = useAuth();
   const theme = useTheme<Theme>();
   const { token } = useLocalSearchParams<{ token?: string }>();
   const queryClient = useQueryClient();
@@ -129,7 +147,11 @@ export default function VerifyScreen() {
 
   if (confirmed || user?.Verified) {
     if (user) {
-      return <Box flex={1} backgroundColor="background" />;
+      return <WorkingOnIt />;
+    }
+
+    if (isFetchingUser) {
+      return <WorkingOnIt />;
     }
 
     return (
@@ -241,6 +263,10 @@ export default function VerifyScreen() {
         </SafeAreaView>
       </Box>
     );
+  }
+
+  if (token && confirming) {
+    return <WorkingOnIt />;
   }
 
   return (

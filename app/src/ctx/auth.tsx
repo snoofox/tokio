@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { experimental_createQueryPersister } from "@tanstack/query-persist-client-core";
 import { authStorage, appStorage } from "@/libs/storage";
 import { queryClient } from "@/libs/query";
-import { router } from "expo-router";
 import http from "@/libs/http";
 
 export type { User, AuthResult } from "@/types/auth";
@@ -56,7 +55,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         queryClient.clear();
         await authStorage.clear();
         setStatus("unauthenticated");
-        router.replace("/login");
       }
     });
     return unsub;

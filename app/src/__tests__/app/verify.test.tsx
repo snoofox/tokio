@@ -4,6 +4,7 @@ import { cleanup } from "@testing-library/react-native";
 import Verify from "@/app/verify";
 import http from "@/libs/http";
 import { useAuth } from "@/ctx/auth";
+import { logoutEmitter } from "@/utils/logout";
 import { useLocalSearchParams, router } from "expo-router";
 
 jest.mock("@/libs/http", () => ({
@@ -11,6 +12,13 @@ jest.mock("@/libs/http", () => ({
   default: {
     post: jest.fn(),
     get: jest.fn(),
+  },
+}));
+
+jest.mock("@/utils/logout", () => ({
+  logoutEmitter: {
+    emit: jest.fn(),
+    subscribe: jest.fn(() => () => {}),
   },
 }));
 
@@ -133,6 +141,67 @@ describe("Verify", () => {
 
     await waitFor(() => {
       expect(http.get).toHaveBeenCalledWith("/auth/me", expect.anything());
+    });
+  });
+
+  it("shows a loading state for an already-verified user instead of a blank screen", async () => {
+    (useAuth as jest.Mock).mockReturnValue({
+      user: { ...unverifiedUser, Verified: true },
+      isFetchingUser: false,
+      authenticate: mockAuthenticate,
+    });
+
+    await render(<Verify />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("verify-working-on-it")).toBeTruthy();
+    });
+  });
+
+  it("shows a loading state while an in-app confirm runs for a logged-in user", async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ token: "tok123" });
+    (http.post as jest.Mock).mockReturnValue(new Promise(() => {}));
+
+    await render(<Verify />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("verify-working-on-it")).toBeTruthy();
+    });
+    expect(screen.queryByText("Check your email")).toBeNull();
+  });
+
+  it("shows a loading state while /auth/me resolves after confirm (no session)", async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ token: "tok123" });
+    (http.post as jest.Mock).mockResolvedValue({ data: { access: "acc", refresh: "ref" } });
+    (useAuth as jest.Mock).mockReturnValue({
+      user: undefined,
+      isFetchingUser: true,
+      authenticate: mockAuthenticate,
+    });
+
+    await render(<Verify />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("verify-working-on-it")).toBeTruthy();
+    });
+    expect(screen.queryByText("Log In")).toBeNull();
+    expect(logoutEmitter.emit as jest.Mock).not.toHaveBeenCalled();
+  });
+
+  it("shows the log-in fallback when there is no session after confirm", async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ token: "tok123" });
+    (http.post as jest.Mock).mockResolvedValue({ data: { access: "acc", refresh: "ref" } });
+    (useAuth as jest.Mock).mockReturnValue({
+      user: undefined,
+      isFetchingUser: false,
+      authenticate: mockAuthenticate,
+    });
+
+    await render(<Verify />);
+
+    await waitFor(() => {
+      expect(screen.getByText("You're verified.")).toBeTruthy();
+      expect(screen.getByText("Log In")).toBeTruthy();
     });
   });
 });

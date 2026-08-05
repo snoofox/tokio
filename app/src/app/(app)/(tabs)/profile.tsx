@@ -128,6 +128,7 @@ export default function ProfileScreen() {
 
   const deleteDialog = useDisclosure();
   const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const query = useQuery<User, AnyError>({
     queryKey: ["/auth/me"],
@@ -397,13 +398,22 @@ export default function ProfileScreen() {
 
                 <TouchableOpacity
                   activeOpacity={0.7}
-                  onPress={() => logoutEmitter.emit()}
+                  disabled={isLoggingOut}
+                  onPress={() => {
+                    if (isLoggingOut) return;
+                    setIsLoggingOut(true);
+                    logoutEmitter.emit();
+                  }}
                   testID="logout-btn"
                 >
                   <Box flexDirection="row" alignItems="center" justifyContent="center" padding="m">
-                    <MaterialIcons name="logout" size={20} color={theme.colors.mutedForeground} />
+                    {isLoggingOut ? (
+                      <ActivityIndicator size="small" color={theme.colors.mutedForeground} />
+                    ) : (
+                      <MaterialIcons name="logout" size={20} color={theme.colors.mutedForeground} />
+                    )}
                     <Text variant="bodySemiBold" color="mutedForeground" marginLeft="s">
-                      Log Out
+                      {isLoggingOut ? "Logging out…" : "Log Out"}
                     </Text>
                   </Box>
                 </TouchableOpacity>

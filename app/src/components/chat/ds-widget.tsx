@@ -202,6 +202,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
     <BottomSheetModal
       ref={sheetRef}
       index={0}
+      enableDynamicSizing={false}
       snapPoints={["90%"]}
       enablePanDownToClose
       detached={isDesktop}

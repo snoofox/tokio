@@ -724,7 +724,7 @@ export default function Spotlight() {
     [messages],
   );
 
-  const suggestPrompts = ["Find me casual summer outfits", `Show me formal wear`];
+  const suggestPrompts = ["Outfit ideas for a wedding", "What should I wear on a first date?"];
 
   if (loading && !messages.length) return <Skeleton />;
 
@@ -778,7 +778,7 @@ export default function Spotlight() {
                     color="mutedForeground"
                     marginVertical="m"
                   >
-                    Your AI fashion stylist. Ask me anything about fashion!
+                    Not sure what to wear? That&apos;s what I&apos;m here for.
                   </Text>
                   <Box width="100%" gap="s">
                     {suggestPrompts.map((t) => (

@@ -180,7 +180,7 @@ ${profile}
 </profile>
 ${sharedProduct ? `\n<current_product>\n${name} shared this product with you:\n${sharedProduct}\n</current_product>\n` : ""}`;
   },
-  model: "openrouter/deepseek/deepseek-v4-flash",
+  model: "openrouter/deepseek/deepseek-v4-flash-0731",
   tools: { think, search, wardrobe, alert },
   memory,
 });

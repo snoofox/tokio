@@ -344,6 +344,7 @@ export default function WalletScreen() {
       <BottomSheetModal
         ref={sheetRef}
         index={0}
+        enableDynamicSizing={false}
         snapPoints={["50%", "90%"]}
         enablePanDownToClose
         detached={isDesktop}

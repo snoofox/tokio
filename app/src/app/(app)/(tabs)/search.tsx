@@ -252,6 +252,8 @@ export default function Search() {
                         testID="search-cancel-btn"
                         onPress={() => {
                           setHasDraft(false);
+                          setInputText("");
+                          inputRef.current?.clear();
                           router.setParams({ q: "" });
                           inputRef.current?.focus();
                         }}

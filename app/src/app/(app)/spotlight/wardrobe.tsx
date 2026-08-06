@@ -1,11 +1,6 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useCallback, memo } from "react";
 import { TouchableOpacity, Platform, RefreshControl, TextInput } from "react-native";
-import {
-  BottomSheetModal,
-  BottomSheetScrollView,
-  BottomSheetBackdrop,
-  BottomSheetTextInput,
-} from "@gorhom/bottom-sheet";
+import { BottomSheetModal, BottomSheetScrollView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
 import { useLayout } from "@/hooks/use-layout";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
@@ -30,7 +25,7 @@ import EmptySvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import http from "@/libs/http";
 import Await from "@/components/ui/await";
 
-const InputComponent = Platform.OS === "web" ? TextInput : BottomSheetTextInput;
+const InputComponent = TextInput;
 
 const FASHION_CATEGORIES = [
   "Tops",
@@ -58,26 +53,6 @@ export default function Wardrobe() {
   });
 
   const sheetRef = useRef<BottomSheetModal>(null);
-  const [title, setTitle] = useState("");
-  const [newCategory, setNewCategory] = useState("");
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
-
-  const pickImage = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") {
-      toast.error("Please allow access to your photo library.");
-      return;
-    }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 0.8,
-    });
-
-    if (!result.canceled && result.assets[0]) {
-      setSelectedImage(result.assets[0].uri);
-    }
-  };
 
   const addMutation = useMutation({
     mutationFn: async ({
@@ -124,9 +99,6 @@ export default function Wardrobe() {
       });
     },
     onSuccess: () => {
-      setTitle("");
-      setNewCategory("");
-      setSelectedImage(null);
       sheetRef.current?.dismiss();
       qc.invalidateQueries({ queryKey: ["/wardrobe"] });
     },
@@ -138,6 +110,13 @@ export default function Wardrobe() {
       toast.error(msg);
     },
   });
+
+  const onAdd = useCallback(
+    (payload: { image: string | null; title: string; category: string }) =>
+      addMutation.mutate(payload),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [addMutation.mutate],
+  );
 
   const deleteItemMutation = useMutation({
     mutationFn: (id: number) => http.delete(`/wardrobe/${id}`),
@@ -267,154 +246,13 @@ export default function Wardrobe() {
                 />
 
                 {/* Add Item Sheet */}
-                <BottomSheetModal
-                  ref={sheetRef}
-                  index={0}
-                  enableDynamicSizing={false}
-                  snapPoints={["95%"]}
-                  keyboardBehavior="interactive"
-                  android_keyboardInputMode="adjustResize"
-                  enablePanDownToClose
-                  detached={isDesktop}
-                  bottomInset={isDesktop ? 60 : 0}
-                  style={
-                    isDesktop
-                      ? { marginHorizontal: Math.max(0, (windowWidth - 600) / 2) }
-                      : undefined
-                  }
-                  backdropComponent={(props) => (
-                    <BottomSheetBackdrop
-                      {...props}
-                      disappearsOnIndex={-1}
-                      appearsOnIndex={0}
-                      opacity={0.5}
-                    />
-                  )}
-                  backgroundStyle={{ backgroundColor: theme.colors.background }}
-                  handleIndicatorStyle={{ backgroundColor: theme.colors.muted }}
-                >
-                  <BottomSheetScrollView
-                    contentContainerStyle={{
-                      padding: theme.spacing.m,
-                      alignItems: "center",
-                      paddingBottom: 40,
-                    }}
-                    showsVerticalScrollIndicator={false}
-                  >
-                    <Box width="100%" maxWidth={400}>
-                      <TouchableOpacity onPress={pickImage}>
-                        <Box position="relative" marginBottom="m" marginRight="s">
-                          <Box
-                            width="100%"
-                            style={{ aspectRatio: 1 }}
-                            backgroundColor="muted"
-                            borderRadius="m"
-                            borderWidth={selectedImage ? 0 : 1}
-                            borderStyle={selectedImage ? "solid" : "dashed"}
-                            borderColor="muted"
-                            justifyContent="center"
-                            alignItems="center"
-                            overflow="hidden"
-                          >
-                            {selectedImage ? (
-                              <Image
-                                source={selectedImage}
-                                style={{ width: "100%", height: "100%" }}
-                                contentFit="cover"
-                              />
-                            ) : (
-                              <Box alignItems="center">
-                                <MaterialIcons
-                                  name="add-a-photo"
-                                  size={48}
-                                  color={theme.colors.mutedForeground}
-                                />
-                                <Text variant="caption" marginTop="s">
-                                  Tap to upload photo
-                                </Text>
-                              </Box>
-                            )}
-                          </Box>
-                        </Box>
-                      </TouchableOpacity>
-
-                      <Box marginBottom="m">
-                        <Text variant="bodySemiBold" marginBottom="s" fontSize={13}>
-                          Title
-                        </Text>
-                        <Box
-                          borderWidth={1}
-                          borderColor="muted"
-                          borderRadius="m"
-                          backgroundColor="input"
-                          paddingHorizontal="m"
-                          height={48}
-                          justifyContent="center"
-                        >
-                          <InputComponent
-                            placeholder="e.g. Vintage Denim Jacket"
-                            placeholderTextColor={theme.colors.mutedForeground}
-                            autoCapitalize="none"
-                            autoCorrect={false}
-                            value={title}
-                            onChangeText={setTitle}
-                            style={{
-                              flex: 1,
-                              fontSize: 16,
-                              paddingVertical: 0,
-                              includeFontPadding: false,
-                              textAlignVertical: "center",
-                              color: theme.colors.foreground,
-                              fontFamily: "Poppins_500Medium",
-                            }}
-                          />
-                        </Box>
-                      </Box>
-
-                      <Box width="100%" marginBottom="xl">
-                        <Text variant="bodyBold" marginBottom="s">
-                          Category
-                        </Text>
-                        <Box flexDirection="row" flexWrap="wrap">
-                          {FASHION_CATEGORIES.map((cat) => {
-                            const selected = newCategory === cat;
-                            return (
-                              <TouchableOpacity
-                                key={cat}
-                                onPress={() => setNewCategory(cat)}
-                                style={{ marginRight: 8, marginBottom: 8 }}
-                              >
-                                <Box
-                                  backgroundColor={selected ? "primary" : "muted"}
-                                  borderRadius="full"
-                                >
-                                  <Box paddingHorizontal="l" paddingVertical="s">
-                                    <Text color={selected ? "primaryForeground" : "foreground"}>
-                                      {cat}
-                                    </Text>
-                                  </Box>
-                                </Box>
-                              </TouchableOpacity>
-                            );
-                          })}
-                        </Box>
-                      </Box>
-
-                      <Button
-                        label={addMutation.isPending ? "Adding..." : "Add to Wardrobe"}
-                        onPress={() =>
-                          addMutation.mutate({
-                            image: selectedImage,
-                            title: title,
-                            category: newCategory,
-                          })
-                        }
-                        isLoading={addMutation.isPending}
-                        block
-                      />
-                    </Box>
-                  </BottomSheetScrollView>
-                </BottomSheetModal>
+                <AddItemSheet
+                  sheetRef={sheetRef}
+                  onAdd={onAdd}
+                  isAdding={addMutation.isPending}
+                  isDesktop={isDesktop}
+                  windowWidth={windowWidth}
+                />
               </Box>
             </>
           )}
@@ -423,6 +261,189 @@ export default function Wardrobe() {
     </SafeAreaView>
   );
 }
+
+const AddItemSheet = memo(function AddItemSheet({
+  sheetRef,
+  onAdd,
+  isAdding,
+  isDesktop,
+  windowWidth,
+}: {
+  sheetRef: React.RefObject<BottomSheetModal | null>;
+  onAdd: (payload: { image: string | null; title: string; category: string }) => void;
+  isAdding: boolean;
+  isDesktop: boolean;
+  windowWidth: number;
+}) {
+  const theme = useTheme<Theme>();
+  const titleRef = useRef("");
+  const titleInputRef = useRef<TextInput>(null);
+  const [newCategory, setNewCategory] = useState("");
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+
+  const pickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      toast.error("Please allow access to your photo library.");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      setSelectedImage(result.assets[0].uri);
+    }
+  };
+
+  return (
+    <BottomSheetModal
+      ref={sheetRef}
+      index={0}
+      enableDynamicSizing={false}
+      snapPoints={["95%"]}
+      keyboardBehavior="interactive"
+      android_keyboardInputMode="adjustResize"
+      enablePanDownToClose
+      detached={isDesktop}
+      bottomInset={isDesktop ? 60 : 0}
+      style={isDesktop ? { marginHorizontal: Math.max(0, (windowWidth - 600) / 2) } : undefined}
+      backdropComponent={(props) => (
+        <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.5} />
+      )}
+      backgroundStyle={{ backgroundColor: theme.colors.background }}
+      handleIndicatorStyle={{ backgroundColor: theme.colors.muted }}
+      onDismiss={() => {
+        titleRef.current = "";
+        titleInputRef.current?.clear();
+        setNewCategory("");
+        setSelectedImage(null);
+      }}
+    >
+      <BottomSheetScrollView
+        contentContainerStyle={{
+          padding: theme.spacing.m,
+          alignItems: "center",
+          paddingBottom: 40,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Box width="100%" maxWidth={400}>
+          <TouchableOpacity onPress={pickImage}>
+            <Box position="relative" marginBottom="m" marginRight="s">
+              <Box
+                width="100%"
+                style={{ aspectRatio: 1 }}
+                backgroundColor="muted"
+                borderRadius="m"
+                borderWidth={selectedImage ? 0 : 1}
+                borderStyle={selectedImage ? "solid" : "dashed"}
+                borderColor="muted"
+                justifyContent="center"
+                alignItems="center"
+                overflow="hidden"
+              >
+                {selectedImage ? (
+                  <Image
+                    source={selectedImage}
+                    style={{ width: "100%", height: "100%" }}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <Box alignItems="center">
+                    <MaterialIcons
+                      name="add-a-photo"
+                      size={48}
+                      color={theme.colors.mutedForeground}
+                    />
+                    <Text variant="caption" marginTop="s">
+                      Tap to upload photo
+                    </Text>
+                  </Box>
+                )}
+              </Box>
+            </Box>
+          </TouchableOpacity>
+
+          <Box marginBottom="m">
+            <Text variant="bodySemiBold" marginBottom="s" fontSize={13}>
+              Title
+            </Text>
+            <Box
+              borderWidth={1}
+              borderColor="muted"
+              borderRadius="m"
+              backgroundColor="input"
+              paddingHorizontal="m"
+              height={48}
+              justifyContent="center"
+            >
+              <InputComponent
+                ref={titleInputRef}
+                placeholder="e.g. Vintage Denim Jacket"
+                placeholderTextColor={theme.colors.mutedForeground}
+                autoCapitalize="none"
+                autoCorrect={false}
+                defaultValue=""
+                onChangeText={(t) => {
+                  titleRef.current = t;
+                }}
+                style={{
+                  flex: 1,
+                  fontSize: 16,
+                  paddingVertical: 0,
+                  includeFontPadding: false,
+                  textAlignVertical: "center",
+                  color: theme.colors.foreground,
+                  fontFamily: "Poppins_500Medium",
+                }}
+              />
+            </Box>
+          </Box>
+
+          <Box width="100%" marginBottom="xl">
+            <Text variant="bodyBold" marginBottom="s">
+              Category
+            </Text>
+            <Box flexDirection="row" flexWrap="wrap">
+              {FASHION_CATEGORIES.map((cat) => {
+                const selected = newCategory === cat;
+                return (
+                  <TouchableOpacity
+                    key={cat}
+                    onPress={() => setNewCategory(cat)}
+                    style={{ marginRight: 8, marginBottom: 8 }}
+                  >
+                    <Box backgroundColor={selected ? "primary" : "muted"} borderRadius="full">
+                      <Box paddingHorizontal="l" paddingVertical="s">
+                        <Text color={selected ? "primaryForeground" : "foreground"}>{cat}</Text>
+                      </Box>
+                    </Box>
+                  </TouchableOpacity>
+                );
+              })}
+            </Box>
+          </Box>
+
+          <Button
+            label={isAdding ? "Adding..." : "Add to Wardrobe"}
+            onPress={() =>
+              onAdd({
+                image: selectedImage,
+                title: titleRef.current,
+                category: newCategory,
+              })
+            }
+            isLoading={isAdding}
+            block
+          />
+        </Box>
+      </BottomSheetScrollView>
+    </BottomSheetModal>
+  );
+});
 
 const Skeleton = () => {
   const theme = useTheme<Theme>();

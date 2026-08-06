@@ -1,10 +1,9 @@
-import React, { useState, useRef, useCallback, useDeferredValue } from "react";
+import React, { useState, useRef, useCallback, useDeferredValue, memo } from "react";
 import {
   RefreshControl,
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
-  Platform,
   TextInput,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -15,12 +14,7 @@ import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tansta
 import { Link } from "expo-router";
 import { Image } from "expo-image";
 import { AxiosError } from "axios";
-import {
-  BottomSheetModal,
-  BottomSheetBackdrop,
-  BottomSheetTextInput,
-  BottomSheetScrollView,
-} from "@gorhom/bottom-sheet";
+import { BottomSheetModal, BottomSheetBackdrop, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 
 import { useIsFocused } from "@react-navigation/native";
 
@@ -37,7 +31,7 @@ import EmptyAlertsSvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import Await from "@/components/ui/await";
 import http from "@/libs/http";
 
-const InputComponent = Platform.OS === "web" ? TextInput : BottomSheetTextInput;
+const InputComponent = TextInput;
 
 interface AlertResponse extends PriceAlert {
   Product: Product;
@@ -51,94 +45,10 @@ export default function AlertsScreen() {
   const theme = useTheme<Theme>();
   const c = theme.colors;
   const { isDesktop, width: windowWidth } = useLayout();
-  const queryClient = useQueryClient();
   const bottomSheetRef = useRef<BottomSheetModal>(null);
-  const isFocused = useIsFocused();
-
-  const [searchQuery, setSearchQuery] = useState("");
-  const deferredQuery = useDeferredValue(searchQuery);
-
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [targetPrice, setTargetPrice] = useState("");
-
-  const closeBottomSheet = useCallback(() => {
-    bottomSheetRef.current?.dismiss();
-    setSelectedProduct(null);
-    setSearchQuery("");
-  }, []);
 
   const query = useQuery<AlertsData, AnyError>({
     queryKey: ["/alerts"],
-  });
-
-  const {
-    data: likesData,
-    isLoading: isLoadingLikes,
-    isError: isLikesError,
-    fetchNextPage: fetchNextLikes,
-    hasNextPage: hasNextLikes,
-  } = useInfiniteQuery<{ page: number; products: Product[]; next: boolean }, AnyError>({
-    queryKey: ["/likes"],
-    initialPageParam: 1,
-    getNextPageParam: (lastPage) => (lastPage.next ? lastPage.page + 1 : undefined),
-    enabled: isFocused,
-  });
-
-  const likes = likesData?.pages.flatMap((p) => p.products) || [];
-
-  const {
-    data: searchResults,
-    isFetching: isSearching,
-    isError: isSearchError,
-  } = useQuery<{ products: SearchProduct[] }, Error, SearchProduct[]>({
-    queryKey: [`/search?q=${deferredQuery}`],
-    select: (data) => data.products || [],
-    enabled: deferredQuery.length > 2,
-  });
-
-  const isLoadingSearch = isSearching || searchQuery !== deferredQuery;
-
-  const createAlert = useMutation({
-    mutationFn: async (payload: { pid: string; price: number }) => {
-      const res = await http.post(`/product/${payload.pid}/alert`, { target_price: payload.price });
-      return res.data;
-    },
-    onSuccess: (data) => {
-      if (data?.alert) {
-        queryClient.setQueryData<AlertsData>(["/alerts"], (old) => {
-          if (!old) return old;
-          const already = old.alerts.some((a) => a.ID === data.alert.ID);
-          const newAlert = { ...data.alert, Product: selectedProduct || data.alert.Product };
-          return {
-            alerts: already
-              ? old.alerts.map((a) => (a.ID === newAlert.ID ? newAlert : a))
-              : [newAlert, ...old.alerts],
-          };
-        });
-      }
-    },
-    onError: (err) => {
-      const axiosErr = err as AxiosError<{ error: string }>;
-      if (axiosErr.response?.status === 402) return;
-      toast.error(axiosErr.response?.data?.error || "Something went wrong. Try again.");
-    },
-    onSettled: () => closeBottomSheet(),
-  });
-
-  const deleteAlert = useMutation({
-    mutationFn: async (id: number) => {
-      await http.delete(`/alerts/${id}`);
-    },
-    onSuccess: (_, id) => {
-      queryClient.setQueryData<AlertsData>(["/alerts"], (old) => {
-        if (!old) return old;
-        return { alerts: old.alerts.filter((a) => a.ID !== id) };
-      });
-    },
-    onError: (err) => {
-      const axiosErr = err as AxiosError<{ error: string }>;
-      toast.error(axiosErr.response?.data?.error || "Couldn't remove tracker");
-    },
   });
 
   const renderItem = ({ item }: { item: AlertResponse }) => {
@@ -229,35 +139,6 @@ export default function AlertsScreen() {
       </Link>
     );
   };
-
-  const ProductRow = ({
-    p,
-    onPress,
-  }: {
-    p: { ID: string; Title: string; Price: number | string; Currency: string; image: string };
-    onPress: () => void;
-  }) => (
-    <TouchableOpacity testID={`product-row-${p.ID}`} onPress={onPress} activeOpacity={0.75}>
-      <Box
-        flexDirection="row"
-        alignItems="center"
-        paddingVertical="s"
-        borderBottomWidth={1}
-        borderColor="muted"
-      >
-        <Image source={{ uri: p.image }} style={styles.rowThumb} contentFit="cover" />
-        <Box flex={1} marginLeft="m" marginRight="s">
-          <Text variant="bodySemiBold" fontSize={13} numberOfLines={1}>
-            {p.Title}
-          </Text>
-          <Text variant="captionBold" color="primary" fontSize={12} marginTop="xs">
-            {`${p.Currency} ${Number(p.Price).toFixed(0)}`}
-          </Text>
-        </Box>
-        <MaterialIcons name="chevron-right" size={18} color={c.mutedForeground} />
-      </Box>
-    </TouchableOpacity>
-  );
 
   return (
     <SafeAreaView
@@ -353,354 +234,11 @@ export default function AlertsScreen() {
                 />
               </Box>
 
-              <BottomSheetModal
-                ref={bottomSheetRef}
-                index={0}
-                enableDynamicSizing={false}
-                snapPoints={["90%"]}
-                enablePanDownToClose
-                keyboardBehavior="interactive"
-                android_keyboardInputMode="adjustResize"
-                detached={isDesktop}
-                bottomInset={isDesktop ? 60 : 0}
-                style={
-                  isDesktop ? { marginHorizontal: Math.max(0, (windowWidth - 600) / 2) } : undefined
-                }
-                backdropComponent={(props) => (
-                  <BottomSheetBackdrop
-                    {...props}
-                    disappearsOnIndex={-1}
-                    appearsOnIndex={0}
-                    opacity={0.5}
-                  />
-                )}
-                backgroundStyle={{ backgroundColor: c.background }}
-                handleIndicatorStyle={{ backgroundColor: c.muted }}
-                onDismiss={() => {
-                  setSelectedProduct(null);
-                  setTargetPrice("");
-                  setSearchQuery("");
-                }}
-              >
-                <Box flex={1}>
-                  <Box
-                    paddingHorizontal="m"
-                    paddingBottom="m"
-                    flexDirection="row"
-                    justifyContent="space-between"
-                    alignItems="center"
-                    borderBottomWidth={1}
-                    borderColor="muted"
-                  >
-                    <Box flex={1} marginRight="m">
-                      <Text variant="subheader" fontSize={20}>
-                        {selectedProduct ? "Set Your Target Price" : "Track a Product"}
-                      </Text>
-                      <Text
-                        variant="caption"
-                        color="mutedForeground"
-                        fontSize={12}
-                        numberOfLines={2}
-                      >
-                        {selectedProduct ? selectedProduct.Title : "Search or pick from your likes"}
-                      </Text>
-                    </Box>
-                    <TouchableOpacity onPress={closeBottomSheet} hitSlop={10}>
-                      <MaterialIcons name="close" size={22} color={c.foreground} />
-                    </TouchableOpacity>
-                  </Box>
-
-                  <Box flex={1}>
-                    {!selectedProduct ? (
-                      <Box flex={1} padding="m">
-                        <Box
-                          flexDirection="row"
-                          alignItems="center"
-                          backgroundColor="card"
-                          borderRadius="m"
-                          borderWidth={1}
-                          borderColor="muted"
-                          paddingHorizontal="m"
-                          marginBottom="l"
-                        >
-                          <MaterialIcons name="search" size={18} color={c.mutedForeground} />
-                          <InputComponent
-                            testID="alert-search-input"
-                            style={{
-                              flex: 1,
-                              paddingVertical: 12,
-                              marginLeft: 8,
-                              includeFontPadding: false,
-                              textAlignVertical: "center",
-                              color: c.foreground,
-                              fontSize: 15,
-                              fontFamily: "Poppins_400Regular",
-                            }}
-                            placeholder="Search products to track…"
-                            placeholderTextColor={c.mutedForeground}
-                            autoCapitalize="none"
-                            autoCorrect={false}
-                            value={searchQuery}
-                            onChangeText={setSearchQuery}
-                          />
-                          {isLoadingSearch && <ActivityIndicator size="small" color={c.primary} />}
-                        </Box>
-
-                        <BottomSheetScrollView showsVerticalScrollIndicator={false}>
-                          {searchQuery.length > 2 ? (
-                            <Box>
-                              <Text
-                                variant="captionBold"
-                                fontSize={11}
-                                letterSpacing={1}
-                                color="mutedForeground"
-                                textTransform="uppercase"
-                                marginBottom="s"
-                              >
-                                Search results
-                              </Text>
-                              {isSearchError ? (
-                                <Text
-                                  variant="body"
-                                  color="destructive"
-                                  textAlign="center"
-                                  marginTop="xl"
-                                >
-                                  Couldn&apos;t load results.
-                                </Text>
-                              ) : !isLoadingSearch && searchResults && searchResults.length > 0 ? (
-                                searchResults.map((p) => (
-                                  <ProductRow
-                                    key={p.ID}
-                                    p={{
-                                      ID: p.ID,
-                                      Title: p.Title,
-                                      Price: p.Price,
-                                      Currency: p.Currency,
-                                      image: p.Image,
-                                    }}
-                                    onPress={() => {
-                                      setSelectedProduct({
-                                        ID: p.ID,
-                                        Title: p.Title,
-                                        Brand: p.Brand,
-                                        Price: Number(p.Price),
-                                        Currency: p.Currency,
-                                        Images: [p.Image],
-                                        Category: p.Category,
-                                        Available: true,
-                                        FetchAt: new Date().toISOString(),
-                                        URL: "",
-                                      } as Product);
-                                      setTargetPrice((Number(p.Price) * 0.9).toFixed(0));
-                                    }}
-                                  />
-                                ))
-                              ) : !isLoadingSearch ? (
-                                <Text
-                                  variant="body"
-                                  color="mutedForeground"
-                                  textAlign="center"
-                                  marginTop="xl"
-                                >
-                                  No results for &quot;{searchQuery}&quot;.
-                                </Text>
-                              ) : null}
-                            </Box>
-                          ) : (
-                            <Box>
-                              <Text
-                                variant="captionBold"
-                                fontSize={11}
-                                letterSpacing={1}
-                                color="mutedForeground"
-                                textTransform="uppercase"
-                                marginBottom="s"
-                              >
-                                From your likes
-                              </Text>
-                              {isLoadingLikes ? (
-                                <ActivityIndicator style={{ marginTop: 20 }} color={c.primary} />
-                              ) : isLikesError ? (
-                                <Text
-                                  variant="body"
-                                  color="destructive"
-                                  textAlign="center"
-                                  marginTop="xl"
-                                >
-                                  Couldn&apos;t load your liked items.
-                                </Text>
-                              ) : likes && likes.length > 0 ? (
-                                likes.map((p) => (
-                                  <ProductRow
-                                    key={p.ID}
-                                    p={{
-                                      ID: p.ID,
-                                      Title: p.Title,
-                                      Price: p.Price,
-                                      Currency: p.Currency,
-                                      image: p.Images?.[0] ?? "",
-                                    }}
-                                    onPress={() => {
-                                      setSelectedProduct(p);
-                                      setTargetPrice((p.Price * 0.9).toFixed(0));
-                                    }}
-                                  />
-                                ))
-                              ) : (
-                                <Box alignItems="center" padding="xl" marginTop="l">
-                                  <MaterialIcons name="favorite-border" size={40} color={c.muted} />
-                                  <Text
-                                    variant="body"
-                                    color="mutedForeground"
-                                    textAlign="center"
-                                    marginTop="m"
-                                  >
-                                    Like products to find them here quickly.
-                                  </Text>
-                                </Box>
-                              )}
-                              {hasNextLikes && (
-                                <TouchableOpacity
-                                  onPress={() => fetchNextLikes()}
-                                  style={{ paddingVertical: 16, alignItems: "center" }}
-                                >
-                                  <Text variant="captionBold" color="primary">
-                                    Load More
-                                  </Text>
-                                </TouchableOpacity>
-                              )}
-                            </Box>
-                          )}
-                        </BottomSheetScrollView>
-                      </Box>
-                    ) : (
-                      <Box flex={1} padding="l">
-                        <Box
-                          flexDirection="row"
-                          alignItems="center"
-                          backgroundColor="card"
-                          borderRadius="m"
-                          borderWidth={1}
-                          borderColor="muted"
-                          padding="m"
-                          marginBottom="xl"
-                        >
-                          <Box
-                            width={56}
-                            height={56}
-                            borderRadius="m"
-                            backgroundColor="muted"
-                            overflow="hidden"
-                          >
-                            <Image
-                              source={{ uri: selectedProduct.Images?.[0] }}
-                              style={{ width: "100%", height: "100%" }}
-                              contentFit="cover"
-                            />
-                          </Box>
-                          <Box flex={1} marginLeft="m">
-                            <Text variant="bodySemiBold" fontSize={13} numberOfLines={2}>
-                              {selectedProduct.Title}
-                            </Text>
-                            <Text
-                              variant="captionBold"
-                              color="primary"
-                              fontSize={13}
-                              marginTop="xs"
-                            >
-                              {`${selectedProduct.Currency} ${selectedProduct.Price}`}
-                            </Text>
-                          </Box>
-                        </Box>
-
-                        <Text
-                          variant="captionBold"
-                          fontSize={11}
-                          letterSpacing={1}
-                          color="mutedForeground"
-                          textTransform="uppercase"
-                          marginBottom="s"
-                        >
-                          Notify me when price drops below
-                        </Text>
-                        <Box
-                          flexDirection="row"
-                          alignItems="center"
-                          backgroundColor="card"
-                          borderRadius="m"
-                          borderWidth={1}
-                          borderColor="muted"
-                          paddingHorizontal="m"
-                          height={52}
-                          marginBottom="xl"
-                        >
-                          <Text variant="bodySemiBold" color="mutedForeground" marginRight="s">
-                            {selectedProduct.Currency}
-                          </Text>
-                          <InputComponent
-                            testID="target-price-input"
-                            style={{
-                              flex: 1,
-                              fontSize: 20,
-                              fontFamily: "Poppins_700Bold",
-                              includeFontPadding: false,
-                              textAlignVertical: "center",
-                              color: c.foreground,
-                            }}
-                            keyboardType="numeric"
-                            autoCorrect={false}
-                            value={targetPrice}
-                            onChangeText={setTargetPrice}
-                            autoFocus
-                          />
-                        </Box>
-                        <Box
-                          flexDirection="row"
-                          alignItems="center"
-                          gap="s"
-                          marginBottom="l"
-                          paddingHorizontal="xs"
-                        >
-                          <MaterialIcons name="lock-outline" size={16} color={c.primary} />
-                          <Text variant="caption" color="mutedForeground" flex={1}>
-                            Requires credits. Refunded if you cancel the price tracker.
-                          </Text>
-                        </Box>
-
-                        <Box gap="s">
-                          <Button
-                            testID="start-tracking-btn"
-                            label="Start Tracking"
-                            onPress={() => {
-                              const price = parseFloat(targetPrice);
-                              if (!isNaN(price) && price > 0) {
-                                createAlert.mutate({
-                                  pid: selectedProduct.ID,
-                                  price,
-                                });
-                              }
-                            }}
-                            isLoading={createAlert.isPending}
-                            disabled={
-                              isNaN(parseFloat(targetPrice)) ||
-                              parseFloat(targetPrice) <= 0 ||
-                              createAlert.isPending
-                            }
-                            block
-                          />
-                          <Button
-                            variant="ghost"
-                            label="Back"
-                            onPress={() => setSelectedProduct(null)}
-                            block
-                          />
-                        </Box>
-                      </Box>
-                    )}
-                  </Box>
-                </Box>
-              </BottomSheetModal>
+              <TrackProductSheet
+                sheetRef={bottomSheetRef}
+                isDesktop={isDesktop}
+                windowWidth={windowWidth}
+              />
             </>
           )}
         </Await>
@@ -708,6 +246,463 @@ export default function AlertsScreen() {
     </SafeAreaView>
   );
 }
+
+const TrackProductSheet = memo(function TrackProductSheet({
+  sheetRef,
+  isDesktop,
+  windowWidth,
+}: {
+  sheetRef: React.RefObject<BottomSheetModal | null>;
+  isDesktop: boolean;
+  windowWidth: number;
+}) {
+  const theme = useTheme<Theme>();
+  const c = theme.colors;
+  const queryClient = useQueryClient();
+  const isFocused = useIsFocused();
+
+  const searchQueryRef = useRef("");
+  const searchInputRef = useRef<TextInput>(null);
+  const [searchTrigger, setSearchTrigger] = useState("");
+  const deferredQuery = useDeferredValue(searchTrigger);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const targetPriceRef = useRef("");
+  const targetPriceInputRef = useRef<TextInput>(null);
+  const [targetPriceValid, setTargetPriceValid] = useState(false);
+
+  const closeBottomSheet = useCallback(() => {
+    sheetRef.current?.dismiss();
+    setSelectedProduct(null);
+    searchQueryRef.current = "";
+    setSearchTrigger("");
+    targetPriceRef.current = "";
+    setTargetPriceValid(false);
+    searchInputRef.current?.clear();
+    targetPriceInputRef.current?.clear();
+  }, [sheetRef]);
+
+  const {
+    data: likesData,
+    isLoading: isLoadingLikes,
+    isError: isLikesError,
+    fetchNextPage: fetchNextLikes,
+    hasNextPage: hasNextLikes,
+  } = useInfiniteQuery<{ page: number; products: Product[]; next: boolean }, AnyError>({
+    queryKey: ["/likes"],
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => (lastPage.next ? lastPage.page + 1 : undefined),
+    enabled: isFocused,
+  });
+
+  const likes = likesData?.pages.flatMap((p) => p.products) || [];
+
+  const {
+    data: searchResults,
+    isFetching: isSearching,
+    isError: isSearchError,
+  } = useQuery<{ products: SearchProduct[] }, Error, SearchProduct[]>({
+    queryKey: [`/search?q=${deferredQuery}`],
+    select: (data) => data.products || [],
+    enabled: deferredQuery.length > 2,
+  });
+
+  const isLoadingSearch = isSearching || searchTrigger !== deferredQuery;
+
+  const createAlert = useMutation({
+    mutationFn: async (payload: { pid: string; price: number }) => {
+      const res = await http.post(`/product/${payload.pid}/alert`, { target_price: payload.price });
+      return res.data;
+    },
+    onSuccess: (data) => {
+      if (data?.alert) {
+        queryClient.setQueryData<AlertsData>(["/alerts"], (old) => {
+          if (!old) return old;
+          const already = old.alerts.some((a) => a.ID === data.alert.ID);
+          const newAlert = { ...data.alert, Product: selectedProduct || data.alert.Product };
+          return {
+            alerts: already
+              ? old.alerts.map((a) => (a.ID === newAlert.ID ? newAlert : a))
+              : [newAlert, ...old.alerts],
+          };
+        });
+      }
+    },
+    onError: (err) => {
+      const axiosErr = err as AxiosError<{ error: string }>;
+      if (axiosErr.response?.status === 402) return;
+      toast.error(axiosErr.response?.data?.error || "Something went wrong. Try again.");
+    },
+    onSettled: () => closeBottomSheet(),
+  });
+
+  const ProductRow = ({
+    p,
+    onPress,
+  }: {
+    p: { ID: string; Title: string; Price: number | string; Currency: string; image: string };
+    onPress: () => void;
+  }) => (
+    <TouchableOpacity testID={`product-row-${p.ID}`} onPress={onPress} activeOpacity={0.75}>
+      <Box
+        flexDirection="row"
+        alignItems="center"
+        paddingVertical="s"
+        borderBottomWidth={1}
+        borderColor="muted"
+      >
+        <Image source={{ uri: p.image }} style={styles.rowThumb} contentFit="cover" />
+        <Box flex={1} marginLeft="m" marginRight="s">
+          <Text variant="bodySemiBold" fontSize={13} numberOfLines={1}>
+            {p.Title}
+          </Text>
+          <Text variant="captionBold" color="primary" fontSize={12} marginTop="xs">
+            {`${p.Currency} ${Number(p.Price).toFixed(0)}`}
+          </Text>
+        </Box>
+        <MaterialIcons name="chevron-right" size={18} color={c.mutedForeground} />
+      </Box>
+    </TouchableOpacity>
+  );
+
+  return (
+    <BottomSheetModal
+      ref={sheetRef}
+      index={0}
+      enableDynamicSizing={false}
+      snapPoints={["90%"]}
+      enablePanDownToClose
+      keyboardBehavior="interactive"
+      android_keyboardInputMode="adjustResize"
+      detached={isDesktop}
+      bottomInset={isDesktop ? 60 : 0}
+      style={isDesktop ? { marginHorizontal: Math.max(0, (windowWidth - 600) / 2) } : undefined}
+      backdropComponent={(props) => (
+        <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.5} />
+      )}
+      backgroundStyle={{ backgroundColor: c.background }}
+      handleIndicatorStyle={{ backgroundColor: c.muted }}
+      onDismiss={() => {
+        setSelectedProduct(null);
+        targetPriceRef.current = "";
+        setTargetPriceValid(false);
+        searchQueryRef.current = "";
+        setSearchTrigger("");
+        searchInputRef.current?.clear();
+        targetPriceInputRef.current?.clear();
+      }}
+    >
+      <Box flex={1}>
+        <Box
+          paddingHorizontal="m"
+          paddingBottom="m"
+          flexDirection="row"
+          justifyContent="space-between"
+          alignItems="center"
+          borderBottomWidth={1}
+          borderColor="muted"
+        >
+          <Box flex={1} marginRight="m">
+            <Text variant="subheader" fontSize={20}>
+              {selectedProduct ? "Set Your Target Price" : "Track a Product"}
+            </Text>
+            <Text variant="caption" color="mutedForeground" fontSize={12} numberOfLines={2}>
+              {selectedProduct ? selectedProduct.Title : "Search or pick from your likes"}
+            </Text>
+          </Box>
+          <TouchableOpacity onPress={closeBottomSheet} hitSlop={10}>
+            <MaterialIcons name="close" size={22} color={c.foreground} />
+          </TouchableOpacity>
+        </Box>
+
+        <Box flex={1}>
+          {!selectedProduct ? (
+            <Box flex={1} padding="m">
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                backgroundColor="card"
+                borderRadius="m"
+                borderWidth={1}
+                borderColor="muted"
+                paddingHorizontal="m"
+                marginBottom="l"
+              >
+                <MaterialIcons name="search" size={18} color={c.mutedForeground} />
+                <InputComponent
+                  ref={searchInputRef}
+                  testID="alert-search-input"
+                  style={{
+                    flex: 1,
+                    paddingVertical: 12,
+                    marginLeft: 8,
+                    includeFontPadding: false,
+                    textAlignVertical: "center",
+                    color: c.foreground,
+                    fontSize: 15,
+                    fontFamily: "Poppins_400Regular",
+                  }}
+                  placeholder="Search products to track…"
+                  placeholderTextColor={c.mutedForeground}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  defaultValue=""
+                  onChangeText={(t) => {
+                    searchQueryRef.current = t;
+                    setSearchTrigger(t);
+                  }}
+                />
+                {isLoadingSearch && <ActivityIndicator size="small" color={c.primary} />}
+              </Box>
+
+              <BottomSheetScrollView showsVerticalScrollIndicator={false}>
+                {searchTrigger.length > 2 ? (
+                  <Box>
+                    <Text
+                      variant="captionBold"
+                      fontSize={11}
+                      letterSpacing={1}
+                      color="mutedForeground"
+                      textTransform="uppercase"
+                      marginBottom="s"
+                    >
+                      Search results
+                    </Text>
+                    {isSearchError ? (
+                      <Text variant="body" color="destructive" textAlign="center" marginTop="xl">
+                        Couldn&apos;t load results.
+                      </Text>
+                    ) : !isLoadingSearch && searchResults && searchResults.length > 0 ? (
+                      searchResults.map((p) => (
+                        <ProductRow
+                          key={p.ID}
+                          p={{
+                            ID: p.ID,
+                            Title: p.Title,
+                            Price: p.Price,
+                            Currency: p.Currency,
+                            image: p.Image,
+                          }}
+                          onPress={() => {
+                            setSelectedProduct({
+                              ID: p.ID,
+                              Title: p.Title,
+                              Brand: p.Brand,
+                              Price: Number(p.Price),
+                              Currency: p.Currency,
+                              Images: [p.Image],
+                              Category: p.Category,
+                              Available: true,
+                              FetchAt: new Date().toISOString(),
+                              URL: "",
+                            } as Product);
+                            const initialPrice = (Number(p.Price) * 0.9).toFixed(0);
+                            targetPriceRef.current = initialPrice;
+                            setTargetPriceValid(true);
+                            targetPriceInputRef.current?.setNativeProps({ text: initialPrice });
+                          }}
+                        />
+                      ))
+                    ) : !isLoadingSearch ? (
+                      <Text
+                        variant="body"
+                        color="mutedForeground"
+                        textAlign="center"
+                        marginTop="xl"
+                      >
+                        No results for &quot;{searchTrigger}&quot;.
+                      </Text>
+                    ) : null}
+                  </Box>
+                ) : (
+                  <Box>
+                    <Text
+                      variant="captionBold"
+                      fontSize={11}
+                      letterSpacing={1}
+                      color="mutedForeground"
+                      textTransform="uppercase"
+                      marginBottom="s"
+                    >
+                      From your likes
+                    </Text>
+                    {isLoadingLikes ? (
+                      <ActivityIndicator style={{ marginTop: 20 }} color={c.primary} />
+                    ) : isLikesError ? (
+                      <Text variant="body" color="destructive" textAlign="center" marginTop="xl">
+                        Couldn&apos;t load your liked items.
+                      </Text>
+                    ) : likes && likes.length > 0 ? (
+                      likes.map((p) => (
+                        <ProductRow
+                          key={p.ID}
+                          p={{
+                            ID: p.ID,
+                            Title: p.Title,
+                            Price: p.Price,
+                            Currency: p.Currency,
+                            image: p.Images?.[0] ?? "",
+                          }}
+                          onPress={() => {
+                            setSelectedProduct(p);
+                            const initialPrice = (p.Price * 0.9).toFixed(0);
+                            targetPriceRef.current = initialPrice;
+                            setTargetPriceValid(true);
+                            targetPriceInputRef.current?.setNativeProps({ text: initialPrice });
+                          }}
+                        />
+                      ))
+                    ) : (
+                      <Box alignItems="center" padding="xl" marginTop="l">
+                        <MaterialIcons name="favorite-border" size={40} color={c.muted} />
+                        <Text
+                          variant="body"
+                          color="mutedForeground"
+                          textAlign="center"
+                          marginTop="m"
+                        >
+                          Like products to find them here quickly.
+                        </Text>
+                      </Box>
+                    )}
+                    {hasNextLikes && (
+                      <TouchableOpacity
+                        onPress={() => fetchNextLikes()}
+                        style={{ paddingVertical: 16, alignItems: "center" }}
+                      >
+                        <Text variant="captionBold" color="primary">
+                          Load More
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </Box>
+                )}
+              </BottomSheetScrollView>
+            </Box>
+          ) : (
+            <Box flex={1} padding="l">
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                backgroundColor="card"
+                borderRadius="m"
+                borderWidth={1}
+                borderColor="muted"
+                padding="m"
+                marginBottom="xl"
+              >
+                <Box
+                  width={56}
+                  height={56}
+                  borderRadius="m"
+                  backgroundColor="muted"
+                  overflow="hidden"
+                >
+                  <Image
+                    source={{ uri: selectedProduct.Images?.[0] }}
+                    style={{ width: "100%", height: "100%" }}
+                    contentFit="cover"
+                  />
+                </Box>
+                <Box flex={1} marginLeft="m">
+                  <Text variant="bodySemiBold" fontSize={13} numberOfLines={2}>
+                    {selectedProduct.Title}
+                  </Text>
+                  <Text variant="captionBold" color="primary" fontSize={13} marginTop="xs">
+                    {`${selectedProduct.Currency} ${selectedProduct.Price}`}
+                  </Text>
+                </Box>
+              </Box>
+
+              <Text
+                variant="captionBold"
+                fontSize={11}
+                letterSpacing={1}
+                color="mutedForeground"
+                textTransform="uppercase"
+                marginBottom="s"
+              >
+                Notify me when price drops below
+              </Text>
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                backgroundColor="card"
+                borderRadius="m"
+                borderWidth={1}
+                borderColor="muted"
+                paddingHorizontal="m"
+                height={52}
+                marginBottom="xl"
+              >
+                <Text variant="bodySemiBold" color="mutedForeground" marginRight="s">
+                  {selectedProduct.Currency}
+                </Text>
+                <InputComponent
+                  ref={targetPriceInputRef}
+                  testID="target-price-input"
+                  style={{
+                    flex: 1,
+                    fontSize: 20,
+                    fontFamily: "Poppins_700Bold",
+                    includeFontPadding: false,
+                    textAlignVertical: "center",
+                    color: c.foreground,
+                  }}
+                  keyboardType="numeric"
+                  autoCorrect={false}
+                  defaultValue=""
+                  onChangeText={(t) => {
+                    targetPriceRef.current = t;
+                    const n = parseFloat(t);
+                    setTargetPriceValid(!isNaN(n) && n > 0);
+                  }}
+                  autoFocus
+                />
+              </Box>
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                gap="s"
+                marginBottom="l"
+                paddingHorizontal="xs"
+              >
+                <MaterialIcons name="lock-outline" size={16} color={c.primary} />
+                <Text variant="caption" color="mutedForeground" flex={1}>
+                  Requires credits. Refunded if you cancel the price tracker.
+                </Text>
+              </Box>
+
+              <Box gap="s">
+                <Button
+                  testID="start-tracking-btn"
+                  label="Start Tracking"
+                  onPress={() => {
+                    const price = parseFloat(targetPriceRef.current);
+                    if (!isNaN(price) && price > 0) {
+                      createAlert.mutate({
+                        pid: selectedProduct.ID,
+                        price,
+                      });
+                    }
+                  }}
+                  isLoading={createAlert.isPending}
+                  disabled={!targetPriceValid || createAlert.isPending}
+                  block
+                />
+                <Button
+                  variant="ghost"
+                  label="Back"
+                  onPress={() => setSelectedProduct(null)}
+                  block
+                />
+              </Box>
+            </Box>
+          )}
+        </Box>
+      </Box>
+    </BottomSheetModal>
+  );
+});
 
 function Skeleton() {
   const theme = useTheme<Theme>();

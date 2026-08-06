@@ -154,6 +154,7 @@ export default function TabLayout() {
           title: "Spotlight",
           headerShown: true,
           header: () => <SpotlightHeader />,
+          tabBarHideOnKeyboard: true,
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="auto-awesome" size={size} color={color} />
           ),

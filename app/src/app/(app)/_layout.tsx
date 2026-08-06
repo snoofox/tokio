@@ -34,6 +34,7 @@ export default function AppLayout() {
         headerShadowVisible: false,
         headerTitleStyle: { fontFamily: "Poppins_900Black", fontSize: 28 },
         headerTitleAlign: "left",
+        contentStyle: { backgroundColor: theme.colors.background },
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

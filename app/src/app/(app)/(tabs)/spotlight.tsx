@@ -802,7 +802,9 @@ export default function Spotlight() {
         />
       </DesktopContainer>
 
-      <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom + 50 }}>
+      <KeyboardStickyView
+        offset={{ closed: 0, opened: Platform.OS === "android" ? 0 : insets.bottom + 50 }}
+      >
         <DesktopContainer maxWidth={700}>
           <Box backgroundColor="background" padding="m">
             {sharedProduct && (

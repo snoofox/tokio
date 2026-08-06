@@ -7,7 +7,6 @@ import {
   BottomSheetModal,
   BottomSheetFlatList,
   BottomSheetBackdrop,
-  BottomSheetView,
   TouchableOpacity as BottomSheetTouchableOpacity,
 } from "@gorhom/bottom-sheet";
 import { Theme } from "@/theme";
@@ -356,119 +355,117 @@ export default function WalletScreen() {
         backgroundStyle={{ backgroundColor: theme.colors.background }}
         handleIndicatorStyle={{ backgroundColor: theme.colors.muted }}
       >
-        <BottomSheetView style={{ flex: 1 }}>
-          <Box
-            flexDirection="row"
-            alignItems="center"
-            justifyContent="space-between"
-            paddingHorizontal="l"
-            paddingTop="m"
-            marginBottom="m"
-          >
-            <Text variant="bodyBold" fontSize={18}>
-              Activity History
-            </Text>
-            <BottomSheetTouchableOpacity onPress={() => sheetRef.current?.dismiss()}>
-              <MaterialIcons name="close" size={24} color={theme.colors.mutedForeground} />
-            </BottomSheetTouchableOpacity>
-          </Box>
-          <Box flex={1}>
-            <BottomSheetFlatList
-              data={txs}
-              keyExtractor={(item) => item.ID.toString()}
-              contentContainerStyle={{
-                paddingHorizontal: theme.spacing.m,
-                paddingBottom: 40 + insets.bottom,
-              }}
-              onEndReached={() => {
-                if (creditsQuery.hasNextPage && !creditsQuery.isFetchingNextPage) {
-                  creditsQuery.fetchNextPage();
-                }
-              }}
-              onEndReachedThreshold={0.5}
-              ListEmptyComponent={
-                creditsQuery.isPending && !creditsQuery.data ? (
-                  <Box paddingVertical="xl" alignItems="center">
-                    <ActivityIndicator color={c.primary} />
-                  </Box>
-                ) : (
-                  <Box paddingVertical="xl" alignItems="center">
-                    <MaterialIcons name="receipt-long" size={48} color={c.muted} />
-                    <Text variant="body" color="mutedForeground" marginTop="m">
-                      No transactions yet.
-                    </Text>
-                  </Box>
-                )
-              }
-              ListFooterComponent={
-                creditsQuery.isFetchingNextPage ? (
-                  <Box paddingVertical="m" alignItems="center">
-                    <ActivityIndicator color={c.primary} size="small" />
-                  </Box>
-                ) : null
-              }
-              renderItem={({ item: tx, index: idx }) => {
-                const isPositive = tx.Delta > 0;
-                return (
+        <BottomSheetFlatList
+          data={txs}
+          keyExtractor={(item) => item.ID.toString()}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing.m,
+            paddingBottom: 40 + insets.bottom,
+          }}
+          ListHeaderComponent={
+            <Box
+              flexDirection="row"
+              alignItems="center"
+              justifyContent="space-between"
+              paddingHorizontal="l"
+              paddingTop="m"
+              marginBottom="m"
+            >
+              <Text variant="bodyBold" fontSize={18}>
+                Activity History
+              </Text>
+              <BottomSheetTouchableOpacity onPress={() => sheetRef.current?.dismiss()}>
+                <MaterialIcons name="close" size={24} color={theme.colors.mutedForeground} />
+              </BottomSheetTouchableOpacity>
+            </Box>
+          }
+          onEndReached={() => {
+            if (creditsQuery.hasNextPage && !creditsQuery.isFetchingNextPage) {
+              creditsQuery.fetchNextPage();
+            }
+          }}
+          onEndReachedThreshold={0.5}
+          ListEmptyComponent={
+            creditsQuery.isPending && !creditsQuery.data ? (
+              <Box paddingVertical="xl" alignItems="center">
+                <ActivityIndicator color={c.primary} />
+              </Box>
+            ) : (
+              <Box paddingVertical="xl" alignItems="center">
+                <MaterialIcons name="receipt-long" size={48} color={c.muted} />
+                <Text variant="body" color="mutedForeground" marginTop="m">
+                  No transactions yet.
+                </Text>
+              </Box>
+            )
+          }
+          ListFooterComponent={
+            creditsQuery.isFetchingNextPage ? (
+              <Box paddingVertical="m" alignItems="center">
+                <ActivityIndicator color={c.primary} size="small" />
+              </Box>
+            ) : null
+          }
+          renderItem={({ item: tx, index: idx }) => {
+            const isPositive = tx.Delta > 0;
+            return (
+              <Box
+                backgroundColor="card"
+                borderWidth={idx === 0 ? 1 : 0}
+                borderTopWidth={idx === 0 ? 1 : 0}
+                borderBottomWidth={1}
+                borderLeftWidth={1}
+                borderRightWidth={1}
+                borderTopLeftRadius={idx === 0 ? "m" : undefined}
+                borderTopRightRadius={idx === 0 ? "m" : undefined}
+                borderBottomLeftRadius={idx === txs.length - 1 ? "m" : undefined}
+                borderBottomRightRadius={idx === txs.length - 1 ? "m" : undefined}
+                borderColor="border"
+                flexDirection="row"
+                justifyContent="space-between"
+                alignItems="center"
+                padding="m"
+              >
+                <Box flexDirection="row" alignItems="center" gap="m" flex={1}>
                   <Box
-                    backgroundColor="card"
-                    borderWidth={idx === 0 ? 1 : 0}
-                    borderTopWidth={idx === 0 ? 1 : 0}
-                    borderBottomWidth={1}
-                    borderLeftWidth={1}
-                    borderRightWidth={1}
-                    borderTopLeftRadius={idx === 0 ? "m" : undefined}
-                    borderTopRightRadius={idx === 0 ? "m" : undefined}
-                    borderBottomLeftRadius={idx === txs.length - 1 ? "m" : undefined}
-                    borderBottomRightRadius={idx === txs.length - 1 ? "m" : undefined}
-                    borderColor="border"
-                    flexDirection="row"
-                    justifyContent="space-between"
+                    width={36}
+                    height={36}
+                    borderRadius="full"
+                    backgroundColor="muted"
                     alignItems="center"
-                    padding="m"
+                    justifyContent="center"
                   >
-                    <Box flexDirection="row" alignItems="center" gap="m" flex={1}>
-                      <Box
-                        width={36}
-                        height={36}
-                        borderRadius="full"
-                        backgroundColor="muted"
-                        alignItems="center"
-                        justifyContent="center"
-                      >
-                        <MaterialIcons
-                          name={isPositive ? "arrow-upward" : "arrow-downward"}
-                          size={18}
-                          color={isPositive ? c.primary : c.foreground}
-                        />
-                      </Box>
-                      <Box flex={1}>
-                        <Text variant="bodySemiBold" textTransform="capitalize">
-                          {tx.Kind === "spend_tokens" ? "Compute Energy" : tx.Kind}
-                        </Text>
-                        <Text variant="caption" color="mutedForeground" marginTop="xs">
-                          {new Date(tx.CreatedAt).toLocaleDateString()}
-                          {tx.Kind === "spend_tokens" && tx.Metadata?.tokens
-                            ? ` • ${tx.Metadata.tokens.toLocaleString()} Energy`
-                            : ""}
-                        </Text>
-                      </Box>
-                    </Box>
-                    <Text
-                      variant="bodyBold"
-                      fontSize={16}
-                      color={isPositive ? "primary" : "foreground"}
-                      marginLeft="m"
-                    >
-                      {isPositive ? "+" : ""}
-                      {tx.Delta}
+                    <MaterialIcons
+                      name={isPositive ? "arrow-upward" : "arrow-downward"}
+                      size={18}
+                      color={isPositive ? c.primary : c.foreground}
+                    />
+                  </Box>
+                  <Box flex={1}>
+                    <Text variant="bodySemiBold" textTransform="capitalize">
+                      {tx.Kind === "spend_tokens" ? "Compute Energy" : tx.Kind}
+                    </Text>
+                    <Text variant="caption" color="mutedForeground" marginTop="xs">
+                      {new Date(tx.CreatedAt).toLocaleDateString()}
+                      {tx.Kind === "spend_tokens" && tx.Metadata?.tokens
+                        ? ` • ${tx.Metadata.tokens.toLocaleString()} Energy`
+                        : ""}
                     </Text>
                   </Box>
-                );
-              }}
-            />
-          </Box>
-        </BottomSheetView>
+                </Box>
+                <Text
+                  variant="bodyBold"
+                  fontSize={16}
+                  color={isPositive ? "primary" : "foreground"}
+                  marginLeft="m"
+                >
+                  {isPositive ? "+" : ""}
+                  {tx.Delta}
+                </Text>
+              </Box>
+            );
+          }}
+        />
       </BottomSheetModal>
     </SafeAreaView>
   );

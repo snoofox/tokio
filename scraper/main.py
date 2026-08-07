@@ -7,13 +7,16 @@ import asyncio
 import json
 import random
 import signal
+from urllib.parse import urlparse
 
 from sqlalchemy import text
 
 from scraper.config import get_logger, setup_logging
 from scraper.core import crawl
+from scraper.core.discovery import discover_alive_handles
 from scraper.db import init_db
 from scraper.db.database import SessionLocal
+from scraper.db.reconcile import reconcile
 from scraper.db.store import reset_stuck_stores
 from scraper.scheduler import run as scheduler_run
 
@@ -25,6 +28,7 @@ async def crawl_store(url: str, store_id: int) -> None:
     # Small delay between stores when running sequentially
     await asyncio.sleep(random.uniform(1, 3))
     logger.info("processing", url=url)
+    domain = urlparse(url).netloc
     try:
         agen = crawl([(url, store_id)])
         try:
@@ -51,6 +55,21 @@ async def crawl_store(url: str, store_id: int) -> None:
                     db.close()
         finally:
             await agen.aclose()
+
+        # Crawl finished cleanly. Soft-delete products the store removed, using
+        # the sitemap (never /products.json) as the source of truth.
+        try:
+            alive = await discover_alive_handles(domain)
+            if alive is None:
+                logger.warning("reconcile_skipped_no_sitemap", domain=domain)
+                return
+            db = SessionLocal()
+            try:
+                reconcile(db, domain, alive)
+            finally:
+                db.close()
+        except Exception as e:
+            logger.error("reconcile_failed", domain=domain, error=str(e))
     except Exception as e:
         logger.error("crawl_failed", url=url, error=str(e))
 

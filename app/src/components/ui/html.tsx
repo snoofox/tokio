@@ -18,6 +18,7 @@ const RenderHtml = ({ html }: { html: string }) => {
         contentWidth={width}
         source={{ html: clean }}
         systemFonts={SYSTEM_FONTS}
+        defaultTextProps={{ selectable: true }}
         baseStyle={{
           color: theme.colors.foreground,
           fontSize: theme.textVariants.body.fontSize,

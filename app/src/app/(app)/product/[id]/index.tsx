@@ -647,11 +647,16 @@ export default function ProductDetails() {
                             </Box>
                           )}
                           <Box flex={1}>
-                            <Text variant="bodyBold" fontSize={15}>
+                            <Text selectable variant="bodyBold" fontSize={15}>
                               {product.Store.Name || product.Store.Domain}
                             </Text>
                             {product.Store.Name && (
-                              <Text variant="caption" color="mutedForeground" fontSize={12}>
+                              <Text
+                                selectable
+                                variant="caption"
+                                color="mutedForeground"
+                                fontSize={12}
+                              >
                                 {product.Store.Domain}
                               </Text>
                             )}
@@ -861,6 +866,7 @@ export default function ProductDetails() {
                                       )}
                                     </Box>
                                     <Text
+                                      selectable
                                       variant="subheader"
                                       fontSize={24}
                                       lineHeight={30}
@@ -881,7 +887,12 @@ export default function ProductDetails() {
                                       asChild
                                     >
                                       <TouchableOpacity activeOpacity={0.75}>
-                                        <Text variant="header" color="primary" fontSize={30}>
+                                        <Text
+                                          selectable
+                                          variant="header"
+                                          color="primary"
+                                          fontSize={30}
+                                        >
                                           {`${product.Currency} ${product.Price}`}
                                         </Text>
                                         <Box
@@ -1253,6 +1264,7 @@ export default function ProductDetails() {
                                     </Box>
                                   </Box>
                                   <Text
+                                    selectable
                                     variant="body"
                                     fontSize={14}
                                     color="foreground"

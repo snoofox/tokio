@@ -48,6 +48,9 @@ describe("Spotlight Screen", () => {
       expect(screen.getByText("Hello Tokio")).toBeTruthy();
       expect(screen.getByText("Hi! How can I help you style today?")).toBeTruthy();
     });
+
+    expect(screen.getByText("Hello Tokio").props.selectable).toBe(true);
+    expect(screen.getByText("Hi! How can I help you style today?").props.selectable).toBe(true);
   });
   it("displays error on rate limit (429)", async () => {
     (useLocalSearchParams as jest.Mock).mockReturnValue({ threadId: "123" });

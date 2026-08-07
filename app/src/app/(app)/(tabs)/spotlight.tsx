@@ -44,7 +44,7 @@ import EventSource, { ErrorEvent } from "react-native-sse";
 import http, { getAuthHeaders } from "@/libs/http";
 import { logoutEmitter } from "@/utils/logout";
 import { AGENT_URL } from "@/utils/cfg";
-import Markdown, { ASTNode } from "react-native-markdown-display";
+import Markdown, { ASTNode, type RenderRules } from "react-native-markdown-display";
 import { widgetRegistry, workflowRegistry } from "@/components/chat/registry";
 import "@/components/chat/ds-widget";
 
@@ -266,15 +266,63 @@ const MessageBubble = memo(
       [borderClr, codeBg, fg],
     );
 
-    const rules = useMemo(() => {
+    const rules = useMemo<RenderRules>(() => {
       const isUser = item.role === "user";
       const fg = isUser ? theme.colors.primaryForeground : theme.colors.foreground;
       const codeBg = isUser ? "rgba(255,255,255,0.15)" : theme.colors.muted;
 
       return {
+        // Text-bearing nodes are selectable so long-press offers cut/copy.
+        text: (node: ASTNode, _children, _parentNodes, styles, inheritedStyles) => (
+          <Text key={node.key} style={[inheritedStyles, styles.text]} selectable>
+            {node.content}
+          </Text>
+        ),
+        textgroup: (node: ASTNode, children, _parentNodes, styles) => (
+          <Text key={node.key} style={styles.textgroup} selectable>
+            {children}
+          </Text>
+        ),
+        inline: (node: ASTNode, children, _parentNodes, styles) => (
+          <Text key={node.key} style={styles.inline} selectable>
+            {children}
+          </Text>
+        ),
+        span: (node: ASTNode, children, _parentNodes, styles) => (
+          <Text key={node.key} style={styles.span} selectable>
+            {children}
+          </Text>
+        ),
+        strong: (node: ASTNode, children, _parentNodes, styles) => (
+          <Text key={node.key} style={styles.strong} selectable>
+            {children}
+          </Text>
+        ),
+        em: (node: ASTNode, children, _parentNodes, styles) => (
+          <Text key={node.key} style={styles.em} selectable>
+            {children}
+          </Text>
+        ),
+        s: (node: ASTNode, children, _parentNodes, styles) => (
+          <Text key={node.key} style={styles.s} selectable>
+            {children}
+          </Text>
+        ),
+        fence: (node: ASTNode, _children, _parentNodes, styles) => {
+          let content = node.content;
+          if (typeof content === "string" && content.charAt(content.length - 1) === "\n") {
+            content = content.substring(0, content.length - 1);
+          }
+          return (
+            <Text key={node.key} style={styles.fence} selectable>
+              {content}
+            </Text>
+          );
+        },
         code_inline: (node: ASTNode) => (
           <Text
             key={node.key}
+            selectable
             style={{
               color: fg,
               backgroundColor: codeBg,

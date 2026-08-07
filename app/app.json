@@ -34,7 +34,7 @@
         "expo-splash-screen",
         {
           "image": "./src/assets/splash-light.png",
-          "imageWidth": 400,
+          "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#FAFAFA",
           "dark": {

@@ -65,6 +65,36 @@ describe("Verify", () => {
     });
   });
 
+  it("does not start a cooldown on the automatic mount send", async () => {
+    (http.post as jest.Mock).mockResolvedValue({ data: {} });
+
+    await render(<Verify />);
+
+    await waitFor(() => {
+      expect(http.post).toHaveBeenCalledWith("/auth/verify-email");
+    });
+    // Calm state: the silent mount send shows "Email sent" but no countdown yet.
+    expect(screen.getByText("Email sent")).toBeTruthy();
+    expect(screen.getByText("Resend email")).toBeTruthy();
+    expect(screen.queryByText(/Resend in \d+s/)).toBeNull();
+  });
+
+  it("starts the resend cooldown when the user taps Resend", async () => {
+    (http.post as jest.Mock).mockResolvedValue({ data: {} });
+
+    await render(<Verify />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Resend email")).toBeTruthy();
+    });
+
+    fireEvent.press(screen.getByText("Resend email"));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Resend in \d+s/)).toBeTruthy();
+    });
+  });
+
   it("starts the resend cooldown from a 429 retry_after", async () => {
     (http.post as jest.Mock).mockRejectedValue({
       isAxiosError: true,

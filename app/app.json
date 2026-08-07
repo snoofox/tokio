@@ -29,7 +29,20 @@
       ],
       "expo-web-browser",
       "expo-font",
-      "expo-iap"
+      "expo-iap",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./src/assets/splash-light.png",
+          "imageWidth": 400,
+          "resizeMode": "contain",
+          "backgroundColor": "#FAFAFA",
+          "dark": {
+            "image": "./src/assets/splash-dark.png",
+            "backgroundColor": "#0A0A0A"
+          }
+        }
+      ]
     ],
     "name": "Tokio",
     "slug": "tokio",

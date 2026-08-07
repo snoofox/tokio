@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { useDisclosure } from "@/hooks/use-disclosure";
 import { Platform, ScrollView, Pressable, Image, ActivityIndicator, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -15,7 +14,6 @@ import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
 import { useAuth } from "@/ctx/auth";
 import { UploadResponse, Region } from "@/types/api";
-import { Dialog } from "@/components/ui/dialog";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { TokenPair, User } from "@/types/auth";
 import { AxiosError, isAxiosError } from "axios";
@@ -77,7 +75,6 @@ export default function Register() {
   });
   const [step, setStep] = useState<Step>(googleToken ? "profile" : "account");
   const [secureTextEntry, setSecureTextEntry] = useState(true);
-  const skipDialog = useDisclosure();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const [form, setForm] = useState<FormData>({
@@ -277,7 +274,7 @@ export default function Register() {
     onSuccess: ({ tokens, user }) => {
       authenticate(tokens);
       queryClient.setQueryData(["/auth/me"], user);
-      router.replace("/(tabs)/home");
+      router.replace(user.Verified ? "/(tabs)/home" : "/verify");
     },
     onError: (err) => {
       if (err.type === "network") {

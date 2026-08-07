@@ -115,7 +115,7 @@ export default function VerifyScreen() {
   };
 
   const {
-    mutate: send,
+    mutateAsync: send,
     isPending: sending,
     isSuccess: sent,
     error: sendErr,
@@ -127,7 +127,6 @@ export default function VerifyScreen() {
         throw new Error(toMsg(err, "Failed to send verification email"), { cause: err });
       }
     },
-    onSuccess: () => startCooldown(60),
     onError: (err: Error) => {
       const cause = err.cause as
         | { response?: { status?: number; data?: { retry_after?: number } } }
@@ -139,11 +138,20 @@ export default function VerifyScreen() {
   });
 
   useEffect(() => {
-    if (!token) send();
+    if (!token) send().catch(() => {});
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [token, send]);
+
+  const handleResend = async () => {
+    try {
+      await send();
+      startCooldown(60);
+    } catch {
+      // errors surface via sendErr
+    }
+  };
 
   if (confirmed || user?.Verified) {
     if (user) {
@@ -418,7 +426,7 @@ export default function VerifyScreen() {
                   variant="primary"
                   block
                   disabled={cooldown > 0 || sending || confirming}
-                  onPress={() => send()}
+                  onPress={handleResend}
                 />
 
                 <Button

@@ -202,7 +202,7 @@ describe("Login", () => {
 
   it("logs in and navigates to home on success", async () => {
     const mockTokens = { access: "acc_token", refresh: "ref_token" };
-    const mockUser = { id: "1", email: "test@example.com" };
+    const mockUser = { id: "1", email: "test@example.com", Verified: true };
 
     (http.post as jest.Mock).mockResolvedValue({ data: mockTokens });
     (http.get as jest.Mock).mockResolvedValue({ data: mockUser });

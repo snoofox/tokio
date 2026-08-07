@@ -107,7 +107,7 @@ export default function Login() {
     onSuccess: ({ tokens, user }) => {
       authenticate(tokens);
       queryClient.setQueryData(["/auth/me"], user);
-      router.replace("/(tabs)/home");
+      router.replace(user.Verified ? "/(tabs)/home" : "/verify");
     },
     onError: (err) => {
       if (err.type === "network") {

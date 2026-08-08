@@ -535,9 +535,11 @@ app.post(
       });
 
       return streamSSE(c, async (stream) => {
+        let sentContent = false;
         try {
           for await (const chunk of result.fullStream) {
             if (chunk.type === "text-delta") {
+              sentContent = true;
               await stream.writeSSE({
                 data: JSON.stringify({
                   choices: [
@@ -553,6 +555,7 @@ app.post(
               ) {
                 continue;
               }
+              sentContent = true;
               await stream.writeSSE({
                 data: JSON.stringify({
                   choices: [
@@ -567,6 +570,21 @@ app.post(
                 }),
               });
             }
+          }
+          if (!sentContent) {
+            await stream.writeSSE({
+              data: JSON.stringify({
+                choices: [
+                  {
+                    delta: {
+                      type: "text",
+                      content:
+                        "Nothing matched that right now. Tell me a bit more about the look you're after and I'll try again, or head to Search and browse on your own.",
+                    },
+                  },
+                ],
+              }),
+            });
           }
           await stream.writeSSE({ data: "[DONE]" });
         } catch (e) {

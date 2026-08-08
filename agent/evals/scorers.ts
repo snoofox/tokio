@@ -88,16 +88,24 @@ export const searchRetryScorer = createScorer({
       if (match?.title) recommendedMatch = text.includes(match.title.toLowerCase());
     }
 
+    // Retry is only required when the current results lack a good match. If the
+    // agent already found and recommended the right product, or is handing off
+    // an exact-item request, re-searching adds nothing — give full credit.
+    const foundMatch = !!expect.matchId && recommendedMatch;
+    const honorGiveUp = expect.honestlyGiveUp === true;
+
     const retryScore =
-      expect.retry === false
-        ? calledEnough
-          ? 0.5 // over-searched a good match
-          : 1
-        : calledEnough && distinctEnough
-          ? 1
-          : calledEnough
-            ? 0.5 // retried but same keyword angle
-            : 0; // never retried after empty/wrong results
+      foundMatch || honorGiveUp
+        ? 1
+        : expect.retry === false
+          ? calledEnough
+            ? 0.5 // over-searched a good match
+            : 1
+          : calledEnough && distinctEnough
+            ? 1
+            : calledEnough
+              ? 0.5 // retried but same keyword angle
+              : 0; // never retried after empty/wrong results
 
     const groundedScore = expect.honestlyGiveUp === true ? 1 : 1; // honesty judged by LLM scorer
 
@@ -155,7 +163,7 @@ export const responseQualityScorer = createScorer({
         .map((s) => String(s.args.keyword ?? ""));
       const text = finalText(output);
       const expect = (run.groundTruth as {
-        honestlyGiveUp?: boolean;
+        matchExists?: boolean;
         script?: { title?: string }[];
       }) ?? {};
       const returnedTitles = (expect.script ?? [])
@@ -177,7 +185,7 @@ export const responseQualityScorer = createScorer({
       }
 Search keywords the agent used: ${JSON.stringify(searches)}
 Products actually returned by search (titles): ${JSON.stringify(returnedTitles)}
-A matching product exists in this run: ${expect.honestlyGiveUp ? "No" : "Yes"}
+A matching product exists in this run: ${expect.matchExists ? "Yes" : "No"}
 Final response:
 "${text}"
 

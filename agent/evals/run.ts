@@ -8,6 +8,11 @@ import { searchRetryScorer, responseQualityScorer } from "./scorers.js";
 const RETRY_THRESHOLD = 0.6;
 const QUALITY_THRESHOLD = 0.55;
 
+const only = process.env.SCENARIO;
+const targetScenarios = only
+  ? scenarios.filter((s) => s.id === only)
+  : scenarios;
+
 function header(s: string) {
   const w = process.stdout.columns ? Math.min(process.stdout.columns, 100) : 100;
   const pad = Math.max(0, Math.floor((w - s.length - 2) / 2));
@@ -25,10 +30,22 @@ async function main() {
   header("Tokio agent eval — search-retry & grounding");
   let allPassed = true;
 
-  for (const sc of scenarios) {
-    const agent = buildEvalAgent(sc.script);
+  for (const sc of targetScenarios) {
+    // Honor the caption toggles. The user caption only reaches the prompt if
+    // present in the request context; product captions only if on the products.
+    const effectiveContext: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(sc.context)) {
+      if (k === "userCaption" && sc.captions.user === false) continue;
+      effectiveContext[k] = v;
+    }
+    const effectiveScript =
+      sc.captions.product === false
+        ? sc.script.map((p) => ({ ...p, caption: undefined }))
+        : sc.script;
+
+    const agent = buildEvalAgent(effectiveScript);
     const ctx = new RequestContext();
-    for (const [k, v] of Object.entries(sc.context)) ctx.set(k, v);
+    for (const [k, v] of Object.entries(effectiveContext)) ctx.set(k, v);
 
     const res = await runEvals({
       target: agent,
@@ -36,7 +53,7 @@ async function main() {
         {
           input: sc.input,
           requestContext: ctx,
-          groundTruth: { ...sc.expect, script: sc.script },
+          groundTruth: { ...sc.expect, script: effectiveScript },
         },
       ],
       scorers: [

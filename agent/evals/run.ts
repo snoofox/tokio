@@ -49,6 +49,11 @@ async function main() {
 
     const res = await runEvals({
       target: agent,
+      targetOptions: {
+        providerOptions: {
+          openrouter: { reasoning: { effort: "medium" } },
+        },
+      },
       data: [
         {
           input: sc.input,

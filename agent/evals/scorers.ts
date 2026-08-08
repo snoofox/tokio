@@ -1,7 +1,41 @@
 import { createScorer } from "@mastra/core/evals";
 import { z } from "zod";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { MastraDBMessage } from "@mastra/core/agent";
 import type { MastraToolInvocationPart } from "@mastra/core/agent/message-list";
+
+// The scorer pipeline doesn't forward providerOptions to its internal judge
+// agent, so bake high reasoning into the judge model instance itself.
+const openrouter = createOpenAICompatible({
+  name: "openrouter",
+  baseURL: "https://openrouter.ai/api/v1",
+  apiKey: process.env.OPENROUTER_API_KEY,
+});
+
+function judgeLanguageModel(effort: "high") {
+  const base = openrouter("deepseek/deepseek-v4-flash-0731");
+  const withReasoning = (
+    options: Parameters<typeof base.doGenerate>[0],
+  ) => ({
+    ...options,
+    providerOptions: {
+      ...(options.providerOptions ?? {}),
+      openrouter: { reasoning: { effort } },
+    },
+  });
+  return {
+    specificationVersion: base.specificationVersion,
+    provider: base.provider,
+    modelId: base.modelId,
+    defaultObjectGenerationMode: "json",
+    supportsImageUrls: false,
+    supportedUrls: base.supportedUrls,
+    doGenerate: (options: Parameters<typeof base.doGenerate>[0]) =>
+      base.doGenerate(withReasoning(options)),
+    doStream: (options: Parameters<typeof base.doStream>[0]) =>
+      base.doStream(withReasoning(options)),
+  };
+}
 
 type ToolPart = MastraToolInvocationPart & {
   toolInvocation: {
@@ -143,7 +177,7 @@ export const responseQualityScorer = createScorer({
   description:
     "Judge whether the final response is specific, grounded in search results, honest about non-matches, and free of marketing language.",
   judge: {
-    model: "openrouter/deepseek/deepseek-v4-flash-0731",
+    model: judgeLanguageModel("high"),
     instructions:
       "You are a strict fashion-stylist-response evaluator for a personal stylist app called Tokio.",
   },

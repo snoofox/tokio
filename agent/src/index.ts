@@ -491,6 +491,20 @@ app.post(
               .replace(/\[Product in context:.*?\]/gs, "")
               .trim()
               .slice(0, 60) || "Chat",
+          metadata: { hasImage: attachments.length > 0 },
+        });
+      }
+
+      // Once a thread ever contains an image it's locked to the multimodal
+      // model for good, so deepseek never sees a picture it can't handle.
+      const hasImage =
+        attachments.length > 0 || thread?.metadata?.hasImage === true;
+
+      if (attachments.length > 0 && thread && thread.metadata?.hasImage !== true) {
+        await memory.updateThread({
+          id: threadId,
+          title: thread.title ?? "Chat",
+          metadata: { hasImage: true },
         });
       }
 
@@ -507,10 +521,18 @@ app.post(
       ctx.set("userAge", user?.age);
       ctx.set("userCaption", user?.caption);
       ctx.set("sharedProduct", sharedProduct);
+      ctx.set("hasImage", hasImage);
 
       const agent = mastra.getAgent("tokioAgent");
       const result = await agent.stream(uiMessage, {
         maxSteps: 10,
+        ...(hasImage
+          ? {}
+          : {
+              providerOptions: {
+                openrouter: { reasoning: { effort: "medium" } },
+              },
+            }),
         memory: { resource: String(uid), thread: threadId },
         requestContext: ctx,
         abortSignal: AbortSignal.any([

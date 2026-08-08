@@ -11,7 +11,7 @@ hf_cache_vol = modal.Volume.from_name("hf-hub-cache", create_if_missing=True)
 app = modal.App("jean")
 
 image = (
-    modal.Image.from_registry("lmsysorg/sglang:v0.5.6.post2-cu129-amd64-runtime")
+    modal.Image.from_registry("lmsysorg/sglang@sha256:d5f87fc6460f14cab3367f0d3a3c55ebcb67d5bf3dd906472fd926ad8ce0b392")
     .pip_install(
         "Pillow",
         "httpx",
@@ -66,12 +66,10 @@ You MUST output a valid JSON object matching the following schema. Use descripti
     scaledown_window=120,
     image=image,
     volumes={HF_CACHE_DIR: hf_cache_vol},
-    enable_memory_snapshot=True,
-    experimental_options={"enable_gpu_snapshot": True},
 )
 @modal.concurrent(max_inputs=100)
 class Captioner:
-    @modal.enter(snap=True)
+    @modal.enter()
     def startup(self):
         import subprocess
         import time
@@ -109,7 +107,7 @@ class Captioner:
             "--cuda-graph-max-bs",
             "24",
         ]
-        
+
         cmd_str = " ".join(cmd)
         self.process = subprocess.Popen(cmd_str, shell=True, start_new_session=True)
         with httpx.Client(timeout=180.0) as client:
@@ -147,7 +145,7 @@ class Captioner:
                 f"http://127.0.0.1:{self.port}/release_memory_occupation", json={}
             ).raise_for_status()
 
-    @modal.enter(snap=False)
+    @modal.enter()
     def wake_up(self):
         import httpx
 

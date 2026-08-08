@@ -63,7 +63,7 @@ You MUST output a valid JSON object matching the following schema. Use descripti
 
 @app.cls(
     gpu="L4",
-    scaledown_window=120,
+    scaledown_window=30,
     image=image,
     volumes={HF_CACHE_DIR: hf_cache_vol},
 )
@@ -139,21 +139,6 @@ class Captioner:
                     f"http://127.0.0.1:{self.port}/v1/chat/completions",
                     json=payload,
                 ).raise_for_status()
-
-            print("Putting SGLang server to sleep (releasing memory)...")
-            client.post(
-                f"http://127.0.0.1:{self.port}/release_memory_occupation", json={}
-            ).raise_for_status()
-
-    @modal.enter()
-    def wake_up(self):
-        import httpx
-
-        print("Waking up SGLang server...")
-        with httpx.Client(timeout=180.0) as client:
-            client.post(
-                f"http://127.0.0.1:{self.port}/resume_memory_occupation", json={}
-            ).raise_for_status()
 
     @modal.fastapi_endpoint(method="POST", requires_proxy_auth=True)
     async def generate(self, req: Request):

@@ -6,7 +6,8 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsup src/index.ts --format esm",
     "start": "node dist/index.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval": "tsx evals/run.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^2.0.42",

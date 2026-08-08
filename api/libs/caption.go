@@ -2,6 +2,7 @@ package libs
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,8 @@ import (
 )
 
 func GenCaption(db *gorm.DB, uid uint, pics []string) {
+	db = db.WithContext(context.Background())
+
 	if len(pics) == 0 {
 		return
 	}

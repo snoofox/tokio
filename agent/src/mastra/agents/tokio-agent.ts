@@ -32,6 +32,7 @@ export const tokioAgent = new Agent({
         const p =
           typeof prod === "string"
             ? parseJSON<{
+                id?: string | number;
                 title?: string;
                 storeName?: string;
                 brand?: string;
@@ -43,6 +44,7 @@ export const tokioAgent = new Agent({
               }>(prod)
             : typeof prod === "object" && prod !== null
               ? (prod as {
+                  id?: string | number;
                   title?: string;
                   storeName?: string;
                   brand?: string;
@@ -55,7 +57,7 @@ export const tokioAgent = new Agent({
               : null;
         if (!p || !p.title) return "";
         const brand = p.storeName || p.brand || p.storeDomain;
-        return `\nCURRENT PRODUCT:\n- ${p.title}${brand ? ` by ${brand}` : ""} — ${p.price ?? "N/A"} — ${p.category ?? ""} — ${p.fabric ?? ""}${p.caption ? `\n- Caption: ${p.caption}` : ""}`;
+        return `\nCURRENT PRODUCT:\n- Product ID: ${p.id ?? "unknown"}\n- ${p.title}${brand ? ` by ${brand}` : ""} — ${p.price ?? "N/A"} — ${p.category ?? ""} — ${p.fabric ?? ""}${p.caption ? `\n- Caption: ${p.caption}` : ""}`;
       })();
 
     return `You are Tokio, a personal fashion stylist.
@@ -183,6 +185,7 @@ Response: "You know what you want, so use Search for that, you'll get better res
 - Only recommend products explicitly returned by the search tool. Never suggest or describe products that weren't in the results.
 - Only answer fashion and styling questions. For anything else, briefly decline and redirect.
 - Each product recommendation must be unique within a conversation.
+- When setting a price alert, pass the product's exact id string from the product data (e.g. 'shopify:store.com:123:slug'), never its title or brand.
 - Engage with <current_product> directly first if it exists. Search only if the user asks for alternatives.
 - You must ALWAYS end your turn by writing a direct reply to the user. A turn that stops after tool results, or that says nothing at all, is a bug. Whatever happened (strong match, wrong results, empty results), the last thing you produce is words to the user.
 - When search comes back empty or clearly wrong, retry with a different keyword angle. Usually 2-3 distinct attempts is enough. Once you've made those attempts, stop and write your honest verdict: what you found or didn't, and a concrete next step (ask them to describe the look, or point them to Search with a simpler term). Never loop on the same results forever.

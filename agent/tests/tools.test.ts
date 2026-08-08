@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { search, wardrobe, alert } from "../src/mastra/tools/tokio-tools.js";
+import { sql } from "../src/db/postgres.js";
 import { RequestContext } from "@mastra/core/request-context";
 import type { ToolExecutionContext } from "@mastra/core/tools";
 
@@ -89,7 +90,7 @@ describe("Mastra Tools Execution (Mocked)", () => {
   const reqCtx = new RequestContext();
   reqCtx.set("userId", "123");
   const toolOpts = { requestContext: reqCtx, observe: { log: () => {}, span: async (name: string, fn: any) => fn() } };
-  
+
   beforeEach(() => {
     process.env.EMBED_SERVICE_URL = "http://localhost:1234";
   });
@@ -125,6 +126,18 @@ describe("Mastra Tools Execution (Mocked)", () => {
     if (alert.execute) {
       const res = alert.execute({ productId: "prod-123", targetPrice: 50 }, toolOpts);
       await expect(res).rejects.toThrow("Database error: Could not create price alert");
+    }
+  });
+
+  it("alert: returns helpful message on foreign key violation instead of throwing", async () => {
+    (sql.begin as ReturnType<typeof vi.fn>).mockRejectedValueOnce({ code: "23503" });
+    if (alert.execute) {
+      const res = (await alert.execute(
+        { productId: "Double Loop Bangle - Gold by Nicobar", targetPrice: 50 },
+        toolOpts,
+      )) as { message: string; success: boolean };
+      expect(res.success).toBe(false);
+      expect(res.message).toContain("No product found with id");
     }
   });
 });

@@ -283,7 +283,7 @@ export const alert = createTool({
       .trim()
       .min(1, "Product ID cannot be empty")
       .max(100, "Product ID exceeds maximum length")
-      .describe("The Product ID to alert on (e.g. '12345')."),
+      .describe("The exact product id of the product."),
     targetPrice: z
       .number()
       .positive("Target price must be greater than 0")
@@ -336,6 +336,12 @@ export const alert = createTool({
       });
     } catch (err) {
       console.error("Alert creation failed:", err);
+      if ((err as { code?: string })?.code === "23503") {
+        return {
+          message: `No product found with id ${productId}. Pass the full product id from the search results or product details, e.g. 'shopify:store.com:123:slug'.`,
+          success: false,
+        };
+      }
       throw new Error("Database error: Could not create price alert");
     }
   },

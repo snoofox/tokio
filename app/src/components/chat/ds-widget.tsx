@@ -197,6 +197,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
   }
 
   const attributes = ["Color", "Fabric", "Fit", "Something else"];
+  const isHighlighted = (id: string | number) => ctx.highlightId === String(id);
 
   return (
     <BottomSheetModal
@@ -322,19 +323,51 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
               contentContainerStyle={[styles.scrollContent, { paddingBottom: 40 + insets.bottom }]}
             >
               <View style={[styles.grid, { justifyContent: "space-between" }]}>
-                {products.map((item) => (
-                  <View key={item.id} style={{ width: "48%", marginBottom: 16 }}>
-                    <ProductCard
-                      id={item.id.toString()}
-                      image={getImageUri(item)}
-                      title={item.title}
-                      brand={item.brand}
-                      price={item.price}
-                      currency={item.currency}
-                      onPress={() => selectProduct(item.id)}
-                    />
-                  </View>
-                ))}
+                {products.map((item) => {
+                  const hl = isHighlighted(item.id);
+                  return (
+                    <View key={item.id} style={{ width: "48%", marginBottom: 16 }}>
+                      <ProductCard
+                        id={item.id.toString()}
+                        image={getImageUri(item)}
+                        title={item.title}
+                        brand={item.brand}
+                        price={item.price}
+                        currency={item.currency}
+                        onPress={() => selectProduct(item.id)}
+                        overlay={
+                          hl ? (
+                            <Box
+                              position="absolute"
+                              backgroundColor="primary"
+                              borderRadius="s"
+                              paddingHorizontal="s"
+                              paddingVertical="xs"
+                              style={{ top: 8, left: 8 }}
+                            >
+                              <Text
+                                variant="captionSemiBold"
+                                color="primaryForeground"
+                                fontSize={11}
+                              >
+                                Suggested
+                              </Text>
+                            </Box>
+                          ) : undefined
+                        }
+                        style={
+                          hl
+                            ? {
+                                borderWidth: 2,
+                                borderColor: theme.colors.primary,
+                                borderRadius: 8,
+                              }
+                            : undefined
+                        }
+                      />
+                    </View>
+                  );
+                })}
               </View>
             </BottomSheetScrollView>
             {isDeepSearch && stage === "pick" && (

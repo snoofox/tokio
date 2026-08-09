@@ -9,6 +9,7 @@ export interface WidgetContext {
   isActive: boolean;
   message: Message;
   block: ContentBlock;
+  highlightId?: string | null;
 }
 
 export interface WidgetDefinition {

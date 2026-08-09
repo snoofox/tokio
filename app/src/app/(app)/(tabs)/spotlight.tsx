@@ -8,6 +8,8 @@ import {
   View,
   ViewStyle,
   Platform,
+  Linking,
+  Pressable,
 } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import Animated, {
@@ -91,7 +93,15 @@ const TypingDots = memo(({ theme }: { theme: Theme }) => (
 TypingDots.displayName = "TypingDots";
 
 const MessageBubble = memo(
-  ({ item, onOpenArtifact }: { item: Message; onOpenArtifact?: (id: string) => void }) => {
+  ({
+    item,
+    onOpenArtifact,
+    onPeek,
+  }: {
+    item: Message;
+    onOpenArtifact?: (id: string) => void;
+    onPeek?: (productId: string) => void;
+  }) => {
     const theme = useTheme<Theme>();
     const isUser = item.role === "user";
 
@@ -334,8 +344,32 @@ const MessageBubble = memo(
             {`\u200B${node.content}\u200B`}
           </Text>
         ),
+        link: (node: ASTNode, children, _parentNodes, styles, inheritedStyles) => {
+          const href = String(node.attributes?.href ?? "");
+          const peeks = (id: string) => {
+            let clean: string;
+            try {
+              clean = decodeURIComponent(id);
+            } catch {
+              return;
+            }
+            onPeek?.(clean);
+          };
+          if (href.startsWith("product:")) {
+            return (
+              <Pressable key={node.key} onPress={() => peeks(href.slice("product:".length))}>
+                <Text style={[inheritedStyles, styles.link]}>{children}</Text>
+              </Pressable>
+            );
+          }
+          return (
+            <Pressable key={node.key} onPress={() => Linking.openURL(href)}>
+              <Text style={[inheritedStyles, styles.link]}>{children}</Text>
+            </Pressable>
+          );
+        },
       };
-    }, [item.role, theme]);
+    }, [item.role, theme, onPeek]);
 
     if (!isUser && item.content.length === 0) return null;
 
@@ -452,6 +486,7 @@ export default function Spotlight() {
   });
   const [activeWorkflow, setActiveWorkflow] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<{ msgId: string; blockType: string } | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const esRef = useRef<{ close: () => void } | null>(null);
   const flashListRef = useRef<FlashListRef<Message>>(null);
@@ -772,6 +807,25 @@ export default function Spotlight() {
     [messages],
   );
 
+  const openProduct = useCallback(
+    (msgId: string, productId: string) => {
+      const id = String(productId);
+      const msg = messages.find((m) => m.id === msgId);
+      if (!msg) return;
+      const exact = msg.content.find(
+        (b) =>
+          (b.type === "product_list" || b.type === "deep_search") &&
+          b.products.some((p) => String(p.id) === id),
+      );
+      const block =
+        exact ?? msg.content.find((b) => b.type === "product_list" || b.type === "deep_search");
+      if (!block) return;
+      setHighlightId(exact ? id : null);
+      setActiveModal({ msgId, blockType: block.type });
+    },
+    [messages],
+  );
+
   const suggestPrompts = ["Outfit ideas for a wedding", "What should I wear on a first date?"];
 
   if (loading && !messages.length) return <Skeleton />;
@@ -785,7 +839,13 @@ export default function Spotlight() {
         <FlashList
           ref={flashListRef}
           data={messages}
-          renderItem={({ item }) => <MessageBubble item={item} onOpenArtifact={openArtifact} />}
+          renderItem={({ item }) => (
+            <MessageBubble
+              item={item}
+              onOpenArtifact={openArtifact}
+              onPeek={(id) => openProduct(item.id, id)}
+            />
+          )}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingBottom: 100, paddingTop: 20 }}
           onContentSizeChange={() =>
@@ -1026,10 +1086,14 @@ export default function Spotlight() {
             return def.renderModal({
               threadId,
               onOpen: () => {},
-              onClose: () => setActiveModal(null),
+              onClose: () => {
+                setActiveModal(null);
+                setHighlightId(null);
+              },
               isActive: true,
               message: msg,
               block: block,
+              highlightId,
             });
           }
           return null;

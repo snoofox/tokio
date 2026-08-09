@@ -3,7 +3,6 @@ import { sql } from "../../db/postgres";
 import { z } from "zod";
 import { parseJSON, parseQuery } from "../../utils.js";
 import { spendCreditsTx } from "../../middleware/limiter.js";
-import { cfg } from "../../config.js";
 
 const fashionCategories = [
   "Tops",
@@ -248,28 +247,6 @@ export const wardrobe = createTool({
       console.error("Get wardrobe failed:", err);
       throw new Error("Database error: Could not fetch wardrobe items");
     }
-  },
-});
-
-export const think = createTool({
-  id: "think",
-  description:
-    "Use this tool to reason through user-product compatibility before making any recommendation. REQUIRED before recommending products — call it with your step-by-step analysis of the user's profile against each search result.",
-  inputSchema: z.object({
-    reasoning: z
-      .string()
-      .min(1)
-      .max(4000)
-      .describe(
-        "Step-by-step analysis: user profile (undertone, contrast, build, vibe) vs. each product candidate (color, silhouette, vibe match). Rate each as STRONG / WEAK / WRONG.",
-      ),
-  }),
-  outputSchema: z.object({ ok: z.boolean() }),
-  execute: async ({ reasoning }) => {
-    if (cfg.isDebug) {
-      console.log("[think]", reasoning);
-    }
-    return { ok: true };
   },
 });
 

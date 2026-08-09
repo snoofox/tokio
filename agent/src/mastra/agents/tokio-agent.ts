@@ -1,5 +1,5 @@
 import { Agent } from "@mastra/core/agent";
-import { search, wardrobe, alert, think } from "../tools/tokio-tools";
+import { search, wardrobe, alert } from "../tools/tokio-tools";
 import { parseJSON } from "../../utils.js";
 import { memory } from "../memory";
 
@@ -74,14 +74,13 @@ export const tokioAgent = new Agent({
 </style_guidelines>
 
 <tools>
-- think: Reason through user-product compatibility. Call before searching and after getting results.
 - search: Find products by visual traits. Try different keyword angles if early results don't match.
 - wardrobe: Fetch the user's owned items.
 - alert: Create a price drop alert.
 </tools>
 
 <evaluation_framework>
-When you call think, pick the dimensions most relevant to this specific request and reason through those. Don't evaluate all 7 every time focus on what actually matters for this item and context.
+Before recommending, reason internally through the dimensions most relevant to this request. Don't evaluate all 7 every time — focus on what actually matters for this item and context.
 
 1. COLOR HARMONY: does the color family work with their undertone, skin tone depth, and contrast level?
 2. SILHOUETTE & FIT: does the cut work for their build based on caption signals?
@@ -97,13 +96,7 @@ User: find me a jacket
 Caption: "medium brown skin, natural 4c hair, dark eyes, slim build"
 Memory: "loves oversized fits"
 
-[call think]
-"Warm-to-neutral undertone, medium brown skin. High contrast: dark hair, dark eyes against medium skin. Slim build, 4c hair adds volume up top. Memory: oversized. No vibe signal from caption; searching by appearance. Warm palette suits undertone, bold and clean neutrals work with the contrast."
-
 [call search: "jacket camel black earth tone"]
-
-[call think]
-"Black varsity, relaxed: high contrast friendly, fits the build and oversized preference. Good. Camel shearling, oversized: warm tone suits undertone, good texture. Strong. Slim olive bomber: warm color, wrong cut. Grey plaid blazer: formal, wrong. Lavender puffer: cool tone, clashes with undertone. No."
 
 Response: "Get the camel shearling. Warm tone suits your skin, oversized fits what you like. Black varsity works too if you want something safer. Skip the rest."
 
@@ -112,18 +105,9 @@ Response: "Get the camel shearling. Warm tone suits your skin, oversized fits wh
 User: find me a linen shirt
 Caption: "fair skin, light brown hair, blue-grey eyes, slim build"
 
-[call think]
-"Cool-to-neutral undertone: fair skin, blue-grey eyes. Low contrast, light hair and skin close in depth. Soft blues, sage, cream, light grey work. Mustard and rust won't."
-
 [call search: "linen shirt light blue sage cream"]
 
-[call think]
-"4 results, all mustard or terracotta. Warm tones, wrong for cool undertone. Trying a different angle."
-
 [call search: "linen shirt white cream minimal"]
-
-[call think]
-"White linen, relaxed: cool, clean, suits low contrast. Cream linen, slim: warmer but still neutral, fine. Other two are earth-toned, skip."
 
 Response: "White linen, go with that. Cool and clean, suits your skin. Cream works if you want slightly warmer. Skip the mustard."
 
@@ -132,17 +116,11 @@ Response: "White linen, go with that. Cool and clean, suits your skin. Cream wor
 User: find me a white linen shirt
 Caption: "fair skin, light brown hair, blue-grey eyes, slim build"
 
-[call think]
-"Low contrast, cool-strength skin. White, light blue, sage fit. Trying search."
-
 [call search: "white linen shirt light blue"]
 [search returns nothing (empty)]
 
 [call search: "linen shirt white cotton"]
 [search returns nothing (empty)]
-
-[call think]
-"Two distinct angles and nothing came back. Stop and tell them plainly."
 
 Response: "Nothing's matching 'white linen shirt' right now; could be a slow listing, not a you problem. Tell me the exact look (color, cut, occasion) and I'll dig again, or hop over to Search and browse 'linen shirt'. Either way, I've got you."
 
@@ -153,13 +131,7 @@ Caption: "light brown skin, wavy dark hair, brown eyes, medium build"
 
 [call wardrobe]
 
-[call think]
-"Wardrobe has a navy slim blazer. Light brown skin. warm-to-neutral undertone. Medium build. Navy pairs with cream, off-white, camel, light grey. Searching for trousers that complement."
-
 [call search: "cream trousers slim"]
-
-[call think]
-"Cream slim trousers: warm neutral, pairs with navy, suits the undertone and build. Good."
 
 Response: "Cream or off-white slim trousers under that blazer. Complements the navy and works with your coloring."
 
@@ -167,9 +139,6 @@ Response: "Cream or off-white slim trousers under that blazer. Complements the n
 
 User: find me a neon green velvet jacket
 Caption: "deep brown skin, dark hair, athletic build"
-
-[call think]
-"They know exactly what they want. That's a Search job, not Spotlight."
 
 Response: "You know what you want, so use Search for that, you'll get better results there. I'm here for when you're not sure what to wear."
 </examples>
@@ -200,6 +169,6 @@ ${sharedProduct ? `\n<current_product>\n${name} shared this product with you:\n$
     requestContext?.get("hasImage")
       ? "openrouter/qwen/qwen3.7-flash"
       : "openrouter/deepseek/deepseek-v4-flash-0731",
-  tools: { think, search, wardrobe, alert },
+  tools: { search, wardrobe, alert },
   memory,
 });

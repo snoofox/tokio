@@ -31,21 +31,9 @@ async function main() {
   let allPassed = true;
 
   for (const sc of targetScenarios) {
-    // Honor the caption toggles. The user caption only reaches the prompt if
-    // present in the request context; product captions only if on the products.
-    const effectiveContext: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(sc.context)) {
-      if (k === "userCaption" && sc.captions.user === false) continue;
-      effectiveContext[k] = v;
-    }
-    const effectiveScript =
-      sc.captions.product === false
-        ? sc.script.map((p) => ({ ...p, caption: undefined }))
-        : sc.script;
-
-    const agent = buildEvalAgent(effectiveScript);
+    const agent = buildEvalAgent(sc.script);
     const ctx = new RequestContext();
-    for (const [k, v] of Object.entries(effectiveContext)) ctx.set(k, v);
+    for (const [k, v] of Object.entries(sc.context)) ctx.set(k, v);
 
     const res = await runEvals({
       target: agent,
@@ -58,7 +46,7 @@ async function main() {
         {
           input: sc.input,
           requestContext: ctx,
-          groundTruth: { ...sc.expect, script: effectiveScript },
+          groundTruth: { ...sc.expect, script: sc.script },
         },
       ],
       scorers: [

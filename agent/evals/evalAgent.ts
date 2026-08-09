@@ -2,15 +2,8 @@ import { Agent } from "@mastra/core/agent";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { tokioAgent } from "../src/mastra/agents/tokio-agent.js";
-import { think } from "../src/mastra/tools/tokio-tools.js";
 import type { FixtureProduct } from "./scenarios.js";
 
-/**
- * Builds an eval target that uses the REAL tokio system prompt (forwarded live
- * from tokioAgent.getInstructions) but drives the `search`/`wardrobe`/`alert`
- * tools with deterministic stubs. That way prompt edits land here automatically,
- * and search results are fully scripted (empty / wrong / 4-wrong-1-right / good).
- */
 export function buildEvalAgent(script: FixtureProduct[]) {
   const search = createTool({
     id: "search",
@@ -44,7 +37,6 @@ export function buildEvalAgent(script: FixtureProduct[]) {
       }),
     ),
     execute: async () => {
-      // Return the same scripted set on every call — retry is the model's choice.
       return script;
     },
   });
@@ -54,7 +46,6 @@ export function buildEvalAgent(script: FixtureProduct[]) {
     description: "Fetch the user's owned items.",
     inputSchema: z.object({ category: z.string().optional() }),
     outputSchema: z.array(z.object({ id: z.number(), title: z.string() })),
-    /* empty wardrobe scenario toggle handled by callers via requestContext */
     execute: async (_args, { requestContext }) => {
       const owns = (requestContext?.get as (k: string) => unknown)?.("__owned") as
         | { id: number; title: string }[]
@@ -82,6 +73,6 @@ export function buildEvalAgent(script: FixtureProduct[]) {
       return String(resolved || "");
     },
     model: "openrouter/deepseek/deepseek-v4-flash-0731",
-    tools: { think, search, wardrobe, alert },
+    tools: { search, wardrobe, alert },
   });
 }

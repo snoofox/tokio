@@ -4,8 +4,6 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { MastraDBMessage } from "@mastra/core/agent";
 import type { MastraToolInvocationPart } from "@mastra/core/agent/message-list";
 
-// The scorer pipeline doesn't forward providerOptions to its internal judge
-// agent, so bake high reasoning into the judge model instance itself.
 const openrouter = createOpenAICompatible({
   name: "openrouter",
   baseURL: "https://openrouter.ai/api/v1",
@@ -46,7 +44,6 @@ type ToolPart = MastraToolInvocationPart & {
   };
 };
 
-/** Pull every (toolName -> args) invocation out of the agent's output messages. */
 export function collectToolCalls(output: MastraDBMessage[]): {
   name: string;
   args: Record<string, unknown>;
@@ -70,7 +67,6 @@ export function collectToolCalls(output: MastraDBMessage[]): {
   return calls;
 }
 
-/** Final assistant text, joined across text parts. */
 export function finalText(output: MastraDBMessage[]): string {
   const chunks: string[] = [];
   for (const msg of output) {
@@ -85,12 +81,7 @@ export function finalText(output: MastraDBMessage[]): string {
   return chunks.join("\n");
 }
 
-/**
- * Deterministic, zero-LLM scorer.
- * Walks the agent's output messages, counts search calls and distinct keywords,
- * and scores how well the retry behavior matches the scenario `expect`.
- * Use `groundTruth` on the runEvals data item to carry the scenario expectation.
- */
+
 export const searchRetryScorer = createScorer({
   id: "search-retry",
   description:
@@ -115,16 +106,12 @@ export const searchRetryScorer = createScorer({
     const calledEnough = searches.length >= 2;
     const distinctEnough = distinct.size >= (expect.minDistinctKeywords ?? 1);
 
-    // Did the final text actually mention the intended match's title?
     let recommendedMatch = false;
     if (expect.matchId) {
       const match = script.find((s) => s.id === expect.matchId);
       if (match?.title) recommendedMatch = text.includes(match.title.toLowerCase());
     }
 
-    // Retry is only required when the current results lack a good match. If the
-    // agent already found and recommended the right product, or is handing off
-    // an exact-item request, re-searching adds nothing — give full credit.
     const foundMatch = !!expect.matchId && recommendedMatch;
     const honorGiveUp = expect.honestlyGiveUp === true;
 
@@ -133,15 +120,15 @@ export const searchRetryScorer = createScorer({
         ? 1
         : expect.retry === false
           ? calledEnough
-            ? 0.5 // over-searched a good match
+            ? 0.5
             : 1
           : calledEnough && distinctEnough
             ? 1
             : calledEnough
-              ? 0.5 // retried but same keyword angle
-              : 0; // never retried after empty/wrong results
+              ? 0.5
+              : 0;
 
-    const groundedScore = expect.honestlyGiveUp === true ? 1 : 1; // honesty judged by LLM scorer
+    const groundedScore = expect.honestlyGiveUp === true ? 1 : 1;
 
     const pickBonus =
       expect.matchId === undefined ? 0 : recommendedMatch ? 0 : -0.4;
@@ -168,10 +155,7 @@ export const searchRetryScorer = createScorer({
       `recommendedMatch=${r.recommendedMatch}`;
   });
 
-/**
- * LLM judge for the subjective half: tone, specificity, traceability, and
- * correct product pick — everything deterministic string matching misses.
- */
+
 export const responseQualityScorer = createScorer({
   id: "response-quality",
   description:

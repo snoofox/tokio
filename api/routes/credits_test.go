@@ -105,7 +105,7 @@ func TestGetPacks(t *testing.T) {
 	pack := models.Pack{
 		Name:     "Starter Pack",
 		Credits:  50.0,
-		Price:    4.99,
+		Price:    0.50,
 		Currency: "USD",
 		Active:   true,
 	}
@@ -174,7 +174,7 @@ func TestPurchasePack(t *testing.T) {
 	pack := models.Pack{
 		Name:     "Google Pack",
 		Credits:  100.0,
-		Price:    9.99,
+		Price:    1.00,
 		Currency: "USD",
 		GoogleID: &gID,
 		Active:   true,

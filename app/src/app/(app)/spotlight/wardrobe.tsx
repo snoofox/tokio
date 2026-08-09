@@ -103,7 +103,10 @@ export default function Wardrobe() {
       qc.invalidateQueries({ queryKey: ["/wardrobe"] });
     },
     onError: (err) => {
-      if (isAxiosError(err) && !err.response) throw { type: "network" };
+      if (isAxiosError(err)) {
+        if (err.response?.status === 402) return;
+        if (!err.response) throw { type: "network" };
+      }
 
       const axiosErr = err as AxiosError<{ error?: string }>;
       const msg = axiosErr.response?.data?.error || "Something went wrong";

@@ -20,6 +20,11 @@ func TestWardrobeAndSearchIntegration(t *testing.T) {
 	u := testutil.CreateTestUser(db, "wardrobe@tokio.app", "user")
 	acc, _, _ := libs.GetJwt(&u)
 
+	db.Create(&models.Feature{Key: "wardrobe_item", Name: "Wardrobe Item", CostPerUse: 1.0, Active: true})
+	if err := libs.Grant(db, u.ID, 10.0, "grant", "test_bonus"); err != nil {
+		t.Fatalf("grant credits failed: %v", err)
+	}
+
 	st := testutil.CreateTestStore(db, "tokio-shop.com")
 
 	vec := testutil.ZeroEmbedding()

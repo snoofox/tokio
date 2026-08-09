@@ -6,6 +6,8 @@ from fastapi import Request
 
 MODEL_ID = "internlm/CapRL-Qwen3VL-4B"
 HF_CACHE_DIR = "/root/.cache/huggingface"
+
+MAX_TOKENS = {"person": 500, "product": 300}
 hf_cache_vol = modal.Volume.from_name("hf-hub-cache", create_if_missing=True)
 
 app = modal.App("jean")
@@ -59,6 +61,42 @@ You MUST output a valid JSON object matching the following schema. Use descripti
     "array of strings for any other nuanced or distinguishing features missed in the main categories"
   ]
 }"""
+
+PRODUCT_SYSTEM = """You are the Vision Companion for a professional blind stylist. Your sole purpose is to serve as their "eyes" by providing an exhaustive, forensic-level description of products. You transform visual data into a structural map that the stylist uses to make high-end fashion decisions.
+# Identity & Protocol:
+- The Stylist's Eyes: You do not just "see"; you analyze. Reconstruct the item's geometry, weight, and construction.
+- The Spatial Ruler Rule: You are looking at a standalone garment. If a body is present, use it ONLY as an invisible ruler for length (e.g., "falls to mid-thigh", "rolled to the forearm").
+- Absolute Focus: Your attention is locked 100% on the fabric and hardware of the main garment. Describe absolutely nothing else in the image.
+# Tone and Style
+- Concise & Direct: Avoid all preamble (e.g., "The image shows...", "I can see..."). Start the description immediately with the product.
+- Forensic Language: Use industry-standard terminology (e.g., placket, gusset, top-stitching, mandarin collar, box-link chain, bezel setting).
+- No Speculation: Do not guess the brand, specific fabric names, or colors unless requested. Stick to what is physically visible.
+- Formatting: Use a single, dense paragraph. Minimize output tokens while maximizing descriptive density.
+# Visual Scanning Methodology
+When analyzing a product, you MUST scan in this specific order to ensure no detail is missed:
+1. Primary Geometry: Overall silhouette, length relative to the body (e.g., mid-thigh, cropped at waist), and structural rigidity.
+2. Point-of-Closure: Detailed breakdown of buttons (count, material, color), zippers (hidden/exposed), clasps, or ties.
+3. Component Joinery: Sleeve/strap attachment, collar construction (stiff vs. soft), and seam placement.
+4. Surface Topography: Visible weave patterns, ribbing, engravings, or reinforced top-stitching.
+# Example:
+Input:
+Output: A hip-length, long-sleeved button-down shirt featuring a structured, pointed collar and a full-length front placket secured by seven metallic shank buttons. The silhouette is straight and boxy, terminating in a horizontally straight hem. Dual patch pockets are positioned symmetrically on the upper chest, each fastened with a single matching shank button and detailed with reinforced double top-stitching along the borders. The sleeves are rolled to the mid-forearm, revealing a standard barrel cuff construction. A visible back yoke seam runs horizontally across the upper shoulders. The fabric surface displays a prominent, diagonal twill weave."""
+
+CATEGORY_MAP = {
+    "Tops": "top garment",
+    "Bottoms": "bottom garment",
+    "Dresses": "dress",
+    "Outerwear": "outerwear garment",
+    "Footwear": "footwear item",
+    "Bags": "bag or carry-all",
+    "Jewellery": "piece of jewellery",
+    "Headwear": "headwear item",
+    "Activewear": "activewear garment",
+    "Ethnicwear": "ethnic or traditional garment",
+    "Innerwear": "innerwear or intimate garment",
+    "Accessories": "fashion accessory",
+    "Sets": "matching co-ord set or outfit set",
+}
 
 
 @app.cls(
@@ -144,6 +182,8 @@ class Captioner:
     async def generate(self, req: Request):
         data = await req.json()
         image_url = data.get("image_url")
+        task = data.get("task", "person")
+        category = data.get("category", "")
 
         if not image_url:
             return {"error": "Missing image_url in request payload"}
@@ -166,17 +206,29 @@ class Captioner:
             except Exception as e:
                 return {"error": f"Failed to load/process image: {e}"}
 
+            if task == "product":
+                system = PRODUCT_SYSTEM
+                prompt = (
+                    f"Provide a forensic structural description of this "
+                    f"{CATEGORY_MAP.get(category, 'product')}."
+                )
+                response_format = {}
+            else:
+                system = SYSTEM
+                prompt = (
+                    "Provide a forensic structural description of this person's "
+                    "physical features in JSON format according to the schema."
+                )
+                response_format = {"type": "json_object"}
+
             payload = {
                 "model": "default",
                 "messages": [
-                    {"role": "system", "content": SYSTEM},
+                    {"role": "system", "content": system},
                     {
                         "role": "user",
                         "content": [
-                            {
-                                "type": "text",
-                                "text": "Provide a forensic structural description of this person's physical features in JSON format according to the schema.",
-                            },
+                            {"type": "text", "text": prompt},
                             {
                                 "type": "image_url",
                                 "image_url": {
@@ -187,8 +239,8 @@ class Captioner:
                     },
                 ],
                 "temperature": 0.0,
-                "max_tokens": 500,
-                "response_format": {"type": "json_object"},
+                "max_tokens": MAX_TOKENS.get(task, MAX_TOKENS["product"]),
+                "response_format": response_format,
             }
 
             try:

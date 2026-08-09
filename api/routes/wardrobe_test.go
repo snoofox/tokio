@@ -1,8 +1,9 @@
 package routes
 
 import (
-	"api/testutil"
+	"api/libs"
 	"api/models"
+	"api/testutil"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -21,6 +22,10 @@ func TestAddWardrobeItem(t *testing.T) {
 		Email: "wardrobe@example.com",
 	}
 	db.Create(&u)
+	db.Create(&models.Feature{Key: "wardrobe_item", Name: "Wardrobe Item", CostPerUse: 1.0, Active: true})
+	if err := libs.Grant(db, u.ID, 10.0, "grant", "test_bonus"); err != nil {
+		t.Fatalf("grant credits failed: %v", err)
+	}
 
 	r := gin.New()
 	r.POST("/wardrobe", func(ctx *gin.Context) {
@@ -61,6 +66,27 @@ func TestAddWardrobeItem(t *testing.T) {
 		}
 	})
 
+	t.Run("insufficient credits", func(t *testing.T) {
+		poor := models.User{Name: "Poor User", Email: "poorwardrobe@example.com"}
+		db.Create(&poor)
+		if err := libs.Grant(db, poor.ID, 0.0, "grant", "test_bonus"); err != nil {
+			t.Fatalf("grant credits failed: %v", err)
+		}
+
+		body := map[string]string{"image": "http://example.com/shirt.jpg", "title": "Shirt"}
+		b, _ := json.Marshal(body)
+
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("POST", "/wardrobe", bytes.NewBuffer(b))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Test-UID", fmt.Sprintf("%d", poor.ID))
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusPaymentRequired {
+			t.Errorf("expected status 402, got %d: %s", w.Code, w.Body.String())
+		}
+	})
+
 	t.Run("add wardrobe item success", func(t *testing.T) {
 		body := map[string]string{
 			"image":    "http://example.com/shirt.jpg",
@@ -85,6 +111,14 @@ func TestAddWardrobeItem(t *testing.T) {
 		}
 		if res.Title != "Blue Shirt" || res.UserID != u.ID {
 			t.Errorf("unexpected wardrobe item: %+v", res)
+		}
+
+		var wlt models.Wallet
+		if err := db.Where("user_id = ?", u.ID).First(&wlt).Error; err != nil {
+			t.Fatalf("expected wallet to exist: %v", err)
+		}
+		if wlt.Balance != 9.0 {
+			t.Errorf("expected balance 9 after one spend, got %f", wlt.Balance)
 		}
 	})
 }

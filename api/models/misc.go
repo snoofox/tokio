@@ -29,6 +29,7 @@ type WardrobeItem struct {
 	Image    string `gorm:"not null"`
 	Title    string `gorm:"not null"`
 	Category string `gorm:"index"`
+	Caption  string `gorm:"type:text"`
 }
 
 // Setting is a key/value store for runtime-tunable config (e.g. signup_credits).

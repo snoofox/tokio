@@ -297,7 +297,7 @@ export default function WalletScreen() {
 
                           <Box paddingLeft="m" flexShrink={0} alignSelf="flex-start" marginTop="xs">
                             <Button
-                              label={`${getCurrencySymbol(pack.Currency)}${pack.Price}`}
+                              label={`${getCurrencySymbol(pack.Currency)}${pack.Price.toFixed(2)}`}
                               variant="outline"
                               disabled={purchasingPackId !== null || Platform.OS === "web"}
                               isLoading={purchasingPackId === pack.ID}

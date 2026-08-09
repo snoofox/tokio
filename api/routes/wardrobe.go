@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"api/libs"
 	"api/models"
 	"net/http"
 	"strconv"
@@ -30,6 +31,20 @@ func AddWardrobeItem(ctx *gin.Context) {
 
 	db := ctx.MustGet("db").(*gorm.DB)
 
+	ledger := libs.NewLedger(db)
+	spent, err := ledger.Spend(uid, "wardrobe_item")
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check credits"})
+		return
+	}
+	if !spent {
+		ctx.JSON(http.StatusPaymentRequired, gin.H{
+			"title":       "Not Enough Credits",
+			"description": "You don't have enough credits to add a wardrobe item.",
+		})
+		return
+	}
+
 	item := models.WardrobeItem{
 		UserID:   uid,
 		Image:    req.Image,
@@ -38,9 +53,12 @@ func AddWardrobeItem(ctx *gin.Context) {
 	}
 
 	if err := db.Create(&item).Error; err != nil {
+		ledger.Refund(uid, "wardrobe_item")
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create wardrobe item"})
 		return
 	}
+
+	go libs.GenItemCaption(db, uid, item.ID, item.Image, item.Category)
 
 	ctx.JSON(http.StatusOK, item)
 }

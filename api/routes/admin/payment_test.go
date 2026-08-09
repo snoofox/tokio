@@ -25,13 +25,13 @@ func TestPaymentAndCreditRoutes(t *testing.T) {
 		t.Fatalf("failed to create user: %v", err)
 	}
 
-	p := models.Pack{Name: "Credit Pack", Credits: 50, Price: 5.0}
+	p := models.Pack{Name: "Credit Pack", Credits: 50, Price: 0.50}
 	db.Create(&p)
 
 	ph := models.PaymentHistory{
 		UserID:   &u.ID,
 		PackID:   &p.ID,
-		Amount:   5.0,
+		Amount:   0.50,
 		Currency: "USD",
 		Status:   "succeeded",
 		Platform: "stripe",

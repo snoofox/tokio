@@ -20,7 +20,7 @@ func TestPacksRoutes(t *testing.T) {
 	r.PUT("/admin/packs/:id", UpdatePack)
 	r.DELETE("/admin/packs/:id", DeletePack)
 
-	p := models.Pack{Name: "Starter Pack", Credits: 100, Price: 9.99, Currency: "USD", Active: true}
+	p := models.Pack{Name: "Starter Pack", Credits: 100, Price: 1.00, Currency: "USD", Active: true}
 	db.Create(&p)
 
 	t.Run("GetPacks", func(t *testing.T) {
@@ -38,7 +38,7 @@ func TestPacksRoutes(t *testing.T) {
 		body := map[string]any{
 			"name":     "Pro Pack",
 			"credits":  500.0,
-			"price":    39.99,
+			"price":    5.00,
 			"currency": "EUR",
 			"appleId":  "com.example.pro",
 			"googleId": "com.example.pro.g",
@@ -59,7 +59,7 @@ func TestPacksRoutes(t *testing.T) {
 		body := map[string]any{
 			"name":    "Basic Pack",
 			"credits": 50.0,
-			"price":   4.99,
+			"price":   0.50,
 		}
 		b, _ := json.Marshal(body)
 		w := httptest.NewRecorder()
@@ -87,7 +87,7 @@ func TestPacksRoutes(t *testing.T) {
 
 	t.Run("UpdatePack success", func(t *testing.T) {
 		creds := 150.0
-		price := 12.99
+		price := 1.50
 		act := false
 		body := map[string]any{
 			"name":     "Starter Pack Deluxe",

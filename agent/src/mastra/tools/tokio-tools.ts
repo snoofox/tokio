@@ -224,6 +224,7 @@ export const wardrobe = createTool({
       id: z.number(),
       title: z.string(),
       category: z.string().optional(),
+      caption: z.string().optional(),
     }),
   ),
   execute: async ({ category }, { requestContext }) => {
@@ -231,7 +232,7 @@ export const wardrobe = createTool({
     if (!userId || !Number.isInteger(userId) || userId <= 0) return [];
     try {
       const res = await sql`
-        SELECT id, title, category FROM wardrobe_items
+        SELECT id, title, category, caption FROM wardrobe_items
         WHERE user_id = ${userId} AND deleted_at IS NULL
         ${category ? sql`AND category = ${category}` : sql``}
         ORDER BY id
@@ -242,6 +243,7 @@ export const wardrobe = createTool({
         id: Number(row.id),
         title: row.title as string,
         category: (row.category as string) || undefined,
+        caption: (row.caption as string) || undefined,
       }));
     } catch (err) {
       console.error("Get wardrobe failed:", err);

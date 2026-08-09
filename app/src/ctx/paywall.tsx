@@ -310,7 +310,7 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
 
                               <Box flexDirection="row" alignItems="baseline" marginBottom="m">
                                 <Text variant="header" fontSize={24}>
-                                  {pack.Currency} {pack.Price}
+                                  {pack.Currency} {pack.Price.toFixed(2)}
                                 </Text>
                               </Box>
 

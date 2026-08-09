@@ -63,7 +63,7 @@ describe("Wallet Screen", () => {
               ID: 1,
               Credits: 100,
               Name: "Starter Pack",
-              Price: 5.99,
+              Price: 1.0,
               Currency: "USD",
               AppleID: "com.test.pack1",
               GoogleID: "com.test.pack1",
@@ -81,7 +81,7 @@ describe("Wallet Screen", () => {
     await waitFor(() => {
       expect(screen.getByText("Starter Pack")).toBeTruthy();
     });
-    fireEvent.press(screen.getByText("$5.99"));
+    fireEvent.press(screen.getByText("$1.00"));
 
     await waitFor(() => {
       expect(http.post).toHaveBeenCalledWith("/credits/purchase", {
@@ -104,7 +104,7 @@ describe("Wallet Screen", () => {
               ID: 1,
               Credits: 100,
               Name: "Starter Pack",
-              Price: 5.99,
+              Price: 1.0,
               Currency: "USD",
               AppleID: "com.test.pack1",
               GoogleID: "com.test.pack1",

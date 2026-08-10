@@ -6,12 +6,11 @@ import {
   SensitiveDataFilter,
 } from "@mastra/observability";
 import { tokioAgent } from "./agents/tokio-agent";
-import { dsWorkflow, queryExtractorAgent } from "./workflows/ds-workflow";
 import { store } from "./memory";
 
 export const mastra = new Mastra({
-  agents: { tokioAgent, "query-extractor": queryExtractorAgent },
-  workflows: { dsWorkflow },
+  agents: { tokioAgent },
+  workflows: {},
   storage: store,
   logger: new PinoLogger({
     name: "Mastra",

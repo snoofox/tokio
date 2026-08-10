@@ -32,7 +32,6 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Box, Text } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Theme } from "@/theme";
-import { useAuth } from "@/ctx/auth";
 import { Message, SharedProduct, ContentBlock, Product } from "@/types/chat";
 import { usePaywall } from "@/ctx/paywall";
 import { Shimmer } from "@/components/ui/shimmer";
@@ -47,8 +46,8 @@ import http, { getAuthHeaders } from "@/libs/http";
 import { logoutEmitter } from "@/utils/logout";
 import { AGENT_URL } from "@/utils/cfg";
 import Markdown, { ASTNode, type RenderRules } from "react-native-markdown-display";
-import { widgetRegistry, workflowRegistry } from "@/components/chat/registry";
-import "@/components/chat/ds-widget";
+import { widgetRegistry } from "@/components/chat/registry";
+import "@/components/chat/search-sheet";
 
 const Dot = ({ delay, color }: { delay: number; color: string }) => {
   const y = useSharedValue(0);
@@ -468,7 +467,6 @@ const MessageBubble = memo(
 MessageBubble.displayName = "MessageBubble";
 
 export default function Spotlight() {
-  const { user } = useAuth();
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ threadId?: string; sharedProduct?: string }>();
@@ -484,7 +482,6 @@ export default function Spotlight() {
     imageUri: null as string | null,
     height: 48 as number | undefined,
   });
-  const [activeWorkflow, setActiveWorkflow] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<{ msgId: string; blockType: string } | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
 
@@ -571,45 +568,6 @@ export default function Spotlight() {
 
     setDraft({ text: "", imageUri: null, height: 48 });
 
-    if (activeWorkflow) {
-      const workflow = workflowRegistry.get(activeWorkflow);
-      if (workflow) {
-        setIsTyping(true);
-        try {
-          const resultBlock = await workflow.onSend(userMsg, tid, user);
-          if (resultBlock) {
-            const dsId = `ds-${Crypto.randomUUID()}`;
-            queryClient.setQueryData(
-              ["chat-history", tid],
-              (old: { messages: Message[]; title?: string } | undefined) => ({
-                ...old,
-                messages: [
-                  ...(old?.messages || []),
-                  {
-                    id: dsId,
-                    role: "assistant",
-                    content: [
-                      {
-                        type: "text",
-                        text: "Ooh, I found some great options! Tap the one that catches your eye, or hit Skip to see more.",
-                      },
-                      resultBlock,
-                    ],
-                  },
-                ],
-              }),
-            );
-            setActiveModal({ msgId: dsId, blockType: resultBlock.type });
-          }
-        } catch (err) {
-          if (err instanceof AxiosError && err.response?.status === 402) return;
-          toast.error(toMsg(err, "Deep search failed. Please try again."));
-        } finally {
-          setIsTyping(false);
-        }
-        return;
-      }
-    }
     streamChat(userMsg, tid);
   };
 
@@ -813,12 +771,9 @@ export default function Spotlight() {
       const msg = messages.find((m) => m.id === msgId);
       if (!msg) return;
       const exact = msg.content.find(
-        (b) =>
-          (b.type === "product_list" || b.type === "deep_search") &&
-          b.products.some((p) => String(p.id) === id),
+        (b) => b.type === "product_list" && b.products.some((p) => String(p.id) === id),
       );
-      const block =
-        exact ?? msg.content.find((b) => b.type === "product_list" || b.type === "deep_search");
+      const block = exact ?? msg.content.find((b) => b.type === "product_list");
       if (!block) return;
       setHighlightId(exact ? id : null);
       setActiveModal({ msgId, blockType: block.type });
@@ -951,44 +906,6 @@ export default function Spotlight() {
                 </TouchableOpacity>
               </Box>
             )}
-
-            <Box marginBottom="s" flexDirection="row" alignItems="center" gap="s">
-              {workflowRegistry.getAll().map((wf) => {
-                const isActive = activeWorkflow === wf.id;
-                return (
-                  <TouchableOpacity
-                    key={wf.id}
-                    onPress={() => setActiveWorkflow(isActive ? null : wf.id)}
-                    activeOpacity={0.8}
-                    disabled={isTyping}
-                  >
-                    <Box
-                      flexDirection="row"
-                      alignItems="center"
-                      gap="xs"
-                      backgroundColor={isActive ? "primary" : "muted"}
-                      paddingHorizontal="m"
-                      paddingVertical="xs"
-                      borderRadius="full"
-                    >
-                      <MaterialIcons
-                        name={wf.icon}
-                        size={14}
-                        color={isActive ? theme.colors.primaryForeground : theme.colors.foreground}
-                      />
-                      <Text
-                        variant="captionBold"
-                        color={isActive ? "primaryForeground" : "foreground"}
-                        fontSize={11}
-                        style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
-                      >
-                        {wf.label} {isActive ? "ON" : "OFF"}
-                      </Text>
-                    </Box>
-                  </TouchableOpacity>
-                );
-              })}
-            </Box>
 
             <Box flexDirection="row" alignItems="flex-end" gap="s">
               <TouchableOpacity

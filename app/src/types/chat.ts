@@ -25,14 +25,7 @@ export interface Product {
 export type ContentBlock =
   | { type: "text"; text: string }
   | { type: "image_url"; image_url: { url: string } }
-  | { type: "product_list"; products: Product[]; source: "search" | "deep_search" }
-  | {
-      type: "deep_search";
-      runId: string;
-      stage: "pick" | "attribute" | "similar";
-      round: number;
-      products: Product[];
-    }
+  | { type: "product_list"; products: Product[]; source: "search" }
   | { type: "shared_product"; product: SharedProduct };
 
 export interface Message {
@@ -40,9 +33,4 @@ export interface Message {
   role: "user" | "assistant" | "system";
   content: ContentBlock[];
   createdAt?: string;
-}
-
-export interface DeepSearchState {
-  msgId: string;
-  runId: string;
 }

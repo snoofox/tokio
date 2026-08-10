@@ -1,15 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { tokioAgent } from "../src/mastra/agents/tokio-agent.js";
-import { queryExtractorAgent, dsWorkflow } from "../src/mastra/workflows/ds-workflow.js";
 import { RequestContext } from "@mastra/core/request-context";
 
 describe("Mastra Integration - Agents & Workflows", () => {
-  it("should initialize agents and workflows with valid IDs", () => {
+  it("should initialize agents with valid IDs", () => {
     expect(tokioAgent.id).toBe("tokio-agent");
     expect(tokioAgent.name).toBe("Tokio Agent");
-    expect(queryExtractorAgent.id).toBe("query-extractor");
-    expect(queryExtractorAgent.name).toBe("Query Extractor");
-    expect(dsWorkflow.id).toBe("ds-workflow");
   });
 
   it("should generate dynamic system instructions from requestContext", async () => {

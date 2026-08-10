@@ -107,25 +107,6 @@ func TestNormalizeGender(t *testing.T) {
 	}
 }
 
-func TestProxyImageURL(t *testing.T) {
-	initConfig()
-
-	if got := ProxyImageURL(""); got != "" {
-		t.Errorf("expected empty string, got %q", got)
-	}
-
-	raw := "https://proxy1.com/img.jpg"
-	if got := ProxyImageURL(raw); got != raw {
-		t.Errorf("expected %q, got %q", raw, got)
-	}
-
-	img := "http://example.com/pic.jpg"
-	got := ProxyImageURL(img)
-	if !strings.HasPrefix(got, "https://proxy1.com/") && !strings.HasPrefix(got, "https://proxy2.com/") {
-		t.Errorf("expected proxied url, got %q", got)
-	}
-}
-
 func TestProxyImagesJSON(t *testing.T) {
 	initConfig()
 

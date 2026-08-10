@@ -1,4 +1,4 @@
-import { getImageUri } from "@/utils/image";
+import { getImageUri, thumbURL } from "@/utils/image";
 import { Product } from "@/types/chat";
 
 const base: Product = {
@@ -38,5 +38,20 @@ describe("getImageUri", () => {
   it("returns null for an empty JSON array", () => {
     const product = { ...base, images: "[]" };
     expect(getImageUri(product)).toBeNull();
+  });
+});
+
+describe("thumbURL", () => {
+  it("maps a webp upload to its _thumb.webp variant", () => {
+    expect(thumbURL("http://s3/123_uuid.webp")).toBe("http://s3/123_uuid_thumb.webp");
+  });
+
+  it("keeps a non-webp (legacy) URL as-is", () => {
+    expect(thumbURL("http://s3/123_uuid.jpg")).toBe("http://s3/123_uuid.jpg");
+  });
+
+  it("returns undefined for empty input", () => {
+    expect(thumbURL(null)).toBeUndefined();
+    expect(thumbURL("")).toBeUndefined();
   });
 });

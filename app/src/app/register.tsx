@@ -19,6 +19,8 @@ import { TokenPair, User } from "@/types/auth";
 import { AxiosError, isAxiosError } from "axios";
 import { queryClient } from "@/libs/query";
 import { SITE_URL } from "@/utils/cfg";
+import { thumbURL } from "@/utils/image";
+
 import { toast } from "@/libs/toast";
 import http from "@/libs/http";
 import { GoogleButton } from "@/components/auth/GoogleButton";
@@ -530,7 +532,7 @@ export default function Register() {
                     {form.pics.length > 0 ? (
                       <Box position="relative" width={180} height={240}>
                         <Image
-                          source={{ uri: form.pics[0] }}
+                          source={{ uri: thumbURL(form.pics[0]) }}
                           style={{ width: "100%", height: "100%", borderRadius: 12 }}
                         />
                         <Pressable

@@ -31,3 +31,9 @@ export function optImg(url?: string | null, w = 400): string | undefined {
 
   return res;
 }
+
+export function thumbURL(url?: string | null): string | undefined {
+  if (!url) return undefined;
+  if (url.endsWith(".webp")) return url.slice(0, -5) + "_thumb.webp";
+  return url;
+}

@@ -2,7 +2,9 @@ package routes
 
 import (
 	"api/libs"
+	"bytes"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"path/filepath"
@@ -19,7 +21,6 @@ func Upload(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "an image is required"})
 		return
 	}
-
 
 	ext := strings.ToLower(filepath.Ext(f.Filename))
 	if ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp" {
@@ -39,22 +40,32 @@ func Upload(ctx *gin.Context) {
 	}
 	defer src.Close()
 
-	name := fmt.Sprintf("%d_%s%s", time.Now().Unix(), uuid.New().String(), ext)
-
-	typ := "image/jpeg"
-	switch ext {
-	case ".png":
-		typ = "image/png"
-	case ".webp":
-		typ = "image/webp"
-	}
-
-	url, err := libs.Put(ctx.Request.Context(), name, src, f.Size, typ)
+	data, err := io.ReadAll(src)
 	if err != nil {
-		slog.Error("S3 up fail", "err", err)
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "up fail"})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "read fail"})
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"path": url})
+	variants, err := libs.ProcessImage(data)
+	if err != nil {
+		// undecodable bytes or exceeds the safe pixel cap -> don't accept
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "unprocessable image"})
+		return
+	}
+
+	base := fmt.Sprintf("%d_%s", time.Now().Unix(), uuid.New().String())
+
+	urls := make(map[string]string, len(variants))
+	for suffix, b := range variants {
+		key := base + suffix + ".webp"
+		url, err := libs.Put(ctx.Request.Context(), key, bytes.NewReader(b), int64(len(b)), "image/webp")
+		if err != nil {
+			slog.Error("S3 up fail", "err", err)
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "up fail"})
+			return
+		}
+		urls[suffix] = url
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{"path": urls[""], "thumb": urls["_thumb"]})
 }

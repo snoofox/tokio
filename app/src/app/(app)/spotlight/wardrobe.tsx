@@ -23,6 +23,7 @@ import { toast } from "@/libs/toast";
 import { UploadResponse } from "@/types/api";
 import EmptySvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import http from "@/libs/http";
+import { thumbURL } from "@/utils/image";
 import Await from "@/components/ui/await";
 
 const InputComponent = TextInput;
@@ -185,7 +186,7 @@ export default function Wardrobe() {
                     <Box padding="s">
                       <ProductCard
                         id={item.ID.toString()}
-                        image={item.Image}
+                        image={thumbURL(item.Image)}
                         title={item.Title}
                         price=""
                         currency=""

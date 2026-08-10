@@ -4,6 +4,8 @@ go 1.25.8
 
 require (
 	firebase.google.com/go/v4 v4.19.0
+	github.com/chai2010/webp v1.4.0
+	github.com/disintegration/imaging v1.6.2
 	github.com/fogleman/gg v1.3.0
 	github.com/gin-contrib/cors v1.7.6
 	github.com/gin-contrib/timeout v1.2.1

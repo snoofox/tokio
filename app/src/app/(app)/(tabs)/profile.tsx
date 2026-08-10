@@ -38,6 +38,7 @@ import Await from "@/components/ui/await";
 import http from "@/libs/http";
 
 import { Link } from "expo-router";
+import { thumbURL } from "@/utils/image";
 
 type SocialIcon = keyof typeof FontAwesome.glyphMap;
 
@@ -226,7 +227,7 @@ export default function ProfileScreen() {
                       }}
                     >
                       <Image
-                        source={{ uri: user.Avatar }}
+                        source={{ uri: thumbURL(user.Avatar) }}
                         style={{ width: "100%", height: "100%" }}
                         resizeMode="cover"
                       />

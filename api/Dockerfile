@@ -3,7 +3,7 @@ WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -o main main.go
+RUN go build -o main main.go
 
 FROM alpine:3.24.1
 RUN apk --no-cache add ca-certificates

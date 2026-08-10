@@ -50,6 +50,8 @@ import { useAuth } from "@/ctx/auth";
 import { AxiosError } from "axios";
 import RenderHtml from "@/components/ui/html";
 import Await from "@/components/ui/await";
+import { thumbURL } from "@/utils/image";
+
 import http from "@/libs/http";
 
 interface CommentsResponse {
@@ -1207,7 +1209,7 @@ export default function ProductDetails() {
                                 >
                                   {item.User.Avatar ? (
                                     <Image
-                                      source={{ uri: item.User.Avatar }}
+                                      source={{ uri: thumbURL(item.User.Avatar) }}
                                       style={{ width: "100%", height: "100%" }}
                                       contentFit="cover"
                                     />

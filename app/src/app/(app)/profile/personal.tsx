@@ -24,6 +24,7 @@ import { toast } from "@/libs/toast";
 import { toMsg } from "@/libs/error";
 import Await from "@/components/ui/await";
 import http from "@/libs/http";
+import { thumbURL } from "@/utils/image";
 
 const profileSchema = z.object({
   Name: z
@@ -238,7 +239,7 @@ function PersonalForm({ user }: { user: User }) {
                   }}
                 >
                   <Image
-                    source={{ uri: user.Avatar }}
+                    source={{ uri: thumbURL(user.Avatar) }}
                     style={{ width: "100%", height: "100%" }}
                     resizeMode="cover"
                   />
@@ -303,7 +304,7 @@ function PersonalForm({ user }: { user: User }) {
                   {pics.length > 0 ? (
                     <Box position="relative" width={160} height={200}>
                       <Image
-                        source={{ uri: pics[0] }}
+                        source={{ uri: thumbURL(pics[0]) }}
                         style={{ width: "100%", height: "100%", borderRadius: 12 }}
                         resizeMode="cover"
                       />

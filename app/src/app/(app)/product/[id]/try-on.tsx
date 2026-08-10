@@ -21,6 +21,8 @@ import { isAxiosError } from "axios";
 import { Theme } from "@/theme";
 import { toast } from "@/libs/toast";
 import { toMsg } from "@/libs/error";
+import { optImg } from "@/utils/image";
+
 import http from "@/libs/http";
 
 type GeneratingOverlayProps = {
@@ -419,7 +421,7 @@ export default function VisualTryOn() {
                       >
                         {params.productImage ? (
                           <Image
-                            source={{ uri: params.productImage }}
+                            source={{ uri: optImg(params.productImage) }}
                             style={{ width: "100%", height: "100%" }}
                             contentFit="contain"
                           />

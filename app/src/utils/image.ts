@@ -32,6 +32,23 @@ export function optImg(url?: string | null, w = 400): string | undefined {
   return res;
 }
 
+// UPLOAD_EXT lists MIME types the upload pipeline can process, mapped to their
+// file extension. Anything else (AVIF, GIF, BMP, etc.) is rejected client-side
+// so the backend doesn't get a file it can't decode.
+const UPLOAD_EXT: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+};
+
+// uploadFileName returns a backend-safe filename for a picked blob, or null if
+// the MIME type isn't supported (don't mislabel unknown formats as jpg).
+export function uploadFileName(blob: Blob, base: string): string | null {
+  const ext = UPLOAD_EXT[blob.type];
+  if (!ext) return null;
+  return `${base}${ext}`;
+}
+
 export function thumbURL(url?: string | null): string | undefined {
   if (!url) return undefined;
   if (url.endsWith(".webp")) return url.slice(0, -5) + "_thumb.webp";

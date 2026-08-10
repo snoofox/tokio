@@ -23,7 +23,7 @@ import { toast } from "@/libs/toast";
 import { UploadResponse } from "@/types/api";
 import EmptySvg from "@/assets/svg/undraw_empty_4zx0.svg";
 import http from "@/libs/http";
-import { thumbURL } from "@/utils/image";
+import { thumbURL, uploadFileName } from "@/utils/image";
 import Await from "@/components/ui/await";
 
 const InputComponent = TextInput;
@@ -75,9 +75,12 @@ export default function Wardrobe() {
       if (Platform.OS === "web") {
         const response = await fetch(image);
         const blob = await response.blob();
-        const ext = blob.type === "image/png" ? ".png" : ".jpg";
-        const filename = `wardrobe${ext}`;
-        fd.append("image", blob, filename);
+        const name = uploadFileName(blob, "wardrobe");
+        if (!name) {
+          toast.error("Unsupported image format.");
+          return;
+        }
+        fd.append("image", blob, name);
       } else {
         let filename = image.split("/").pop() || "wardrobe.jpg";
         if (!filename.match(/\.(jpg|jpeg|png|webp)$/i)) {

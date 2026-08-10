@@ -24,7 +24,7 @@ import { toast } from "@/libs/toast";
 import { toMsg } from "@/libs/error";
 import Await from "@/components/ui/await";
 import http from "@/libs/http";
-import { thumbURL } from "@/utils/image";
+import { thumbURL, uploadFileName } from "@/utils/image";
 
 const profileSchema = z.object({
   Name: z
@@ -147,7 +147,9 @@ function PersonalForm({ user }: { user: User }) {
         const fd = new FormData();
         if (Platform.OS === "web") {
           const blob = await fetch(uri).then((r) => r.blob());
-          fd.append("image", blob, blob.type === "image/png" ? "photo.png" : "photo.jpg");
+          const name = uploadFileName(blob, "photo");
+          if (!name) throw new Error("Unsupported image format.");
+          fd.append("image", blob, name);
         } else {
           const name = uri.split("/").pop() ?? "photo.jpg";
           fd.append("image", {

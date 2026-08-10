@@ -19,7 +19,7 @@ import { TokenPair, User } from "@/types/auth";
 import { AxiosError, isAxiosError } from "axios";
 import { queryClient } from "@/libs/query";
 import { SITE_URL } from "@/utils/cfg";
-import { thumbURL } from "@/utils/image";
+import { thumbURL, uploadFileName } from "@/utils/image";
 
 import { toast } from "@/libs/toast";
 import http from "@/libs/http";
@@ -235,7 +235,12 @@ export default function Register() {
             const fd = new FormData();
             if (Platform.OS === "web") {
               const blob = await fetch(uri).then((r) => r.blob());
-              fd.append("image", blob, blob.type === "image/png" ? "photo.png" : "photo.jpg");
+              const name = uploadFileName(blob, "photo");
+              if (!name) {
+                toast.error("Unsupported image format.");
+                continue;
+              }
+              fd.append("image", blob, name);
             } else {
               const name = uri.split("/").pop() ?? "photo.jpg";
               fd.append("image", {

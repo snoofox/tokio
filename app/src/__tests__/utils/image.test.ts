@@ -1,4 +1,4 @@
-import { getImageUri, thumbURL } from "@/utils/image";
+import { getImageUri, thumbURL, uploadFileName } from "@/utils/image";
 import { Product } from "@/types/chat";
 
 const base: Product = {
@@ -53,5 +53,27 @@ describe("thumbURL", () => {
   it("returns undefined for empty input", () => {
     expect(thumbURL(null)).toBeUndefined();
     expect(thumbURL("")).toBeUndefined();
+  });
+});
+
+describe("uploadFileName", () => {
+  const blob = (type: string) => new Blob(["x"], { type });
+
+  it("maps a jpeg blob to .jpg", () => {
+    expect(uploadFileName(blob("image/jpeg"), "photo")).toBe("photo.jpg");
+  });
+
+  it("maps a png blob to .png", () => {
+    expect(uploadFileName(blob("image/png"), "photo")).toBe("photo.png");
+  });
+
+  it("maps a webp blob to .webp", () => {
+    expect(uploadFileName(blob("image/webp"), "wardrobe")).toBe("wardrobe.webp");
+  });
+
+  it("rejects unsupported or unknown MIME types", () => {
+    expect(uploadFileName(blob("image/avif"), "photo")).toBeNull();
+    expect(uploadFileName(blob("image/gif"), "photo")).toBeNull();
+    expect(uploadFileName(blob(""), "photo")).toBeNull();
   });
 });

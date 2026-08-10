@@ -21,28 +21,6 @@ import { rateLimitMiddleware, spendTokens } from "./middleware/limiter.js";
 const activeChats = new Set<string>();
 
 const CHAT_TIMEOUT_MS = 300_000;
-const WORKFLOW_TIMEOUT_MS = 300_000;
-
-async function runWorkflowWithTimeout<T>(
-  run: { cancel: () => Promise<void> },
-  p: Promise<T>,
-): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error("workflow timed out")),
-      WORKFLOW_TIMEOUT_MS,
-    );
-  });
-  try {
-    return await Promise.race([p, timeout]);
-  } catch (err) {
-    await run.cancel().catch(() => {});
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 const chatBodySchema = z.object({
   threadId: z.string().optional(),

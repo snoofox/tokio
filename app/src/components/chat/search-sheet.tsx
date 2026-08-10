@@ -30,7 +30,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
   const block = ctx.block as Extract<typeof ctx.block, { type: "product_list" }>;
   const products = block.products || [];
 
-  const selectProduct = (productId: number) => {
+  const selectProduct = (productId: string) => {
     ctx.onClose();
     router.push(`/product/${productId}`);
   };
@@ -122,7 +122,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
                         brand={item.brand}
                         price={item.price}
                         currency={item.currency}
-                        onPress={() => selectProduct(item.id)}
+                        onPress={() => selectProduct(String(item.id))}
                         overlay={
                           hl ? (
                             <Box

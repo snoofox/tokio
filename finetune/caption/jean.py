@@ -212,7 +212,7 @@ class Captioner:
                     f"Provide a forensic structural description of this "
                     f"{CATEGORY_MAP.get(category, 'product')}."
                 )
-                response_format = {}
+                response_format = {"type": "text"}
             else:
                 system = SYSTEM
                 prompt = (

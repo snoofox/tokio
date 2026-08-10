@@ -149,9 +149,10 @@ function PersonalForm({ user }: { user: User }) {
           const blob = await fetch(uri).then((r) => r.blob());
           fd.append("image", blob, blob.type === "image/png" ? "photo.png" : "photo.jpg");
         } else {
+          const name = uri.split("/").pop() ?? "photo.jpg";
           fd.append("image", {
             uri,
-            name: uri.split("/").pop() ?? "photo.jpg",
+            name: /\.(jpe?g|png|webp)$/i.test(name) ? name : name + ".jpg",
             type: "image/jpeg",
           } as unknown as Blob);
         }
@@ -181,6 +182,8 @@ function PersonalForm({ user }: { user: User }) {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       quality: 0.8,
+      preferredAssetRepresentationMode:
+        ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
     });
     if (!result.canceled && result.assets[0]?.uri) {
       uploadImage(result.assets[0].uri, { onSuccess: ({ path }) => setAvatar(path) });
@@ -196,6 +199,8 @@ function PersonalForm({ user }: { user: User }) {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       quality: 0.8,
+      preferredAssetRepresentationMode:
+        ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
     });
     if (!result.canceled && result.assets[0]?.uri) {
       uploadImage(result.assets[0].uri, {

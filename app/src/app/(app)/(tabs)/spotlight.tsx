@@ -999,6 +999,8 @@ export default function Spotlight() {
                     mediaTypes: ["images"],
                     quality: 0.7,
                     base64: true,
+                    preferredAssetRepresentationMode:
+                      ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
                   });
                   if (!result.canceled && result.assets[0]?.base64)
                     setDraft((prev) => ({

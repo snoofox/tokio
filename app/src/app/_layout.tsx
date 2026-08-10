@@ -106,7 +106,18 @@ function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
         <PaywallProvider>
           <StatusBar style={theme === "dark" ? "light" : "dark"} translucent />
           <SplashScreenController fontsLoaded={fontsLoaded} />
-          <Stack ref={ref}>
+          <Stack
+            ref={ref}
+            screenOptions={{
+              headerShown: false,
+              animation: "none",
+              contentStyle: {
+                backgroundColor:
+                  theme === "dark" ? darkTheme.colors.background : lightTheme.colors.background,
+              },
+            }}
+          >
+            <Stack.Screen name="index" options={{ headerShown: false, animation: "none" }} />
             <Stack.Protected guard={status === "authenticated"}>
               <Stack.Screen name="(app)" options={{ headerShown: false }} />
             </Stack.Protected>

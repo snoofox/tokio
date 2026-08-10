@@ -227,52 +227,54 @@ function PersonalForm({ user }: { user: User }) {
         >
           {/* Avatar */}
           <Box marginBottom="xl" alignItems="center">
-            <Box position="relative">
-              {user.Avatar ? (
-                <Box
-                  width={120}
-                  height={120}
-                  borderRadius="full"
-                  backgroundColor="accent"
-                  alignItems="center"
-                  justifyContent="center"
-                  overflow="hidden"
-                  style={{
-                    shadowColor: "#000",
-                    shadowOffset: { width: 0, height: 1 },
-                    shadowOpacity: 0.05,
-                    shadowRadius: 4,
-                    elevation: 1,
-                  }}
-                >
-                  <Image
-                    source={{ uri: thumbURL(user.Avatar) }}
-                    style={{ width: "100%", height: "100%" }}
-                    resizeMode="cover"
-                  />
+            <TouchableOpacity activeOpacity={0.8} onPress={pickAvatar}>
+              <Box position="relative">
+                {avatar ? (
+                  <Box
+                    width={120}
+                    height={120}
+                    borderRadius="full"
+                    backgroundColor="accent"
+                    alignItems="center"
+                    justifyContent="center"
+                    overflow="hidden"
+                    style={{
+                      shadowColor: "#000",
+                      shadowOffset: { width: 0, height: 1 },
+                      shadowOpacity: 0.05,
+                      shadowRadius: 4,
+                      elevation: 1,
+                    }}
+                  >
+                    <Image
+                      source={{ uri: thumbURL(avatar) }}
+                      style={{ width: "100%", height: "100%" }}
+                      resizeMode="cover"
+                    />
+                  </Box>
+                ) : (
+                  <Avatar name={user?.Name || "Anon"} size={100} />
+                )}
+                <Box style={styles.editBadge}>
+                  <Box
+                    backgroundColor="secondary"
+                    width={40}
+                    height={40}
+                    borderRadius="full"
+                    borderWidth={1}
+                    borderColor="muted"
+                    alignItems="center"
+                    justifyContent="center"
+                  >
+                    <MaterialIcons
+                      name="camera-alt"
+                      size={20}
+                      color={theme.colors.secondaryForeground}
+                    />
+                  </Box>
                 </Box>
-              ) : (
-                <Avatar name={user?.Name || "Anon"} size={100} />
-              )}
-              <TouchableOpacity style={styles.editBadge} activeOpacity={0.8} onPress={pickAvatar}>
-                <Box
-                  backgroundColor="secondary"
-                  width={40}
-                  height={40}
-                  borderRadius="full"
-                  borderWidth={1}
-                  borderColor="muted"
-                  alignItems="center"
-                  justifyContent="center"
-                >
-                  <MaterialIcons
-                    name="camera-alt"
-                    size={20}
-                    color={theme.colors.secondaryForeground}
-                  />
-                </Box>
-              </TouchableOpacity>
-            </Box>
+              </Box>
+            </TouchableOpacity>
             <Box marginTop="l" alignItems="center">
               <Text variant="subheader" style={{ fontSize: 28 }}>
                 {user.Name || "Your Profile"}

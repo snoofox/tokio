@@ -4,6 +4,7 @@ import (
 	"api/config"
 	"api/models"
 	"api/utils"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,7 +42,7 @@ type product struct {
 	Available      bool     `json:"available"`
 }
 
-func ScraperConsumer(db *gorm.DB) {
+func ScraperConsumer(ctx context.Context, db *gorm.DB) {
 	cfg := config.Get()
 
 	reportProblem := func(ev pq.ListenerEventType, err error) {
@@ -56,6 +57,7 @@ func ScraperConsumer(db *gorm.DB) {
 		slog.Error("scraper_consumer_listen_err", "err", err)
 		return
 	}
+	defer listener.Close()
 
 	for {
 		select {
@@ -64,6 +66,8 @@ func ScraperConsumer(db *gorm.DB) {
 		case <-time.After(time.Minute):
 			// Fallback periodic poll to ensure no events are missed
 			drain(db)
+		case <-ctx.Done():
+			return
 		}
 	}
 }

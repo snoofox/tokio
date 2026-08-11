@@ -11,6 +11,9 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/signal"
+	"sync"
+	"syscall"
 	"time"
 
 	firebase "firebase.google.com/go/v4"
@@ -111,8 +114,19 @@ func main() {
 		ctx.Next()
 	})
 
-	go libs.AlertWorker(db, fcm)
-	go libs.ScraperConsumer(db)
+	rootCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		libs.AlertWorker(rootCtx, db, fcm)
+	}()
+	go func() {
+		defer wg.Done()
+		libs.ScraperConsumer(rootCtx, db)
+	}()
 
 	r.Static("/uploads", "./uploads")
 
@@ -246,7 +260,26 @@ func main() {
 		IdleTimeout:  120 * time.Second,
 	}
 
-	if err := srv.ListenAndServe(); err != nil {
+	errCh := make(chan error, 1)
+	go func() { errCh <- srv.ListenAndServe() }()
+
+	select {
+	case err := <-errCh:
 		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
+	case <-rootCtx.Done():
+		fmt.Fprintln(os.Stderr, "shutdown signal received")
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: server shutdown: %v\n", err)
+	}
+
+	stop()
+	wg.Wait()
+
+	if sqlDB, err := db.DB(); err == nil {
+		sqlDB.Close()
 	}
 }

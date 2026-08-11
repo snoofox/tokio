@@ -19,6 +19,7 @@ import { authMiddleware } from "./middleware/auth.js";
 import { rateLimitMiddleware, spendTokens } from "./middleware/limiter.js";
 
 const activeChats = new Set<string>();
+const shutdownController = new AbortController();
 
 const CHAT_TIMEOUT_MS = 300_000;
 
@@ -168,7 +169,10 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
   if (threadId) {
     const thread = await memory.getThreadById({ threadId: targetId });
     if (!thread || thread.resourceId !== uid) {
-      if (cfg.isDebug) console.log(`[/api/chat/history] forbidden: threadId=${targetId}, uid=${uid}, thread.resourceId=${thread?.resourceId}`);
+      if (cfg.isDebug)
+        console.log(
+          `[/api/chat/history] forbidden: threadId=${targetId}, uid=${uid}, thread.resourceId=${thread?.resourceId}`,
+        );
       return c.json({ error: "forbidden" }, 403);
     }
   }
@@ -186,7 +190,9 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
     const blocks: ContentBlock[] = [];
     for (const p of m.content.parts) {
       if (p.type === "text" && "text" in p && typeof p.text === "string") {
-        const cleanedText = p.text.replace(/\[Product in context:.*?\]/gs, "").trim();
+        const cleanedText = p.text
+          .replace(/\[Product in context:.*?\]/gs, "")
+          .trim();
         if (cleanedText) {
           blocks.push({ type: "text", text: cleanedText });
         }
@@ -202,13 +208,17 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
             (b) => b.type === "product_list",
           );
           if (existingIdx !== -1) {
-            const existingBlock = blocks[existingIdx] as Extract<ContentBlock, { type: "product_list" }>;
+            const existingBlock = blocks[existingIdx] as Extract<
+              ContentBlock,
+              { type: "product_list" }
+            >;
             const mergedProducts = [
               ...(existingBlock.products as { id: string }[]),
               ...inv.result,
             ].filter(
               (prod: { id: string }, idx: number, self: unknown[]) =>
-                self.findIndex((p) => (p as { id: string }).id === prod.id) === idx,
+                self.findIndex((p) => (p as { id: string }).id === prod.id) ===
+                idx,
             );
             blocks[existingIdx] = {
               ...existingBlock,
@@ -267,7 +277,10 @@ app.delete("/api/chat/threads/:id", authMiddleware(), async (c) => {
   const uid = String(c.get("uid"));
   const thread = await memory.getThreadById({ threadId });
   if (!thread || thread.resourceId !== uid) {
-    if (cfg.isDebug) console.log(`[/api/chat/threads/:id] forbidden: threadId=${threadId}, uid=${uid}, thread.resourceId=${thread?.resourceId}`);
+    if (cfg.isDebug)
+      console.log(
+        `[/api/chat/threads/:id] forbidden: threadId=${threadId}, uid=${uid}, thread.resourceId=${thread?.resourceId}`,
+      );
     return c.json({ error: "forbidden" }, 403);
   }
   try {
@@ -286,13 +299,20 @@ app.post(
   async (c) => {
     let body: {
       threadId?: string;
-      messages: { role: "user" | "assistant" | "system"; content: ContentBlock[] | string }[];
+      messages: {
+        role: "user" | "assistant" | "system";
+        content: ContentBlock[] | string;
+      }[];
     };
     try {
       const parsed = chatBodySchema.safeParse(await c.req.json());
       if (!parsed.success) {
-        if (cfg.isDebug) console.log("[/api/chat] invalid request body", parsed.error.issues);
-        return c.json({ error: parsed.error.issues[0]?.message || "invalid request body" }, 400);
+        if (cfg.isDebug)
+          console.log("[/api/chat] invalid request body", parsed.error.issues);
+        return c.json(
+          { error: parsed.error.issues[0]?.message || "invalid request body" },
+          400,
+        );
       }
       body = parsed.data;
     } catch {
@@ -301,12 +321,18 @@ app.post(
     }
 
     const uid = c.get("uid");
-    
+
     const uidStr = String(uid);
     if (activeChats.has(uidStr)) {
-      return c.json({ error: "You already have an active chat generation. Please wait for it to finish." }, 409);
+      return c.json(
+        {
+          error:
+            "You already have an active chat generation. Please wait for it to finish.",
+        },
+        409,
+      );
     }
-    
+
     activeChats.add(uidStr);
 
     try {
@@ -320,7 +346,10 @@ app.post(
       const thread = await memory.getThreadById({ threadId });
       if (thread && thread.resourceId !== String(uid)) {
         activeChats.delete(uidStr);
-        if (cfg.isDebug) console.log(`[/api/chat] forbidden: threadId=${threadId}, uid=${uid}, thread.resourceId=${thread.resourceId}`);
+        if (cfg.isDebug)
+          console.log(
+            `[/api/chat] forbidden: threadId=${threadId}, uid=${uid}, thread.resourceId=${thread.resourceId}`,
+          );
         return c.json({ error: "forbidden" }, 403);
       }
 
@@ -332,7 +361,10 @@ app.post(
       }
 
       const productId = Array.isArray(lastMsg.content)
-        ? (lastMsg.content.find((p) => p.type === "shared_product")?.product as Record<string, unknown>)?.id
+        ? (
+            lastMsg.content.find((p) => p.type === "shared_product")
+              ?.product as Record<string, unknown>
+          )?.id
         : undefined;
 
       let sharedProduct: Record<string, unknown> | null = null;
@@ -362,8 +394,7 @@ app.post(
             storeDomain: row.store_domain,
             image: (typeof row.images === "string"
               ? parseJSON<string[]>(row.images)
-              : (row.images as string[]) || []
-            )?.[0],
+              : (row.images as string[]) || [])?.[0],
           };
         }
       }
@@ -387,7 +418,9 @@ app.post(
       }
 
       if (sharedProduct) {
-        const brand = (sharedProduct.storeName || sharedProduct.brand || sharedProduct.storeDomain) as string | undefined;
+        const brand = (sharedProduct.storeName ||
+          sharedProduct.brand ||
+          sharedProduct.storeDomain) as string | undefined;
         parts.push({
           type: "text",
           text: `[Product in context: ${sharedProduct.title}${brand ? ` by ${brand}` : ""}${sharedProduct.price ? ` — ${sharedProduct.price}` : ""}${sharedProduct.fabric ? ` — ${sharedProduct.fabric}` : ""}${sharedProduct.category ? ` — ${sharedProduct.category}` : ""}${sharedProduct.caption ? ` — ${sharedProduct.caption}` : ""}]`,
@@ -423,7 +456,11 @@ app.post(
       const hasImage =
         attachments.length > 0 || thread?.metadata?.hasImage === true;
 
-      if (attachments.length > 0 && thread && thread.metadata?.hasImage !== true) {
+      if (
+        attachments.length > 0 &&
+        thread &&
+        thread.metadata?.hasImage !== true
+      ) {
         await memory.updateThread({
           id: threadId,
           title: thread.title ?? "Chat",
@@ -461,6 +498,7 @@ app.post(
         abortSignal: AbortSignal.any([
           c.req.raw.signal,
           AbortSignal.timeout(CHAT_TIMEOUT_MS),
+          shutdownController.signal,
         ]),
         onFinish: async (res) => {
           const usage = res?.usage;
@@ -468,11 +506,21 @@ app.post(
             const totalTokens = usage.totalTokens || 0;
             if (totalTokens > 0) {
               const m = res?.model;
-              const modelName = typeof m === "string" ? m : typeof m === "object" && m !== null ? (m as { id?: string; name?: string }).id || (m as { id?: string; name?: string }).name || "unknown" : "unknown";
+              const modelName =
+                typeof m === "string"
+                  ? m
+                  : typeof m === "object" && m !== null
+                    ? (m as { id?: string; name?: string }).id ||
+                      (m as { id?: string; name?: string }).name ||
+                      "unknown"
+                    : "unknown";
               try {
                 await spendTokens(Number(uid), totalTokens, "chat", modelName);
               } catch (err) {
-                console.error("[billing] failed to spend tokens for chat:", err);
+                console.error(
+                  "[billing] failed to spend tokens for chat:",
+                  err,
+                );
               }
             }
           }
@@ -550,9 +598,30 @@ app.post(
 );
 
 if (process.env.APP_ENV !== "test") {
-  serve({ fetch: app.fetch, port: cfg.port }, () => {
+  const server = serve({ fetch: app.fetch, port: cfg.port }, () => {
     console.log(`listening on :${cfg.port}`);
   });
+
+  // https://hono.dev/docs/getting-started/nodejs#basic-setup
+  const shutdown = () => {
+    console.log("shutting down");
+    shutdownController.abort();
+    server.close((err) => {
+      if (err) {
+        console.error("server close error:", err);
+        process.exit(1);
+      }
+      sql
+        .end()
+        .then(() => process.exit(0))
+        .catch((closeErr) => {
+          console.error("failed to close db pool:", closeErr);
+          process.exit(1);
+        });
+    });
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
 }
 
 export { app };

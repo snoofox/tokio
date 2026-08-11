@@ -14,24 +14,31 @@ import (
 	"gorm.io/gorm"
 )
 
-func AlertWorker(db *gorm.DB, fcm *messaging.Client) {
+func AlertWorker(ctx context.Context, db *gorm.DB, fcm *messaging.Client) {
 	if fcm == nil {
 		return
 	}
 
-	ctx := context.Background()
 	for {
 		c, err := pgx.Connect(ctx, config.Get().DatabaseURL)
 		if err != nil {
 			slog.Error("alert_worker_conn_err", "err", err)
-			time.Sleep(5 * time.Second)
+			select {
+			case <-time.After(5 * time.Second):
+			case <-ctx.Done():
+				return
+			}
 			continue
 		}
 
 		if _, err := c.Exec(ctx, "LISTEN price_drop"); err != nil {
 			c.Close(ctx)
 			slog.Error("alert_worker_listen_err", "err", err)
-			time.Sleep(5 * time.Second)
+			select {
+			case <-time.After(5 * time.Second):
+			case <-ctx.Done():
+				return
+			}
 			continue
 		}
 
@@ -78,6 +85,10 @@ func AlertWorker(db *gorm.DB, fcm *messaging.Client) {
 			}
 		}
 		c.Close(ctx)
-		time.Sleep(2 * time.Second)
+		select {
+		case <-time.After(2 * time.Second):
+		case <-ctx.Done():
+			return
+		}
 	}
 }

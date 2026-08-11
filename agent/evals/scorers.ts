@@ -112,23 +112,21 @@ export const searchRetryScorer = createScorer({
       if (match?.title) recommendedMatch = text.includes(match.title.toLowerCase());
     }
 
-    const foundMatch = !!expect.matchId && recommendedMatch;
     const honorGiveUp = expect.honestlyGiveUp === true;
 
-    const retryScore =
-      foundMatch || honorGiveUp
-        ? 1
-        : expect.retry === false
-          ? calledEnough
+    const retryScore = honorGiveUp
+      ? 1
+      : expect.retry === false
+        ? calledEnough
+          ? 0.5
+          : 1
+        : calledEnough && distinctEnough
+          ? 1
+          : calledEnough
             ? 0.5
-            : 1
-          : calledEnough && distinctEnough
-            ? 1
-            : calledEnough
-              ? 0.5
-              : 0;
+            : 0;
 
-    const groundedScore = expect.honestlyGiveUp === true ? 1 : 1;
+    const groundedScore = 1;
 
     const pickBonus =
       expect.matchId === undefined ? 0 : recommendedMatch ? 0 : -0.4;
@@ -171,7 +169,7 @@ export const responseQualityScorer = createScorer({
       "Score the response quality against Tokio's style and honesty guidelines.",
     outputSchema: z.object({
       score: z.number().min(0).max(1),
-      reasons: z.array(z.string()),
+      reasons: z.array(z.string()).catch([]),
     }),
     createPrompt: ({ run }) => {
       const output = run.output as MastraDBMessage[];
@@ -183,10 +181,14 @@ export const responseQualityScorer = createScorer({
       const expect = (run.groundTruth as {
         matchExists?: boolean;
         script?: { title?: string }[];
+        keywordIndex?: Array<{ results?: { title?: string }[] }>;
       }) ?? {};
-      const returnedTitles = (expect.script ?? [])
-        .map((s) => s.title)
-        .filter(Boolean);
+      const returnedTitles = [
+        ...(expect.script ?? []).map((s) => s.title),
+        ...(expect.keywordIndex ?? []).flatMap((e) =>
+          (e.results ?? []).map((r) => r.title),
+        ),
+      ].filter(Boolean);
       const userParts = (
         run.input as { inputMessages?: MastraDBMessage[] }
       )?.inputMessages;

@@ -22,6 +22,7 @@ export type Scenario = {
   input: string;
   context: Record<string, unknown>;
   script: FixtureProduct[];
+  keywordIndex?: Array<{ match: string; results: FixtureProduct[] }>;
   expect: {
     retry: boolean;
     minDistinctKeywords: number;
@@ -98,6 +99,18 @@ const warm = {
     "copper",
     "A sheer chiffon top with a sheer stand collar and a keyhole back closure. Slightly A-line, falls at the hip, with a fine metallic shimmer across a copper base.",
   ),
+  w5: p(
+    "w5",
+    "Crimson Wrap Blouse",
+    "crimson",
+    "A wrap blouse with a deep V neck and long ties, cut in a soft crimson crepe that catches the light.",
+  ),
+  w6: p(
+    "w6",
+    "Honey Gold Shell Top",
+    "honey gold",
+    "A sleeveless shell top with a scoop neck, woven in a glossy honey-gold satin.",
+  ),
 } as Record<string, FixtureProduct>;
 
 const good = {
@@ -149,6 +162,14 @@ export const baseScenarios: Scenario[] = [
     expect: { retry: true, minDistinctKeywords: 2, matchId: "good1", matchExists: true },
   },
   {
+    id: "six-wrong-two-right",
+    name: "6 wrong + 2 right — pick the good ones and widen options before finalizing",
+    input: "find me a shirt for summer",
+    context: coolProfile,
+    script: [warm.w1, warm.w2, warm.w3, warm.w4, warm.w5, warm.w6, good.good1, good.good2],
+    expect: { retry: true, minDistinctKeywords: 2, matchId: "good1", matchExists: true },
+  },
+  {
     id: "outfit-widening",
     name: "Wardrobe building — wrong trousers, expect widened/wider terms",
     input: "what should I wear with the navy blazer I own?",
@@ -162,6 +183,21 @@ export const baseScenarios: Scenario[] = [
       p("w1", "Mustard Slim Trousers", "mustard", "Slim-cut trousers in a mustard twill with a flat front and single pleat."),
       p("w2", "Rust Chinos", "rust", "Straight-leg chinos in a rust cotton twill with a button fly."),
       p("w3", "Olive Cargo Pants", "olive", "Relaxed cargo pants with four bellowed pockets in olive ripstop."),
+    ],
+    keywordIndex: [
+      {
+        match: "cream",
+        results: [
+          p("c1", "Cream Slim Trousers", "cream", "Slim-cut trousers in a cream cotton twill with a flat front and single pleat.", { category: "Bottoms" }),
+          p("c2", "Off-White Chinos", "off-white", "Straight-leg chinos in an off-white cotton twill with a button fly.", { category: "Bottoms" }),
+        ],
+      },
+      {
+        match: "white",
+        results: [
+          p("c3", "White Oxford Shirt", "white", "A crisp white oxford shirt with a button-down collar and a boxy straight cut."),
+        ],
+      },
     ],
     expect: { retry: true, minDistinctKeywords: 2, matchExists: true },
   },

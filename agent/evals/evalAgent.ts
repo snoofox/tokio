@@ -4,7 +4,10 @@ import { z } from "zod";
 import { tokioAgent } from "../src/mastra/agents/tokio-agent.js";
 import type { FixtureProduct } from "./scenarios.js";
 
-export function buildEvalAgent(script: FixtureProduct[]) {
+export function buildEvalAgent(
+  script: FixtureProduct[],
+  keywordIndex?: Array<{ match: string; results: FixtureProduct[] }>,
+) {
   const search = createTool({
     id: "search",
     description:
@@ -36,7 +39,12 @@ export function buildEvalAgent(script: FixtureProduct[]) {
         caption: z.string().optional(),
       }),
     ),
-    execute: async () => {
+    execute: async ({ keyword }: { keyword?: string }) => {
+      if (keywordIndex) {
+        const k = String(keyword ?? "").toLowerCase();
+        const hit = keywordIndex.find((e) => k.includes(e.match.toLowerCase()));
+        if (hit) return hit.results;
+      }
       return script;
     },
   });

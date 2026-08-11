@@ -31,7 +31,7 @@ async function main() {
   let allPassed = true;
 
   for (const sc of targetScenarios) {
-    const agent = buildEvalAgent(sc.script);
+    const agent = buildEvalAgent(sc.script, sc.keywordIndex);
     const ctx = new RequestContext();
     for (const [k, v] of Object.entries(sc.context)) ctx.set(k, v);
 
@@ -46,7 +46,7 @@ async function main() {
         {
           input: sc.input,
           requestContext: ctx,
-          groundTruth: { ...sc.expect, script: sc.script },
+          groundTruth: { ...sc.expect, script: sc.script, keywordIndex: sc.keywordIndex },
         },
       ],
       scorers: [
@@ -71,6 +71,21 @@ async function main() {
         const joined = parts.join(" ").slice(0, 220);
         const shown = (s || joined || "(none)").slice(0, 260);
         console.log(`  final: ${shown}`);
+        const agg = targetResult as {
+          reasoningText?: string;
+          usage?: { reasoningTokens?: number };
+          totalUsage?: { reasoningTokens?: number };
+        };
+        const reasoningTokens =
+          agg.totalUsage?.reasoningTokens ?? agg.usage?.reasoningTokens ?? 0;
+        if (agg.reasoningText) {
+          const preview = agg.reasoningText.replace(/\s+/g, " ").trim();
+          console.log(
+            `  reasoning: ${preview.length} chars, ${reasoningTokens} tokens — ${preview.slice(0, 220)}`,
+          );
+        } else {
+          console.log(`  reasoning: none (${reasoningTokens} reasoning tokens)`);
+        }
         for (const [k, v] of Object.entries(out)) {
           const s = typeof v?.score === "number" ? v.score.toFixed(2) : "n/a";
           console.log(`  ${k}: ${s} — ${v?.reason ?? ""}`);

@@ -56,13 +56,24 @@ func (s *EmbedScheduler) Schedule(uid uint64, action string) {
 	} else {
 		slog.Debug("embed: timer set", "uid", uid, "action", action, "delay", s.delay)
 	}
-	s.work[uid] = time.AfterFunc(s.delay, func() {
+	var t *time.Timer
+	t = time.AfterFunc(s.delay, func() {
 		s.mu.Lock()
-		delete(s.work, uid)
+		// A stale callback (timer already fired when Stop() returned false) must
+		// not delete the map entry that now points at a successor timer, nor run
+		// a redundant rebuild. Only act if this handle is still the current one.
+		current := s.work[uid] == t
+		if current {
+			delete(s.work, uid)
+		}
 		s.mu.Unlock()
+		if !current {
+			return
+		}
 		slog.Info("embed: starting rebuild", "uid", uid)
 		buildEmbedding(context.Background(), s.db, uid)
 	})
+	s.work[uid] = t
 	s.mu.Unlock()
 }
 

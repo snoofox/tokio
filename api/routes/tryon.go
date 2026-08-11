@@ -45,6 +45,11 @@ var falCategory = map[string]string{
 	"Sets":       "auto",
 }
 
+var (
+	falClient       = &http.Client{Timeout: 3 * time.Minute}
+	watermarkClient = &http.Client{Timeout: 60 * time.Second}
+)
+
 func TryOn(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 	cfg := config.Get()
@@ -151,8 +156,7 @@ func TryOn(ctx *gin.Context) {
 	req.Header.Set("Authorization", "Key "+cfg.FalKey)
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 3 * time.Minute}
-	resp, err := client.Do(req)
+	resp, err := falClient.Do(req)
 	if err != nil {
 		slog.Error("fal_req_err", "err", err)
 		ledger.Refund(uid, "try_on")
@@ -194,8 +198,7 @@ func TryOn(ctx *gin.Context) {
 		if err != nil {
 			return
 		}
-		client := &http.Client{Timeout: 60 * time.Second}
-		dlResp, err := client.Do(req)
+		dlResp, err := watermarkClient.Do(req)
 		if err != nil {
 			return
 		}

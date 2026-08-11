@@ -282,8 +282,7 @@ func sendResendEmail(to, name, verifyURL, apiKey string) error {
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 1 * time.Minute}
-	resp, err := client.Do(req)
+	resp, err := resendClient.Do(req)
 	if err != nil {
 		return err
 	}

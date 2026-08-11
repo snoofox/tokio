@@ -16,6 +16,8 @@ import (
 	"gorm.io/gorm"
 )
 
+var captionClient = &http.Client{Timeout: 10 * time.Minute}
+
 func GenCaption(db *gorm.DB, uid uint, pics []string) {
 	if len(pics) == 0 {
 		return
@@ -76,8 +78,7 @@ func requestCaption(imageURL, task, category string) (string, error) {
 	req.Header.Set("Modal-Key", cfg.ModalKey)
 	req.Header.Set("Modal-Secret", cfg.ModalSecret)
 
-	client := &http.Client{Timeout: 10 * time.Minute}
-	resp, err := client.Do(req)
+	resp, err := captionClient.Do(req)
 	if err != nil {
 		return "", err
 	}

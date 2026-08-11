@@ -17,6 +17,8 @@ import (
 	"gorm.io/gorm"
 )
 
+var resendClient = &http.Client{Timeout: 1 * time.Minute}
+
 func ForgotPassword(ctx *gin.Context) {
 	db := ctx.MustGet("db").(*gorm.DB)
 	var in struct {
@@ -139,8 +141,7 @@ func ForgotPassword(ctx *gin.Context) {
 	req.Header.Set("Authorization", "Bearer "+cfg.ResendAPIKey)
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 1 * time.Minute}
-	resp, err := client.Do(req)
+	resp, err := resendClient.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
 		status := 0
 		if resp != nil {

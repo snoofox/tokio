@@ -22,9 +22,11 @@ export function useNotifications() {
   useEffect(() => {
     if (!user || user.Verified === false || Platform.OS === "web") return;
 
-    registerForPushNotificationsAsync().then((token) => {
-      if (token) updatePushTokenOnBackend(token);
-    });
+    registerForPushNotificationsAsync()
+      .then((token) => {
+        if (token) updatePushTokenOnBackend(token);
+      })
+      .catch((e) => console.error("Failed to register for push notifications", e));
 
     const notificationListener = Notifications.addNotificationReceivedListener(() => {});
     const responseListener = Notifications.addNotificationResponseReceivedListener(

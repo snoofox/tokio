@@ -21,7 +21,13 @@ export const getAuthHeaders = async (): Promise<Record<string, string>> => {
     return {};
   }
 
-  const expMs = (jwtDecode<{ exp?: number }>(tokens.access).exp ?? 0) * 1000;
+  let expMs: number;
+  try {
+    expMs = (jwtDecode<{ exp?: number }>(tokens.access).exp ?? 0) * 1000;
+  } catch {
+    // corrupt/malformed access token — can't read exp; force a refresh attempt below
+    expMs = 0;
+  }
   if (expMs - Date.now() > REFRESH_WINDOW) {
     return { Authorization: `Bearer ${tokens.access}` };
   }

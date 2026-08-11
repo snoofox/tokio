@@ -14,7 +14,7 @@ if os.getenv("APP_ENV") == "dev":
 else:
     print("Non-dev mode: skipping .env loading")
 
-DATABASE_URL: str = os.getenv("DATABASE_URL", "") # type: ignore
+DATABASE_URL: str = os.getenv("DATABASE_URL", "")  # type: ignore
 
 PORT: str = os.getenv("PORT") or "5008"  # type: ignore
 ONNX_DIR: str = os.getenv("ONNX_DIR") or "."
@@ -23,6 +23,7 @@ IMAGE_PROXIES: list[str] = [
 ]
 ORT_THREADS: int = int(os.getenv("ORT_THREADS") or "4")
 INFERENCE_ZMQ_ADDR: str = os.getenv("INFERENCE_ZMQ_ADDR") or "tcp://127.0.0.1:5555"
+INFERENCE_TIMEOUT: float = float(os.getenv("INFERENCE_TIMEOUT") or "15")
 
 CLIP_MODEL: str = "hf-hub:Marqo/marqo-fashionCLIP"
 

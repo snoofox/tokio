@@ -86,6 +86,7 @@ def test_inference_main_invalid_payload(mocker):
     res = msgpack.unpackb(reply[2])
     assert "Invalid payload" in res["error"]
 
+
 def test_inference_main_malformed_envelope(mocker):
     sock, poller_mock = setup_mocks(mocker)
 
@@ -97,10 +98,8 @@ def test_inference_main_malformed_envelope(mocker):
         return [(sock, 1)]
 
     poller_mock.poll.side_effect = shutdown_after_poll
-    # Malformed envelope: < 2 frames
     sock.recv_multipart.return_value = [b"identity_only_no_payload"]
 
     inference.main(ready, shutdown)
 
-    # Should gracefully continue and not send a reply
     sock.send_multipart.assert_not_called()

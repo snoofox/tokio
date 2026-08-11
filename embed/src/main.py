@@ -7,7 +7,6 @@ from multiprocessing.synchronize import Event as MpEvent
 
 from config import setup_logger
 from inference import main as inference_main
-from poller import start_poller
 from server import start_server
 
 log = setup_logger(__name__)
@@ -20,6 +19,10 @@ def run_inference(ready_event: MpEvent, shutdown_event: MpEvent) -> None:
 
 def run_poller(shutdown_event: MpEvent) -> None:
     signal.signal(signal.SIGINT, signal.SIG_IGN)
+    # Import lazily so poller's heavy model load / HTTP client only happens in
+    # the poller process, not in every spawned child (server & inference).
+    from poller import start_poller
+
     start_poller(shutdown_event)
 
 

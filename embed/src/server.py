@@ -10,12 +10,20 @@ import httpx
 import msgpack
 import zmq
 import zmq.asyncio
-from config import IMAGE_PROXIES, INFERENCE_ZMQ_ADDR, PORT, setup_logger
+from config import (
+    IMAGE_PROXIES,
+    INFERENCE_TIMEOUT,
+    INFERENCE_ZMQ_ADDR,
+    PORT,
+    setup_logger,
+)
 from exceptions import InferenceError
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 log = setup_logger(__name__)
+
+MAX_IMAGE_BYTES: int = 10 * 1024 * 1024  # 10 MB decoded image cap for base64 input
 
 
 class EmbedReq(BaseModel):
@@ -65,7 +73,7 @@ async def lifespan(app: FastAPI):
     global zmq_ctx, zmq_sock, read_task, axios
     log.info("API starting")
 
-    axios = httpx.AsyncClient(timeout=10.0)
+    axios = httpx.AsyncClient(timeout=10.0, follow_redirects=True)
 
     zmq_ctx = zmq.asyncio.Context()
     zmq_sock = zmq_ctx.socket(zmq.DEALER)
@@ -104,7 +112,7 @@ async def _send_inference_req(
 
     try:
         await zmq_sock.send_multipart([req_id, msgpack.packb(payload)])
-        res = await asyncio.wait_for(fut, timeout=15.0)
+        res = await asyncio.wait_for(fut, timeout=INFERENCE_TIMEOUT)
         if error := res.get("error"):
             raise InferenceError(error)
         return cast(InferenceRes, res)
@@ -151,9 +159,14 @@ async def embed(req: EmbedReq) -> dict[str, list[float] | None]:
         if req.text:
             payload["text"] = req.text
         elif req.base64_image:
-            payload["image_bytes"] = base64.b64decode(req.base64_image)
+            img = base64.b64decode(req.base64_image, validate=True)
+            if len(img) > MAX_IMAGE_BYTES:
+                raise HTTPException(413, "base64 image too large")
+            payload["image_bytes"] = img
         else:
             payload["image_bytes"] = await _fetch_image_async(cast(str, req.image_url))
+    except HTTPException:
+        raise
     except Exception as e:  # noqa: BLE001
         log.error(f"Failed to prepare payload: {e}")
         raise HTTPException(500, str(e))

@@ -19,13 +19,14 @@ import zmq
 from config import (
     DATABASE_URL,
     IMAGE_PROXIES,
+    INFERENCE_TIMEOUT,
     INFERENCE_ZMQ_ADDR,
     setup_logger,
 )
 from exceptions import PollerError
 
 log = setup_logger(__name__)
-axios = httpx.Client(timeout=10.0)
+axios = httpx.Client(timeout=10.0, follow_redirects=True)
 
 try:
     MODELS_DIR = os.path.join(os.path.dirname(__file__), "models")
@@ -62,7 +63,9 @@ def _reject(pid: str, conn: psycopg2.extensions.connection) -> None:
                 "UPDATE products SET status = 'Rejected' WHERE id = %s",
                 [pid],
             )
+        conn.commit()
     except psycopg2.Error as e:
+        conn.rollback()
         log.warning(f"failed to reject {pid}: {e}")
 
 
@@ -78,7 +81,9 @@ def _snooze(pid: str, conn: psycopg2.extensions.connection) -> None:
                     "UPDATE products SET retry_count = %s, retry_after = NOW() + make_interval(secs => %s) WHERE id = %s",
                     [rc, delay_sec, pid],
                 )
+        conn.commit()
     except psycopg2.Error as e:
+        conn.rollback()
         log.warning(f"failed to update retry state for {pid}: {e}")
 
 
@@ -109,6 +114,10 @@ def process_product(
                 [pid],
             )
             row = cur.fetchone()
+        # Release the read transaction immediately: the pick query's FOR UPDATE
+        # lock (and this connection's open transaction) must not span the slow
+        # image fetch / inference below.
+        conn.rollback()
 
         if not row:
             log_fail(pid, "not found in db")
@@ -153,7 +162,7 @@ def process_product(
         res_bytes = None
         start_time = time.time()
         while True:
-            remaining_ms = int((300.0 - (time.time() - start_time)) * 1000)
+            remaining_ms = int((INFERENCE_TIMEOUT - (time.time() - start_time)) * 1000)
             if remaining_ms <= 0:
                 break
 
@@ -216,18 +225,20 @@ def process_product(
 
         final_gender = scraper_gender
 
-        if gender_max_prob > 0.95:
-            final_gender = predicted_gender
-        else:
-            if not scraper_gender or scraper_gender.lower() == "unknown":
+        # Rejected (Garbage) is terminal: gender uncertainty must never
+        # downgrade it back to NeedsReview.
+        if status != "Rejected":
+            if gender_max_prob > 0.95:
+                final_gender = predicted_gender
+            elif not scraper_gender or scraper_gender.lower() == "unknown":
                 status = "NeedsReview"
                 final_gender = "unknown"
                 log.info(
                     f"pid={pid} both model ({gender_max_prob:.2f}) and scraper uncertain about gender, marking NeedsReview"
                 )
-            else:
-                final_gender = scraper_gender
 
+        # Short transaction: only the final write is committed, never spanning
+        # the external work that happened above.
         with conn.cursor() as cur2:
             cur2.execute(
                 "UPDATE products SET category = %s, gender = %s, status = %s, img_embedding = %s, txt_embedding = %s, embedded_at = NOW(), retry_count = 0, retry_after = NULL WHERE id = %s",
@@ -240,8 +251,16 @@ def process_product(
                     pid,
                 ],
             )
+        conn.commit()
 
     except psycopg2.OperationalError:
+        # Best-effort backoff so a transient DB error doesn't leave this product
+        # unsnoozed and immediately re-picked/re-worked on the next loop.
+        try:
+            conn.rollback()
+            _snooze(pid, conn)
+        except psycopg2.Error:
+            pass
         raise
     except psycopg2.Error:
         conn.rollback()
@@ -295,13 +314,15 @@ def start_poller(shutdown_event: threading.Event | MpEvent | None = None) -> Non
                     FOR UPDATE SKIP LOCKED
                 """)
                 row = cur.fetchone()
-                if row:
-                    pid = row[0]
-                    process_product(pid, conn, zmq_sock)
-                    conn.commit()
-                    continue
-                else:
-                    conn.rollback()
+            # Release the row lock immediately so the slow work in
+            # process_product (image fetch + inference) never runs inside an
+            # open transaction or while holding the FOR UPDATE lock.
+            conn.rollback()
+
+            if row:
+                pid = row[0]
+                process_product(pid, conn, zmq_sock)
+                continue
 
         except psycopg2.Error as e:
             log.error("DB Error, reconnecting", extra={"extra_data": {"error": str(e)}})

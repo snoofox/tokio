@@ -186,14 +186,8 @@ const MessageBubble = memo(
           em: { fontStyle: "italic", color: fg },
           s: { textDecorationLine: "line-through", color: fg },
           link: {
-            color: fg,
-            textDecorationLine: "none",
-            borderWidth: 1,
-            borderStyle: "dashed",
-            borderColor: isUser ? "rgba(255,255,255,0.4)" : theme.colors.primary + "50",
-            borderRadius: 6,
-            paddingHorizontal: 4,
-            paddingVertical: 1,
+            color: isUser ? theme.colors.primaryForeground : theme.colors.primary,
+            fontWeight: "700",
           },
 
           // code
@@ -289,39 +283,38 @@ const MessageBubble = memo(
       const codeBg = isUser ? "rgba(255,255,255,0.15)" : theme.colors.muted;
 
       return {
-        // Text-bearing nodes are selectable so long-press offers cut/copy.
         text: (node: ASTNode, _children, _parentNodes, styles, inheritedStyles) => (
-          <Text key={node.key} style={[inheritedStyles, styles.text]} selectable>
+          <Text key={node.key} style={[styles.text, inheritedStyles]}>
             {node.content}
           </Text>
         ),
         textgroup: (node: ASTNode, children, _parentNodes, styles) => (
-          <Text key={node.key} style={styles.textgroup} selectable>
+          <Text key={node.key} style={styles.textgroup}>
             {children}
           </Text>
         ),
         inline: (node: ASTNode, children, _parentNodes, styles) => (
-          <Text key={node.key} style={styles.inline} selectable>
+          <Text key={node.key} style={styles.inline}>
             {children}
           </Text>
         ),
         span: (node: ASTNode, children, _parentNodes, styles) => (
-          <Text key={node.key} style={styles.span} selectable>
+          <Text key={node.key} style={styles.span}>
             {children}
           </Text>
         ),
         strong: (node: ASTNode, children, _parentNodes, styles) => (
-          <Text key={node.key} style={styles.strong} selectable>
+          <Text key={node.key} style={styles.strong}>
             {children}
           </Text>
         ),
         em: (node: ASTNode, children, _parentNodes, styles) => (
-          <Text key={node.key} style={styles.em} selectable>
+          <Text key={node.key} style={styles.em}>
             {children}
           </Text>
         ),
         s: (node: ASTNode, children, _parentNodes, styles) => (
-          <Text key={node.key} style={styles.s} selectable>
+          <Text key={node.key} style={styles.s}>
             {children}
           </Text>
         ),
@@ -331,7 +324,7 @@ const MessageBubble = memo(
             content = content.substring(0, content.length - 1);
           }
           return (
-            <Text key={node.key} style={styles.fence} selectable>
+            <Text key={node.key} style={styles.fence}>
               {content}
             </Text>
           );
@@ -339,7 +332,6 @@ const MessageBubble = memo(
         code_inline: (node: ASTNode) => (
           <Text
             key={node.key}
-            selectable
             style={{
               color: fg,
               backgroundColor: codeBg,
@@ -561,6 +553,7 @@ export default function Spotlight() {
     if (!tid) {
       tid = Crypto.randomUUID();
       router.replace(`/spotlight?threadId=${tid}`);
+      queryClient.invalidateQueries({ queryKey: [`${AGENT_URL}/api/chat/threads`] });
     }
 
     const userContent: ContentBlock[] = [];

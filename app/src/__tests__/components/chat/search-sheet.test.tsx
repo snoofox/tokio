@@ -1,5 +1,5 @@
 import React from "react";
-import { render, fireEvent } from "@/__tests__/test-utils";
+import { render, screen, fireEvent } from "@/__tests__/test-utils";
 import { widgetRegistry, WidgetContext } from "@/components/chat/registry";
 import "@/components/chat/search-sheet";
 import { router } from "expo-router";
@@ -101,7 +101,7 @@ describe("search-sheet widget", () => {
     expect(router.push).toHaveBeenCalledWith("/product/101");
   });
 
-  it("renders suggested badge when product is highlighted", async () => {
+  it("highlights the suggested product with a border", async () => {
     const widget = widgetRegistry.get("product_list")!;
     const mockCtx: WidgetContext = {
       threadId: "t1",
@@ -126,7 +126,14 @@ describe("search-sheet widget", () => {
       onClose: jest.fn(),
     };
 
-    const { getByText } = await render(<>{widget.renderModal?.(mockCtx)}</>);
-    expect(getByText("Suggested")).toBeTruthy();
+    await render(<>{widget.renderModal?.(mockCtx)}</>);
+
+    // The title lives deep inside the card; climb to the card root that carries
+    // the highlight border.
+    let node: any = screen.getByText("Silk Shirt");
+    while (node && node.props.style?.borderWidth !== 2) {
+      node = node.parent;
+    }
+    expect(node).toBeTruthy();
   });
 });

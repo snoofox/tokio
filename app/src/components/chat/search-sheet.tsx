@@ -1,5 +1,5 @@
-import React, { useRef, useEffect } from "react";
-import { View, TouchableOpacity, StyleSheet } from "react-native";
+import React, { useRef, useEffect, useCallback } from "react";
+import { View, ScrollView, TouchableOpacity, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomSheetModal, BottomSheetScrollView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
 import { useTheme } from "@shopify/restyle";
@@ -18,6 +18,10 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
   const { isDesktop, width: windowWidth } = useLayout();
   const insets = useSafeAreaInsets();
   const sheetRef = useRef<BottomSheetModal>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const itemOffsets = useRef<Map<string, number>>(new Map());
+  const autoScrolled = useRef(false);
+  const presentedRef = useRef(false);
 
   useEffect(() => {
     if (ctx.isActive) {
@@ -29,6 +33,32 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
 
   const block = ctx.block as Extract<typeof ctx.block, { type: "product_list" }>;
   const products = block.products || [];
+
+  const handleSheetChange = useCallback((index: number) => {
+    presentedRef.current = index >= 0;
+  }, []);
+
+  // When the sheet opens from tapping a product link, bring that product into view.
+  // The sheet (and its items) aren't laid out yet on the first render, so poll the
+  // measured offsets until the item is measured AND the sheet is presented, then
+  // scroll once with animation.
+  useEffect(() => {
+    if (!ctx.isActive || !ctx.highlightId) return;
+    autoScrolled.current = false;
+    const id = String(ctx.highlightId);
+    let tries = 0;
+    const timer = setInterval(() => {
+      const y = itemOffsets.current.get(id);
+      if (y !== undefined && presentedRef.current && !autoScrolled.current) {
+        autoScrolled.current = true;
+        scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
+        clearInterval(timer);
+      } else if (++tries > 60) {
+        clearInterval(timer); // give up after ~3s
+      }
+    }, 50);
+    return () => clearInterval(timer);
+  }, [ctx.isActive, ctx.highlightId]);
 
   const selectProduct = (productId: string) => {
     ctx.onClose();
@@ -50,6 +80,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
       bottomInset={isDesktop ? 60 : 0}
       style={isDesktop ? { marginHorizontal: Math.max(0, (windowWidth - 600) / 2) } : undefined}
       onDismiss={ctx.onClose}
+      onChange={handleSheetChange}
       backdropComponent={(props) => (
         <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.5} />
       )}
@@ -107,6 +138,7 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
         ) : (
           <>
             <BottomSheetScrollView
+              ref={scrollRef}
               style={styles.scrollContainer}
               contentContainerStyle={[styles.scrollContent, { paddingBottom: 40 + insets.bottom }]}
             >
@@ -114,7 +146,13 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
                 {products.map((item) => {
                   const hl = isHighlighted(item.id);
                   return (
-                    <View key={item.id} style={{ width: "48%", marginBottom: 16 }}>
+                    <View
+                      key={item.id}
+                      style={{ width: "48%", marginBottom: 16 }}
+                      onLayout={(e) => {
+                        itemOffsets.current.set(String(item.id), e.nativeEvent.layout.y);
+                      }}
+                    >
                       <ProductCard
                         id={item.id.toString()}
                         image={getImageUri(item)}
@@ -123,26 +161,6 @@ function SearchSheetModal({ ctx }: { ctx: WidgetContext }) {
                         price={item.price}
                         currency={item.currency}
                         onPress={() => selectProduct(String(item.id))}
-                        overlay={
-                          hl ? (
-                            <Box
-                              position="absolute"
-                              backgroundColor="primary"
-                              borderRadius="s"
-                              paddingHorizontal="s"
-                              paddingVertical="xs"
-                              style={{ top: 8, left: 8 }}
-                            >
-                              <Text
-                                variant="captionSemiBold"
-                                color="primaryForeground"
-                                fontSize={11}
-                              >
-                                Suggested
-                              </Text>
-                            </Box>
-                          ) : undefined
-                        }
                         style={
                           hl
                             ? {

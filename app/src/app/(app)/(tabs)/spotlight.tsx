@@ -9,7 +9,6 @@ import {
   ViewStyle,
   Platform,
   Linking,
-  Pressable,
 } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import Animated, {
@@ -186,7 +185,16 @@ const MessageBubble = memo(
           strong: { fontWeight: "700", color: fg },
           em: { fontStyle: "italic", color: fg },
           s: { textDecorationLine: "line-through", color: fg },
-          link: { color: fg, textDecorationLine: "underline", opacity: 0.85 },
+          link: {
+            color: fg,
+            textDecorationLine: "none",
+            borderWidth: 1,
+            borderStyle: "dashed",
+            borderColor: isUser ? "rgba(255,255,255,0.4)" : theme.colors.primary + "50",
+            borderRadius: 6,
+            paddingHorizontal: 4,
+            paddingVertical: 1,
+          },
 
           // code
           code_inline: {
@@ -356,15 +364,23 @@ const MessageBubble = memo(
           };
           if (href.startsWith("product:")) {
             return (
-              <Pressable key={node.key} onPress={() => peeks(href.slice("product:".length))}>
-                <Text style={[inheritedStyles, styles.link]}>{children}</Text>
-              </Pressable>
+              <Text
+                key={node.key}
+                style={[inheritedStyles, styles.link]}
+                onPress={() => peeks(href.slice("product:".length))}
+              >
+                {children}
+              </Text>
             );
           }
           return (
-            <Pressable key={node.key} onPress={() => Linking.openURL(href)}>
-              <Text style={[inheritedStyles, styles.link]}>{children}</Text>
-            </Pressable>
+            <Text
+              key={node.key}
+              style={[inheritedStyles, styles.link]}
+              onPress={() => Linking.openURL(href)}
+            >
+              {children}
+            </Text>
           );
         },
       };

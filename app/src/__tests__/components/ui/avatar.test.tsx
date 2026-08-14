@@ -17,4 +17,9 @@ describe("Avatar", () => {
 
     expect(tree1).not.toEqual(tree2);
   });
+
+  it("renders with custom expression preset", async () => {
+    const { toJSON } = await render(<Avatar expression="happy" size={50} />);
+    expect(toJSON()).toBeTruthy();
+  });
 });

@@ -1,41 +1,134 @@
 ---
 ---
 
-<section id="wardrobe" class="py-24 md:py-32">
+<section id="wardrobe" class="py-20 md:py-28 bg-card border-b border-border">
   <div class="container mx-auto px-6 md:px-12 lg:px-20">
-    <div class="grid md:grid-cols-2 gap-14 items-center">
-      <div class="space-y-4">
-        <p class="text-xs font-extrabold uppercase tracking-[0.14em] text-primary">Wardrobe</p>
-        <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-foreground">Find the pieces your wardrobe is actually missing.</h2>
-        <p class="text-muted-foreground leading-relaxed max-w-prose">
-          Add what you own, and Tokio stops suggesting things you already have. It recommends the
-          pieces that complete your looks, and flags the gaps you didn't know you had.
+    <div class="grid md:grid-cols-2 gap-12 lg:gap-16 items-center">
+      
+      <div class="reveal-on-scroll space-y-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-primary">Digital Wardrobe</span>
+        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground" style="font-family: 'Poppins', sans-serif; font-weight: 900;">
+          Fix the 80/20 closet math with what you own
+        </h2>
+        <p class="text-muted-foreground leading-relaxed text-base">
+          Snap pictures of what you own. tokio indexes your pieces so new recommendations work with your existing wardrobe, preventing duplicate purchases and optimizing your cost per wear.
         </p>
-        <a href="/#download" class="inline-flex items-center justify-center bg-primary hover:bg-primary/90 px-7 py-3.5 text-sm font-bold text-primary-foreground rounded-full transition-all">Build your wardrobe</a>
-      </div>
-      <div class="relative">
-        <div class="absolute -inset-8 bg-gradient-to-br from-primary/25 via-accent/10 to-transparent blur-3xl" aria-hidden="true"></div>
-        <div class="relative mx-auto max-w-xs rounded-[20px] border border-border bg-card overflow-hidden">
-          <div class="grid grid-cols-2 gap-2 p-2">
-            <article>
-              <img src="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&amp;fit=crop&amp;w=400&amp;q=80" alt="Oversized shirt in wardrobe" class="w-full aspect-[3/4] object-cover rounded-lg" loading="lazy" />
-              <p class="mt-1.5 text-sm font-bold text-foreground truncate">Oversized shirt</p>
-            </article>
-            <article>
-              <img src="https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&amp;fit=crop&amp;w=400&amp;q=80" alt="Straight jeans in wardrobe" class="w-full aspect-[3/4] object-cover rounded-lg" loading="lazy" />
-              <p class="mt-1.5 text-sm font-bold text-foreground truncate">Straight jeans</p>
-            </article>
-            <article>
-              <img src="https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&amp;fit=crop&amp;w=400&amp;q=80" alt="Relaxed jacket in wardrobe" class="w-full aspect-[3/4] object-cover rounded-lg" loading="lazy" />
-              <p class="mt-1.5 text-sm font-bold text-foreground truncate">Relaxed jacket</p>
-            </article>
-            <article>
-              <img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&amp;fit=crop&amp;w=400&amp;q=80" alt="Clean sneakers in wardrobe" class="w-full aspect-[3/4] object-cover rounded-lg" loading="lazy" />
-              <p class="mt-1.5 text-sm font-bold text-foreground truncate">Clean sneakers</p>
-            </article>
+
+        <div class="space-y-2.5 pt-2">
+          <div class="flex items-center gap-2 text-sm text-muted-foreground">
+            <div class="w-1.5 h-1.5 rounded-full bg-primary"></div>
+            <span>No more duplicate buys: alerts you when you already own a similar piece</span>
+          </div>
+          <div class="flex items-center gap-2 text-sm text-muted-foreground">
+            <div class="w-1.5 h-1.5 rounded-full bg-primary"></div>
+            <span>Mix-and-match: unlocks 20+ outfit combinations from fewer core staples</span>
+          </div>
+          <div class="flex items-center gap-2 text-sm text-muted-foreground">
+            <div class="w-1.5 h-1.5 rounded-full bg-primary"></div>
+            <span>Cost-per-wear metrics show which pieces deliver real wardrobe value</span>
           </div>
         </div>
       </div>
+
+      <div class="reveal-on-scroll reveal-delay-200 relative">
+        <div class="absolute -inset-6 bg-gradient-to-br from-primary/15 via-accent/20 to-transparent blur-2xl pointer-events-none" aria-hidden="true"></div>
+        
+        <!-- Clean App Screen matching home.tsx (Uniform 520px height) -->
+        <div class="relative mx-auto w-full max-w-[360px] h-[520px] rounded-2xl border border-border bg-card shadow-lg overflow-hidden flex flex-col justify-between">
+          
+          <!-- Header with Wordmark matching home.tsx (no profile icon) -->
+          <div class="px-4 py-3 border-b border-border flex items-center bg-card shrink-0">
+            <span class="text-xl font-black text-foreground tracking-tighter" style="font-family: 'Poppins', sans-serif; font-weight: 900;">
+              tokio<span class="text-primary">.</span>
+            </span>
+          </div>
+
+          <!-- Feed Category Tabs matching FEED_TABS in home.tsx -->
+          <div class="flex gap-1.5 px-3 py-2 bg-card border-b border-border text-[11px] font-semibold overflow-x-auto no-scrollbar shrink-0">
+            <span class="px-2.5 py-0.5 rounded-full bg-foreground text-background">For You</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground">Sale</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground">Tops</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground">Footwear</span>
+          </div>
+
+          <!-- 2-Column Product Cards matching ProductCard component -->
+          <div class="p-3 bg-background flex-1 grid grid-cols-2 gap-2.5 overflow-hidden">
+            
+            <!-- Card 1 -->
+            <div class="rounded-xl border border-border bg-card overflow-hidden shadow-xs flex flex-col">
+              <div class="relative aspect-[3/4] bg-muted">
+                <img src="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&amp;fit=crop&amp;w=300&amp;q=80" alt="Poplin shirt" class="w-full h-full object-cover" loading="lazy" />
+              </div>
+              <div class="p-2">
+                <p class="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">Zara</p>
+                <p class="text-xs text-foreground truncate">Poplin Shirt</p>
+                <p class="text-xs font-bold text-foreground mt-0.5">$48</p>
+              </div>
+            </div>
+
+            <!-- Card 2 -->
+            <div class="rounded-xl border border-border bg-card overflow-hidden shadow-xs flex flex-col">
+              <div class="relative aspect-[3/4] bg-muted">
+                <img src="https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&amp;fit=crop&amp;w=300&amp;q=80" alt="Black denim" class="w-full h-full object-cover" loading="lazy" />
+              </div>
+              <div class="p-2">
+                <p class="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">COS</p>
+                <p class="text-xs text-foreground truncate">Black Denim</p>
+                <p class="text-xs font-bold text-foreground mt-0.5">$89</p>
+              </div>
+            </div>
+
+            <!-- Card 3 (Cropped) -->
+            <div class="rounded-xl border border-border bg-card overflow-hidden shadow-xs flex flex-col opacity-80">
+              <div class="relative aspect-[3/4] bg-muted">
+                <img src="https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&amp;fit=crop&amp;w=300&amp;q=80" alt="Canvas trench" class="w-full h-full object-cover" loading="lazy" />
+              </div>
+              <div class="p-2">
+                <p class="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">Arket</p>
+                <p class="text-xs text-foreground truncate">Canvas Trench</p>
+              </div>
+            </div>
+
+            <!-- Card 4 (Cropped) -->
+            <div class="rounded-xl border border-border bg-card overflow-hidden shadow-xs flex flex-col opacity-80">
+              <div class="relative aspect-[3/4] bg-muted">
+                <img src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&amp;fit=crop&amp;w=300&amp;q=80" alt="Wool knit" class="w-full h-full object-cover" loading="lazy" />
+              </div>
+              <div class="p-2">
+                <p class="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">Studio</p>
+                <p class="text-xs text-foreground truncate">Wool Knit</p>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Bottom Tab Bar matching app's 5 icon tabs without text -->
+          <div class="px-6 py-3 border-t border-border bg-card flex items-center justify-between text-muted-foreground shrink-0">
+            <!-- Home (Active) -->
+            <span class="text-primary">
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+            </span>
+            <!-- Search -->
+            <span>
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </span>
+            <!-- Spotlight -->
+            <span>
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/></svg>
+            </span>
+            <!-- Alerts -->
+            <span>
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+            </span>
+            <!-- Profile -->
+            <span>
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+            </span>
+          </div>
+
+        </div>
+      </div>
+
     </div>
   </div>
 </section>

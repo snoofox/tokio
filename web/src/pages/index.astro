@@ -3,11 +3,12 @@ import BaseHead from "../components/BaseHead.astro";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
 import Hero from "../components/landing/hero.astro";
-import TryOn from "../components/landing/tryon.astro";
+import Why from "../components/landing/why.astro";
 import How from "../components/landing/how.astro";
-import Wardrobe from "../components/landing/wardrobe.astro";
-import Price from "../components/landing/price.astro";
 import Decide from "../components/landing/decide.astro";
+import TryOn from "../components/landing/tryon.astro";
+import Price from "../components/landing/price.astro";
+import Wardrobe from "../components/landing/wardrobe.astro";
 import Faq from "../components/landing/faq.astro";
 import Download from "../components/landing/download.astro";
 import { SITE_TITLE, SITE_DESCRIPTION, SITE_KEYWORDS } from "../consts";
@@ -15,11 +16,11 @@ import { SITE_TITLE, SITE_DESCRIPTION, SITE_KEYWORDS } from "../consts";
 const softwareApp = {
 	"@context": "https://schema.org",
 	"@type": "SoftwareApplication",
-	name: "Tokio",
-	applicationCategory: "ShoppingApplication",
-	operatingSystem: "Web, Android",
+	name: "tokio",
+	applicationCategory: "LifestyleApplication",
+	operatingSystem: "Web, iOS, Android",
 	description:
-		"Tokio is a personal AI stylist that connects your taste, your wardrobe, real price intelligence, and styling in one place, so you decide what to wear, what to buy, and when to buy it.",
+		"A stylist that knows you, your taste, and your wardrobe so you can easily decide what to wear, what to buy and when to buy it.",
 	offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
 };
 
@@ -29,50 +30,50 @@ const faqPage = {
 	mainEntity: [
 		{
 			"@type": "Question",
-			name: "Does a price tracker cost credits?",
+			name: "How does tokio's stylist give personalized advice?",
 			acceptedAnswer: {
 				"@type": "Answer",
-				text: "Setting a price alert reserves a small credit deposit. You're only actually charged when a price alert fires and you get notified. If you cancel a tracker before it alerts, the deposit is refunded to your credits, so you only pay when the alert actually helps.",
+				text: "tokio learns what you like through your feed interactions, your uploaded reference photos (skin tone, body shape, and proportions), and the pieces in your digital wardrobe to give honest outfit pairing and anti-impulse buy guidance.",
 			},
 		},
 		{
 			"@type": "Question",
-			name: "Do virtual try-ons cost credits?",
+			name: "How does virtual try-on work with my body and skin tone?",
 			acceptedAnswer: {
 				"@type": "Answer",
-				text: "Yes. Each virtual try-on uses a credit from your balance to generate a preview of how a look fits on your own photo. It's separate from price tracking deposits.",
+				text: "When you upload a reference photo, tokio preserves your skin tone, height, and body proportions to render how a piece drapes and fits on your actual silhouette before you purchase.",
 			},
 		},
 		{
 			"@type": "Question",
-			name: "What happens if my price alert never fires?",
+			name: "How does tokio spot fake sales?",
 			acceptedAnswer: {
 				"@type": "Answer",
-				text: "You're never charged if the price doesn't drop to your target. The deposit stays put, and if you cancel the tracker before it alerts, the full deposit is refunded. You only pay when Tokio actually catches a drop and notifies you.",
+				text: "tokio tracks continuous multi-brand price histories. When a retailer inflates a price right before slapping a discount sticker, tokio reveals the true historical prices.",
 			},
 		},
 		{
 			"@type": "Question",
-			name: "How do I get more credits when I run out?",
+			name: "Do I have to upload my entire closet to start?",
 			acceptedAnswer: {
 				"@type": "Answer",
-				text: "Credits are Tokio's in-app wallet. When you're low on credits for premium actions like price-tracking deposits and virtual try-ons, you top up by buying a credit pack from your wallet in the app.",
+				text: "No, building your digital wardrobe is completely optional. You can start immediately by searching brands, asking the stylist for recommendations, or tracking prices.",
 			},
 		},
 		{
 			"@type": "Question",
-			name: "Can I use Tokio on both the app and the web?",
+			name: "How do credits work for try-ons and price alerts?",
 			acceptedAnswer: {
 				"@type": "Answer",
-				text: "Yes. One account works across the app and the web version. Your feed, saved pieces, and price trackers stay in sync.",
+				text: "Setting a price alert reserves a small credit deposit which is only charged when a drop is verified and you are notified. Virtual try-ons use a credit from your balance to render photorealistic previews.",
 			},
 		},
 		{
 			"@type": "Question",
-			name: "Do I have to add my wardrobe?",
+			name: "Can I use tokio across web and mobile?",
 			acceptedAnswer: {
 				"@type": "Answer",
-				text: "No, it's optional. But Tokio gets noticeably more useful when it knows what you already own, so it stops suggesting things you have and flags the real gaps instead.",
+				text: "Yes. A single account synchronizes your personalized feed, digital wardrobe, saved pieces, and price alerts across web and mobile seamlessly.",
 			},
 		},
 	],
@@ -90,14 +91,67 @@ const faqPage = {
 		<Header />
 		<main>
 			<Hero />
+			<Why />
 			<How />
-			<Wardrobe />
-			<Price />
-			<Decide />
-			<TryOn />
+			<div id="features">
+				<Decide />
+				<TryOn />
+				<Price />
+				<Wardrobe />
+			</div>
 			<Faq />
 			<Download />
 		</main>
 		<Footer />
+
+		<script is:inline>
+			(function() {
+				const observer = new IntersectionObserver((entries) => {
+					entries.forEach((entry) => {
+						if (entry.isIntersecting) {
+							entry.target.classList.add('is-revealed');
+							observer.unobserve(entry.target);
+						}
+					});
+				}, {
+					rootMargin: '0px 0px -40px 0px',
+					threshold: 0.1
+				});
+
+				document.querySelectorAll('.reveal-on-scroll').forEach((el) => {
+					observer.observe(el);
+				});
+
+				// Magnetic Cursor Physics on buttons
+				if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+					document.querySelectorAll('.magnetic-btn').forEach((btn) => {
+						const inner = btn.querySelector('.magnetic-btn-inner') || btn;
+						const PULL_STRENGTH = 0.3;
+						const INNER_STRENGTH = 0.12;
+
+						btn.addEventListener('mousemove', (e) => {
+							const rect = btn.getBoundingClientRect();
+							const centerX = rect.left + rect.width / 2;
+							const centerY = rect.top + rect.height / 2;
+
+							const dx = e.clientX - centerX;
+							const dy = e.clientY - centerY;
+
+							btn.style.transform = `translate3d(${dx * PULL_STRENGTH}px, ${dy * PULL_STRENGTH}px, 0)`;
+							if (inner !== btn) {
+								inner.style.transform = `translate3d(${dx * INNER_STRENGTH}px, ${dy * INNER_STRENGTH}px, 0)`;
+							}
+						});
+
+						btn.addEventListener('mouseleave', () => {
+							btn.style.transform = 'translate3d(0px, 0px, 0px)';
+							if (inner !== btn) {
+								inner.style.transform = 'translate3d(0px, 0px, 0px)';
+							}
+						});
+					});
+				}
+			})();
+		</script>
 	</body>
 </html>

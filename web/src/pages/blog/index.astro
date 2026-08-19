@@ -7,9 +7,17 @@ import FormattedDate from "../../components/FormattedDate.astro";
 import Header from "../../components/Header.astro";
 import { SITE_TITLE } from "../../consts";
 
-const posts = (await getCollection("blog")).sort(
-	(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
-);
+let posts = [];
+try {
+	posts = (await getCollection("blog")).sort(
+		(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+	);
+} catch {
+	posts = [];
+}
+
+const featuredPost = posts[0];
+const remainingPosts = posts.slice(1);
 ---
 
 <!doctype html>
@@ -17,76 +25,176 @@ const posts = (await getCollection("blog")).sort(
 	<head>
 		<BaseHead
 			title={`Blog - ${SITE_TITLE}`}
-			description="Style guides and tips to help you dress better."
+			description="Style guides, wardrobe math, and price transparency to help you dress better."
 		/>
 	</head>
-	<body>
+	<body class="bg-background text-foreground">
 		<Header />
 		<main class="min-h-screen bg-background">
-			<div class="container mx-auto px-6 md:px-12 lg:px-20 py-16">
-				<div class="max-w-3xl mx-auto mb-16 text-center">
-					<h1
-						class="text-4xl sm:text-5xl font-black tracking-tight text-foreground mb-4"
-					>
-						The Tokio <span class="text-primary"
-							>Blog</span
+			
+			<!-- Header -->
+			<section class="relative pt-16 md:pt-24 pb-12 border-b border-border overflow-hidden">
+				<div class="container mx-auto px-6 md:px-12 lg:px-20 relative z-10">
+					<div class="max-w-3xl">
+						<h1
+							class="reveal-on-scroll text-4xl sm:text-6xl font-black tracking-tight text-foreground leading-[1.08]"
+							style="font-family: 'Poppins', sans-serif; font-weight: 900;"
 						>
-					</h1>
-					<p class="text-lg text-muted-foreground">
-						Style guides and tips to help you dress better.
-					</p>
+							Blog<span class="text-primary">.</span>
+						</h1>
+						<p class="reveal-on-scroll reveal-delay-100 text-lg md:text-xl text-muted-foreground mt-4 leading-relaxed max-w-2xl">
+							Updates, style notes, and news from the tokio team.
+						</p>
+					</div>
 				</div>
+			</section>
 
-				<div class="max-w-6xl mx-auto">
+			<!-- Articles Section -->
+			<section class="py-16 md:py-20">
+				<div class="container mx-auto px-6 md:px-12 lg:px-20">
 					{
 						posts.length === 0 ? (
-							<div class="text-center py-12">
-								<p class="text-muted-foreground mb-4">
-									We haven't published any posts yet.
+							<div class="text-center py-20 max-w-md mx-auto">
+								<p class="text-muted-foreground mb-6 text-sm">
+									No posts published yet. Check back soon for updates.
 								</p>
-								<a href="/#features" class="inline-block bg-primary hover:bg-primary/90 text-primary-foreground px-6 py-2 rounded-full font-medium transition-all">Explore features</a>
+								<a
+									href="/"
+									class="magnetic-btn inline-flex items-center justify-center bg-card hover:bg-muted border border-border text-foreground px-6 py-2.5 rounded-full font-bold text-sm transition-all"
+								>
+									<span class="magnetic-btn-inner">&larr; Back to Home</span>
+								</a>
 							</div>
 						) : (
-							<div class="flex flex-col gap-10 max-w-3xl mx-auto">
-								{posts.map((post) => (
+							<div class="space-y-12 max-w-5xl mx-auto">
+								
+								<!-- Lead Featured Article -->
+								{featuredPost && (
 									<a
-										href={`/blog/${post.id}/`}
-										class="group flex flex-col md:flex-row gap-6 items-start transition-all"
+										href={`/blog/${featuredPost.id}/`}
+										class="reveal-on-scroll group block relative rounded-2xl border border-border bg-gradient-to-br from-card via-card to-accent/15 p-8 md:p-12 shadow-sm hover:border-primary/40 transition-all"
 									>
-										{post.data.heroImage && (
-											<div class="w-full md:w-64 shrink-0 rounded-2xl overflow-hidden bg-muted aspect-video md:aspect-square lg:aspect-[4/3]">
-												<Image
-													width={400}
-													height={300}
-													src={post.data.heroImage}
-													alt={post.data.title}
-													class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-												/>
-											</div>
+										<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+											<span class="text-xs font-black tracking-wider uppercase text-primary bg-accent px-3 py-1 rounded-full border border-primary/20">
+												Featured Guide
+											</span>
+											<span class="text-xs font-semibold text-muted-foreground">
+												<FormattedDate date={featuredPost.data.pubDate} />
+											</span>
+										</div>
+
+										<h2 class="text-2xl sm:text-4xl font-black text-foreground mb-4 group-hover:text-primary transition-colors leading-tight" style="font-family: 'Poppins', sans-serif; font-weight: 900;">
+											{featuredPost.data.title}
+										</h2>
+
+										{featuredPost.data.description && (
+											<p class="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-3xl mb-8">
+												{featuredPost.data.description}
+											</p>
 										)}
-										<div class="flex-1 py-2">
-											<div class="text-sm text-primary mb-2 font-medium">
-												<FormattedDate
-													date={post.data.pubDate}
-												/>
-											</div>
-											<h2 class="text-2xl font-semibold text-foreground mb-3 group-hover:text-primary transition-colors">
-												{post.data.title}
-											</h2>
-											{post.data.description && (
-												<p class="text-muted-foreground leading-relaxed">
-													{post.data.description}
-												</p>
-											)}
+
+										<div class="flex items-center gap-2 text-sm font-bold text-primary group-hover:translate-x-1.5 transition-transform duration-200">
+											<span>Read full guide</span>
+											<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
 										</div>
 									</a>
-								))}
+								)}
+
+								<!-- Remaining Articles Grid -->
+								{remainingPosts.length > 0 && (
+									<div class="grid md:grid-cols-2 gap-8 pt-4">
+										{remainingPosts.map((post, index) => (
+											<a
+												href={`/blog/${post.id}/`}
+												class={`reveal-on-scroll reveal-delay-${(index + 1) * 100} group flex flex-col justify-between rounded-2xl border border-border bg-card p-8 shadow-xs hover:border-primary/40 transition-all`}
+											>
+												<div>
+													<div class="flex items-center justify-between gap-4 mb-4">
+														<span class="text-xs font-black px-2.5 py-1 rounded-md bg-muted text-foreground font-mono">
+															0{index + 2}
+														</span>
+														<span class="text-xs font-medium text-muted-foreground">
+															<FormattedDate date={post.data.pubDate} />
+														</span>
+													</div>
+
+													<h3 class="text-xl font-bold text-foreground mb-3 group-hover:text-primary transition-colors leading-snug">
+														{post.data.title}
+													</h3>
+
+													{post.data.description && (
+														<p class="text-sm text-muted-foreground leading-relaxed line-clamp-3 mb-6">
+															{post.data.description}
+														</p>
+													)}
+												</div>
+
+												<div class="flex items-center gap-2 text-xs font-bold text-primary group-hover:translate-x-1 transition-transform duration-200 pt-2 border-t border-border/60">
+													<span>Read article</span>
+													<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+												</div>
+											</a>
+										))}
+									</div>
+								)}
+
 							</div>
 						)
 					}
 				</div>
-			</div>
+			</section>
+
 		</main>
 		<Footer />
+
+		<script is:inline>
+			(function() {
+				const observer = new IntersectionObserver((entries) => {
+					entries.forEach((entry) => {
+						if (entry.isIntersecting) {
+							entry.target.classList.add('is-revealed');
+							observer.unobserve(entry.target);
+						}
+					});
+				}, {
+					rootMargin: '0px 0px -40px 0px',
+					threshold: 0.1
+				});
+
+				document.querySelectorAll('.reveal-on-scroll').forEach((el) => {
+					observer.observe(el);
+				});
+
+				// Magnetic Cursor Physics
+				if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+					document.querySelectorAll('.magnetic-btn').forEach((btn) => {
+						const inner = btn.querySelector('.magnetic-btn-inner') || btn;
+						const PULL_STRENGTH = 0.3;
+						const INNER_STRENGTH = 0.12;
+
+						btn.addEventListener('mousemove', (e) => {
+							const rect = btn.getBoundingClientRect();
+							const centerX = rect.left + rect.width / 2;
+							const centerY = rect.top + rect.height / 2;
+
+							const dx = e.clientX - centerX;
+							const dy = e.clientY - centerY;
+
+							btn.style.transform = `translate3d(${dx * PULL_STRENGTH}px, ${dy * PULL_STRENGTH}px, 0)`;
+							if (inner !== btn) {
+								inner.style.transform = `translate3d(${dx * INNER_STRENGTH}px, ${dy * INNER_STRENGTH}px, 0)`;
+							}
+						});
+
+						btn.addEventListener('mouseleave', () => {
+							btn.style.transform = 'translate3d(0px, 0px, 0px)';
+							if (inner !== btn) {
+								inner.style.transform = 'translate3d(0px, 0px, 0px)';
+							}
+						});
+					});
+				}
+			})();
+		</script>
 	</body>
 </html>

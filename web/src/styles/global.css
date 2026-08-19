@@ -45,10 +45,14 @@
     --ring-color: #FF006E;
 }
 
-/* dark theme removed — Tokio is light-only (index.html design system) */
+/* tokio web is light-only editorial with signature electric pink accents */
 
 * {
     border-color: var(--border-color);
+}
+
+html {
+    scroll-behavior: smooth;
 }
 
 body {
@@ -59,6 +63,27 @@ body {
     -webkit-font-smoothing: antialiased;
     min-height: 100vh;
 }
+
+/* Signature lightsaber scrollbar */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: #FAFAFA;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #FF006E;
+    border-radius: 9999px;
+    box-shadow: 0 0 10px #FF006E;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #D6005C;
+}
+
 
 /* Blog prose styling */
 .prose {
@@ -161,8 +186,53 @@ body {
     margin: 2em 0;
 }
 
-.prose hr {
-    border: none;
-    border-top: 1px solid var(--border-color);
-    margin: 3em 0;
+/* Scroll Reveal Physics */
+.reveal-on-scroll {
+    opacity: 0;
+    transform: translateY(28px) scale(0.98);
+    transition: opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+}
+
+.reveal-on-scroll.is-revealed {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+.reveal-delay-100 { transition-delay: 100ms; }
+.reveal-delay-200 { transition-delay: 200ms; }
+.reveal-delay-300 { transition-delay: 300ms; }
+.reveal-delay-400 { transition-delay: 400ms; }
+.reveal-delay-500 { transition-delay: 500ms; }
+
+/* Magnetic Button Physics */
+.magnetic-btn {
+    display: inline-flex;
+    position: relative;
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease;
+    will-change: transform;
+}
+
+.magnetic-btn:hover {
+    box-shadow: 0 10px 25px -5px rgba(255, 0, 110, 0.25);
+}
+
+.magnetic-btn-inner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .reveal-on-scroll, .magnetic-btn, .magnetic-btn-inner {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
 }

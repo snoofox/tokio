@@ -1,76 +1,77 @@
 ---
 ---
 
-<section id="faq" class="py-24 md:py-32 bg-card border-y border-border">
+<section id="faq" class="py-24 md:py-32 bg-card border-b border-border">
   <div class="container mx-auto px-6 md:px-12 lg:px-20">
     <div class="grid md:grid-cols-[0.9fr_1.1fr] gap-12 items-start">
-      <div>
+      <div class="reveal-on-scroll">
         <p class="text-xs font-extrabold uppercase tracking-[0.14em] text-primary mb-3">FAQ</p>
-        <h2 class="text-4xl sm:text-5xl font-black tracking-tight text-foreground mb-4">Quick answers</h2>
-        <p class="text-muted-foreground leading-relaxed">Everything you need to know before getting started.</p>
+        <h2 class="text-4xl sm:text-5xl font-black tracking-tight text-foreground mb-4" style="font-family: 'Poppins', sans-serif; font-weight: 900;">
+          Quick answers
+        </h2>
+        <p class="text-muted-foreground leading-relaxed text-base">
+          Everything you need to know about how tokio learns your taste, tracks real prices, and fixes your wardrobe.
+        </p>
       </div>
-      <div class="space-y-3.5">
+
+      <div class="reveal-on-scroll reveal-delay-200 space-y-3.5">
         <details class="group bg-background rounded-2xl border border-border p-5">
           <summary class="flex items-center justify-between gap-4 cursor-pointer font-bold text-foreground list-none [&::-webkit-details-marker]:hidden">
-            <span>Does a price tracker cost credits?</span>
+            <span>How does tokio's stylist give personalized advice?</span>
             <svg class="w-5 h-5 text-primary shrink-0 transition-transform duration-200 group-open:rotate-45" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
           </summary>
-          <p class="mt-3 text-muted-foreground leading-relaxed">
-            Setting a price alert reserves a small credit deposit. You're only charged when a
-            price alert fires and you get notified. If you cancel a tracker before it alerts, the
-            deposit is refunded to your credits, so you only pay when the alert actually helps.
+          <p class="mt-3 text-sm text-muted-foreground leading-relaxed">
+            tokio learns what you like through your feed interactions, your uploaded reference photos (skin tone, body shape, and proportions), and the pieces in your digital wardrobe. Instead of pushing generic algorithm ads, tokio gives honest outfit pairing, restyling ideas, and anti-impulse buy guidance.
           </p>
         </details>
+
         <details class="group bg-background rounded-2xl border border-border p-5">
           <summary class="flex items-center justify-between gap-4 cursor-pointer font-bold text-foreground list-none [&::-webkit-details-marker]:hidden">
-            <span>Do virtual try-ons cost credits?</span>
+            <span>How does virtual try-on work with my body and skin tone?</span>
             <svg class="w-5 h-5 text-primary shrink-0 transition-transform duration-200 group-open:rotate-45" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
           </summary>
-          <p class="mt-3 text-muted-foreground leading-relaxed">
-            Yes. Each virtual try-on uses a credit from your balance to generate a preview of how a
-            look fits on your own photo. It's separate from price tracking deposits.
+          <p class="mt-3 text-sm text-muted-foreground leading-relaxed">
+            When you upload a reference photo, tokio preserves your skin tone, height, and body proportions to render how a piece drapes and fits on your actual silhouette before you purchase, eliminating sizing guesswork and returns.
           </p>
         </details>
+
         <details class="group bg-background rounded-2xl border border-border p-5">
           <summary class="flex items-center justify-between gap-4 cursor-pointer font-bold text-foreground list-none [&::-webkit-details-marker]:hidden">
-            <span>What happens if my price alert never fires?</span>
+            <span>How does tokio spot fake sales?</span>
             <svg class="w-5 h-5 text-primary shrink-0 transition-transform duration-200 group-open:rotate-45" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
           </summary>
-          <p class="mt-3 text-muted-foreground leading-relaxed">
-            You're never charged if the price doesn't drop to your target. The deposit stays put, and
-            if you cancel the tracker before it alerts, the full deposit is refunded. You only pay
-            when Tokio actually catches a drop and notifies you.
+          <p class="mt-3 text-sm text-muted-foreground leading-relaxed">
+            tokio tracks continuous multi-brand price histories. When a retailer inflates a price right before slapping a "50% off" sticker, tokio reveals the true historical prices so you know whether it's a real drop or a fake markdown.
           </p>
         </details>
+
         <details class="group bg-background rounded-2xl border border-border p-5">
           <summary class="flex items-center justify-between gap-4 cursor-pointer font-bold text-foreground list-none [&::-webkit-details-marker]:hidden">
-            <span>How do I get more credits when I run out?</span>
+            <span>Do I have to upload my entire closet to start?</span>
             <svg class="w-5 h-5 text-primary shrink-0 transition-transform duration-200 group-open:rotate-45" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
           </summary>
-          <p class="mt-3 text-muted-foreground leading-relaxed">
-            Credits are Tokio's in-app wallet. When you're low on credits for premium actions like
-            price-tracking deposits and virtual try-ons, you top up by buying a credit pack from your
-            wallet in the app. Your balance and spending show up there.
+          <p class="mt-3 text-sm text-muted-foreground leading-relaxed">
+            No, building your digital wardrobe is completely optional. You can start immediately by searching brands, asking the stylist for recommendations, or tracking prices. Adding closet items simply helps tokio prevent duplicate buys and style complete looks.
           </p>
         </details>
+
         <details class="group bg-background rounded-2xl border border-border p-5">
           <summary class="flex items-center justify-between gap-4 cursor-pointer font-bold text-foreground list-none [&::-webkit-details-marker]:hidden">
-            <span>Can I use Tokio on both the app and the web?</span>
+            <span>How do credits work for try-ons and price alerts?</span>
             <svg class="w-5 h-5 text-primary shrink-0 transition-transform duration-200 group-open:rotate-45" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
           </summary>
-          <p class="mt-3 text-muted-foreground leading-relaxed">
-            Yes. One account works across the app and the web version. Your feed, saved pieces,
-            and price trackers stay in sync.
+          <p class="mt-3 text-sm text-muted-foreground leading-relaxed">
+            Setting a price alert reserves a small credit deposit which is only charged when a drop is verified and you are notified (refunded if cancelled before alerting). Virtual try-ons use a credit from your balance to render photorealistic previews.
           </p>
         </details>
+
         <details class="group bg-background rounded-2xl border border-border p-5">
           <summary class="flex items-center justify-between gap-4 cursor-pointer font-bold text-foreground list-none [&::-webkit-details-marker]:hidden">
-            <span>Do I have to add my wardrobe?</span>
+            <span>Can I use tokio across web and mobile?</span>
             <svg class="w-5 h-5 text-primary shrink-0 transition-transform duration-200 group-open:rotate-45" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
           </summary>
-          <p class="mt-3 text-muted-foreground leading-relaxed">
-            No, it's optional. But Tokio gets noticeably more useful when it knows what you already
-            own, so it stops suggesting things you have and flags the real gaps instead.
+          <p class="mt-3 text-sm text-muted-foreground leading-relaxed">
+            Yes. A single account synchronizes your personalized feed, digital wardrobe, saved pieces, and price alerts across web and mobile seamlessly.
           </p>
         </details>
       </div>

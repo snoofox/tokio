@@ -1,54 +1,124 @@
 ---
 ---
 
-<section id="price" class="py-24 md:py-32 bg-card border-y border-border">
+<section id="price" class="py-20 md:py-28 bg-background border-b border-border">
   <div class="container mx-auto px-6 md:px-12 lg:px-20">
-    <div class="grid md:grid-cols-2 gap-14 items-center">
-      <div class="md:order-2 space-y-4">
-        <p class="text-xs font-extrabold uppercase tracking-[0.14em] text-primary">Price intelligence</p>
-        <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-foreground">Don't fall for fake discounts.</h2>
-        <p class="text-muted-foreground leading-relaxed max-w-prose">
-          A brand can say 50% off. Tokio checks the real price history and tells you whether it's
-          an actual drop or just a sale sticker.
+    <div class="grid md:grid-cols-2 gap-12 lg:gap-16 items-center">
+      
+      <div class="reveal-on-scroll space-y-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-primary">Shop Smarter</span>
+        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground" style="font-family: 'Poppins', sans-serif; font-weight: 900;">
+          Spot fake sales with real price history
+        </h2>
+        <p class="text-muted-foreground leading-relaxed text-base">
+          Brands often mark prices up right before a "discount." tokio tracks real price histories across brands so you know whether a deal is genuine or inflated, and alerts you when prices actually drop.
         </p>
-        <a href="/#download" class="inline-flex items-center justify-center bg-primary hover:bg-primary/90 px-7 py-3.5 text-sm font-bold text-primary-foreground rounded-full transition-all">Track real prices</a>
-      </div>
-      <div class="md:order-1 relative">
-        <div class="absolute -inset-8 bg-gradient-to-br from-primary/25 via-accent/10 to-transparent blur-3xl" aria-hidden="true"></div>
-        <div class="relative mx-auto max-w-xs rounded-[20px] border border-border bg-background overflow-hidden">
-          <div class="p-5">
-            <p class="text-[11px] uppercase tracking-wide text-muted-foreground">Zara</p>
-            <p class="text-lg font-bold text-foreground mt-1">Linen blend dress</p>
-            <p class="text-3xl font-black text-primary mt-2 leading-none">$ 72</p>
-            <span class="inline-flex items-center gap-1.5 mt-3 px-2.5 py-1.5 rounded-md bg-accent text-primary text-[11px] font-bold tracking-wide">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 11h14v10H5zM8 11V7a4 4 0 018 0v4"/></svg>
-              Tracking · target $70
-            </span>
-            <div class="mt-5 bg-card border border-border rounded-lg p-3.5">
-              <svg viewBox="0 0 300 120" preserveAspectRatio="none" class="w-full h-auto block" role="img" aria-label="Price history chart">
-                <defs>
-                  <linearGradient id="phFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#FF006E" stop-opacity="0.18" />
-                    <stop offset="100%" stop-color="#FF006E" stop-opacity="0" />
-                  </linearGradient>
-                </defs>
-                <path d="M0,28 L50,40 L100,30 L150,58 L200,48 L250,78 L300,70 L300,120 L0,120 Z" fill="url(#phFill)" />
-                <path d="M0,28 L50,40 L100,30 L150,58 L200,48 L250,78 L300,70" fill="none" stroke="#FF006E" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
-                <circle cx="300" cy="70" r="4" fill="#FF006E" />
-              </svg>
-              <div class="flex justify-between mt-2 text-[11px] font-semibold text-muted-foreground">
-                <span>Last 30 days</span>
-                <span>Now $72</span>
-              </div>
-            </div>
-            <div class="grid grid-cols-3 gap-2 mt-3">
-              <div class="border border-border rounded-lg py-2 text-center"><p class="text-[10px] uppercase text-muted-foreground font-bold">Lowest</p><p class="text-sm font-bold text-foreground mt-0.5">$58</p></div>
-              <div class="border border-border rounded-lg py-2 text-center"><p class="text-[10px] uppercase text-muted-foreground font-bold">Average</p><p class="text-sm font-bold text-foreground mt-0.5">$89</p></div>
-              <div class="border border-border rounded-lg py-2 text-center"><p class="text-[10px] uppercase text-muted-foreground font-bold">Now</p><p class="text-sm font-bold text-primary mt-0.5">$72</p></div>
-            </div>
+
+        <div class="space-y-2.5 pt-2">
+          <div class="flex items-center gap-2 text-sm text-muted-foreground">
+            <div class="w-1.5 h-1.5 rounded-full bg-primary"></div>
+            <span>Continuous multi-month price tracking on your favorite pieces</span>
+          </div>
+          <div class="flex items-center gap-2 text-sm text-muted-foreground">
+            <div class="w-1.5 h-1.5 rounded-full bg-primary"></div>
+            <span>Instant push alerts when an item drops below your target price</span>
+          </div>
+          <div class="flex items-center gap-2 text-sm text-muted-foreground">
+            <div class="w-1.5 h-1.5 rounded-full bg-primary"></div>
+            <span>Community feedback on real fit, wash wear, and fabric quality</span>
           </div>
         </div>
       </div>
+
+      <div class="reveal-on-scroll reveal-delay-200 relative">
+        <div class="absolute -inset-6 bg-gradient-to-br from-primary/15 via-accent/20 to-transparent blur-2xl pointer-events-none" aria-hidden="true"></div>
+        
+        <!-- Clean App Screen matching history.tsx (Uniform 520px height) -->
+        <div class="relative mx-auto w-full max-w-[360px] h-[520px] rounded-2xl border border-border bg-card shadow-lg overflow-hidden flex flex-col justify-between">
+          
+          <!-- Screen Header matching history.tsx ScreenHeader -->
+          <div class="px-4 py-3 border-b border-border flex items-center justify-between bg-card shrink-0">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-foreground" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+              <span class="text-sm font-bold text-foreground">Price History</span>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-secondary text-secondary-foreground">
+              ALL-TIME LOW
+            </span>
+          </div>
+
+          <!-- Content Body matching history.tsx -->
+          <div class="p-3.5 bg-background flex-1 flex flex-col justify-between overflow-hidden text-xs">
+            
+            <!-- Hero Block matching history.tsx:L212 -->
+            <div>
+              <p class="text-xs font-semibold text-foreground truncate">Archive Canvas Jacket</p>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span class="text-2xl font-black text-primary">$68</span>
+                <span class="text-xs line-through text-muted-foreground">$110</span>
+              </div>
+            </div>
+
+            <!-- Tracker Active Card matching history.tsx:L287 -->
+            <div class="flex items-center gap-2.5 bg-card border border-border rounded-xl p-2.5 shadow-xs">
+              <div class="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-secondary-foreground shrink-0">
+                <svg class="w-4 h-4 text-black" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+                </svg>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-semibold text-foreground">Price Tracker Active</p>
+                <p class="text-[10px] text-muted-foreground">Notifying at $70</p>
+              </div>
+            </div>
+
+            <!-- Price Chart Card matching history.tsx:L404 -->
+            <div class="bg-card border border-border rounded-xl p-2.5 shadow-xs">
+              <div class="flex justify-between items-center mb-1 text-[10px] text-muted-foreground font-medium">
+                <span>30-Day Trend</span>
+                <span class="text-primary font-bold">Lowest: $68</span>
+              </div>
+              <svg viewBox="0 0 280 75" preserveAspectRatio="none" class="w-full h-16 block" role="img" aria-label="Price history graph">
+                <defs>
+                  <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#FF006E" stop-opacity="0.25" />
+                    <stop offset="100%" stop-color="#FF006E" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <path d="M0,20 L50,20 L100,16 L150,12 L200,48 L280,58 L280,75 L0,75 Z" fill="url(#chartGrad)" />
+                <path d="M0,20 L50,20 L100,16 L150,12 L200,48 L280,58" fill="none" stroke="#FF006E" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+                <circle cx="280" cy="58" r="3.5" fill="#FF006E" />
+              </svg>
+            </div>
+
+            <!-- Stats 3-Grid matching history.tsx:L450 -->
+            <div class="grid grid-cols-3 gap-2 text-center text-xs">
+              <div class="p-2 rounded-lg bg-card border border-border">
+                <p class="text-[10px] text-muted-foreground">Lowest</p>
+                <p class="font-bold text-foreground mt-0.5">$68</p>
+              </div>
+              <div class="p-2 rounded-lg bg-card border border-border">
+                <p class="text-[10px] text-muted-foreground">Average</p>
+                <p class="font-bold text-foreground mt-0.5">$92</p>
+              </div>
+              <div class="p-2 rounded-lg bg-card border border-border">
+                <p class="text-[10px] text-muted-foreground">Highest</p>
+                <p class="font-bold text-foreground mt-0.5">$110</p>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Bottom Button matching history.tsx action -->
+          <div class="p-3 border-t border-border bg-card shrink-0">
+            <div class="w-full py-2.5 text-center rounded-xl bg-card border border-border text-foreground font-semibold text-xs">
+              Edit Tracker
+            </div>
+          </div>
+
+        </div>
+      </div>
+
     </div>
   </div>
 </section>

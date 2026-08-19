@@ -1,50 +1,102 @@
 ---
 ---
 
-<section id="decide" class="py-24 md:py-32">
+<section id="stylist" class="py-20 md:py-28 bg-background border-b border-border">
   <div class="container mx-auto px-6 md:px-12 lg:px-20">
-    <div class="grid md:grid-cols-2 gap-14 items-center">
-      <div class="space-y-4">
-        <p class="text-xs font-extrabold uppercase tracking-[0.14em] text-primary">Decide</p>
-        <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-foreground">Try it, track it, and buy when the time's right.</h2>
-        <p class="text-muted-foreground leading-relaxed max-w-prose">
-          Not sure what to wear Friday? Ask the stylist for outfit ideas. Not sure if a deal is
-          real? Check the price history. Not sure how it'll look? Try it on. Every decision in one
-          place.
+    <div class="grid md:grid-cols-2 gap-12 lg:gap-16 items-center">
+      
+      <div class="reveal-on-scroll space-y-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-primary">Ask Your Stylist</span>
+        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground" style="font-family: 'Poppins', sans-serif; font-weight: 900;">
+          Outfit advice that actually knows your closet
+        </h2>
+        <p class="text-muted-foreground leading-relaxed text-base">
+          Chat with tokio for outfit combinations, restyling ideas, or help finding a specific piece. Honest guidance that checks what you already own before recommending anything new.
         </p>
-        <a href="/#download" class="inline-flex items-center justify-center bg-primary hover:bg-primary/90 px-7 py-3.5 text-sm font-bold text-primary-foreground rounded-full transition-all">Get Tokio</a>
-      </div>
-      <div class="relative">
-        <div class="absolute -inset-8 bg-gradient-to-br from-primary/25 via-accent/10 to-transparent blur-3xl" aria-hidden="true"></div>
-        <div class="relative mx-auto max-w-xs rounded-[20px] border border-border bg-card overflow-hidden">
-          <div class="flex flex-col gap-3 p-4">
-            <div class="self-end max-w-[88%] px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-primary text-primary-foreground text-sm">What goes with my black jeans Friday?</div>
-            <div class="self-start max-w-[88%] px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-background border border-border text-foreground text-sm">Keep it easy: this relaxed shirt and a loafer.</div>
-            <div class="self-start flex gap-2.5 items-center border border-border rounded-xl p-2 max-w-[88%]">
-              <img src="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&amp;fit=crop&amp;w=200&amp;q=80" alt="Relaxed shirt suggestion" class="w-12 h-12 rounded-lg object-cover shrink-0" loading="lazy" />
-              <div class="min-w-0">
-                <p class="text-sm font-bold text-foreground truncate">Relaxed poplin shirt</p>
-                <p class="text-xs font-bold text-primary mt-0.5">$ 42</p>
-              </div>
-            </div>
-            <div class="self-end max-w-[88%] px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-primary text-primary-foreground text-sm">What shoes go with it?</div>
-            <div class="self-start max-w-[88%] px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-background border border-border text-foreground text-sm">Clean white sneakers keep it effortless. A loafer dresses it up.</div>
-            <div class="self-start flex gap-2.5 items-center border border-border rounded-xl p-2 max-w-[88%]">
-              <img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&amp;fit=crop&amp;w=200&amp;q=80" alt="Clean sneakers suggestion" class="w-12 h-12 rounded-lg object-cover shrink-0" loading="lazy" />
-              <div class="min-w-0">
-                <p class="text-sm font-bold text-foreground truncate">Clean sneakers</p>
-                <p class="text-xs font-bold text-primary mt-0.5">$ 89</p>
-              </div>
-            </div>
-            <div class="flex items-center gap-2 mt-1 pl-4 pr-1.5 py-1.5 border border-border rounded-full bg-card">
-              <span class="flex-1 text-sm text-muted-foreground">Ask your stylist…</span>
-              <span class="w-8 h-8 grid place-items-center rounded-full bg-primary text-primary-foreground shrink-0">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5M5 12l7-7 7 7"/></svg>
-              </span>
-            </div>
+
+        <div class="space-y-2.5 pt-2">
+          <div class="flex items-center gap-2 text-sm text-muted-foreground">
+            <div class="w-1.5 h-1.5 rounded-full bg-primary"></div>
+            <span>Learns your skin tone, body shape, and proportions</span>
+          </div>
+          <div class="flex items-center gap-2 text-sm text-muted-foreground">
+            <div class="w-1.5 h-1.5 rounded-full bg-primary"></div>
+            <span>Creates complete outfits from items in your digital wardrobe</span>
+          </div>
+          <div class="flex items-center gap-2 text-sm text-muted-foreground">
+            <div class="w-1.5 h-1.5 rounded-full bg-primary"></div>
+            <span>Calls out bad buys before you make impulse purchases</span>
           </div>
         </div>
       </div>
+
+      <div class="reveal-on-scroll reveal-delay-200 relative">
+        <div class="absolute -inset-6 bg-gradient-to-br from-primary/15 via-accent/20 to-transparent blur-2xl pointer-events-none" aria-hidden="true"></div>
+        
+        <!-- Clean App Screen matching spotlight.tsx (Uniform 520px height) -->
+        <div class="relative mx-auto w-full max-w-[360px] h-[520px] rounded-2xl border border-border bg-card shadow-lg overflow-hidden flex flex-col justify-between">
+          
+          <!-- Screen Header matching SpotlightHeader in _layout.tsx -->
+          <div class="px-4 py-3 border-b border-border flex items-center justify-between bg-card shrink-0">
+            <span class="text-sm font-bold text-foreground">Spotlight</span>
+            <div class="flex items-center gap-2">
+              <!-- checkroom / wardrobe icon -->
+              <div class="w-7 h-7 rounded-full bg-card border border-border flex items-center justify-center text-primary text-xs shadow-2xs">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4a3 3 0 013 3c0 1.3-.8 2.4-2 2.8V11l6 5v2H5v-2l6-5V9.8C9.8 9.4 9 8.3 9 7a3 3 0 013-3z"/></svg>
+              </div>
+              <!-- history icon -->
+              <div class="w-7 h-7 rounded-full bg-card border border-border flex items-center justify-center text-primary text-xs shadow-2xs">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </div>
+              <!-- add / new chat icon in primary -->
+              <div class="w-7 h-7 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs shadow-2xs">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chat Stream matching MessageBubble & TypingDots -->
+          <div class="p-3.5 bg-background flex-1 flex flex-col gap-3 justify-end overflow-hidden text-xs">
+            <!-- User Message Bubble -->
+            <div class="self-end max-w-[85%] px-3.5 py-2.5 rounded-2xl rounded-br-[4px] bg-primary text-primary-foreground leading-relaxed shadow-xs">
+              What should I wear with black straight jeans tonight?
+            </div>
+
+            <!-- Stylist Message Bubble -->
+            <div class="self-start max-w-[90%] px-3.5 py-2.5 rounded-2xl rounded-bl-[4px] bg-card border border-border text-foreground leading-relaxed shadow-xs">
+              Pair them with a relaxed white poplin shirt and leather loafers. Keep the silhouette clean and effortless.
+            </div>
+
+            <!-- Shared Product Block matching spotlight.tsx sharedProduct -->
+            <div class="self-start flex items-center gap-2.5 p-2 bg-card border border-border rounded-xl max-w-[90%] shadow-xs">
+              <img src="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&amp;fit=crop&amp;w=120&amp;q=80" alt="Poplin shirt" class="w-8 h-8 rounded object-cover shrink-0" loading="lazy" />
+              <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-medium text-foreground truncate">Relaxed Poplin Shirt</p>
+                <p class="text-[10px] font-bold text-primary">$48</p>
+              </div>
+            </div>
+
+            <!-- Typing Dots matching TypingDots component -->
+            <div class="self-start flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl rounded-bl-[4px] bg-card border border-border">
+              <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse [animation-delay:150ms]"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse [animation-delay:300ms]"></span>
+            </div>
+          </div>
+
+          <!-- Bottom Sticky Input matching spotlight.tsx KeyboardStickyView -->
+          <div class="p-3 border-t border-border bg-card shrink-0">
+            <div class="flex items-center gap-2 px-3.5 py-2 border border-border rounded-full bg-background text-xs text-muted-foreground">
+              <span class="flex-1">Ask tokio anything…</span>
+              <span class="w-6 h-6 grid place-items-center rounded-full bg-primary text-primary-foreground shrink-0">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5M5 12l7-7 7 7"/></svg>
+              </span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
     </div>
   </div>
 </section>

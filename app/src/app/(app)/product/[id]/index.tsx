@@ -227,6 +227,7 @@ export default function ProductDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width: windowWidth, isDesktop, cols } = useLayout();
   const [isDescExpanded, setIsDescExpanded] = useState(false);
+  const [showAllFlags, setShowAllFlags] = useState(false);
   const commentsSheetRef = useRef<BottomSheetModal>(null);
   const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
@@ -664,64 +665,114 @@ export default function ProductDetails() {
                             )}
                           </Box>
                         </Box>
-                        {product.Store.Flags && product.Store.Flags.length > 0 && (
-                          <Box flexDirection="row" flexWrap="wrap" gap="s">
-                            {product.Store.Flags.map((flag, idx) => {
+                        {(() => {
+                          const flags = (product.Store.Flags ?? [])
+                            .map((flag) => {
                               const flagText = typeof flag === "string" ? flag : flag?.text || "";
                               const flagColor =
-                                typeof flag === "string"
-                                  ? "secondary"
-                                  : (flag?.color || "").toLowerCase();
+                                typeof flag === "string" ? "" : (flag?.color || "").toLowerCase();
+                              return { flagText, flagColor };
+                            })
+                            .filter((f) => f.flagText)
+                            .sort((a, b) => {
+                              const rank = (c: string) =>
+                                c === "red" || c === "destructive"
+                                  ? 0
+                                  : c === "yellow" || c === "warning"
+                                    ? 1
+                                    : c === "blue" || c === "info"
+                                      ? 2
+                                      : c === "green" || c === "success"
+                                        ? 3
+                                        : 4;
+                              return rank(a.flagColor) - rank(b.flagColor);
+                            });
 
-                              let bg = theme.colors.secondary;
-                              let textColor = theme.colors.secondaryForeground;
-                              let borderColor = "transparent";
+                          if (flags.length === 0) return null;
 
-                              if (flagColor === "red" || flagColor === "destructive") {
-                                bg = "#FEE2E2";
-                                textColor = "#B91C1C";
-                                borderColor = "#FCA5A5";
-                              } else if (flagColor === "green" || flagColor === "success") {
-                                bg = "#DCFCE7";
-                                textColor = "#15803D";
-                                borderColor = "#86EFAC";
-                              } else if (flagColor === "yellow" || flagColor === "warning") {
-                                bg = "#FEF9C3";
-                                textColor = "#A16207";
-                                borderColor = "#FDE047";
-                              } else if (flagColor === "blue" || flagColor === "info") {
-                                bg = "#DBEAFE";
-                                textColor = "#1D4ED8";
-                                borderColor = "#93C5FD";
-                              }
+                          const shown = showAllFlags ? flags : flags.slice(0, 2);
+                          const extra = flags.length - shown.length;
 
-                              if (!flagText) return null;
+                          const iconFor = (
+                            flagColor: string,
+                          ): React.ComponentProps<typeof MaterialIcons>["name"] => {
+                            if (flagColor === "red" || flagColor === "destructive")
+                              return "warning";
+                            if (flagColor === "green" || flagColor === "success") return "verified";
+                            if (flagColor === "yellow" || flagColor === "warning")
+                              return "warning-amber";
+                            if (flagColor === "blue" || flagColor === "info") return "info";
+                            return "info-outline";
+                          };
 
-                              return (
+                          const colorFor = (flagColor: string): string => {
+                            if (flagColor === "red" || flagColor === "destructive")
+                              return theme.colors.destructive;
+                            if (flagColor === "green" || flagColor === "success")
+                              return theme.colors.green;
+                            if (flagColor === "yellow" || flagColor === "warning")
+                              return theme.colors.yellow;
+                            if (flagColor === "blue" || flagColor === "info")
+                              return theme.colors.blue;
+                            return theme.colors.mutedForeground;
+                          };
+
+                          return (
+                            <Box flexDirection="row" flexWrap="wrap" gap="m">
+                              {shown.map((f, idx) => (
                                 <Box
-                                  key={`${flagText}-${idx}`}
-                                  style={{
-                                    backgroundColor: bg,
-                                    borderColor: borderColor,
-                                    borderWidth: borderColor !== "transparent" ? 1 : 0,
-                                  }}
-                                  paddingHorizontal="s"
-                                  paddingVertical="xs"
-                                  borderRadius="s"
+                                  key={`${f.flagText}-${idx}`}
+                                  flexDirection="row"
+                                  alignItems="center"
+                                  gap="xs"
+                                >
+                                  <MaterialIcons
+                                    name={iconFor(f.flagColor)}
+                                    size={13}
+                                    color={colorFor(f.flagColor)}
+                                  />
+                                  <Text
+                                    variant="caption"
+                                    fontSize={11}
+                                    fontWeight="500"
+                                    color="mutedForeground"
+                                  >
+                                    {f.flagText}
+                                  </Text>
+                                </Box>
+                              ))}
+                              {extra > 0 && (
+                                <TouchableOpacity onPress={() => setShowAllFlags(true)} hitSlop={6}>
+                                  <Text
+                                    variant="caption"
+                                    fontSize={11}
+                                    fontWeight="600"
+                                    color="primary"
+                                    style={{ alignSelf: "center" }}
+                                  >
+                                    +{extra} more
+                                  </Text>
+                                </TouchableOpacity>
+                              )}
+                              {showAllFlags && flags.length > 2 && (
+                                <TouchableOpacity
+                                  onPress={() => setShowAllFlags(false)}
+                                  hitSlop={6}
                                 >
                                   <Text
                                     variant="caption"
-                                    style={{ color: textColor }}
-                                    fontSize={10}
+                                    fontSize={11}
                                     fontWeight="600"
+                                    color="primary"
+                                    style={{ alignSelf: "center" }}
                                   >
-                                    {flagText.toUpperCase()}
+                                    Less
                                   </Text>
-                                </Box>
-                              );
-                            })}
-                          </Box>
-                        )}
+                                </TouchableOpacity>
+                              )}
+                            </Box>
+                          );
+                        })()}
                       </Box>
                     )}
 

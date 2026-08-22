@@ -10,12 +10,13 @@ import (
 
 type Store struct {
 	gorm.Model
-	Domain      string         `gorm:"uniqueIndex;not null" json:"Domain"`
-	Name        string         `json:"Name"`
-	Logo        string         `json:"Logo"`
-	Description string         `gorm:"type:text" json:"Description"`
-	Reputation  float64        `gorm:"default:0" json:"Reputation"`
-	Flags       datatypes.JSON `gorm:"type:jsonb" json:"Flags"`
+	Domain          string         `gorm:"uniqueIndex;not null" json:"Domain"`
+	Name            string         `json:"Name"`
+	Logo            string         `json:"Logo"`
+	Description     string         `gorm:"type:text" json:"Description"`
+	Reputation      float64        `gorm:"default:0" json:"Reputation"`
+	Flags           datatypes.JSON `gorm:"type:jsonb" json:"Flags"`
+	PolicyCheckedAt *time.Time     `gorm:"type:timestamptz" json:"PolicyCheckedAt"`
 }
 
 type Product struct {

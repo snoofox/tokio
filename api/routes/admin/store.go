@@ -3,6 +3,7 @@ package admin
 import (
 	"api/models"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/datatypes"
@@ -10,20 +11,22 @@ import (
 )
 
 type storeIn struct {
-	Domain      string         `json:"domain" binding:"required"`
-	Name        string         `json:"name"`
-	Logo        string         `json:"logo"`
-	Description string         `json:"description"`
-	Reputation  float64        `json:"reputation"`
-	Flags       datatypes.JSON `json:"flags"`
+	Domain          string         `json:"domain" binding:"required"`
+	Name            string         `json:"name"`
+	Logo            string         `json:"logo"`
+	Description     string         `json:"description"`
+	Reputation      float64        `json:"reputation"`
+	Flags           datatypes.JSON `json:"flags"`
+	PolicyCheckedAt *time.Time     `json:"policy_checked_at"`
 }
 
 type storeUpd struct {
-	Name        *string         `json:"name"`
-	Logo        *string         `json:"logo"`
-	Description *string         `json:"description"`
-	Reputation  *float64        `json:"reputation"`
-	Flags       *datatypes.JSON `json:"flags"`
+	Name            *string         `json:"name"`
+	Logo            *string         `json:"logo"`
+	Description     *string         `json:"description"`
+	Reputation      *float64        `json:"reputation"`
+	Flags           *datatypes.JSON `json:"flags"`
+	PolicyCheckedAt *time.Time      `json:"policy_checked_at"`
 }
 
 func GetStores(ctx *gin.Context) {
@@ -68,12 +71,13 @@ func CreateStore(ctx *gin.Context) {
 	}
 
 	store := models.Store{
-		Domain:      in.Domain,
-		Name:        in.Name,
-		Logo:        in.Logo,
-		Description: in.Description,
-		Reputation:  in.Reputation,
-		Flags:       in.Flags,
+		Domain:          in.Domain,
+		Name:            in.Name,
+		Logo:            in.Logo,
+		Description:     in.Description,
+		Reputation:      in.Reputation,
+		Flags:           in.Flags,
+		PolicyCheckedAt: in.PolicyCheckedAt,
 	}
 
 	if err := db.Create(&store).Error; err != nil {
@@ -115,6 +119,9 @@ func UpdateStore(ctx *gin.Context) {
 	}
 	if in.Flags != nil {
 		upd["flags"] = *in.Flags
+	}
+	if in.PolicyCheckedAt != nil {
+		upd["policy_checked_at"] = *in.PolicyCheckedAt
 	}
 
 	if len(upd) > 0 {

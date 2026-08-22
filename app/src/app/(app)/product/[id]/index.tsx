@@ -666,24 +666,60 @@ export default function ProductDetails() {
                         </Box>
                         {product.Store.Flags && product.Store.Flags.length > 0 && (
                           <Box flexDirection="row" flexWrap="wrap" gap="s">
-                            {product.Store?.Flags.map((flag) => (
-                              <Box
-                                key={flag}
-                                backgroundColor="secondary"
-                                paddingHorizontal="s"
-                                paddingVertical="xs"
-                                borderRadius="s"
-                              >
-                                <Text
-                                  variant="caption"
-                                  color="foreground"
-                                  fontSize={10}
-                                  fontWeight="600"
+                            {product.Store.Flags.map((flag, idx) => {
+                              const flagText = typeof flag === "string" ? flag : flag?.text || "";
+                              const flagColor =
+                                typeof flag === "string"
+                                  ? "secondary"
+                                  : (flag?.color || "").toLowerCase();
+
+                              let bg = theme.colors.secondary;
+                              let textColor = theme.colors.secondaryForeground;
+                              let borderColor = "transparent";
+
+                              if (flagColor === "red" || flagColor === "destructive") {
+                                bg = "#FEE2E2";
+                                textColor = "#B91C1C";
+                                borderColor = "#FCA5A5";
+                              } else if (flagColor === "green" || flagColor === "success") {
+                                bg = "#DCFCE7";
+                                textColor = "#15803D";
+                                borderColor = "#86EFAC";
+                              } else if (flagColor === "yellow" || flagColor === "warning") {
+                                bg = "#FEF9C3";
+                                textColor = "#A16207";
+                                borderColor = "#FDE047";
+                              } else if (flagColor === "blue" || flagColor === "info") {
+                                bg = "#DBEAFE";
+                                textColor = "#1D4ED8";
+                                borderColor = "#93C5FD";
+                              }
+
+                              if (!flagText) return null;
+
+                              return (
+                                <Box
+                                  key={`${flagText}-${idx}`}
+                                  style={{
+                                    backgroundColor: bg,
+                                    borderColor: borderColor,
+                                    borderWidth: borderColor !== "transparent" ? 1 : 0,
+                                  }}
+                                  paddingHorizontal="s"
+                                  paddingVertical="xs"
+                                  borderRadius="s"
                                 >
-                                  {flag.toUpperCase()}
-                                </Text>
-                              </Box>
-                            ))}
+                                  <Text
+                                    variant="caption"
+                                    style={{ color: textColor }}
+                                    fontSize={10}
+                                    fontWeight="600"
+                                  >
+                                    {flagText.toUpperCase()}
+                                  </Text>
+                                </Box>
+                              );
+                            })}
                           </Box>
                         )}
                       </Box>

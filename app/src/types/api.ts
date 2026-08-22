@@ -1,3 +1,8 @@
+export interface StoreFlag {
+  text: string;
+  color: string;
+}
+
 export interface Store {
   ID: number;
   Domain: string;
@@ -5,7 +10,8 @@ export interface Store {
   Logo: string;
   Description: string;
   Reputation: number;
-  Flags: string[];
+  Flags: (StoreFlag | string)[];
+  PolicyCheckedAt?: string | null;
 }
 
 export interface Product {

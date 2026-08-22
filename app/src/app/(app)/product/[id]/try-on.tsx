@@ -205,7 +205,7 @@ export default function VisualTryOn() {
         const blob = await fetch(result).then((r) => r.blob());
         await navigator.share({
           files: [new window.File([blob], "try-on.png", { type: "image/png" })],
-          title: "Look what Tokio did",
+          title: "Look what tokio did",
         });
         return;
       }

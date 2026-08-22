@@ -386,7 +386,7 @@ export default function PriceHistoryScreen() {
                       letterSpacing={0.5}
                       color="secondary"
                     >
-                      Tokio Says
+                      tokio Says
                     </Text>
                   </Box>
                   <Text variant="body" fontSize={14} lineHeight={22} color="mutedForeground">

@@ -469,7 +469,7 @@ export default function ProductDetails() {
                         onPress={async () => {
                           const url = `${APP_URL}/product/${product.ID}`;
                           const content = {
-                            message: `Check out this ${product.Category} from ${product.Brand || "Tokio"}: ${product.Title}`,
+                            message: `Check out this ${product.Category} from ${product.Brand || "tokio"}: ${product.Title}`,
                             url: url,
                             title: product.Title,
                           };

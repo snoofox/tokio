@@ -31,7 +31,7 @@ describe("Spotlight Screen", () => {
           {
             id: "msg1",
             role: "user",
-            content: [{ type: "text", text: "Hello Tokio" }],
+            content: [{ type: "text", text: "Hello tokio" }],
           },
           {
             id: "msg2",
@@ -45,7 +45,7 @@ describe("Spotlight Screen", () => {
     await render(<Spotlight />);
 
     await waitFor(() => {
-      expect(screen.getByText("Hello Tokio")).toBeTruthy();
+      expect(screen.getByText("Hello tokio")).toBeTruthy();
       expect(screen.getByText("Hi! How can I help you style today?")).toBeTruthy();
     });
   });

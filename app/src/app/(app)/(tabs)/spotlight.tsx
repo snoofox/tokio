@@ -842,7 +842,7 @@ export default function Spotlight() {
                 <>
                   <CatSvg width={180} height={180} />
                   <Text variant="header" marginTop="m">
-                    Hi! I&apos;m Tokio
+                    Hi! I&apos;m tokio
                   </Text>
                   <Text
                     variant="body"
@@ -964,7 +964,7 @@ export default function Spotlight() {
                       setDraft((prev) => ({ ...prev, height }));
                     }
                   }}
-                  placeholder="Message Tokio..."
+                  placeholder="Message tokio..."
                   placeholderTextColor={theme.colors.mutedForeground}
                   multiline
                   onKeyPress={(e) => {

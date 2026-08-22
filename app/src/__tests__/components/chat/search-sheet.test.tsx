@@ -78,7 +78,7 @@ describe("search-sheet widget", () => {
           {
             id: 101,
             title: "Denim Jacket",
-            brand: "Tokio",
+            brand: "tokio",
             price: 120,
             currency: "USD",
             url: "https://example.com/item",
@@ -94,7 +94,7 @@ describe("search-sheet widget", () => {
 
     const { getByText } = await render(<>{widget.renderModal?.(mockCtx)}</>);
     expect(getByText("Denim Jacket")).toBeTruthy();
-    expect(getByText("Tokio")).toBeTruthy();
+    expect(getByText("tokio")).toBeTruthy();
 
     fireEvent.press(getByText("Denim Jacket"));
     expect(mockOnClose).toHaveBeenCalled();
@@ -111,7 +111,7 @@ describe("search-sheet widget", () => {
           {
             id: 202,
             title: "Silk Shirt",
-            brand: "Tokio",
+            brand: "tokio",
             price: 80,
             currency: "USD",
             url: "",

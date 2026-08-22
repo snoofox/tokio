@@ -168,8 +168,8 @@ export default function ProfileScreen() {
     if (typeof window !== "undefined" && navigator.share) {
       try {
         await navigator.share({
-          title: "Tokio - AI Stylist",
-          text: "I found this app called Tokio. Check it out!",
+          title: "tokio - AI Stylist",
+          text: "I found this app called tokio. Check it out!",
           url: shareUrl,
         });
       } catch (err) {
@@ -181,13 +181,13 @@ export default function ProfileScreen() {
     try {
       if (Platform.OS !== "web") {
         await Share.share({
-          message: `Check out Tokio - Your Personal AI Stylist! ${shareUrl}`,
+          message: `Check out tokio - Your Personal AI Stylist! ${shareUrl}`,
           url: shareUrl,
-          title: "Tokio - AI Stylist",
+          title: "tokio - AI Stylist",
         });
       } else {
         await Linking.openURL(
-          `https://twitter.com/intent/tweet?text=Check%20out%20Tokio%20-%20Your%20AI%20Stylist!&url=${shareUrl}`,
+          `https://twitter.com/intent/tweet?text=Check%20out%20tokio%20-%20Your%20AI%20Stylist!&url=${shareUrl}`,
         );
       }
     } catch (err) {

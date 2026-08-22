@@ -238,7 +238,7 @@ export const PaywallProvider = ({ children }: { children: ReactNode }) => {
                       In-App Purchases are Mobile Only
                     </Text>
                     <Text variant="caption" textAlign="center" color="mutedForeground">
-                      Upgrades are only available on the Tokio mobile app.
+                      Upgrades are only available on the tokio mobile app.
                     </Text>
                   </Box>
                 ) : isError ? (

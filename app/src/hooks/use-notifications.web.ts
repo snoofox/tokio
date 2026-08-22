@@ -52,7 +52,7 @@ function showNotification(payload: MessagePayload) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
 
   const notif = payload.notification;
-  const notifInstance = new Notification(notif?.title ?? "Tokio", {
+  const notifInstance = new Notification(notif?.title ?? "tokio", {
     body: notif?.body,
     icon: "/favicon/android-chrome-192x192.png",
     data: payload.data,

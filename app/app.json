@@ -14,7 +14,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Tokio needs photo access to upload images."
+          "photosPermission": "tokio needs photo access to upload images."
         }
       ],
       [
@@ -44,7 +44,7 @@
         }
       ]
     ],
-    "name": "Tokio",
+    "name": "tokio",
     "slug": "tokio",
     "icon": "./src/assets/icon.png",
     "extra": {

@@ -4,11 +4,15 @@ import (
 	"api/libs"
 	"api/models"
 	"api/utils"
+	"encoding/json"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
 
@@ -89,6 +93,43 @@ func GetComments(ctx *gin.Context) {
 		"next":     int64(page*limit) < total,
 		"total":    total,
 	})
+}
+
+func ReportComment(ctx *gin.Context) {
+	db := ctx.MustGet("db").(*gorm.DB)
+
+	uid, ok := utils.GetUID(ctx)
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
+		return
+	}
+	cid := ctx.Param("id")
+	var comment models.Comment
+	if err := db.Where("id = ?", cid).First(&comment).Error; err != nil {
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "comment not found"})
+		return
+	}
+	var reporters []uint
+	raw := comment.ReportedBy
+	if raw != nil {
+		if err := json.Unmarshal(raw, &reporters); err != nil {
+			reporters = []uint{}
+		}
+	}
+	if !slices.Contains(reporters, uid) {
+		reporters = append(reporters, uid)
+	}
+	nowTime := time.Now()
+	reportJson, _ := json.Marshal(reporters)
+	comment.ReportedBy = datatypes.JSON(reportJson)
+	comment.IsReported = true
+	comment.ReportedAt = &nowTime
+	if err := db.Save(&comment).Error; err != nil {
+		slog.Error("comment_report_err", "err", err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "failed to report comment"})
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"message": "comment reported"})
 }
 
 func DeleteComment(ctx *gin.Context) {

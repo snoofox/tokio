@@ -56,6 +56,7 @@ export interface Comment {
   ProductID: string;
   Text: string;
   CreatedAt: string;
+  IsReported?: boolean;
   User: {
     ID: number;
     Name: string;

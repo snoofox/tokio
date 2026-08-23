@@ -183,6 +183,131 @@ func TestGetComments(t *testing.T) {
 	})
 }
 
+func TestReportComment(t *testing.T) {
+	db := testutil.SetupTestDB(t)
+
+	u := models.User{
+		Name:  "Reporter User",
+		Email: "reporter_comment@example.com",
+	}
+	if err := db.Create(&u).Error; err != nil {
+		t.Fatalf("failed to create user: %v", err)
+	}
+
+	st := models.Store{Domain: "reporter-store.com", Name: "Reporter Store"}
+	if err := db.Create(&st).Error; err != nil {
+		t.Fatalf("failed to create store: %v", err)
+	}
+
+	vec := testutil.ZeroEmbedding()
+	p := models.Product{
+		ID:           "comm-prod-4",
+		Title:        "Comment Product 4",
+		Price:        40.0,
+		Currency:     "USD",
+		URL:          "http://example.com/c4",
+		Available:    true,
+		FetchAt:      time.Now(),
+		StoreID:      st.ID,
+		ImgEmbedding: vec,
+		TxtEmbedding: vec,
+	}
+	if err := db.Create(&p).Error; err != nil {
+		t.Fatalf("failed to create product: %v", err)
+	}
+
+	c := models.Comment{
+		UserID:    u.ID,
+		ProductID: p.ID,
+		Text:      "Reportable comment",
+	}
+	if err := db.Create(&c).Error; err != nil {
+		t.Fatalf("failed to create comment: %v", err)
+	}
+
+	r := gin.New()
+	r.POST("/comment/:id/report", func(ctx *gin.Context) {
+		ctx.Set("db", db)
+		if uid := ctx.GetHeader("X-Test-UID"); uid != "" {
+			ctx.Set("uid", uid)
+		}
+		ReportComment(ctx)
+	})
+
+	t.Run("unauthenticated", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("POST", fmt.Sprintf("/comment/%d/report", c.ID), nil)
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusUnauthorized {
+			t.Errorf("expected status 401, got %d", w.Code)
+		}
+	})
+
+	t.Run("comment not found", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("POST", "/comment/999999/report", nil)
+		req.Header.Set("X-Test-UID", fmt.Sprintf("%d", u.ID))
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusNotFound {
+			t.Errorf("expected status 404, got %d", w.Code)
+		}
+	})
+
+	t.Run("report comment success", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("POST", fmt.Sprintf("/comment/%d/report", c.ID), nil)
+		req.Header.Set("X-Test-UID", fmt.Sprintf("%d", u.ID))
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected status 200, got %d: %s", w.Code, w.Body.String())
+		}
+
+		var updated models.Comment
+		if err := db.First(&updated, c.ID).Error; err != nil {
+			t.Fatalf("failed to reload comment: %v", err)
+		}
+		if !updated.IsReported {
+			t.Error("expected comment to be reported")
+		}
+		if updated.ReportedAt == nil {
+			t.Error("expected ReportedAt to be set")
+		}
+		var reporters []uint
+		if err := json.Unmarshal(updated.ReportedBy, &reporters); err != nil {
+			t.Fatalf("failed to parse ReportedBy: %v", err)
+		}
+		if len(reporters) != 1 || reporters[0] != u.ID {
+			t.Errorf("expected reporters to contain %d, got %v", u.ID, reporters)
+		}
+	})
+
+	t.Run("duplicate report not double-counted", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("POST", fmt.Sprintf("/comment/%d/report", c.ID), nil)
+		req.Header.Set("X-Test-UID", fmt.Sprintf("%d", u.ID))
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected status 200, got %d: %s", w.Code, w.Body.String())
+		}
+
+		var updated models.Comment
+		if err := db.First(&updated, c.ID).Error; err != nil {
+			t.Fatalf("failed to reload comment: %v", err)
+		}
+		var reporters []uint
+		if err := json.Unmarshal(updated.ReportedBy, &reporters); err != nil {
+			t.Fatalf("failed to parse ReportedBy: %v", err)
+		}
+		if len(reporters) != 1 {
+			t.Errorf("expected 1 reporter after duplicate, got %v", reporters)
+		}
+	})
+}
+
 func TestDeleteComment(t *testing.T) {
 	db := testutil.SetupTestDB(t)
 

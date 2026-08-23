@@ -76,11 +76,14 @@ type PriceAlert struct {
 
 type Comment struct {
 	gorm.Model
-	UserID    uint   `gorm:"not null;index;constraint:OnDelete:CASCADE"`
-	User      User   `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	ProductID string  `gorm:"not null;index"`
-	Product   Product `gorm:"foreignKey:ProductID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
-	Text      string  `gorm:"not null;type:text"`
+	UserID      uint           `gorm:"not null;index;constraint:OnDelete:CASCADE"`
+	User        User           `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	ProductID   string         `gorm:"not null;index"`
+	Product     Product        `gorm:"foreignKey:ProductID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
+	Text        string         `gorm:"not null;type:text"`
+	IsReported  bool           `gorm:"default:false"`
+	ReportedAt  *time.Time     `gorm:"type:timestamptz"`
+	ReportedBy  datatypes.JSON `gorm:"type:jsonb"` // array of user IDs that reported
 }
 
 type ScraperEvent struct {

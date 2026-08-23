@@ -311,6 +311,32 @@ export default function ProductDetails() {
     },
   });
 
+  const { mutate: reportComment } = useMutation({
+    mutationFn: async (commentId: number) => await http.post(`/comment/${commentId}/report`),
+    onMutate: async (commentId) => {
+      qc.setQueryData<InfiniteData<{ comments: Comment[]; total: number; next: boolean }>>(
+        [`/product/${id}/comments`],
+        (old) => {
+          if (!old || !old.pages) return old;
+          return {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              comments: page.comments.filter((c) => c.ID !== commentId),
+              total: Math.max(0, (page.total || 1) - 1),
+            })),
+          };
+        },
+      );
+    },
+    onError: (error) => {
+      const axiosErr = error as AxiosError<{ error: string }>;
+      const msg = axiosErr.response?.data?.error || "Something went wrong";
+      toast.error(msg);
+      refetchComments();
+    },
+  });
+
   const { mutate: mutateAction } = useMutation({
     mutationFn: (action: "like" | "dislike" | "unlike" | "undislike") =>
       http.post("/event", { product_id: id, action }),
@@ -1345,6 +1371,18 @@ export default function ProductDetails() {
                                         >
                                           <MaterialIcons
                                             name="delete-outline"
+                                            size={16}
+                                            color={theme.colors.mutedForeground}
+                                          />
+                                        </TouchableOpacity>
+                                      )}
+                                      {item.User.ID !== user?.ID && (
+                                        <TouchableOpacity
+                                          onPress={() => reportComment(item.ID)}
+                                          hitSlop={10}
+                                        >
+                                          <MaterialIcons
+                                            name="flag"
                                             size={16}
                                             color={theme.colors.mutedForeground}
                                           />

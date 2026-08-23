@@ -76,7 +76,7 @@ export default function AlertsScreen() {
             marginBottom="m"
             borderRadius="m"
             borderWidth={1}
-            borderColor={isTriggered ? "primary" : "muted"}
+            borderColor="muted"
             padding="m"
           >
             <Box flexDirection="row" alignItems="center">

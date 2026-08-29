@@ -1,7 +1,9 @@
 import React, { useEffect } from "react";
+import { Platform } from "react-native";
 import { Button } from "@/components/ui/button";
 import * as WebBrowser from "expo-web-browser";
 import * as Google from "expo-auth-session/providers/google";
+import { GoogleSignin } from "@react-native-google-signin/google-signin";
 import { AntDesign } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
@@ -29,10 +31,22 @@ export function GoogleButton({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [response]);
 
+  const signInNative = async () => {
+    try {
+      GoogleSignin.configure({ webClientId: EXPO_CLIENT_ID });
+      const result = await GoogleSignin.signIn();
+      if (result.type === "success" && result.data.idToken) {
+        onSuccess(result.data.idToken);
+      }
+    } catch {
+      // user cancelled via back button or Play Services unavailable; same as ignoring 'cancel' on web
+    }
+  };
+
   return (
     <Button
       label="Continue with Google"
-      onPress={() => promptAsync()}
+      onPress={() => (Platform.OS === "web" ? promptAsync() : signInNative())}
       disabled={!request}
       isLoading={isLoading}
       block

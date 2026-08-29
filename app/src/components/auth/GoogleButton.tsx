@@ -3,7 +3,8 @@ import { Platform } from "react-native";
 import { Button } from "@/components/ui/button";
 import * as WebBrowser from "expo-web-browser";
 import * as Google from "expo-auth-session/providers/google";
-import { GoogleSignin } from "@react-native-google-signin/google-signin";
+import { GoogleSignin, isErrorWithCode } from "@react-native-google-signin/google-signin";
+import { toast } from "@/libs/toast";
 import { AntDesign } from "@expo/vector-icons";
 import { useTheme } from "@shopify/restyle";
 import { Theme } from "@/theme";
@@ -38,8 +39,9 @@ export function GoogleButton({
       if (result.type === "success" && result.data.idToken) {
         onSuccess(result.data.idToken);
       }
-    } catch {
-      // user cancelled via back button or Play Services unavailable; same as ignoring 'cancel' on web
+    } catch (err) {
+      const detail = isErrorWithCode(err) ? `${err.code}: ${err.message}` : String(err);
+      toast.error(`Google sign-in failed — ${detail}`);
     }
   };
 

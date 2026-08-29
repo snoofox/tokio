@@ -8,6 +8,11 @@ jest.mock("@react-native-google-signin/google-signin", () => ({
     configure: jest.fn(),
     signIn: jest.fn(),
   },
+  isErrorWithCode: jest.fn().mockReturnValue(false),
+}));
+
+jest.mock("@/libs/toast", () => ({
+  toast: { error: jest.fn(), success: jest.fn(), info: jest.fn() },
 }));
 
 jest.mock("expo-auth-session/providers/google", () => ({

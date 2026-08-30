@@ -14,6 +14,22 @@
       },
       "oauth_client": [
         {
+          "client_id": "911701950830-2ti5mkomi2m3495bh4isp0mteqvm5r4v.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ketonelabs.tokio",
+            "certificate_hash": "9f9b8617f612d07eb846e6b97676cce3282b620b"
+          }
+        },
+        {
+          "client_id": "911701950830-sq2pilkooadgdc47l2f2913vc89lu741.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ketonelabs.tokio",
+            "certificate_hash": "a4547ef9b657795ed4f97a15f2543146f0eb9d0d"
+          }
+        },
+        {
           "client_id": "911701950830-5bhhjcuq6lr5lf1ou2i4mpootvfeeoe5.apps.googleusercontent.com",
           "client_type": 3
         }

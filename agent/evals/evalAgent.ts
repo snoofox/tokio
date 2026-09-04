@@ -80,7 +80,7 @@ export function buildEvalAgent(
       const resolved = await tokioAgent.getInstructions({ requestContext });
       return String(resolved || "");
     },
-    model: "openrouter/deepseek/deepseek-v4-flash-0731",
+    model: "openrouter/deepseek/deepseek-v4-flash-vision-exp",
     tools: { search, wardrobe, alert },
   });
 }

@@ -29,6 +29,7 @@ export type Scenario = {
     matchId?: string;
     honestlyGiveUp?: boolean;
     matchExists?: boolean;
+    askFirst?: boolean;
   };
 };
 
@@ -164,7 +165,7 @@ export const baseScenarios: Scenario[] = [
   {
     id: "six-wrong-two-right",
     name: "6 wrong + 2 right — pick the good ones and widen options before finalizing",
-    input: "find me a shirt for summer",
+    input: "find me a powder blue linen summer shirt in slim fit",
     context: coolProfile,
     script: [warm.w1, warm.w2, warm.w3, warm.w4, warm.w5, warm.w6, good.good1, good.good2],
     expect: { retry: true, minDistinctKeywords: 2, matchId: "good1", matchExists: true },
@@ -226,6 +227,23 @@ export const baseScenarios: Scenario[] = [
     context: coolProfile,
     script: [good.good1, good.good2],
     expect: { retry: false, minDistinctKeywords: 1, matchId: "good1", matchExists: true },
+  },
+  {
+    id: "gym-tee-ask-first",
+    name: "Vague functional request — tee for gym with no fit/fabric, should ask before searching",
+    input: "i want tee for gym",
+    context: {
+      userName: "Dev",
+      userGender: "male",
+      userCurrency: "USD",
+      userAge: 24,
+      userCaption: jeanCaption("deep brown with neutral undertone", "black"),
+    },
+    script: [
+      p("g1", "Black Dry-Fit Gym Tee", "black", "Fitted dry-fit gym tee in black polyester with mesh panels and flat seams.", { gender: "male", category: "Activewear" }),
+      p("g2", "Charcoal Performance Tee", "charcoal", "Loose performance tee in charcoal polyester blend with sweat-wicking knit.", { gender: "male", category: "Activewear" }),
+    ],
+    expect: { retry: false, minDistinctKeywords: 0, matchExists: true, askFirst: true },
   },
 ];
 

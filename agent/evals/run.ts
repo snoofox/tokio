@@ -39,7 +39,10 @@ async function main() {
       target: agent,
       targetOptions: {
         providerOptions: {
-          openrouter: { reasoning: { effort: "medium" } },
+          openrouter: {
+            provider: { only: ["deepinfra"] },
+            reasoning: { effort: "high" },
+          },
         },
       },
       data: [

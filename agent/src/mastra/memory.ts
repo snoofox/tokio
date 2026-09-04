@@ -17,7 +17,11 @@ export const memory = new Memory({
       template: `# Style Memory
 - Likes:
 - Dislikes:
-- Brands:
+- Fit (tops/bottoms, slim/regular/oversized, sizes if known):
+- Colors (love / avoid, undertone notes):
+- Fabrics (love / avoid, sensitivities like sweat, wool itch):
+- Budget & Brands:
+- Occasions & Lifestyle (gym, office, wedding...):
 - Notes:
 `,
     },

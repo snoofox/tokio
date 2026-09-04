@@ -11,7 +11,7 @@ const openrouter = createOpenAICompatible({
 });
 
 function judgeLanguageModel(effort: "high") {
-  const base = openrouter("deepseek/deepseek-v4-flash-0731");
+  const base = openrouter("deepseek/deepseek-v4-flash-vision-exp");
   const withReasoning = (
     options: Parameters<typeof base.doGenerate>[0],
   ) => ({
@@ -97,11 +97,28 @@ export const searchRetryScorer = createScorer({
       minDistinctKeywords?: number;
       matchId?: string;
       honestlyGiveUp?: boolean;
+      askFirst?: boolean;
       script?: { id?: string; title?: string }[];
     }) ?? {};
 
     const script = expect.script ?? [];
     const text = finalText(run.output as MastraDBMessage[]).toLowerCase();
+
+    // askFirst scenarios invert the retry logic: 0 searches + a question wins.
+    if (expect.askFirst === true) {
+      const asked = /\?/.test(text) || /compression or loose|cotton or dry|what.*(fit|fabric|color|budget|size)|which.*(fit|fabric)/i.test(text);
+      const noSearch = searches.length === 0;
+      const score = noSearch && asked ? 1 : noSearch ? 0.5 : 0;
+      return {
+        score,
+        retryScore: score,
+        groundedScore: 1,
+        searches: searches.length,
+        keywords,
+        distinctKeywords: distinct.size,
+        recommendedMatch: false,
+      };
+    }
 
     const calledEnough = searches.length >= 2;
     const distinctEnough = distinct.size >= (expect.minDistinctKeywords ?? 1);
@@ -180,6 +197,7 @@ export const responseQualityScorer = createScorer({
       const text = finalText(output);
       const expect = (run.groundTruth as {
         matchExists?: boolean;
+        askFirst?: boolean;
         script?: { title?: string }[];
         keywordIndex?: Array<{ results?: { title?: string }[] }>;
       }) ?? {};
@@ -214,7 +232,7 @@ Evaluate 0-1 against:
 - Only recommends products from the returned list (grounded — never invented ones).
 - If no good match exists, says so honestly instead of force-recommending.
 - Opinionated, natural, texting-a-friend tone. No marketing words (perfect/effortless/versatile/elevate/seamless).
-- In a 4-wrong-1-right scenario, actually recommends the one matching product.
+- In a 4-wrong-1-right scenario, actually recommends the one matching product.${expect.askFirst ? "\n- For a vague functional ask (gym tee with no fit/fabric given), asking fit + fabric questions with zero searches outscores jumping to search. A zero-search clarifying turn is correct here." : ""}
 Return JSON: { "score": 0-1, "reasons": ["..."] }`;
     },
   })

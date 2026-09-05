@@ -41,8 +41,8 @@ describe("parseGender", () => {
 });
 
 describe("parseQuery", () => {
-  it("should format search query tokens separated by OR", () => {
-    expect(parseQuery("black hoodie")).toBe("black OR hoodie");
-    expect(parseQuery("red, blue,  green")).toBe("red OR blue OR green");
+  it("should clean tokens to space-separated terms (FTS ANDs them)", () => {
+    expect(parseQuery("black hoodie")).toBe("black hoodie");
+    expect(parseQuery("red, blue,  green")).toBe("red blue green");
   });
 });

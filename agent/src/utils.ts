@@ -21,5 +21,5 @@ export function parseGender(v: unknown): "male" | "female" | "unisex" | "kids" {
 }
 
 export function parseQuery(q: string): string {
-  return q.trim().replace(/,/g, " ").split(/\s+/).filter(Boolean).join(" OR ");
+  return q.trim().replace(/,/g, " ").split(/\s+/).filter(Boolean).join(" ");
 }

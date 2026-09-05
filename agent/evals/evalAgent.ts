@@ -4,14 +4,45 @@ import { z } from "zod";
 import { tokioAgent } from "../src/mastra/agents/tokio-agent.js";
 import type { FixtureProduct } from "./scenarios.js";
 
+// Keyword-sensitive mock ranking, exported for testing. Mirrors the real
+// tool: websearch_to_tsquery('english', ...) drops stopwords, plain terms
+// AND, and anything unmatched falls back to partial overlap, top 5 kept.
+const stopwords = new Set(
+  "a about above after again against all am an and any are as at be because been before being below between both but by can did do does doing don down during each few for from further had has have having he her here hers herself him himself his how i if in into is it its itself just like me more most my myself no nor not now of off on once only or other ought our ours ourselves out over own same she should so some such than that the their theirs them themselves then there these they this those through to too under until up very was we were what when where which while who whom why with would you your yours yourself yourselves".split(
+    " ",
+  ),
+);
+
+export function rankByKeyword(keyword: string, pool: FixtureProduct[]) {
+  const toks = keyword
+    .toLowerCase()
+    .replace(/,/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !stopwords.has(t));
+  if (toks.length === 0) return [];
+  const hay = (p: FixtureProduct) =>
+    `${p.title} ${p.color ?? ""} ${p.fabric ?? ""} ${p.fit ?? ""} ${p.category ?? ""} ${p.caption ?? ""}`.toLowerCase();
+  const scored = pool.map((p) => {
+    return {
+      p,
+      hits: toks.filter((t) => hay(p).includes(t)).length,
+    };
+  });
+  const full = scored.filter((s) => s.hits === toks.length);
+  const base = full.length > 0 ? full : scored.filter((s) => s.hits > 0);
+  return base
+    .sort((a, b) => b.hits - a.hits)
+    .slice(0, 5)
+    .map((s) => s.p);
+}
+
 export function buildEvalAgent(
   script: FixtureProduct[],
   keywordIndex?: Array<{ match: string; results: FixtureProduct[] }>,
 ) {
   const search = createTool({
     id: "search",
-    description:
-      "Search products using keywords and optional filters",
+    description: "Search products using keywords and optional filters",
     inputSchema: z.object({
       keyword: z
         .string()
@@ -43,9 +74,9 @@ export function buildEvalAgent(
       if (keywordIndex) {
         const k = String(keyword ?? "").toLowerCase();
         const hit = keywordIndex.find((e) => k.includes(e.match.toLowerCase()));
-        if (hit) return hit.results;
+        if (hit) return rankByKeyword(String(keyword ?? ""), hit.results);
       }
-      return script;
+      return rankByKeyword(String(keyword ?? ""), script);
     },
   });
 
@@ -55,9 +86,9 @@ export function buildEvalAgent(
     inputSchema: z.object({ category: z.string().optional() }),
     outputSchema: z.array(z.object({ id: z.number(), title: z.string() })),
     execute: async (_args, { requestContext }) => {
-      const owns = (requestContext?.get as (k: string) => unknown)?.("__owned") as
-        | { id: number; title: string }[]
-        | undefined;
+      const owns = (requestContext?.get as (k: string) => unknown)?.(
+        "__owned",
+      ) as { id: number; title: string }[] | undefined;
       return owns ?? [];
     },
   });

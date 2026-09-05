@@ -22,7 +22,8 @@ const fashionCategories = [
 
 export const search = createTool({
   id: "search",
-  description: "Search products using keywords and optional filters",
+  description:
+    "Search the product catalog by keywords. Matches ALL terms against title, brand, color, fabric, fit, category (AND semantics). Returns up to 5 products. Empty result means nothing matched. Try different words, not the same query again.",
   inputSchema: z.object({
     keyword: z
       .string()
@@ -78,37 +79,6 @@ export const search = createTool({
       argCurrency || String(requestContext?.get("userCurrency") || "All");
     const targetGender =
       gender || String(requestContext?.get("userGender") || "All");
-    const embedServiceUrl = process.env.EMBED_SERVICE_URL;
-    if (!embedServiceUrl) {
-      console.error(
-        "[searchTool] aborting: EMBED_SERVICE_URL environment variable is missing",
-      );
-      return [];
-    }
-
-    const embedRes = await fetch(`${embedServiceUrl}/embed`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: keyword }),
-      signal: AbortSignal.timeout(10_000),
-    });
-
-    if (!embedRes.ok) {
-      console.error(
-        `[searchTool] embedding failed: embed service returned status ${embedRes.status}`,
-      );
-      return [];
-    }
-
-    const embedData = (await embedRes.json()) as { text: number[] | null };
-    if (!embedData.text) {
-      console.error(
-        "[searchTool] embedding failed: embed service returned empty vector",
-      );
-      return [];
-    }
-
-    const vecStr = `[${embedData.text.join(",")}]`;
 
     const conditions = [sql`p.deleted_at IS NULL`, sql`p.status = 'Published'`];
     if (currency && currency !== "All") {
@@ -124,14 +94,11 @@ export const search = createTool({
       conditions.push(sql`p.price <= ${maxPrice}`);
     }
 
-    const whereClause = sql`WHERE ${conditions.reduce((acc, c) => sql`${acc} AND ${c}`)}`;
+    const baseWhere = sql`WHERE ${conditions.reduce((acc, c) => sql`${acc} AND ${c}`)}`;
 
     const qStr = parseQuery(keyword);
-    const txtConds = [
-      ...conditions,
-      sql`p.fts_document @@ websearch_to_tsquery('english', ${qStr})`,
-    ];
-    const txtWhere = sql`WHERE ${txtConds.reduce((acc, c) => sql`${acc} AND ${c}`)}`;
+    // Empty after cleaning = caller sent punctuation; match nothing, not everything.
+    if (!qStr) return [];
 
     interface ProductRow {
       id: string;
@@ -151,57 +118,61 @@ export const search = createTool({
       store_domain?: string;
     }
 
+    const toOut = (r: ProductRow) => ({
+      id: r.id,
+      url: r.url,
+      title: r.title,
+      brand: r.store_name || r.brand || r.store_domain || "",
+      price: Number(r.price),
+      currency: r.currency,
+      color: r.color || undefined,
+      fabric: r.fabric || undefined,
+      fit: r.fit || undefined,
+      gender: r.gender || undefined,
+      category: r.category || undefined,
+      caption: r.caption || undefined,
+      images: (
+        (typeof r.images === "string"
+          ? parseJSON<string[]>(r.images)
+          : (r.images as string[])) || []
+      ).slice(0, 1),
+    });
+
     try {
-      const res = await sql<ProductRow[]>`
-        WITH vector_search AS (
-          SELECT p.id, ROW_NUMBER() OVER(ORDER BY (p.img_embedding <=> ${vecStr}::halfvec) + (p.txt_embedding <=> ${vecStr}::halfvec)) as rank
-          FROM products p
-          ${whereClause}
-          ORDER BY (p.img_embedding <=> ${vecStr}::halfvec) + (p.txt_embedding <=> ${vecStr}::halfvec)
-          LIMIT 20
-        ),
-        text_search AS (
-          SELECT p.id, ROW_NUMBER() OVER(ORDER BY ts_rank(p.fts_document, websearch_to_tsquery('english', ${qStr})) DESC) as rank
-          FROM products p
-          ${txtWhere}
-          ORDER BY rank
-          LIMIT 20
-        ),
-        combined_ids AS (
-          SELECT id FROM vector_search
-          UNION
-          SELECT id FROM text_search
-        )
-        SELECT p.*, s.name as store_name, s.domain as store_domain,
-               COALESCE(1.0 / (60 + v.rank), 0.0) + COALESCE(1.0 / (60 + t.rank), 0.0) as rrf_score
-        FROM combined_ids c
-        JOIN products p ON c.id = p.id
+      // Pass 1: full-text match. websearch_to_tsquery ANDs plain terms,
+      // so "powder blue linen" only matches rows containing all three.
+      const fts = await sql<ProductRow[]>`
+        SELECT p.*, s.name as store_name, s.domain as store_domain
+        FROM products p
         LEFT JOIN stores s ON p.store_id = s.id
-        LEFT JOIN vector_search v ON p.id = v.id
-        LEFT JOIN text_search t ON p.id = t.id
-        ORDER BY rrf_score DESC
+        ${baseWhere} AND p.fts_document @@ websearch_to_tsquery('english', ${qStr})
+        ORDER BY ts_rank(p.fts_document, websearch_to_tsquery('english', ${qStr})) DESC
         LIMIT 5
       `;
+      if (fts.length > 0) return fts.map(toOut);
 
-      return res.map((r: ProductRow) => ({
-        id: r.id,
-        url: r.url,
-        title: r.title,
-        brand: r.store_name || r.brand || r.store_domain || "",
-        price: Number(r.price),
-        currency: r.currency,
-        color: r.color || undefined,
-        fabric: r.fabric || undefined,
-        fit: r.fit || undefined,
-        gender: r.gender || undefined,
-        category: r.category || undefined,
-        caption: r.caption || undefined,
-        images: (
-          (typeof r.images === "string"
-            ? parseJSON<string[]>(r.images)
-            : (r.images as string[])) || []
-        ).slice(0, 1),
-      }));
+      // Pass 2: substring fallback for tokens the stemmer misses
+      // (short codes, hyphenates, brand fragments). Each term must hit
+      // title, brand, color, fabric, fit, or category, still AND semantics.
+      const terms = qStr
+        .split(" ")
+        .filter((t) => t.length >= 2)
+        .slice(0, 5);
+      if (terms.length === 0) return [];
+      const likeConds = terms.map(
+        (t) =>
+          sql`(p.title ILIKE ${`%${t}%`} OR p.brand ILIKE ${`%${t}%`} OR p.color ILIKE ${`%${t}%`} OR p.fabric ILIKE ${`%${t}%`} OR p.fit ILIKE ${`%${t}%`} OR p.category ILIKE ${`%${t}%`})`,
+      );
+      const likeWhere = sql`WHERE ${baseWhere} AND ${likeConds.reduce((acc, c) => sql`${acc} AND ${c}`)}`;
+      const like = await sql<ProductRow[]>`
+        SELECT p.*, s.name as store_name, s.domain as store_domain
+        FROM products p
+        LEFT JOIN stores s ON p.store_id = s.id
+        ${likeWhere}
+        ORDER BY p.created_at DESC
+        LIMIT 5
+      `;
+      return like.map(toOut);
     } catch (err) {
       console.error("[searchTool] postgres query failed:", err);
       return [];

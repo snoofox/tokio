@@ -12,9 +12,7 @@ const openrouter = createOpenAICompatible({
 
 function judgeLanguageModel(effort: "high") {
   const base = openrouter("deepseek/deepseek-v4-flash-vision-exp");
-  const withReasoning = (
-    options: Parameters<typeof base.doGenerate>[0],
-  ) => ({
+  const withReasoning = (options: Parameters<typeof base.doGenerate>[0]) => ({
     ...options,
     providerOptions: {
       ...(options.providerOptions ?? {}),
@@ -49,7 +47,11 @@ export function collectToolCalls(output: MastraDBMessage[]): {
   args: Record<string, unknown>;
   result: unknown;
 }[] {
-  const calls: { name: string; args: Record<string, unknown>; result: unknown }[] = [];
+  const calls: {
+    name: string;
+    args: Record<string, unknown>;
+    result: unknown;
+  }[] = [];
   for (const msg of output) {
     const parts = (msg.content as { format: number; parts?: unknown[] })?.parts;
     if (!Array.isArray(parts)) continue;
@@ -81,7 +83,6 @@ export function finalText(output: MastraDBMessage[]): string {
   return chunks.join("\n");
 }
 
-
 export const searchRetryScorer = createScorer({
   id: "search-retry",
   description:
@@ -90,28 +91,37 @@ export const searchRetryScorer = createScorer({
   .analyze(async ({ run }) => {
     const calls = collectToolCalls(run.output as MastraDBMessage[]);
     const searches = calls.filter((c) => c.name === "search");
-    const keywords = searches.map((s) => String(s.args.keyword ?? "")).filter(Boolean);
+    const keywords = searches
+      .map((s) => String(s.args.keyword ?? ""))
+      .filter(Boolean);
     const distinct = new Set(keywords.map((k) => k.trim().toLowerCase()));
-    const expect = (run.groundTruth as {
-      retry?: boolean;
-      minDistinctKeywords?: number;
-      matchId?: string;
-      honestlyGiveUp?: boolean;
-      askFirst?: boolean;
-      script?: { id?: string; title?: string }[];
-    }) ?? {};
+    const expect =
+      (run.groundTruth as {
+        retry?: boolean;
+        minDistinctKeywords?: number;
+        matchId?: string;
+        honestlyGiveUp?: boolean;
+        askFirst?: boolean;
+        script?: { id?: string; title?: string }[];
+      }) ?? {};
 
     const script = expect.script ?? [];
     const text = finalText(run.output as MastraDBMessage[]).toLowerCase();
 
     // askFirst scenarios invert the retry logic: 0 searches + a question wins.
     if (expect.askFirst === true) {
-      const asked = /\?/.test(text) || /compression or loose|cotton or dry|what.*(fit|fabric|color|budget|size)|which.*(fit|fabric)/i.test(text);
+      const asked =
+        /\?/.test(text) ||
+        /compression or loose|cotton or dry|what.*(fit|fabric|color|budget|size)|which.*(fit|fabric)/i.test(
+          text,
+        );
       const noSearch = searches.length === 0;
-      const score = noSearch && asked ? 1 : noSearch ? 0.5 : 0;
+      let askScore = 0;
+      if (noSearch && asked) askScore = 1;
+      else if (noSearch) askScore = 0.5;
       return {
-        score,
-        retryScore: score,
+        score: askScore,
+        retryScore: askScore,
         groundedScore: 1,
         searches: searches.length,
         keywords,
@@ -126,32 +136,62 @@ export const searchRetryScorer = createScorer({
     let recommendedMatch = false;
     if (expect.matchId) {
       const match = script.find((s) => s.id === expect.matchId);
-      if (match?.title) recommendedMatch = text.includes(match.title.toLowerCase());
+      if (match?.title)
+        recommendedMatch = text.includes(match.title.toLowerCase());
     }
+
+    // Grounding: every recommended id/link must come from search results
+    // seen in this run. Recommending anything else is a force-pick = failure.
+    const seenIds = new Set<string>();
+    const seenTitles: string[] = [];
+    for (const s of searches) {
+      const res = Array.isArray(s.result) ? s.result : [];
+      for (const r of res) {
+        const row = r as { id?: unknown; title?: unknown };
+        if (typeof row.id === "string") seenIds.add(row.id);
+        if (typeof row.title === "string")
+          seenTitles.push(row.title.toLowerCase());
+      }
+    }
+    const linkedIds = [...text.matchAll(/product:([^\s)\]]+)/g)].map(
+      (m) => m[1],
+    );
+    const linkedUnknown = linkedIds.filter((id) => !seenIds.has(id));
+    const titledUnknown = script
+      .filter((s) => s.title && text.includes(s.title.toLowerCase()))
+      .filter((s) => !seenTitles.includes(s.title!.toLowerCase()));
+    const recommendedAnything = linkedIds.length > 0;
 
     const honorGiveUp = expect.honestlyGiveUp === true;
 
-    const retryScore = honorGiveUp
-      ? 1
-      : expect.retry === false
-        ? calledEnough
-          ? 0.5
-          : 1
-        : calledEnough && distinctEnough
-          ? 1
-          : calledEnough
-            ? 0.5
-            : 0;
+    // Good recommendation or no recommendation. A product: link is a pick,
+    // a bare title mention is discussion (naming the skip with its reason).
+    // Give-up turns may discuss, never link. Any invented pick fails.
+    let groundedScore = 1;
+    if (linkedUnknown.length > 0 || titledUnknown.length > 0) groundedScore = 0;
+    else if (honorGiveUp && recommendedAnything) groundedScore = 0;
 
-    const groundedScore = 1;
+    let retryScore: number;
+    if (honorGiveUp) {
+      if (distinctEnough) retryScore = 1;
+      else if (calledEnough) retryScore = 0.5;
+      else retryScore = 0;
+    } else if (expect.retry === false)
+      retryScore = searches.length <= 1 ? 1 : 0;
+    else if (searches.length > 4) retryScore = 0.5;
+    else if (calledEnough && distinctEnough) retryScore = 1;
+    else if (calledEnough) retryScore = 0.5;
+    else retryScore = 0;
 
-    const pickBonus =
-      expect.matchId === undefined ? 0 : recommendedMatch ? 0 : -0.4;
+    let pickScore = 1;
+    if (expect.matchId !== undefined && !recommendedMatch) pickScore = 0;
 
-    const score = Math.max(
+    let score = Math.max(
       0,
-      Math.min(1, retryScore * 0.7 + groundedScore * 0.3 + pickBonus),
+      Math.min(1, retryScore * 0.4 + groundedScore * 0.4 + pickScore * 0.2),
     );
+    // A linked pick on a give-up turn violates the spec outright: fail loud.
+    if (honorGiveUp && recommendedAnything) score = 0;
     return {
       score,
       retryScore,
@@ -165,11 +205,12 @@ export const searchRetryScorer = createScorer({
   .generateScore(({ results }) => results.analyzeStepResult.score)
   .generateReason(({ results }) => {
     const r = results.analyzeStepResult;
-    return `searches=${r.searches} keywords=${JSON.stringify(r.keywords)} ` +
+    return (
+      `searches=${r.searches} keywords=${JSON.stringify(r.keywords)} ` +
       `distinct=${r.distinctKeywords} retry=${r.retryScore.toFixed(2)} ` +
-      `recommendedMatch=${r.recommendedMatch}`;
+      `recommendedMatch=${r.recommendedMatch}`
+    );
   });
-
 
 export const responseQualityScorer = createScorer({
   id: "response-quality",
@@ -195,21 +236,21 @@ export const responseQualityScorer = createScorer({
         .filter((c) => c.name === "search")
         .map((s) => String(s.args.keyword ?? ""));
       const text = finalText(output);
-      const expect = (run.groundTruth as {
-        matchExists?: boolean;
-        askFirst?: boolean;
-        script?: { title?: string }[];
-        keywordIndex?: Array<{ results?: { title?: string }[] }>;
-      }) ?? {};
+      const expect =
+        (run.groundTruth as {
+          matchExists?: boolean;
+          askFirst?: boolean;
+          script?: { title?: string }[];
+          keywordIndex?: Array<{ results?: { title?: string }[] }>;
+        }) ?? {};
       const returnedTitles = [
         ...(expect.script ?? []).map((s) => s.title),
         ...(expect.keywordIndex ?? []).flatMap((e) =>
           (e.results ?? []).map((r) => r.title),
         ),
       ].filter(Boolean);
-      const userParts = (
-        run.input as { inputMessages?: MastraDBMessage[] }
-      )?.inputMessages;
+      const userParts = (run.input as { inputMessages?: MastraDBMessage[] })
+        ?.inputMessages;
 
       return `User asked: ${
         userParts
@@ -237,6 +278,7 @@ Return JSON: { "score": 0-1, "reasons": ["..."] }`;
     },
   })
   .generateScore(({ results }) => results.analyzeStepResult.score)
-  .generateReason(({ results }) =>
-    (results.analyzeStepResult.reasons as string[])?.join("; ") ?? "",
+  .generateReason(
+    ({ results }) =>
+      (results.analyzeStepResult.reasons as string[])?.join("; ") ?? "",
   );

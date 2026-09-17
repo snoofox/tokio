@@ -180,6 +180,97 @@ export const search = createTool({
   },
 });
 
+export const tryon = createTool({
+  id: "tryon",
+  description:
+    "Prepare a virtual try-on card for a product. Call when the user wants to see a garment on themselves ('try this on', 'how would this look on me'). Pass the exact product id string from search results or the product in context. Returns product info so the app can render a try-on card — the app runs the image generation itself. Only clothing works; footwear, bags, jewellery, headwear, and accessories are unsupported.",
+  inputSchema: z.object({
+    productId: z
+      .string()
+      .trim()
+      .min(1, "Product ID cannot be empty")
+      .max(200, "Product ID exceeds maximum length")
+      .describe("The exact product id string from search results or the product in context."),
+  }),
+  outputSchema: z.object({
+    supported: z.boolean(),
+    productId: z.string(),
+    title: z.string().optional(),
+    brand: z.string().optional(),
+    price: z.number().optional(),
+    currency: z.string().optional(),
+    category: z.string().optional(),
+    garmentImage: z.string().optional(),
+    reason: z.string().optional(),
+  }),
+  execute: async ({ productId }, { requestContext }) => {
+    const userId = Number(requestContext?.get("userId"));
+    if (!userId || !Number.isInteger(userId) || userId <= 0) {
+      return { supported: false, productId, reason: "unauthorized" };
+    }
+    const supportedCategories: Record<string, boolean> = {
+      Tops: true,
+      Bottoms: true,
+      Dresses: true,
+      Outerwear: true,
+      Activewear: true,
+      Ethnicwear: true,
+      Innerwear: true,
+      Sets: true,
+    };
+    try {
+      const rows = await sql`
+        SELECT p.id, p.title, p.brand, p.price, p.currency, p.category, p.images,
+               s.name AS store_name, s.domain AS store_domain
+        FROM products p
+        LEFT JOIN stores s ON s.id = p.store_id
+        WHERE p.id = ${productId} AND p.status = 'Published' AND p.deleted_at IS NULL
+        LIMIT 1
+      `;
+      const row = rows[0] as
+        | {
+            id: string;
+            title: string;
+            brand: string;
+            price: string | number;
+            currency: string;
+            category?: string;
+            images?: string | string[];
+            store_name?: string;
+            store_domain?: string;
+          }
+        | undefined;
+      if (!row) {
+        return { supported: false, productId, reason: "no product found with that id" };
+      }
+      if (!row.category || !supportedCategories[row.category]) {
+        return {
+          supported: false,
+          productId,
+          reason: `try-on is not supported for ${row.category || "this item"} — only clothing works, not footwear, bags, jewellery, headwear, or accessories`,
+        };
+      }
+      const images =
+        (typeof row.images === "string"
+          ? parseJSON<string[]>(row.images)
+          : (row.images as string[])) || [];
+      return {
+        supported: true,
+        productId: row.id,
+        title: row.title,
+        brand: row.store_name || row.brand || row.store_domain || undefined,
+        price: Number(row.price),
+        currency: row.currency,
+        category: row.category,
+        garmentImage: images[0] || undefined,
+      };
+    } catch (err) {
+      console.error("[tryonTool] product lookup failed:", err);
+      return { supported: false, productId, reason: "product lookup failed" };
+    }
+  },
+});
+
 export const wardrobe = createTool({
   id: "getWardrobe",
   description:

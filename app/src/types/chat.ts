@@ -22,10 +22,22 @@ export interface Product {
   images?: string;
 }
 
+export interface TryOnBlock {
+  type: "try_on";
+  productId: string;
+  title?: string;
+  brand?: string;
+  price?: number;
+  currency?: string;
+  garmentImage?: string;
+}
+
 export type ContentBlock =
   | { type: "text"; text: string }
   | { type: "image_url"; image_url: { url: string } }
+  | { type: "image_private" }
   | { type: "product_list"; products: Product[]; source: "search" }
+  | TryOnBlock
   | { type: "shared_product"; product: SharedProduct };
 
 export interface Message {

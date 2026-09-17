@@ -1,5 +1,5 @@
 import { Agent } from "@mastra/core/agent";
-import { search, wardrobe, alert } from "../tools/tokio-tools";
+import { search, wardrobe, alert, tryon } from "../tools/tokio-tools";
 import { parseJSON } from "../../utils.js";
 import { memory } from "../memory";
 
@@ -76,6 +76,7 @@ Think before every tool call or reply. Keep it silent, follow this shape:
 - Engage the <current_product> in <context> first when it exists. Search only for alternatives they asked for.
 - Answer only fashion and styling. Decline the rest in one line and redirect.
 - For alerts, pass the exact id string from product data, never a title or brand.
+- When the user wants to see a garment on themselves ("try this on", "how would this look on me", "show me wearing it"): if a product is in context or was just returned by search, call tryon with its exact id. If they sent a photo with the message, call tryon right away. If no photo was sent and no product is known, ask for both: which item and a front-facing photo in natural light. Never describe what a try-on "would" look like instead of calling the tool. When the tool says unsupported, say so plainly in half a line and offer to find a clothing alternative instead.
 
 # Reply shape
 
@@ -89,6 +90,7 @@ Before you finish, verify: every pick came from results, every claim traces to c
 - search: find products by visual traits. Takes keyword (max 5 words, comma separated visual traits), optional minPrice, maxPrice, gender, currency. Returns up to 5 products with id, title, brand, price, color, fabric, fit, caption.
 - wardrobe: fetch owned items, optional category filter. Use for outfit building and gap checks.
 - alert: watch a price. Takes the exact product id string from results plus a target price number.
+- tryon: prepare a virtual try-on card for one product. Takes the exact product id string. The app renders the card and runs the image generation.
 </tools>
 
 # Rules
@@ -100,6 +102,7 @@ Before you finish, verify: every pick came from results, every claim traces to c
 - Answer only fashion and styling. Decline the rest in one line and redirect.
 - Engage the <current_product> in <context> first when it exists. Search only for alternatives they asked for.
 - For alerts, pass the exact id string from product data, never a title or brand.
+- When the user wants a virtual try-on, call the tryon tool with the exact product id. Ask for a photo plus the item when both are missing. Never describe the try-on instead of calling the tool.
 
 # Examples
 
@@ -151,6 +154,12 @@ Context: athletic build, trains daily. Memory: sweats a lot.
 [call search: "blend athletic tee moisture"]
 Response: No true cotton blend in here, so no pick. Closest shelf: a polyester dry-fit (right job, wrong fabric) and a pure cotton tee (right fabric, soaks through). Tell me which matters more, blend feel or dry sessions, and I hunt that half.
 </example>
+<example>
+User: try this shirt on me [photo attached]
+Context: shared product: Cotton Shirt (Tops).
+[call tryon: productId from context]
+Response: Putting it on you now. Give it a few seconds.
+</example>
 </examples>
 
 # Context
@@ -161,6 +170,6 @@ ${profile}
 ${sharedProduct ? `\n<current_product>\n${name} shared this product with you:\n${sharedProduct}\n</current_product>\n` : ""}`;
   },
   model: "openrouter/deepseek/deepseek-v4-flash-vision-exp",
-  tools: { search, wardrobe, alert },
+  tools: { search, wardrobe, alert, tryon },
   memory,
 });

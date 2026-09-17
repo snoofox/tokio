@@ -45,6 +45,16 @@ type ContentBlock =
       products: unknown[];
       source: "search";
     }
+  | {
+      type: "try_on";
+      productId: string;
+      title?: string;
+      brand?: string;
+      price?: number;
+      currency?: string;
+      garmentImage?: string;
+    }
+  | { type: "image_private" }
   | { type: "shared_product"; product: unknown };
 
 const honoLogger = (): MiddlewareHandler => {
@@ -203,7 +213,28 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
             toolInvocation: { toolName: string; result: unknown };
           }
         ).toolInvocation;
-        if (inv.toolName === "search" && Array.isArray(inv.result)) {
+        if (inv.toolName === "tryon" && inv.result && typeof inv.result === "object") {
+          const r = inv.result as {
+            supported?: boolean;
+            productId?: string;
+            title?: string;
+            brand?: string;
+            price?: number;
+            currency?: string;
+            garmentImage?: string;
+          };
+          if (r.supported && r.productId && !blocks.some((b) => b.type === "try_on")) {
+            blocks.push({
+              type: "try_on",
+              productId: String(r.productId),
+              title: r.title,
+              brand: r.brand,
+              price: r.price,
+              currency: r.currency,
+              garmentImage: r.garmentImage,
+            });
+          }
+        } else if (inv.toolName === "search" && Array.isArray(inv.result)) {
           const existingIdx = blocks.findIndex(
             (b) => b.type === "product_list",
           );
@@ -237,11 +268,9 @@ app.get("/api/chat/history", authMiddleware(), async (c) => {
     }
     if (Array.isArray(m.content.experimental_attachments)) {
       for (const att of m.content.experimental_attachments as Attachment[]) {
-        if (
-          typeof att.url === "string" &&
-          att.contentType?.startsWith("image/")
-        ) {
-          blocks.push({ type: "image_url", image_url: { url: att.url } });
+        if (typeof att.url === "string" && att.contentType?.startsWith("image/")) {
+          if (m.role === "user") blocks.push({ type: "image_private" });
+          else blocks.push({ type: "image_url", image_url: { url: att.url } });
         }
       }
     }
@@ -526,6 +555,15 @@ app.post(
                 chunk.payload.toolName === "search" &&
                 Array.isArray(chunk.payload.result) &&
                 chunk.payload.result.length === 0
+              ) {
+                continue;
+              }
+              const res = chunk.payload.result as { supported?: boolean } | unknown;
+              if (
+                chunk.payload.toolName === "tryon" &&
+                res &&
+                typeof res === "object" &&
+                (res as { supported?: boolean }).supported === false
               ) {
                 continue;
               }

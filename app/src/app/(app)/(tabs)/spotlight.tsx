@@ -36,10 +36,10 @@ import { usePaywall } from "@/ctx/paywall";
 import { Shimmer } from "@/components/ui/shimmer";
 import CatSvg from "@/assets/svg/undraw_cat.svg";
 import { DesktopContainer } from "@/components/ui/container";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { toast } from "@/libs/toast";
 import { toMsg } from "@/libs/error";
-import { AxiosError } from "axios";
+import { AxiosError, isAxiosError } from "axios";
 import EventSource, { ErrorEvent } from "react-native-sse";
 import http, { getAuthHeaders } from "@/libs/http";
 import { logoutEmitter } from "@/utils/logout";
@@ -47,6 +47,10 @@ import { AGENT_URL } from "@/utils/cfg";
 import Markdown, { ASTNode, type RenderRules } from "react-native-markdown-display";
 import { widgetRegistry } from "@/components/chat/registry";
 import "@/components/chat/search-sheet";
+import "@/components/chat/tryon-sheet";
+import { TryOnViewer } from "@/components/chat/tryon-viewer";
+import { TryOnCard, TryOnStatus } from "@/components/chat/tryon-sheet";
+import { TryOnBlock } from "@/types/chat";
 
 const Dot = ({ delay, color }: { delay: number; color: string }) => {
   const y = useSharedValue(0);
@@ -381,8 +385,16 @@ const MessageBubble = memo(
     if (!isUser && item.content.length === 0) return null;
 
     const sharedProductBlocks = item.content.filter((b) => b.type === "shared_product");
-    const artifactBlocks = item.content.filter((b) => widgetRegistry.get(b.type) !== undefined);
-    const innerBlocks = item.content.filter((b) => b.type === "text" || b.type === "image_url");
+    const tryOnBlocks = item.content.filter((b) => b.type === "try_on");
+    const artifactBlocks = item.content.filter(
+      (b) => b.type !== "try_on" && widgetRegistry.get(b.type) !== undefined,
+    );
+    const innerBlocks = item.content.filter(
+      (b) => b.type === "text" || b.type === "image_url" || b.type === "image_private",
+    );
+
+    const hasText = innerBlocks.some((b) => b.type === "text" && b.text.trim().length > 0);
+    const hasPrivatePhoto = innerBlocks.some((b) => b.type === "image_private");
 
     return (
       <Box
@@ -420,6 +432,12 @@ const MessageBubble = memo(
         })}
 
         {onOpenArtifact &&
+          tryOnBlocks.map((block, idx) => {
+            if (block.type !== "try_on") return null;
+            return <TryOnInline key={`tryon-${idx}`} block={block} />;
+          })}
+
+        {onOpenArtifact &&
           artifactBlocks.map((block, idx) => {
             const def = widgetRegistry.get(block.type);
             if (def) {
@@ -439,40 +457,184 @@ const MessageBubble = memo(
             return null;
           })}
 
-        <Box
-          maxWidth="85%"
-          backgroundColor={isUser ? "primary" : "card"}
-          borderRadius="xl"
-          padding="m"
-          style={bubbleStyle}
-        >
-          {innerBlocks.map((block, idx) => {
-            if (block.type === "image_url") {
-              return (
-                <Image
-                  key={idx}
-                  source={{ uri: block.image_url.url }}
-                  style={{ width: 200, height: 200, borderRadius: 12, marginBottom: 8 }}
-                  contentFit="cover"
-                  transition={300}
-                />
-              );
-            }
-            if (block.type === "text") {
-              return (
-                <Markdown key={idx} style={mdStyles} rules={rules} mergeStyle={false}>
-                  {block.text}
-                </Markdown>
-              );
-            }
-            return null;
-          })}
-        </Box>
+        {hasPrivatePhoto && !hasText && (
+          <Box
+            maxWidth="85%"
+            backgroundColor="card"
+            borderRadius="xl"
+            padding="m"
+            style={bubbleStyle}
+            flexDirection="row"
+            alignItems="center"
+            gap="s"
+          >
+            <MaterialIcons name="lock-outline" size={18} color={theme.colors.mutedForeground} />
+            <Text variant="caption" color="mutedForeground" flex={1}>
+              Photo hidden for privacy. Your images are never saved in chat history.
+            </Text>
+          </Box>
+        )}
+
+        {hasText && (
+          <Box
+            maxWidth="85%"
+            backgroundColor={isUser ? "primary" : "card"}
+            borderRadius="xl"
+            padding="m"
+            style={bubbleStyle}
+          >
+            {innerBlocks.map((block, idx) => {
+              if (block.type === "image_url") {
+                return (
+                  <Image
+                    key={idx}
+                    source={{ uri: block.image_url.url }}
+                    style={{ width: 200, height: 200, borderRadius: 12, marginBottom: 8 }}
+                    contentFit="cover"
+                    transition={300}
+                  />
+                );
+              }
+              if (block.type === "image_private") return null;
+              if (block.type === "text") {
+                return (
+                  <Markdown key={idx} style={mdStyles} rules={rules} mergeStyle={false}>
+                    {block.text}
+                  </Markdown>
+                );
+              }
+              return null;
+            })}
+          </Box>
+        )}
       </Box>
     );
   },
 );
 MessageBubble.displayName = "MessageBubble";
+
+function TryOnInline({ block }: { block: TryOnBlock }) {
+  const queryClient = useQueryClient();
+  const { show } = usePaywall();
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const [viewerImage, setViewerImage] = useState<string | null>(null);
+  const [step, setStep] = useState(0);
+  const stepTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stopTicker = () => {
+    if (stepTimer.current) {
+      clearInterval(stepTimer.current);
+      stepTimer.current = null;
+    }
+  };
+  useEffect(() => stopTicker, []);
+
+  const gen = useMutation({
+    mutationFn: async (userImage: string) => {
+      const fd = new FormData();
+      if (Platform.OS === "web") {
+        const blob = await fetch(userImage).then((r) => r.blob());
+        fd.append("user_image", blob, "user.jpg");
+      } else {
+        const name = userImage.split("/").pop() || "user.jpg";
+        const match = /\.(png|webp)$/i.exec(name);
+        const type = match ? `image/${match[1].toLowerCase()}` : "image/jpeg";
+        fd.append("user_image", {
+          uri: userImage,
+          name: /\.(jpg|jpeg|png|webp)$/i.test(name) ? name : `${name}.jpg`,
+          type,
+        } as unknown as Blob);
+      }
+      fd.append("product_id", block.productId);
+      const { data } = await http.post<{ image: string }>("/api/tryon", fd, {
+        timeout: 300_000,
+      });
+      return data;
+    },
+    onSuccess: (data) => {
+      stopTicker();
+      queryClient.invalidateQueries({ queryKey: ["/credits"] });
+      setResult(data.image);
+    },
+    onError: (err) => {
+      stopTicker();
+      if (isAxiosError(err)) {
+        if (err.response?.status === 402) return;
+        if (!err.response) {
+          toast.error("Network error or request timed out. Please try again.");
+          return;
+        }
+      }
+      toast.error(toMsg(err));
+    },
+  });
+
+  const generate = (userImage: string) => {
+    stopTicker();
+    setStep(0);
+    stepTimer.current = setInterval(() => setStep((s) => Math.min(s + 1, 2)), 4000);
+    gen.mutate(userImage);
+  };
+
+  const pickPhoto = async () => {
+    if (gen.isPending) return;
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      toast.error("Please allow photo access to continue.");
+      return;
+    }
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      quality: 0.9,
+      preferredAssetRepresentationMode:
+        ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+    });
+    if (!res.canceled && res.assets[0]) {
+      if (res.assets[0].fileSize && res.assets[0].fileSize > 10 * 1024 * 1024) {
+        toast.error("Image too large (max 10MB)");
+        return;
+      }
+      setPhoto(res.assets[0].uri);
+      gen.reset();
+    }
+  };
+
+  const paywalled =
+    gen.isError && (gen.error as { response?: { status?: number } })?.response?.status === 402;
+  useEffect(() => {
+    if (paywalled) {
+      const d = (gen.error as { response?: { data?: { title?: string; description?: string } } })
+        ?.response?.data;
+      show({ title: d?.title, description: d?.description });
+    }
+  }, [paywalled, gen.error, show]);
+
+  const status: TryOnStatus = result
+    ? { kind: "done", image: result }
+    : gen.isPending
+      ? { kind: "generating", step }
+      : gen.isError
+        ? {
+            kind: "error",
+            message: paywalled ? "Not enough credits for this try-on." : toMsg(gen.error),
+          }
+        : { kind: "ask-photo", photo };
+
+  return (
+    <Box marginTop="s" width="85%">
+      <TryOnCard
+        block={block}
+        status={status}
+        onPickPhoto={pickPhoto}
+        onGenerate={() => photo && generate(photo)}
+        onRetry={() => photo && generate(photo)}
+        onExpand={setViewerImage}
+      />
+      <TryOnViewer image={viewerImage} title={block.title} onClose={() => setViewerImage(null)} />
+    </Box>
+  );
+}
 
 export default function Spotlight() {
   const theme = useTheme<Theme>();
@@ -688,6 +850,34 @@ export default function Spotlight() {
                       ],
                     };
                   }
+                }),
+              }),
+            );
+          } else if (choice?.type === "tool_result" && choice?.tool_name === "tryon") {
+            const r = choice.result as TryOnBlock | null;
+            if (!r || (r as { supported?: boolean }).supported === false) return;
+            queryClient.setQueryData(
+              ["chat-history", tid],
+              (old: { messages: Message[]; title?: string } | undefined) => ({
+                ...old,
+                messages: (old?.messages || []).map((m: Message) => {
+                  if (m.id !== assistantId) return m;
+                  if (m.content.some((b: ContentBlock) => b.type === "try_on")) return m;
+                  return {
+                    ...m,
+                    content: [
+                      ...m.content,
+                      {
+                        type: "try_on" as const,
+                        productId: String(r.productId),
+                        title: r.title,
+                        brand: r.brand,
+                        price: r.price,
+                        currency: r.currency,
+                        garmentImage: r.garmentImage,
+                      },
+                    ],
+                  };
                 }),
               }),
             );

@@ -8,6 +8,11 @@ describe("Mastra Integration - Agents & Workflows", () => {
     expect(tokioAgent.name).toBe("Tokio Agent");
   });
 
+  it("should expose the tryon tool", async () => {
+    const tools = await tokioAgent.listTools();
+    expect(Object.keys(tools)).toContain("tryon");
+  });
+
   it("should generate dynamic system instructions from requestContext", async () => {
     const context = new RequestContext();
     context.set("userId", "user-101");

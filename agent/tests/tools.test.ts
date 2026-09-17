@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { search, wardrobe, alert } from "../src/mastra/tools/tokio-tools.js";
+import { search, wardrobe, alert, tryon } from "../src/mastra/tools/tokio-tools.js";
 import { sql } from "../src/db/postgres.js";
 import { RequestContext } from "@mastra/core/request-context";
 import type { ToolExecutionContext } from "@mastra/core/tools";
@@ -15,6 +15,7 @@ describe("Mastra Tools", () => {
     expect(search.id).toBe("search");
     expect(wardrobe.id).toBe("getWardrobe");
     expect(alert.id).toBe("createPriceAlert");
+    expect(tryon.id).toBe("tryon");
   });
 
   it("should format model output removing image arrays if toModelOutput is defined", () => {
@@ -79,6 +80,15 @@ describe("Mastra Tools", () => {
       );
       expect(alertRes).toEqual({ message: "unauthorized", success: false });
     }
+
+    if (tryon.execute) {
+      const tryonRes = await tryon.execute({ productId: "prod-123" }, toolOpts);
+      expect(tryonRes).toEqual({
+        supported: false,
+        productId: "prod-123",
+        reason: "unauthorized",
+      });
+    }
   });
 });
 
@@ -122,6 +132,17 @@ describe("Mastra Tools Execution (Mocked)", () => {
       await expect(res).rejects.toThrow(
         "Database error: Could not create price alert",
       );
+    }
+  });
+
+  it("tryon: returns unsupported on DB error instead of throwing", async () => {
+    if (tryon.execute) {
+      const res = await tryon.execute({ productId: "prod-123" }, toolOpts);
+      expect(res).toEqual({
+        supported: false,
+        productId: "prod-123",
+        reason: "product lookup failed",
+      });
     }
   });
 

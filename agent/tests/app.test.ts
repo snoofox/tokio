@@ -53,6 +53,53 @@ describe("Agent API Endpoints", () => {
     expect(res.status).toBe(401);
   });
 
+  it("GET /api/chat/history should mask user images as image_private", async () => {
+    const { memory } = await import("../src/mastra/memory.js");
+    (memory.recall as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      messages: [
+        {
+          id: "m1",
+          role: "user",
+          content: {
+            parts: [{ type: "text", text: "try this on" }],
+            experimental_attachments: [{ url: "data:image/jpeg;base64,x", contentType: "image/jpeg" }],
+          },
+          createdAt: new Date(),
+        },
+        {
+          id: "m2",
+          role: "assistant",
+          content: {
+            parts: [
+              { type: "text", text: "On it." },
+              {
+                type: "tool-invocation",
+                toolInvocation: {
+                  toolName: "tryon",
+                  result: { supported: true, productId: "p1", title: "Shirt" },
+                },
+              },
+            ],
+          },
+          createdAt: new Date(),
+        },
+      ],
+    });
+    const token = await generateTestToken("123");
+    const res = await app.request("/api/chat/history?id=thread-123", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.messages[0].content).toEqual([
+      { type: "text", text: "try this on" },
+      { type: "image_private" },
+    ]);
+    expect(body.messages[1].content).toContainEqual(
+      expect.objectContaining({ type: "try_on", productId: "p1" }),
+    );
+  });
+
   it("GET /api/chat/history should succeed with valid token", async () => {
     const token = await generateTestToken("123");
     const res = await app.request("/api/chat/history", {

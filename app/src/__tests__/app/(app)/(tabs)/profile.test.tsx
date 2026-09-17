@@ -3,6 +3,8 @@ import { render, screen, waitFor, fireEvent } from "@/__tests__/test-utils";
 
 import ProfileScreen from "@/app/(app)/(tabs)/profile";
 import { logoutEmitter } from "@/utils/logout";
+import { SITE_URL } from "@/utils/cfg";
+import * as WebBrowser from "expo-web-browser";
 import http from "@/libs/http";
 
 jest.mock("@/libs/http", () => ({
@@ -154,5 +156,30 @@ describe("Profile Screen", () => {
     // A rapid second press is ignored — logout only fires once.
     await fireEvent.press(logoutBtn);
     expect(emitSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["menu-privacy-policy", `${SITE_URL}/privacy-policy`],
+    ["menu-terms-of-service", `${SITE_URL}/tos`],
+  ])("opens %s in an in-app browser (%s)", async (testID, url) => {
+    (http.get as jest.Mock).mockResolvedValue({
+      data: {
+        ID: "123",
+        Email: "test@example.com",
+        Name: "Test User",
+        Stats: { likes: 42, comments: 7 },
+      },
+    });
+    const openSpy = WebBrowser.openBrowserAsync as jest.Mock;
+    openSpy.mockClear();
+
+    await render(<ProfileScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId(testID)).toBeTruthy();
+    });
+
+    await fireEvent.press(screen.getByTestId(testID));
+    expect(openSpy).toHaveBeenCalledWith(url);
   });
 });

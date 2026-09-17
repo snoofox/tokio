@@ -213,6 +213,7 @@ jest.mock("expo-auth-session/providers/google", () => ({
 
 jest.mock("expo-web-browser", () => ({
   maybeCompleteAuthSession: jest.fn(),
+  openBrowserAsync: jest.fn(),
 }));
 
 jest.mock("@/ctx/paywall", () => ({

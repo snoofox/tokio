@@ -38,6 +38,7 @@ import Await from "@/components/ui/await";
 import http from "@/libs/http";
 
 import { Link } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { thumbURL } from "@/utils/image";
 
 type SocialIcon = keyof typeof FontAwesome.glyphMap;
@@ -161,6 +162,15 @@ export default function ProfileScreen() {
       toast.error(axiosErr.response?.data?.error || "Couldn't save that change. Try again.");
     },
   });
+
+  const handleOpenLegal = async (path: "/privacy-policy" | "/tos") => {
+    try {
+      await WebBrowser.openBrowserAsync(`${SITE_URL}${path}`);
+    } catch (err) {
+      console.error("Couldn't open page:", err);
+      toast.error("Couldn't open that page. Try again.");
+    }
+  };
 
   const handleShare = async () => {
     const shareUrl = SITE_URL;
@@ -352,13 +362,15 @@ export default function ProfileScreen() {
                     <MenuItem
                       icon="security"
                       label="Privacy Policy"
-                      onPress={() => Linking.openURL(`${SITE_URL}/privacy-policy`)}
+                      onPress={() => handleOpenLegal("/privacy-policy")}
+                      testID="menu-privacy-policy"
                     />
                     <Separator />
                     <MenuItem
                       icon="description"
                       label="Terms of Service"
-                      onPress={() => Linking.openURL(`${SITE_URL}/tos`)}
+                      onPress={() => handleOpenLegal("/tos")}
+                      testID="menu-terms-of-service"
                     />
                   </Box>
                 </Box>

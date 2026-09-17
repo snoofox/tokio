@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Platform, ScrollView, Pressable, Image, ActivityIndicator, Linking } from "react-native";
+import { Platform, ScrollView, Pressable, Image, ActivityIndicator } from "react-native";
+import * as WebBrowser from "expo-web-browser";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router, useLocalSearchParams, Link } from "expo-router";
@@ -646,7 +647,7 @@ export default function Register() {
                       <Text
                         variant="captionBold"
                         color="primary"
-                        onPress={() => Linking.openURL(`${SITE_URL}/tos`)}
+                        onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/tos`)}
                       >
                         Terms
                       </Text>
@@ -654,7 +655,7 @@ export default function Register() {
                       <Text
                         variant="captionBold"
                         color="primary"
-                        onPress={() => Linking.openURL(`${SITE_URL}/privacy-policy`)}
+                        onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/privacy-policy`)}
                       >
                         Privacy Policy
                       </Text>

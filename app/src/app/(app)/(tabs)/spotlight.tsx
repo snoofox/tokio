@@ -39,7 +39,7 @@ import { DesktopContainer } from "@/components/ui/container";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { toast } from "@/libs/toast";
 import { toMsg } from "@/libs/error";
-import { AxiosError, isAxiosError } from "axios";
+import { isAxiosError } from "axios";
 import EventSource, { ErrorEvent } from "react-native-sse";
 import http, { getAuthHeaders } from "@/libs/http";
 import { logoutEmitter } from "@/utils/logout";
@@ -519,16 +519,6 @@ function TryOnInline({ block }: { block: TryOnBlock }) {
   const [photo, setPhoto] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [viewerImage, setViewerImage] = useState<string | null>(null);
-  const [step, setStep] = useState(0);
-  const stepTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const stopTicker = () => {
-    if (stepTimer.current) {
-      clearInterval(stepTimer.current);
-      stepTimer.current = null;
-    }
-  };
-  useEffect(() => stopTicker, []);
 
   const gen = useMutation({
     mutationFn: async (userImage: string) => {
@@ -553,29 +543,13 @@ function TryOnInline({ block }: { block: TryOnBlock }) {
       return data;
     },
     onSuccess: (data) => {
-      stopTicker();
       queryClient.invalidateQueries({ queryKey: ["/credits"] });
       setResult(data.image);
     },
     onError: (err) => {
-      stopTicker();
-      if (isAxiosError(err)) {
-        if (err.response?.status === 402) return;
-        if (!err.response) {
-          toast.error("Network error or request timed out. Please try again.");
-          return;
-        }
-      }
-      toast.error(toMsg(err));
+      if (isAxiosError(err) && err.response?.status === 402) return;
     },
   });
-
-  const generate = (userImage: string) => {
-    stopTicker();
-    setStep(0);
-    stepTimer.current = setInterval(() => setStep((s) => Math.min(s + 1, 2)), 4000);
-    gen.mutate(userImage);
-  };
 
   const pickPhoto = async () => {
     if (gen.isPending) return;
@@ -613,11 +587,12 @@ function TryOnInline({ block }: { block: TryOnBlock }) {
   const status: TryOnStatus = result
     ? { kind: "done", image: result }
     : gen.isPending
-      ? { kind: "generating", step }
+      ? { kind: "generating" }
       : gen.isError
         ? {
             kind: "error",
             message: paywalled ? "Not enough credits for this try-on." : toMsg(gen.error),
+            photo,
           }
         : { kind: "ask-photo", photo };
 
@@ -627,8 +602,8 @@ function TryOnInline({ block }: { block: TryOnBlock }) {
         block={block}
         status={status}
         onPickPhoto={pickPhoto}
-        onGenerate={() => photo && generate(photo)}
-        onRetry={() => photo && generate(photo)}
+        onGenerate={() => photo && gen.mutate(photo)}
+        onRetry={() => photo && gen.mutate(photo)}
         onExpand={setViewerImage}
       />
       <TryOnViewer image={viewerImage} title={block.title} onClose={() => setViewerImage(null)} />
@@ -948,7 +923,7 @@ export default function Spotlight() {
       const authHeaders = await getAuthHeaders();
       await connect(authHeaders, 0);
     } catch (err) {
-      if (err instanceof AxiosError && err.response?.status === 402) return;
+      if (isAxiosError(err) && err.response?.status === 402) return;
       toast.error(toMsg(err));
       setIsTyping(false);
     }

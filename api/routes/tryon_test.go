@@ -145,7 +145,7 @@ func TestTryOnErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("invalid image encoding", func(t *testing.T) {
+	t.Run("fal 422 surfaces a user-friendly photo error", func(t *testing.T) {
 		buf := &bytes.Buffer{}
 		mw := multipart.NewWriter(buf)
 		_ = mw.WriteField("product_id", p1.ID)

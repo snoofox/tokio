@@ -163,7 +163,7 @@ export const search = createTool({
         (t) =>
           sql`(p.title ILIKE ${`%${t}%`} OR p.brand ILIKE ${`%${t}%`} OR p.color ILIKE ${`%${t}%`} OR p.fabric ILIKE ${`%${t}%`} OR p.fit ILIKE ${`%${t}%`} OR p.category ILIKE ${`%${t}%`})`,
       );
-      const likeWhere = sql`WHERE ${baseWhere} AND ${likeConds.reduce((acc, c) => sql`${acc} AND ${c}`)}`;
+      const likeWhere = sql`${baseWhere} AND ${likeConds.reduce((acc, c) => sql`${acc} AND ${c}`)}`;
       const like = await sql<ProductRow[]>`
         SELECT p.*, s.name as store_name, s.domain as store_domain
         FROM products p

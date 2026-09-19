@@ -174,6 +174,12 @@ func TryOn(ctx *gin.Context) {
 	if resp.StatusCode != http.StatusOK {
 		slog.Error("fal_err", "status", resp.StatusCode, "body", string(rBody))
 		ledger.Refund(uid, "try_on")
+		if resp.StatusCode == http.StatusUnprocessableEntity {
+			ctx.JSON(http.StatusUnprocessableEntity, gin.H{
+				"error": "Couldn't find a person in that photo. Use a clear front-facing shot with your full upper body visible, good lighting, and nothing covering you.",
+			})
+			return
+		}
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Generation failed"})
 		return
 	}

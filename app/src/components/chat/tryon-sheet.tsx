@@ -1,127 +1,157 @@
-import React, { useEffect } from "react";
-import { TouchableOpacity, StyleSheet } from "react-native";
+import React from "react";
+import { TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
 import { useTheme } from "@shopify/restyle";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withRepeat,
-  withTiming,
-  withSpring,
-  FadeIn,
-  Easing,
-} from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { Box, Text } from "@/components/ui/primitives";
 import { Theme } from "@/theme";
 import { TryOnBlock } from "@/types/chat";
 import { widgetRegistry } from "./registry";
 import { Artifact } from "./artifact";
-import { Shimmer } from "@/components/ui/shimmer";
 
 export type TryOnStatus =
   | { kind: "ask-photo"; photo: string | null }
-  | { kind: "generating"; step: number }
+  | { kind: "generating" }
   | { kind: "done"; image: string }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string; photo: string | null };
 
-export const TRYON_STEPS = [
-  "Fitting the garment",
-  "Blending light and fabric",
-  "Adding final touches",
-] as const;
-
-function GeneratingArt({ garmentImage }: { garmentImage?: string }) {
+function Header({ block }: { block: TryOnBlock }) {
   const theme = useTheme<Theme>();
-  const pulse = useSharedValue(0);
-  const drift = useSharedValue(0);
-
-  useEffect(() => {
-    pulse.value = withRepeat(
-      withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
-    drift.value = withRepeat(
-      withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
-  }, [pulse, drift]);
-
-  const glow = useAnimatedStyle(() => ({ opacity: 0.35 + pulse.value * 0.4 }));
-  const orb = useAnimatedStyle(() => ({ transform: [{ scale: 1 + pulse.value * 0.08 }] }));
-  const float = useAnimatedStyle(() => ({ transform: [{ translateY: drift.value * 6 - 3 }] }));
-
+  const price = block.price !== undefined ? `${block.currency ?? ""} ${block.price}`.trim() : null;
   return (
-    <Box height={280} borderRadius="l" overflow="hidden" backgroundColor="muted">
-      {garmentImage ? (
+    <Box flexDirection="row" alignItems="center" gap="s">
+      {block.garmentImage ? (
         <Image
-          source={{ uri: garmentImage }}
-          style={StyleSheet.absoluteFill}
+          source={{ uri: block.garmentImage }}
+          style={{ width: 44, height: 52, borderRadius: 10 }}
           contentFit="cover"
-          transition={300}
+          transition={200}
         />
-      ) : null}
-      <LinearGradient
-        colors={[theme.colors.background + "E6", theme.colors.background + "B3"]}
-        style={StyleSheet.absoluteFill}
-      />
-      <Box flex={1} alignItems="center" justifyContent="center" gap="m">
-        <Animated.View style={float}>
-          <Animated.View style={[styles.orb, orb, { backgroundColor: theme.colors.accent }]}>
-            <Animated.View style={[StyleSheet.absoluteFill, styles.orbGlow, glow]} />
-            <MaterialIcons name="auto-fix-high" size={30} color={theme.colors.primary} />
-          </Animated.View>
-        </Animated.View>
-        <Shimmer width={150} height={12} borderRadius={6} />
-        <Shimmer width={100} height={10} borderRadius={5} />
+      ) : (
+        <Box
+          width={44}
+          height={52}
+          borderRadius="m"
+          backgroundColor="muted"
+          alignItems="center"
+          justifyContent="center"
+        >
+          <MaterialIcons name="checkroom" size={20} color={theme.colors.mutedForeground} />
+        </Box>
+      )}
+      <Box flex={1}>
+        <Text
+          variant="bodySemiBold"
+          fontSize={14}
+          lineHeight={19}
+          numberOfLines={1}
+          color="foreground"
+        >
+          {block.title ?? "Try-on"}
+        </Text>
+        <Text
+          variant="caption"
+          fontSize={12}
+          color="mutedForeground"
+          numberOfLines={1}
+          marginTop="xs"
+        >
+          {[block.brand, price].filter(Boolean).join(" · ") || "Virtual try-on"}
+        </Text>
       </Box>
     </Box>
   );
 }
 
-function StepLine({ text, index, active }: { text: string; index: number; active: number }) {
+function UploadTile({ onPress }: { onPress: () => void }) {
   const theme = useTheme<Theme>();
-  const done = index < active;
-  const current = index === active;
-  const dot = useSharedValue(0);
-
-  useEffect(() => {
-    dot.value = current
-      ? withRepeat(withTiming(1, { duration: 700 }), -1, true)
-      : withTiming(done ? 1 : 0, { duration: 200 });
-  }, [current, done, dot]);
-
-  const dotStyle = useAnimatedStyle(() => ({
-    opacity: done || current ? 1 : 0.25,
-    transform: [{ scale: done ? 1 : 0.8 + dot.value * 0.3 }],
-  }));
-
   return (
-    <Animated.View entering={FadeIn.delay(index * 120)} style={styles.stepRow}>
-      <Animated.View
-        style={[
-          styles.stepDot,
-          dotStyle,
-          {
-            backgroundColor: done
-              ? theme.colors.primary
-              : current
-                ? theme.colors.primary + "55"
-                : theme.colors.mutedForeground,
-          },
-        ]}
-      />
-      <Text
-        variant="caption"
-        style={{ opacity: done || current ? 1 : 0.45 }}
-        color={done ? "foreground" : "mutedForeground"}
+    <TouchableOpacity onPress={onPress} activeOpacity={0.7} testID="tryon-photo-btn">
+      <Box
+        height={116}
+        borderRadius="m"
+        borderWidth={1}
+        borderColor="border"
+        backgroundColor="muted"
+        alignItems="center"
+        justifyContent="center"
+        gap="xs"
+        style={styles.dashed}
       >
-        {text}
-      </Text>
-    </Animated.View>
+        <MaterialIcons name="add-a-photo" size={22} color={theme.colors.mutedForeground} />
+        <Text variant="captionBold" fontSize={13} color="foreground">
+          Upload your photo
+        </Text>
+        <Text variant="caption" fontSize={11} color="mutedForeground">
+          Front-facing · natural light
+        </Text>
+      </Box>
+    </TouchableOpacity>
+  );
+}
+
+function PrimaryButton({
+  label,
+  onPress,
+  disabled,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  testID: string;
+}) {
+  const theme = useTheme<Theme>();
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={disabled}
+      activeOpacity={0.85}
+      style={{ opacity: disabled ? 0.4 : 1 }}
+      testID={testID}
+    >
+      <Box
+        backgroundColor="primary"
+        borderRadius="m"
+        paddingVertical="s"
+        alignItems="center"
+        flexDirection="row"
+        justifyContent="center"
+        gap="xs"
+      >
+        <MaterialIcons name="auto-fix-high" size={15} color={theme.colors.primaryForeground} />
+        <Text variant="captionBold" fontSize={13} color="primaryForeground">
+          {label}
+        </Text>
+      </Box>
+    </TouchableOpacity>
+  );
+}
+
+function GhostButton({
+  label,
+  onPress,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  testID?: string;
+}) {
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.7} testID={testID}>
+      <Box
+        borderWidth={1}
+        borderColor="border"
+        borderRadius="m"
+        paddingVertical="s"
+        alignItems="center"
+      >
+        <Text variant="captionBold" fontSize={13} color="foreground">
+          {label}
+        </Text>
+      </Box>
+    </TouchableOpacity>
   );
 }
 
@@ -141,163 +171,134 @@ export function TryOnCard({
   onExpand: (image: string) => void;
 }) {
   const theme = useTheme<Theme>();
-  const reveal = useSharedValue(status.kind === "done" ? 1 : 0);
-
-  useEffect(() => {
-    reveal.value = status.kind === "done" ? withSpring(1, { damping: 18, stiffness: 160 }) : 0;
-  }, [status.kind, reveal]);
-
-  const revealStyle = useAnimatedStyle(() => ({
-    opacity: reveal.value,
-    transform: [{ scale: 0.96 + reveal.value * 0.04 }],
-  }));
-
-  const price = block.price !== undefined ? `${block.currency ?? ""} ${block.price}`.trim() : null;
 
   return (
-    <Box backgroundColor="card" borderRadius="l" padding="m" gap="s" width="100%">
-      <Box flexDirection="row" alignItems="center" gap="s">
-        {block.garmentImage ? (
-          <Image
-            source={{ uri: block.garmentImage }}
-            style={{ width: 44, height: 44, borderRadius: 8 }}
-            contentFit="cover"
-            transition={200}
-          />
-        ) : (
-          <Box
-            width={44}
-            height={44}
-            borderRadius="m"
-            backgroundColor="primary"
-            alignItems="center"
-            justifyContent="center"
-          >
-            <MaterialIcons name="checkroom" size={22} color={theme.colors.primaryForeground} />
-          </Box>
-        )}
-        <Box flex={1}>
-          <Text variant="captionBold" numberOfLines={1}>
-            {block.title ?? "Try-on"}
-          </Text>
-          <Text variant="caption" color="mutedForeground" numberOfLines={1}>
-            {[block.brand, price].filter(Boolean).join(" · ") || "Virtual try-on"}
-          </Text>
-        </Box>
-      </Box>
+    <Box
+      backgroundColor="card"
+      borderWidth={1}
+      borderColor="border"
+      borderRadius="xl"
+      padding="m"
+      gap="m"
+      width="100%"
+    >
+      <Header block={block} />
 
-      {status.kind === "generating" && (
-        <Animated.View entering={FadeIn.duration(250)}>
-          <GeneratingArt garmentImage={block.garmentImage} />
-          <Box marginTop="s" gap="xs">
-            {TRYON_STEPS.map((s, i) => (
-              <StepLine key={s} text={s} index={i} active={status.step} />
-            ))}
-          </Box>
-        </Animated.View>
-      )}
+      {status.kind === "ask-photo" && !status.photo && <UploadTile onPress={onPickPhoto} />}
 
-      {status.kind === "done" && (
-        <Animated.View style={revealStyle}>
-          <TouchableOpacity
-            onPress={() => onExpand(status.image)}
-            activeOpacity={0.85}
-            testID="tryon-result-image"
-          >
+      {status.kind === "ask-photo" && status.photo && (
+        <Box gap="s">
+          <Box>
             <Image
-              source={{ uri: status.image }}
-              style={{ width: "100%", height: 280, borderRadius: 12 }}
+              source={{ uri: status.photo }}
+              style={{ width: "100%", height: 200, borderRadius: 12 }}
               contentFit="cover"
-              transition={350}
+              transition={200}
             />
-          </TouchableOpacity>
-          <Text variant="caption" color="mutedForeground" textAlign="center" marginTop="xs">
-            Tap to view full screen
-          </Text>
-        </Animated.View>
-      )}
-
-      {status.kind === "error" && (
-        <Animated.View entering={FadeIn.duration(250)}>
-          <Box backgroundColor="muted" borderRadius="m" padding="m" alignItems="center" gap="xs">
-            <MaterialIcons name="error-outline" size={24} color={theme.colors.destructive} />
-            <Text variant="caption" textAlign="center">
-              {status.message}
-            </Text>
-            <TouchableOpacity onPress={onRetry} testID="tryon-retry-btn">
+            <TouchableOpacity
+              onPress={onPickPhoto}
+              activeOpacity={0.7}
+              style={styles.changePill}
+              testID="tryon-photo-btn"
+            >
               <Box
-                backgroundColor="primary"
-                borderRadius="m"
-                paddingHorizontal="m"
-                paddingVertical="s"
-                marginTop="xs"
+                backgroundColor="foreground"
+                borderRadius="full"
+                paddingHorizontal="s"
+                paddingVertical="xs"
               >
-                <Text variant="captionBold" color="primaryForeground">
-                  Try again
+                <Text variant="captionBold" fontSize={11} color="background">
+                  Change
                 </Text>
               </Box>
             </TouchableOpacity>
           </Box>
-        </Animated.View>
+          <PrimaryButton label="Try it on" onPress={onGenerate} testID="tryon-generate-btn" />
+        </Box>
       )}
 
-      {status.kind === "ask-photo" && (
-        <Box gap="xs">
-          {status.photo ? (
+      {status.kind === "generating" && (
+        <Box>
+          {block.garmentImage ? (
             <Image
-              source={{ uri: status.photo }}
-              style={{ width: "100%", height: 160, borderRadius: 12 }}
+              source={{ uri: block.garmentImage }}
+              style={{ width: "100%", height: 180, borderRadius: 12, opacity: 0.35 }}
               contentFit="cover"
               transition={200}
             />
           ) : null}
-          <Text variant="caption" color="mutedForeground" textAlign="center">
-            {status.photo
-              ? "Photo ready. One tap and it's on you."
-              : "Upload a front-facing photo in natural light to see it on you."}
-          </Text>
-          <Box flexDirection="row" gap="s">
-            <TouchableOpacity onPress={onPickPhoto} style={{ flex: 1 }} testID="tryon-photo-btn">
-              <Box
-                borderWidth={1}
-                borderColor="muted"
-                borderRadius="m"
-                paddingVertical="s"
-                alignItems="center"
-                flexDirection="row"
-                justifyContent="center"
-                gap="xs"
-              >
-                <MaterialIcons name="add-a-photo" size={16} color={theme.colors.foreground} />
-                <Text variant="captionBold">{status.photo ? "Change photo" : "Upload photo"}</Text>
-              </Box>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={onGenerate}
-              disabled={!status.photo}
-              style={{ flex: 1, opacity: status.photo ? 1 : 0.5 }}
-              testID="tryon-generate-btn"
-            >
-              <Box
-                backgroundColor="primary"
-                borderRadius="m"
-                paddingVertical="s"
-                alignItems="center"
-                flexDirection="row"
-                justifyContent="center"
-                gap="xs"
-              >
-                <MaterialIcons
-                  name="auto-fix-high"
-                  size={16}
-                  color={theme.colors.primaryForeground}
-                />
-                <Text variant="captionBold" color="primaryForeground">
-                  Try it on
-                </Text>
-              </Box>
-            </TouchableOpacity>
+          <Box
+            flexDirection="row"
+            alignItems="center"
+            justifyContent="center"
+            gap="s"
+            paddingVertical="m"
+          >
+            <ActivityIndicator size="small" color={theme.colors.primary} />
+            <Text variant="caption" fontSize={13} color="mutedForeground">
+              Creating your look…
+            </Text>
           </Box>
+        </Box>
+      )}
+
+      {status.kind === "done" && (
+        <Animated.View entering={FadeIn.duration(300)}>
+          <TouchableOpacity
+            onPress={() => onExpand(status.image)}
+            activeOpacity={0.9}
+            testID="tryon-result-image"
+          >
+            <Image
+              source={{ uri: status.image }}
+              style={{ width: "100%", height: 320, borderRadius: 12 }}
+              contentFit="cover"
+              transition={350}
+            />
+          </TouchableOpacity>
+          <Box
+            flexDirection="row"
+            alignItems="center"
+            justifyContent="center"
+            gap="xs"
+            marginTop="s"
+          >
+            <Text variant="caption" fontSize={11} color="mutedForeground">
+              Tap to expand
+            </Text>
+            <MaterialIcons name="open-in-full" size={11} color={theme.colors.mutedForeground} />
+          </Box>
+          <TouchableOpacity onPress={onPickPhoto} activeOpacity={0.7}>
+            <Text
+              variant="captionBold"
+              fontSize={12}
+              color="mutedForeground"
+              textAlign="center"
+              marginTop="s"
+            >
+              Use a different photo
+            </Text>
+          </TouchableOpacity>
+        </Animated.View>
+      )}
+
+      {status.kind === "error" && (
+        <Box gap="s">
+          <Box flexDirection="row" gap="xs" alignItems="flex-start">
+            <MaterialIcons
+              name="info-outline"
+              size={15}
+              color={theme.colors.mutedForeground}
+              style={{ marginTop: 1 }}
+            />
+            <Text variant="caption" fontSize={13} lineHeight={19} color="foreground" flex={1}>
+              {status.message}
+            </Text>
+          </Box>
+          {status.photo ? (
+            <PrimaryButton label="Retry" onPress={onRetry} testID="tryon-retry-btn" />
+          ) : null}
+          <GhostButton label="New photo" onPress={onPickPhoto} testID="tryon-photo-btn" />
         </Box>
       )}
     </Box>
@@ -321,8 +322,6 @@ widgetRegistry.register({
 });
 
 const styles = StyleSheet.create({
-  orb: { width: 72, height: 72, borderRadius: 36, alignItems: "center", justifyContent: "center" },
-  orbGlow: { borderRadius: 36, borderWidth: 1, borderColor: "rgba(255,255,255,0.25)" },
-  stepRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  stepDot: { width: 8, height: 8, borderRadius: 4 },
+  dashed: { borderStyle: "dashed" },
+  changePill: { position: "absolute", top: 8, right: 8 },
 });

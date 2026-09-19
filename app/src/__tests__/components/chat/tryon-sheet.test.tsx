@@ -9,10 +9,6 @@ jest.mock("@/hooks/use-layout", () => ({
   useLayout: () => ({ isDesktop: false, width: 375 }),
 }));
 
-jest.mock("expo-linear-gradient", () => ({
-  LinearGradient: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
 const block: TryOnBlock = {
   type: "try_on",
   productId: "p1",
@@ -37,36 +33,28 @@ describe("try_on widget", () => {
     expect(widgetRegistry.get("try_on")?.type).toEqual("try_on");
   });
 
-  it("asks for a photo upload first", async () => {
+  it("shows an upload tile when no photo", async () => {
     const status: TryOnStatus = { kind: "ask-photo", photo: null };
     await render(<TryOnCard block={block} status={status} {...base} />);
     expect(screen.getByTestId("tryon-photo-btn")).toBeTruthy();
-    expect(screen.getByText("Upload photo")).toBeTruthy();
+    expect(screen.getByText("Upload your photo")).toBeTruthy();
   });
 
-  it("enables generate once a photo is picked", async () => {
+  it("shows change pill and generate once a photo is picked", async () => {
     const status: TryOnStatus = { kind: "ask-photo", photo: "file:///me.jpg" };
     await render(<TryOnCard block={block} status={status} {...base} />);
-    expect(screen.getByText("Change photo")).toBeTruthy();
+    expect(screen.getByText("Change")).toBeTruthy();
     fireEvent.press(screen.getByTestId("tryon-generate-btn"));
     expect(base.onGenerate).toHaveBeenCalled();
   });
 
-  it("picks photo on button press", async () => {
-    const status: TryOnStatus = { kind: "ask-photo", photo: null };
+  it("shows a subtle loader while pending", async () => {
+    const status: TryOnStatus = { kind: "generating" };
     await render(<TryOnCard block={block} status={status} {...base} />);
-    fireEvent.press(screen.getByTestId("tryon-photo-btn"));
-    expect(base.onPickPhoto).toHaveBeenCalled();
+    expect(screen.getByText("Creating your look…")).toBeTruthy();
   });
 
-  it("shows generating steps while pending", async () => {
-    const status: TryOnStatus = { kind: "generating", step: 1 };
-    await render(<TryOnCard block={block} status={status} {...base} />);
-    expect(screen.getByText("Fitting the garment")).toBeTruthy();
-    expect(screen.getByText("Blending light and fabric")).toBeTruthy();
-  });
-
-  it("shows result with fullscreen affordance", async () => {
+  it("shows result with expand affordance", async () => {
     const status: TryOnStatus = { kind: "done", image: "https://example.com/out.png" };
     await render(<TryOnCard block={block} status={status} {...base} />);
     expect(screen.getByTestId("tryon-result-image")).toBeTruthy();
@@ -74,15 +62,19 @@ describe("try_on widget", () => {
     expect(base.onExpand).toHaveBeenCalledWith("https://example.com/out.png");
   });
 
-  it("shows retry on error", async () => {
-    const status: TryOnStatus = { kind: "error", message: "boom" };
+  it("shows the backend reason inline with retry", async () => {
+    const status: TryOnStatus = {
+      kind: "error",
+      message: "Couldn't find a person in that photo.",
+      photo: "file:///me.jpg",
+    };
     await render(<TryOnCard block={block} status={status} {...base} />);
-    expect(screen.getByText("boom")).toBeTruthy();
+    expect(screen.getByText("Couldn't find a person in that photo.")).toBeTruthy();
     fireEvent.press(screen.getByTestId("tryon-retry-btn"));
     expect(base.onRetry).toHaveBeenCalled();
   });
 
-  it("re-renders done state via animation without crashing", async () => {
+  it("re-renders done state without crashing", async () => {
     const { rerender } = await render(
       <TryOnCard block={block} status={{ kind: "ask-photo", photo: null }} {...base} />,
     );

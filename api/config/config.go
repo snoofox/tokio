@@ -22,8 +22,10 @@ type Config struct {
 	FirebaseServiceAccount string
 	FalKey                 string
 	ResendAPIKey           string
+	ResendFromEmail        string
 	BackendURL             string
 	FrontendURL            string
+	SiteURL                string
 	ImageProxies           []string
 	GoogleClientID         string
 	ModalCaptionURL        string
@@ -49,8 +51,10 @@ func Load() (*Config, error) {
 		FirebaseServiceAccount: os.Getenv("FIREBASE_SERVICE_ACCOUNT"),
 		FalKey:                 os.Getenv("FAL_KEY"),
 		ResendAPIKey:           os.Getenv("RESEND_API_KEY"),
+		ResendFromEmail:        getEnv("RESEND_FROM_EMAIL", "Tokio <no-reply@example.com>"),
 		BackendURL:             os.Getenv("BACKEND_URL"),
-		FrontendURL:            getEnv("FRONTEND_URL", "https://web.trytokio.in"),
+		FrontendURL:            getEnv("FRONTEND_URL", "http://localhost:8081"),
+		SiteURL:                getEnv("SITE_URL", "http://localhost:4321"),
 		ImageProxies:           getEnvSlice("IMAGE_PROXIES", nil),
 		GoogleClientID:         os.Getenv("GOOGLE_CLIENT_ID"),
 		ModalCaptionURL:        os.Getenv("MODAL_CAPTION_URL"),

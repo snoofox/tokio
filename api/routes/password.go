@@ -62,7 +62,7 @@ func ForgotPassword(ctx *gin.Context) {
 	cfg := config.Get()
 
 	payload := map[string]any{
-		"from":    "Tokio <no-reply@trytokio.in>",
+		"from":    cfg.ResendFromEmail,
 		"to":      []string{user.Email},
 		"subject": "Reset your password - Tokio",
 		"html": fmt.Sprintf(`<!DOCTYPE html>
@@ -113,7 +113,7 @@ func ForgotPassword(ctx *gin.Context) {
                 Tokio — Your AI Fashion Stylist.
               </p>
               <p style="margin:0;font-size:12px;color:#a3a3a3;line-height:1.6;">
-                <a href="https://trytokio.in" style="color:#a3a3a3;text-decoration:none;">trytokio.in</a>
+                <a href="%s" style="color:#a3a3a3;text-decoration:none;">Website</a>
               </p>
             </td>
           </tr>
@@ -122,7 +122,7 @@ func ForgotPassword(ctx *gin.Context) {
     </tr>
   </table>
 </body>
-</html>`, user.Name, otp),
+</html>`, user.Name, otp, cfg.SiteURL),
 	}
 
 	body, err := json.Marshal(payload)

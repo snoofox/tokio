@@ -171,8 +171,9 @@ func ConfirmEmail(ctx *gin.Context) {
 }
 
 func sendResendEmail(to, name, verifyURL, apiKey string) error {
+	cfg := config.Get()
 	payload := map[string]any{
-		"from":    "Tokio <no-reply@trytokio.in>",
+		"from":    cfg.ResendFromEmail,
 		"to":      []string{to},
 		"subject": "Verify your email - Tokio",
 		"html": fmt.Sprintf(`<!DOCTYPE html>
@@ -253,11 +254,11 @@ func sendResendEmail(to, name, verifyURL, apiKey string) error {
                 Tokio — Your AI Fashion Stylist.
               </p>
               <p style="margin:0;font-size:12px;color:#a3a3a3;line-height:1.6;">
-                <a href="https://trytokio.in" style="color:#a3a3a3;text-decoration:none;">trytokio.in</a>
+                <a href="%s" style="color:#a3a3a3;text-decoration:none;">Website</a>
                 &nbsp;&middot;&nbsp;
-                <a href="https://trytokio.in/privacy-policy" style="color:#a3a3a3;text-decoration:none;">Privacy</a>
+                <a href="%s/privacy-policy" style="color:#a3a3a3;text-decoration:none;">Privacy</a>
                 &nbsp;&middot;&nbsp;
-                <a href="https://trytokio.in/tos" style="color:#a3a3a3;text-decoration:none;">Terms</a>
+                <a href="%s/tos" style="color:#a3a3a3;text-decoration:none;">Terms</a>
               </p>
             </td>
           </tr>
@@ -267,7 +268,7 @@ func sendResendEmail(to, name, verifyURL, apiKey string) error {
     </tr>
   </table>
 </body>
-</html>`, html.EscapeString(name), verifyURL, verifyURL),
+</html>`, html.EscapeString(name), verifyURL, verifyURL, cfg.SiteURL, cfg.SiteURL, cfg.SiteURL),
 	}
 
 	body, err := json.Marshal(payload)

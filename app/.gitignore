@@ -38,6 +38,7 @@ yarn-error.*
 app-example
 
 .env.local
+google-services.json
 
 # Playwright
 playwright-report/

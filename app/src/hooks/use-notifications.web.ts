@@ -6,25 +6,24 @@ import http from "@/libs/http";
 import { useAuth } from "@/ctx/auth";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyBo_OGeSLmJEJUoNDxRUxLwK4Htu7gsy_E",
-  authDomain: "tokio-48d0a.firebaseapp.com",
-  projectId: "tokio-48d0a",
-  storageBucket: "tokio-48d0a.firebasestorage.app",
-  messagingSenderId: "911701950830",
-  appId: "1:911701950830:android:0bc88e25910c4e14f7817f",
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? "",
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN ?? "",
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID ?? "",
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET ?? "",
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? "",
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID ?? "",
 };
 
-const VAPID_KEY =
-  "BN6W6yXR9zuC2oTFKeF31VgrxEpzeK-mxfbT_57xgCjMXIVi4J2pOKCUVwz9BeRF_gBYdaI17nEk-FYkJeoHz0M";
+const VAPID_KEY = process.env.EXPO_PUBLIC_VAPID_KEY ?? "";
 
-const app = initializeApp(firebaseConfig);
-const messaging = getMessaging(app);
+const app = firebaseConfig.apiKey ? initializeApp(firebaseConfig) : null;
+const messaging = app ? getMessaging(app) : null;
 
 export function useNotifications() {
   const { user } = useAuth();
 
   useEffect(() => {
-    if (!user || user.Verified === false) return;
+    if (!user || user.Verified === false || !messaging) return;
 
     // getToken() requests permission and mints an FCM registration token — the same
     // identity type the native app and backend already send to.
@@ -40,6 +39,7 @@ export function useNotifications() {
 }
 
 async function registerWebPush(): Promise<string | null> {
+  if (!messaging || !VAPID_KEY) return null;
   try {
     return (await getToken(messaging, { vapidKey: VAPID_KEY })) ?? null;
   } catch (e) {

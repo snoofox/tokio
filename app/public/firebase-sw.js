@@ -1,13 +1,14 @@
 importScripts("https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js");
 
+// Replace with your Firebase Web SDK config for web push notifications
 firebase.initializeApp({
-  apiKey: "AIzaSyBo_OGeSLmJEJUoNDxRUxLwK4Htu7gsy_E",
-  authDomain: "tokio-48d0a.firebaseapp.com",
-  projectId: "tokio-48d0a",
-  storageBucket: "tokio-48d0a.firebasestorage.app",
-  messagingSenderId: "911701950830",
-  appId: "1:911701950830:android:0bc88e25910c4e14f7817f",
+  apiKey: "YOUR_FIREBASE_API_KEY",
+  authDomain: "your-project-id.firebaseapp.com",
+  projectId: "your-project-id",
+  storageBucket: "your-project-id.firebasestorage.app",
+  messagingSenderId: "000000000000",
+  appId: "1:000000000000:web:0000000000000000000000",
 });
 
 const messaging = firebase.messaging();

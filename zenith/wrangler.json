@@ -6,7 +6,7 @@
     "binding": "ASSETS"
   },
   "vars": {
-    "VITE_API_URL": "https://api.trytokio.in"
+    "VITE_API_URL": "http://localhost:5002"
   },
   "main": "./src/worker.ts"
 }
